@@ -9,7 +9,7 @@ Mojo. What it is to show first: whether a map of the maze forms in the
 latent from what Pac-Man sees around him and what he does, without ever
 being told where he is.
 
-Built so far: the environment and its data, and the encoder.
+Built so far: the environment and its data, the encoder, and the predictor.
 
 | file | what is in it |
 |---|---|
@@ -18,6 +18,8 @@ Built so far: the environment and its data, and the encoder.
 | `check/pacdata.py` | reads `pacman.bin` back and checks it against itself |
 | `encoder.ent` | examples/snn_train's spiking network as a frame's encoder: latents out, dL/dz in, gradients by backpropagation through time |
 | `check/encoder_grad.ent` | whether it learns the gradient it is given |
+| `predictor.ent`, `predictor.mojo` | the gated residual predictor and the losses, in Mojo: loss and dL/dz back for a batch of latents, Adam on its own weights |
+| `check/predictor_grad.ent` | whether its gradients are its loss's |
 
 ```
 tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius]]]]]
@@ -64,6 +66,37 @@ hundred-thousandth); the synapses, through spikes, only a surrogate's:
 with the recurrent term left out e-prop's, computed forward, within a
 millionth.
 
+## The predictor
+
+In Mojo (`predictor.mojo`, a device: `predictor.build` builds it with
+examples/mojo/build.sh, Mojo from examples/mojo/setup.sh). From a run's
+latents z_{t-h+1} .. z_t and the action a_t, for each t from h - 1 on:
+
+    zhat_{t+1} = z_t + c * f(z_{t-h+1} .. z_t, e(a_t))
+
+f a perceptron with one hidden layer (GELU), e the action's embedding,
+c a gate a dimension from 0.1 (the paper's predictor is a block-causal
+transformer; this is the small stand-in). The loss, with no
+stop-gradient, as Slow SVReg's:
+
+    L = mean_t |zhat_{t+1} - z_{t+1}|^2
+      + lambda * mean_u max(0, 1 - std(z . u))^2
+      + beta * mean_t |b_{t+1} - b_t|^2 / (2 tr Var b)
+
+u directions at random, drawn anew each `draw`; b the last dimensions
+(an eighth). The predictor gives the loss and dL/dz into `Grads`, which
+the encoder learns from, and takes its own step of Adam
+(`predictor_train`). In Float64 within, one thread, a fixed order.
+
+```
+cd <a folder with pacman.bin>
+tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/predictor_grad.ent
+```
+
+Its weights' gradients and the latents' against difference quotients
+(the latents' moved in `Latents` on ent's side, so the rows' layout
+across the call is checked too): within a millionth of the largest.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -77,4 +110,5 @@ millionth.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
-check; `jepa_encoder.test` the encoder's.
+check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
+predictor's (where Mojo is).

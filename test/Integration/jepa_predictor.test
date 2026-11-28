@@ -1,0 +1,16 @@
+// The world model's predictor in Mojo (examples/jepa/predictor.mojo): on a
+// batch the spiking encoder made of headless Pac-Man's frames, its loss's
+// gradients (prediction, SVReg, slowness) are its weights' and the
+// latents', against difference quotients (the latents' moved in their
+// buffer on ent's side, so the rows' layout across the call is checked
+// too); a hundred steps of Adam on the batch lower the loss.
+// REQUIRES: mojo
+// RUN: rm -rf %t && mkdir -p %t && cd %t
+// RUN: %ent run %S/../../examples/jepa/explore.ent -- 20000 1 0 0 > /dev/null
+// RUN: %ent run -I %S/../../examples/snn_train -I %S/../../examples/jepa \
+// RUN:   %S/../../examples/jepa/check/predictor_grad.ent | FileCheck %s
+
+// CHECK: predictor's weights: 64 probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
+// CHECK: loss 29.77{{[0-9]+}}: prediction 28.83{{[0-9]+}}, SVReg 0.029{{[0-9]+}}, slowness 0.904{{[0-9]+}}, gates 0.1
+// CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
+// CHECK: step 100 loss 15.3{{[0-9]+}}

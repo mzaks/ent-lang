@@ -1,0 +1,141 @@
+// Whether the predictor (predictor.ent, in Mojo) gives the gradients of
+// its loss: on a batch the encoder made of pacman.bin's frames,
+//
+// - its own weights' (the gates, the action's embedding, both layers),
+//   against difference quotients, within Mojo (predictor_check);
+// - the latents' (dL/dz, what the encoder learns from), as they come into
+//   Grads, against difference quotients taken here: a latent moved down
+//   and up in Latents, the loss asked for again. This checks the rows'
+//   layout across the call as well.
+//
+// Then a few steps of Adam on the same batch: the loss falls.
+//
+//   cd <a folder with pacman.bin>
+//   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/predictor_grad.ent
+import console
+import files
+import math
+import network
+import learn
+import train
+import bptt
+import encoder
+import predictor
+
+capacity Bytes 100000000
+capacity Unit 512
+capacity Neuron 64
+capacity Readout 16
+capacity Input 512
+capacity Synapse 65536
+capacity Out 1024
+capacity Tape 1024
+capacity ReadTape 256
+
+unique Model { handle: i64, draw: i64, loss: f64 }
+unique Probe { n: i32, at: i32, z: f32, grad: f32, up: f64, low: f32, most: f64, apart: f64 }
+unique Steps { n: i32 }
+
+world {
+  Net.alpha = 0.9
+  Net.kappa = 0.9
+  Net.thr = 1.0
+  Net.gamma = 0.3
+  Net.rate = 0.001
+  Run.seed = 1
+  Run.hidden = 64
+  Run.classes = 16
+  Run.steps = 8
+  Run.window = 8
+  Run.w_in = 3.0
+  Run.w_rec = 0.5
+  Run.density = 0.2
+  Frames.length = 6
+  Frames.batch = 4
+  Backward.through = 1.0
+  Model.draw = 3
+}
+
+system open_model() {
+  Model.handle = predictor_open(Run.classes, 32, 3, 2, 4, 1)
+  predictor_set(Model.handle, 1.0, 1.0, 0.001, 16)
+}
+
+system own() {
+  let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
+  put("predictor's weights: {64} probed, differ from difference quotients by {apart * 1000000.0} millionths of the largest")
+}
+
+system latent_grads() {
+  Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  put("loss {Model.loss}: prediction {predictor_part(Model.handle, 0)}, SVReg {predictor_part(Model.handle, 1)}, slowness {predictor_part(Model.handle, 2)}, gates {predictor_part(Model.handle, 3)}")
+  Probe.most = 0.0
+  Probe.apart = 0.0
+}
+
+// Latent Probe.at moved down and up by about a thousandth; the quotient
+// by what the stored values moved by.
+system probe() {
+  let at = (Probe.n * 7919 + 13) % len(Latents)
+  Probe.at = at
+  Probe.z = Latents[at].z
+  Probe.grad = Grads[at].g
+  Latents[at].z = Probe.z + 0.001
+  Probe.up = predictor_loss(Model.handle, Frames.length, Model.draw, Latents, Actions)
+}
+
+system probe_down() {
+  let at = Probe.at
+  let high = Latents[at].z
+  Latents[at].z = Probe.z - 0.001
+  let low = Latents[at].z
+  let down = predictor_loss(Model.handle, Frames.length, Model.draw, Latents, Actions)
+  Latents[at].z = Probe.z
+  let numeric = (Probe.up - down) / ((high as f64) - (low as f64))
+  Probe.most max= abs64(Probe.grad as f64)
+  Probe.apart max= abs64(numeric - Probe.grad as f64)
+  Probe.n += 1
+}
+
+system latent_report() {
+  put("dL/dz: {Probe.n} latents probed, differ from difference quotients by {Probe.apart / Probe.most * 1000000.0} millionths of the largest")
+}
+
+system learn_step() {
+  Model.loss = predictor_train(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  Steps.n += 1
+  if Steps.n % 25 == 0 { put("step {Steps.n} loss {Model.loss}") }
+}
+
+schedule start() {
+  load()
+  setup()
+  tape_up()
+  draw()
+  batch_up()
+  open_model()
+}
+
+schedule check_own() { own() }
+schedule check_latents() { latent_grads() }
+schedule probing() {
+  probe()
+  probe_down()
+}
+schedule report() { latent_report() }
+schedule learning() { learn_step() }
+
+main {
+  start()
+  first_frame()
+  loop {
+    frame_start()
+    loop { look() } until Clock.step == Run.steps
+    frame_end()
+  } until Frame.at == Frames.count
+  check_own()
+  check_latents()
+  loop { probing() } until Probe.n == 48
+  report()
+  loop { learning() } until Steps.n == 100
+}

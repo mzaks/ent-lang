@@ -45,6 +45,9 @@ unique Writing { n: i32 }
 unique Draws { n: i64 }
 
 buffer Seq { record: i32 } capacity 4096
+// The action taken at each frame of the batch (0 right .. 3 up): what
+// leads from it to the next.
+buffer Actions { a: i32 } capacity 4096
 buffer Latents { z: f32 } capacity 1048576
 buffer Grads { g: f32 } capacity 1048576
 
@@ -83,6 +86,7 @@ system draw() {
   let key = wyhash64(Run.seed as u64 + 7, Draws.n as u64)
   Draws.n += 1
   Seq = []
+  Actions = []
   var tries: i64 = 0
   while len(Seq) < Frames.batch * Frames.length {
     let first = wyrand_below(key, tries, (Data.records - Frames.length + 1) as u64) as i32
@@ -93,7 +97,10 @@ system draw() {
       if flags & 1 != 0 { follows = false }
     }
     if follows {
-      for k in 0..Frames.length { Seq += { record: first + k } }
+      for k in 0..Frames.length {
+        Seq += { record: first + k }
+        Actions += { a: Bytes[32 + (first + k) * Data.record_bytes].value as i32 }
+      }
     }
   }
   Frames.count = len(Seq)

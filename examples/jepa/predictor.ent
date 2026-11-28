@@ -1,0 +1,61 @@
+// The world model's predictor and its losses, in Mojo (predictor.mojo,
+// built by predictor.build with examples/mojo/build.sh; Mojo from
+// examples/mojo/setup.sh or an active environment). The encoder
+// (encoder.ent) gives it a batch's latents and actions; it gives back the
+// loss and how it depends on each latent (dL/dz, into Grads), and learns
+// its own weights with Adam.
+//
+// The batch is runs of `length` frames, frame f's latent at f * D in
+// Latents. From each run's latents z_{t-h+1} .. z_t (h: the history) and
+// the action a_t the predictor guesses the next, for every t from h - 1
+// on, gated and residual (Slow SVReg of the content-geometry paper):
+//
+//   zhat_{t+1} = z_t + c * f(z_{t-h+1} .. z_t, e(a_t))
+//
+// f a multilayer perceptron (one hidden layer, GELU), e a learned
+// embedding of the action, c a learned gate a dimension, from 0.1. The
+// loss, with no stop-gradient (the target z_{t+1} is learned through as
+// well as the guess):
+//
+//   L = mean_t |zhat_{t+1} - z_{t+1}|^2
+//     + lambda * mean_u max(0, 1 - std(z . u))^2        (SVReg)
+//     + beta * mean_t |b_{t+1} - b_t|^2 / (2 tr Var b)  (slowness)
+//
+// u: `directions` directions at random on the sphere, drawn anew for
+// each `draw`; std and Var over all the batch's latents; b the last
+// `slow` dimensions of each latent (the paper's 1/8), t over the frames
+// that follow each other in a run.
+//
+// All in f64 within; the same model, draw and batch give the same loss
+// and gradients, so the procs that only measure (loss, grads) may be
+// called around one that learns (train) as a check needs.
+import encoder
+
+// A model: its dimensions, and the seed of its first weights and of the
+// directions. The handle is what the other procs are given.
+extern proc predictor_open(dim: i32, hidden: i32, history: i32, slow: i32,
+                           embed: i32, seed: i64) -> i64
+extern proc predictor_set(model: i64, lambda: f32, beta: f32, rate: f32,
+                          directions: i32)
+
+// The loss of a batch, nothing changed.
+extern proc predictor_loss(model: i64, length: i32, draw: i64,
+                           latents: Latents, actions: Actions) -> f64
+// The loss, and dL/dz into `into` (as many rows as latents), nothing
+// changed.
+extern proc predictor_grads(model: i64, length: i32, draw: i64,
+                            latents: Latents, actions: Actions,
+                            into: mut Grads) -> f64
+// As predictor_grads, and the predictor's weights a step of Adam on.
+extern proc predictor_train(model: i64, length: i32, draw: i64,
+                            latents: Latents, actions: Actions,
+                            into: mut Grads) -> f64
+// The parts of the last loss computed: 0 prediction, 1 SVReg, 2
+// slowness (each before its weight); 3 the gates' mean.
+extern proc predictor_part(model: i64, part: i32) -> f64
+// The predictor's own gradient against difference quotients, for
+// `probes` of its weights at random: the most any is apart, relative to
+// the largest of them.
+extern proc predictor_check(model: i64, length: i32, draw: i64,
+                            latents: Latents, actions: Actions,
+                            probes: i32) -> f64
