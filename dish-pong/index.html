@@ -82,8 +82,56 @@ canvas.court { background: var(--court); border: 1px solid var(--line); }
 .notes p { margin: 0; }
 code { font: .85em var(--mono); }
 .error { color: var(--punish); font-weight: 500; }
+/* Until the dish has started: ent-lang's mark over the page, its beads running along their strands (as devices/web.html shows it). */
+#loading { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--bg); transition: opacity .35s ease-out; }
+#loading.done { opacity: 0; pointer-events: none; }
+#loading svg { width: min(128px, 30vmin); height: auto; filter: drop-shadow(0 10px 28px rgba(15, 28, 46, .25)); }
+#loading .strand { stroke-dasharray: 130; animation: strand 2.4s ease-in-out infinite; }
+@keyframes strand { 0% { stroke-dashoffset: 130; } 45%, 100% { stroke-dashoffset: 0; } }
+#loading .bar { width: min(128px, 30vmin); height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+#loading .bar i { display: block; height: 100%; width: 35%; border-radius: 2px; background: #3FC1C9; animation: unknown 1.2s ease-in-out infinite alternate; }
+@keyframes unknown { from { margin-left: 0; } to { margin-left: 65%; } }
+@media (prefers-reduced-motion: reduce) { #loading .strand, #loading .bar i { animation: none; } }
 </style>
 
+<div id="loading">
+  <svg viewBox="0 0 100 100" role="img" aria-label="ent-lang: loading">
+    <rect width="100" height="100" rx="22" fill="#0F1C2E"/>
+    <g transform="translate(6 6) scale(0.88)" fill="none" stroke-linecap="round">
+      <path class="strand" d="M8 50H92" stroke="#3FC1C9" stroke-width="10"/>
+      <path d="M8 30C30 30 34 70 54 70H92" stroke="#0F1C2E" stroke-width="20"/>
+      <path class="strand" d="M8 30C30 30 34 70 54 70H92" stroke="#3FC1C9" stroke-width="10"/>
+      <path d="M8 70C30 70 34 30 54 30H92" stroke="#0F1C2E" stroke-width="20"/>
+      <path class="strand" d="M8 70C30 70 34 30 54 30H92" stroke="#3FC1C9" stroke-width="10"/>
+      <!-- (Each bead along its strand to where the mark has it, one after
+           the other; there they stay a while, then again.) -->
+      <g fill="#F2A541" stroke="#0F1C2E" stroke-width="3.5">
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 70C30 70 34 30 54 30H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.12;0.52;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.12;0.2;0.92;1"/>
+        </circle>
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 50H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.2;0.6;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.2;0.28;0.92;1"/>
+        </circle>
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 30C30 30 34 70 54 70H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.28;0.68;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.28;0.36;0.92;1"/>
+        </circle>
+      </g>
+    </g>
+  </svg>
+  <div class="bar unknown"><i></i></div>
+</div>
 <main>
   <div>
     <h1>Dish Pong</h1>
@@ -287,6 +335,14 @@ function mergeRallies(clip, list) {
   for (const r of list) if (r[0] > known) clip.rallies.push(r);
 }
 
+// (The mark goes once the dish has started, or could not.)
+function loaded() {
+  const mark = $("loading");
+  if (!mark) return;
+  mark.classList.add("done");
+  setTimeout(() => mark.remove(), 400);
+}
+
 function startLive() {
   mode = "live"; playing = true; $("pause").textContent = "Pause";
   for (const c of clips) c.reset();
@@ -298,8 +354,12 @@ function startLive() {
   setRoles(SENSORY[code]);
   $("tag1").textContent = cond ? "reward for hits and misses" : "reward for each move";
   totalFrames = 20 * 60 / FS; doneFrames = 0; $("total").textContent = "20:00"; $("msg").textContent = "";
+  // (Where the worker cannot be fetched or says nothing, the page is shown all the same.)
+  worker.onerror = loaded;
+  setTimeout(loaded, 8000);
   worker.onmessage = e => {
     const m = e.data;
+    if (m.type === "started" || m.type === "error") loaded();
     if (m.type === "started") $("seedno").textContent = `seed ${m.seed} · dish_pong.py 20 "${m.text}"${cond ? " reward" : ""}${code ? " ego aligned" : ""}${dec ? " decoder=1" : ""}${motor ? " motor=" + motor : ""}`;
     if (m.type === "frames") {
       m.batch.forEach((b, i) => { for (const fr of b) clips[i].push(fr); mergeRallies(clips[i], m.rallies[i]); clips[i].summary = m.summary[i]; });
