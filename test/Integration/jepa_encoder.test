@@ -1,0 +1,16 @@
+// The world model's encoder (examples/jepa/encoder.ent, examples/snn_train's
+// network on frames of headless Pac-Man) learns from the gradient it is
+// given, dL/dz in Grads: for L = sum c . z, the readouts' biases and
+// weights (in which z is linear) get L's gradient, against difference
+// quotients; the synapses get e-prop's with the recurrent term left out
+// (within a millionth), and with it in differ (by some hundredths).
+// RUN: rm -rf %t && mkdir -p %t && cd %t
+// RUN: %ent run %S/../../examples/jepa/explore.ent -- 20000 1 0 0 > /dev/null
+// RUN: %ent run -I %S/../../examples/snn_train -I %S/../../examples/jepa \
+// RUN:   %S/../../examples/jepa/check/encoder_grad.ent | FileCheck %s
+
+// CHECK: readout 0: bias 9.44933 by differences 9.449339, weights 159.258331 by differences 159.258469
+// CHECK: readout 1: bias -4.263553 by differences -4.263496, weights -77.523659 by differences -77.523613
+// CHECK: readout 2: bias 2.325407 by differences 2.325392, weights 38.925213 by differences 38.925316
+// CHECK: through 0.0: synapses differ from e-prop's 0.{{[0-9]+}} millionths, readouts 0.{{[0-9]+}} millionths
+// CHECK: through 1.0: synapses differ from e-prop's {{[0-9][0-9][0-9][0-9][0-9]}}.{{[0-9]+}} millionths, readouts 0.{{[0-9]+}} millionths

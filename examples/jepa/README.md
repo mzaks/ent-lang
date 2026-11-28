@@ -9,13 +9,15 @@ Mojo. What it is to show first: whether a map of the maze forms in the
 latent from what Pac-Man sees around him and what he does, without ever
 being told where he is.
 
-Built so far: the environment and its data.
+Built so far: the environment and its data, and the encoder.
 
 | file | what is in it |
 |---|---|
 | `pacenv.ent` | Pac-Man without window, sound or clock: a step is an action and its outcome; what he sees is the square of tiles around him |
 | `explore.ent` | drives him at random and writes `pacman.bin` |
 | `check/pacdata.py` | reads `pacman.bin` back and checks it against itself |
+| `encoder.ent` | examples/snn_train's spiking network as a frame's encoder: latents out, dL/dz in, gradients by backpropagation through time |
+| `check/encoder_grad.ent` | whether it learns the gradient it is given |
 
 ```
 tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius]]]]]
@@ -37,6 +39,31 @@ The exploring is smooth and random, as the paper's first-person mazes
 were driven: on while the way ahead is open, at four steps in five; else
 an open way, not back; and one step in twenty any way, a wall too.
 
+## The encoder
+
+A frame (one step's Sight) is shown to examples/snn_train's network for
+`Run.steps` steps, each Sight bit an input unit firing every step while
+on; the network starts each frame from rest, so a latent is of its frame
+alone (the predictor has the history). Its readouts are the latent's
+dimensions, z_k readout k's y averaged over the steps. A batch is runs
+of frames that follow each other in an episode, drawn at random, and
+goes through twice: forward, its latents written to `Latents`; then,
+with dL/dz in `Grads` (the loss is the predictor's), forward again with
+dL/dz_k / steps as readout k's error every step, and backwards through
+the steps (bptt.ent): the synapses' and readouts' gradients summed for
+Adam (learn.ent).
+
+```
+cd <a folder with pacman.bin>
+tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/encoder_grad.ent
+```
+
+For L = c . z with c at random, the readouts' biases and weights, in
+which z is linear, get L's gradient (against difference quotients, to a
+hundred-thousandth); the synapses, through spikes, only a surrogate's:
+with the recurrent term left out e-prop's, computed forward, within a
+millionth.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -50,4 +77,4 @@ an open way, not back; and one step in twenty any way, a wall too.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
-check.
+check; `jepa_encoder.test` the encoder's.

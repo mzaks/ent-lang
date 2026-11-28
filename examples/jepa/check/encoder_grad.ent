@@ -1,0 +1,269 @@
+// Whether the encoder (encoder.ent) learns from the gradient it is given:
+// for a loss L = sum c . z over a batch's latents, with c at random (so
+// dL/dz = c, put in Grads as the predictor will), are the gradients of
+// the weights L's?
+//
+// - The readouts' biases and weights: z is linear in them (the spikes do
+//   not depend on them), so L is too, and a difference quotient is their
+//   gradient but for rounding. For three readouts, its bias moved, then
+//   all its weights at once, by -h and +h.
+// - The synapses: through the spikes there is no gradient, only the
+//   surrogate's; e-prop's, computed forward with the same errors, must be
+//   backpropagation's with its recurrent term left out (bptt.ent), the
+//   same sums in another order. Then with the term in, how far apart.
+//
+//   cd <a folder with pacman.bin>
+//   tools/ent run -I examples/snn_train examples/jepa/check/encoder_grad.ent
+import console
+import files
+import math
+import wyhash
+import network
+import learn
+import train
+import bptt
+import encoder
+
+capacity Bytes 100000000
+capacity Unit 512
+capacity Neuron 64
+capacity Readout 16
+capacity Input 512
+capacity Synapse 65536
+capacity Out 1024
+capacity Tape 1024
+capacity ReadTape 256
+
+// probe: which of the twelve losses with a weight moved this is (readout
+// probe / 4, its bias where probe / 2 is even, else its weights, by -h
+// where probe is even); losses[probe] what it came to.
+unique Check { loss: f32, h: f32, probe: i32, eprop: bool }
+buffer Losses { l: f32 } capacity 16
+unique Compare { most: f32, diff: f32 }
+
+world {
+  Net.alpha = 0.9
+  Net.kappa = 0.9
+  Net.thr = 1.0
+  Net.gamma = 0.3
+  Net.rate = 0.001
+  Run.seed = 1
+  Run.hidden = 64
+  Run.classes = 16
+  Run.steps = 8
+  Run.window = 8
+  Run.w_in = 3.0
+  Run.w_rec = 0.5
+  Run.density = 0.2
+  Frames.length = 4
+  Frames.batch = 2
+  Backward.through = 0.0
+  Check.h = 0.01
+}
+
+
+system costs() {
+  let key = wyhash64(0xc057, 1)
+  for i in 0..len(Grads) { Grads[i].g = (wyrand_unit(key, i as i64) as f32) * 2.0 - 1.0 }
+}
+
+system loss() {
+  var sum = 0.0
+  for i in 0..len(Latents) { sum += Grads[i].g * Latents[i].z }
+  Check.loss = sum
+}
+
+// Readout probe / 4 moved: its bias, or each of its weights, by -h or +h
+// (with h turned round, moved back).
+system move() {
+  let k = Check.probe / 4
+  let by = if Check.probe % 2 == 0 { -Check.h } else { Check.h }
+  let bias = (Check.probe / 2) % 2 == 0
+  for e, r: mut Readout where r.class == k {
+    if bias {
+      r.bias += by
+    } else {
+      for (pre)-[mut o: Out]->(e) { o.weight += by }
+    }
+  }
+}
+
+system keep() {
+  Losses += { l: Check.loss }
+}
+
+system turn() {
+  Check.h = -Check.h
+}
+
+system differences() {
+  for k in 0..3 {
+    let bias_fd = (Losses[4 * k + 1].l - Losses[4 * k].l) / (2.0 * Check.h)
+    let out_fd = (Losses[4 * k + 3].l - Losses[4 * k + 2].l) / (2.0 * Check.h)
+    Compare.most = 0.0
+    Compare.diff = 0.0
+    for e, r: Readout where r.class == k {
+      Compare.most += r.grad
+      for (pre)-[o: Out]->(e) { Compare.diff += o.grad }
+    }
+    put("readout {k}: bias {Compare.most} by differences {bias_fd}, weights {Compare.diff} by differences {out_fd}")
+  }
+}
+
+// e-prop's gradient aside (in elig and m), nought to add BPTT's to.
+system aside() {
+  for e, b: Back {
+    for (pre)-[mut s: Synapse]->(e) {
+      s.elig = s.grad
+      s.grad = 0.0
+    }
+  }
+  for e, r: mut Readout {
+    for (pre)-[mut o: Out]->(e) {
+      o.m = o.grad
+      o.grad = 0.0
+    }
+    r.m = r.grad
+    r.grad = 0.0
+  }
+}
+
+system compare() {
+  for e, b: mut Back {
+    b.zbar = 0.0
+    b.psi = 0.0
+    for (pre)-[s: Synapse]->(e) {
+      b.zbar max= abs(s.elig)
+      b.psi max= abs(s.grad - s.elig)
+    }
+  }
+  Compare.most = 0.0
+  Compare.diff = 0.0
+  for b: Back {
+    Compare.most max= b.zbar
+    Compare.diff max= b.psi
+  }
+  for e, r: mut Readout {
+    r.y = 0.0
+    r.vote = 0.0
+    for (pre)-[o: Out]->(e) {
+      r.y max= abs(o.m)
+      r.vote max= abs(o.grad - o.m)
+    }
+  }
+  let syn = Compare.diff / Compare.most
+  Compare.most = 0.0
+  Compare.diff = 0.0
+  for r: Readout {
+    Compare.most max= r.y
+    Compare.diff max= r.vote
+  }
+  let out = Compare.diff / Compare.most
+  put("through {Backward.through}: synapses differ from e-prop's {syn * 1000000.0} millionths, readouts {out * 1000000.0} millionths")
+}
+
+system clear_grads() {
+  for e, b: Back {
+    for (pre)-[mut s: Synapse]->(e) { s.grad = 0.0 }
+  }
+  for e, r: mut Readout {
+    for (pre)-[mut o: Out]->(e) { o.grad = 0.0 }
+    r.grad = 0.0
+  }
+}
+
+system recurrent() {
+  Backward.through = 1.0
+}
+
+system next_probe() {
+  Check.probe += 1
+}
+
+schedule start() {
+  load()
+  setup()
+  tape_up()
+  draw()
+  batch_up()
+  costs()
+}
+
+schedule moved() { move() }
+schedule measured() {
+  loss()
+  keep()
+  turn()
+  move()
+  turn()
+  next_probe()
+}
+
+// e-prop forward with the same errors as the way back has.
+schedule look_eprop() {
+  encode()
+  propagate()
+  traces()
+  integrate()
+  read_out()
+  inject()
+  broadcast()
+  learn()
+  learn_out()
+  tick()
+}
+schedule eprop_done() {
+  forget()
+  next_frame()
+}
+
+schedule set_aside() { aside() }
+schedule compared() {
+  compare()
+  clear_grads()
+  recurrent()
+}
+schedule readouts() { differences() }
+
+main {
+  start()
+  // The twelve losses, each with one bias or one readout's weights moved.
+  loop {
+    moved()
+    first_frame()
+    loop {
+      frame_start()
+      loop { look() } until Clock.step == Run.steps
+      frame_end()
+    } until Frame.at == Frames.count
+    measured()
+  } until Check.probe == 12
+  // e-prop's gradients.
+  first_frame()
+  loop {
+    frame_start()
+    loop { look_eprop() } until Clock.step == Run.steps
+    eprop_done()
+  } until Frame.at == Frames.count
+  set_aside()
+  // BPTT's, without the recurrent term, then with it.
+  first_frame()
+  loop {
+    frame_start()
+    loop { look_taped() } until Clock.step == Run.steps
+    unwinding()
+    loop { look_back() } until Clock.step == 0
+    frame_done()
+  } until Frame.at == Frames.count
+  readouts()
+  compared()
+  first_frame()
+  loop {
+    frame_start()
+    loop { look_taped() } until Clock.step == Run.steps
+    unwinding()
+    loop { look_back() } until Clock.step == 0
+    frame_done()
+  } until Frame.at == Frames.count
+  compared()
+}

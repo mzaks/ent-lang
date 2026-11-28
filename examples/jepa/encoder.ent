@@ -1,0 +1,222 @@
+// The encoder of the world model: examples/snn_train's spiking network,
+// unchanged, made to turn a frame of pacman.bin (what Pac-Man saw, one
+// step) into a latent, and to learn from how a loss depends on the
+// latents.
+//
+// A frame is shown for `Run.steps` steps of the network: each of the
+// Sight bits is an input unit, firing every step while its bit is on
+// (constant, no randomness). The network starts each frame from rest, so
+// a latent is of its own frame only; what came before is the predictor's
+// to use. The readouts are the latent's dimensions (`Run.classes` of
+// them): z_k is readout k's y, averaged over the frame's steps.
+//
+// A batch is `Frames.batch` runs of `Frames.length` frames that follow
+// each other within an episode, drawn at random: frame f of the batch is
+// record `Seq[f]`, its latent in `Latents` at f * D .. f * D + D - 1 (D =
+// Run.classes). Two passes over them:
+//
+//   1. encode: each frame forward, its latent written (no tape);
+//   2. what the loss says (`Grads`, dL/dz in the latents' layout, the
+//      loss being outside: the predictor's, in Mojo), then each frame
+//      again, the same spikes, with dL/dz_k / steps as readout k's error
+//      in every step (z_k is a mean over them), its steps written down,
+//      and backwards through them (bptt.ent): the gradients of the
+//      synapses and readouts summed over the batch, for Adam (learn.ent).
+//
+// Built from examples/snn_train, so run with `-I examples/snn_train`.
+import console
+import files
+import text
+import math
+import wyhash
+import network
+import learn
+import train
+import bptt
+
+// pacman.bin's header (explore.ent), and where frame `Frame.at`'s Sight
+// starts in it.
+unique Data { records: i32, radius: i32, channels: i32, sight_bytes: i32, record_bytes: i32 }
+// count: the frames of the batch drawn (batch * length).
+unique Frames { length: i32, batch: i32, count: i32 }
+unique Frame { at: i32, base: i32 }
+// Rows written in turn, one per readout, in the readouts' order.
+unique Writing { n: i32 }
+unique Draws { n: i64 }
+
+buffer Seq { record: i32 } capacity 4096
+buffer Latents { z: f32 } capacity 1048576
+buffer Grads { g: f32 } capacity 1048576
+
+world {
+  Frames.length = 4
+  Frames.batch = 16
+}
+
+fn u32_at(a: u8, b: u8, c: u8, d: u8) -> i32 {
+  (a as i32) | ((b as i32) << 8) | ((c as i32) << 16) | ((d as i32) << 24)
+}
+
+// pacman.bin read whole; Run.inputs its Sight bits. False in Data.records
+// (0) where it is not there.
+system load() {
+  let size = read_file("pacman.bin", Bytes)
+  Data.records = 0
+  if size < 32 || Bytes[0].value != 'P' as u8 || Bytes[3].value != 'J' as u8 {
+    put_error("pacman.bin is not where the program was started: make it with examples/jepa/explore.ent")
+    exit_status(1)
+  } else {
+    Data.records = u32_at(Bytes[8].value, Bytes[9].value, Bytes[10].value, Bytes[11].value)
+    Data.radius = u32_at(Bytes[12].value, Bytes[13].value, Bytes[14].value, Bytes[15].value)
+    Data.channels = u32_at(Bytes[16].value, Bytes[17].value, Bytes[18].value, Bytes[19].value)
+    Data.sight_bytes = u32_at(Bytes[20].value, Bytes[21].value, Bytes[22].value, Bytes[23].value)
+    Data.record_bytes = u32_at(Bytes[24].value, Bytes[25].value, Bytes[26].value, Bytes[27].value)
+    let side = 2 * Data.radius + 1
+    Run.inputs = side * side * Data.channels
+  }
+}
+
+// The batch's runs of frames: each from a start at random whose next
+// `Frames.length - 1` records follow from it (none starts an episode).
+// Draws.n counts the batches drawn, for the numbers at random.
+system draw() {
+  let key = wyhash64(Run.seed as u64 + 7, Draws.n as u64)
+  Draws.n += 1
+  Seq = []
+  var tries: i64 = 0
+  while len(Seq) < Frames.batch * Frames.length {
+    let first = wyrand_below(key, tries, (Data.records - Frames.length + 1) as u64) as i32
+    tries += 1
+    var follows = true
+    for k in 1..Frames.length {
+      let flags = Bytes[32 + (first + k) * Data.record_bytes + 1].value as i32
+      if flags & 1 != 0 { follows = false }
+    }
+    if follows {
+      for k in 0..Frames.length { Seq += { record: first + k } }
+    }
+  }
+  Frames.count = len(Seq)
+}
+
+system frame_begin() {
+  Frame.base = 32 + Seq[Frame.at].record * Data.record_bytes + 12
+  Clock.step = 0
+}
+
+system encode() {
+  let base = Frame.base
+  for u: mut Unit, i: Input {
+    let byte = Bytes[base + (i.channel >> 3)].value as i32
+    u.fired = ((byte >> (i.channel & 7)) & 1) as f32
+  }
+}
+
+// The steps' y summed (in `vote`, which rest() clears).
+system accumulate() {
+  for r: mut Readout { r.vote += r.y }
+}
+
+system store() {
+  let at = Frame.at * Run.classes
+  let steps = Run.steps as f32
+  Writing.n = 0
+  for r: Readout {
+    let k = Writing.n += 1
+    Latents[at + k].z = r.vote / steps
+  }
+}
+
+system inject() {
+  let at = Frame.at * Run.classes
+  let steps = Run.steps as f32
+  for r: mut Readout {
+    r.err = Grads[at + r.class].g / steps
+  }
+}
+
+system next_frame() {
+  Frame.at += 1
+}
+
+system rewind() {
+  Frame.at = 0
+}
+
+system batch_up() {
+  Latents = [{ z: 0.0 }; Frames.batch * Frames.length * Run.classes]
+  Grads = [{ g: 0.0 }; Frames.batch * Frames.length * Run.classes]
+  Frame.at = 0
+}
+
+// A program runs, for each batch:
+//
+//   batch_up()
+//   loop {
+//     frame_start()
+//     loop { look() } until Clock.step == Run.steps
+//     frame_end()
+//   } until Frame.at == Frames.count
+//   .. Grads from Latents ..
+//   first_frame()
+//   loop {
+//     frame_start()
+//     loop { look_taped() } until Clock.step == Run.steps
+//     unwinding()
+//     loop { look_back() } until Clock.step == 0
+//     frame_done()
+//   } until Frame.at == Frames.count
+//   apply()   (with Batch.due)
+
+schedule frame_start() {
+  frame_begin()
+  rest()
+}
+
+schedule look() {
+  encode()
+  propagate()
+  traces()
+  integrate()
+  read_out()
+  accumulate()
+  tick()
+}
+
+schedule frame_end() {
+  store()
+  next_frame()
+}
+
+schedule look_taped() {
+  encode()
+  propagate()
+  traces()
+  integrate()
+  read_out()
+  inject()
+  record()
+  tick()
+}
+
+schedule unwinding() {
+  unwind()
+}
+
+schedule look_back() {
+  untick()
+  restore()
+  encode()
+  back_out()
+  back_z()
+  back_v()
+  back_grad()
+}
+
+schedule frame_done() {
+  next_frame()
+}
+
+schedule first_frame() {
+  rewind()
+}
