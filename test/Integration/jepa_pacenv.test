@@ -1,0 +1,22 @@
+// Headless Pac-Man for a world model (examples/jepa): explore.ent drives
+// it at random and writes what he saw, did and came to, step by step;
+// check/pacdata.py reads the file back and checks it against itself
+// (every move by its action or blocked by the wall his sight showed, what
+// he sees of pellets and ghosts what is there, eaten pellets gone, an
+// episode started after each catch and nowhere else). With ghosts and
+// pellets, and with neither (one episode), the same bytes on every run.
+// RUN: rm -rf %t && mkdir -p %t && cd %t
+// RUN: %ent run %S/../../examples/jepa/explore.ent -- 3000 1 1 1 | FileCheck %s
+// RUN: python3 %S/../../examples/jepa/check/pacdata.py %t/pacman.bin | FileCheck %s --check-prefix=DATA
+// RUN: %ent run %S/../../examples/jepa/explore.ent -- 3000 1 0 0 | FileCheck %s --check-prefix=MAZE
+// RUN: python3 %S/../../examples/jepa/check/pacdata.py %t/pacman.bin | FileCheck %s --check-prefix=MAZEDATA
+
+// CHECK: 3000 steps, 36 episodes (35 caught, 0 cleared), seed 1, radius 3
+// CHECK: blocked 79, pellets eaten 1986, tiles stood on 293 of 300
+// CHECK: 420032 bytes, record 140, checksum 8913976564905131523
+// DATA: 3000 records, 36 episodes, 2886 moves, 78 blocked: ok
+
+// MAZE: 3000 steps, 1 episodes (0 caught, 0 cleared), seed 1, radius 3
+// MAZE: blocked 75, pellets eaten 0, tiles stood on 284 of 300
+// MAZE: 420032 bytes, record 140, checksum 17369957756425388082
+// MAZEDATA: 3000 records, 1 episodes, 2924 moves, 75 blocked: ok

@@ -1,0 +1,392 @@
+// Pac-Man as an environment for a world model: examples/pacman.ent's maze,
+// pellets and ghosts, without a window, sound or a clock. Time goes in
+// steps: each step Pac-Man is given a way (`Step.action`) and goes one tile
+// that way, or stays where it is a wall. What he sees is the square of
+// tiles around him (`Sight`), not the maze.
+//
+//   import pacenv
+//   world { Env.seed = 1  Env.ghosts = false }
+//   main {
+//     begin()
+//     loop {
+//       Step.action = ..         // what the agent does
+//       step()
+//       .. Sight, Step.over ..   // what it saw, whether the episode ended
+//     } until ..
+//   }
+//
+// Different from the game, so that a step is one action and its outcome:
+//
+// - Pac-Man goes where he is told or nowhere: he does not go on by
+//   himself, and does not wait at a wall for a turn asked for early.
+// - The ghosts go a tile a step, but one step in eight (and every other
+//   one in the tunnel) they stand. They come out of their house at once,
+//   on the tile above its door, after so many steps: red at the start,
+//   pink after 8, cyan after 40, orange after 72 (the game's 1 s and then
+//   one every 4 s, Pac-Man doing 8 tiles a second). Scatter 56 steps, chase
+//   160, by turns.
+// - A power pellet is a pellet worth 50: nothing is frightened.
+// - Caught (a ghost on his tile, or passing him), or with the maze
+//   cleared, the episode ends: the next starts from the beginning with
+//   all the pellets, and `Step.start` says so.
+//
+// `Sight` is (2 * Env.radius + 1)^2 tiles, row by row from the top left,
+// Pac-Man in the middle, north up; each tile three channels, in turn:
+// wall (a wall, the ghosts' door, or off the maze above or below),
+// pellet (of either kind), ghost. The tunnel wraps, as the maze does.
+
+// 28 tiles across, 31 down: '#' a wall, '.' a pellet, 'o' a power pellet,
+// '-' the door of the ghosts' house.
+unique Maze: text[868]
+
+enum Way { Right, Down, Left, Up }
+enum Kind { Red, Pink, Cyan, Orange }
+
+// seed: for what is random (the exploring in explore.ent); radius: of
+// what he sees; pellets, ghosts: whether there are any.
+unique Env { seed: i64, radius: i32, pellets: bool, ghosts: bool }
+
+// col, row now; pcol, prow before the step (for passing a ghost).
+unique Pac { col: i32, row: i32, pcol: i32, prow: i32, face: Way }
+
+// t: steps since the beginning; episode: how many have started; since:
+// steps into this one. The step's action, and what came of it: blocked
+// (he stayed, at a wall), ate (10 a pellet, 50 a power pellet, else 0),
+// caught, cleared, over (one of those two). start: the episode began
+// with this observation, it does not follow from the step before.
+unique Step {
+  t: i64, episode: i32, since: i32, action: Way,
+  blocked: bool, ate: i32, caught: bool, cleared: bool, over: bool,
+  start: bool
+}
+unique Score: i32
+unique Left: i32
+// Ghosts on his tile or passing him, this step.
+unique Catches: i32
+
+// The ghosts' turns: to their corners (`scatter`), then after him, for
+// `left` more steps.
+unique Phase { scatter: bool, left: i32 }
+unique Blinky { col: i32, row: i32 }
+
+// out: on the board (else waiting `wait` more steps in the house).
+component Ghost {
+  kind: Kind, col: i32, row: i32, pcol: i32, prow: i32, dir: Way,
+  wait: i32, out: bool
+} capacity 4
+
+// A row for each tile, row by row: a pellet there (1, 2 a power pellet),
+// and whether a ghost is (1).
+buffer Tiles { pellet: u8, ghost: u8 } capacity 868
+// The tiles of the ghosts out, for observe().
+buffer Placed { at: i32 } capacity 4
+unique Placing { n: i32 }
+// What he sees: a row for each tile and channel (above).
+buffer Sight { on: u8 } capacity 3267
+
+//===------------------------------------------------------------------===//
+// The maze
+//===------------------------------------------------------------------===//
+
+fn dx(way: Way) -> i32 {
+  if way == Way.Right { 1 } else if way == Way.Left { -1 } else { 0 }
+}
+fn dy(way: Way) -> i32 {
+  if way == Way.Down { 1 } else if way == Way.Up { -1 } else { 0 }
+}
+fn back(way: Way) -> Way { ((way as i32 + 2) % 4) as Way }
+fn wrap(col: i32) -> i32 { (col + 28) % 28 }
+
+fn step_to(col: i32, row: i32, way: Way) -> (i32, i32) {
+  (wrap(col + dx(way)), row + dy(way))
+}
+
+// Whether he (or a ghost out of the house) can be on a tile.
+fn open(maze: text[868], col: i32, row: i32) -> bool {
+  if row < 0 || row > 30 {
+    false
+  } else {
+    let tile = maze[row * 28 + wrap(col)]
+    tile != '#' && tile != '-'
+  }
+}
+
+fn free(maze: text[868], col: i32, row: i32, way: Way) -> bool {
+  let (c, r) = step_to(col, row, way)
+  open(maze, c, r)
+}
+
+fn far(ax: i32, ay: i32, bx: i32, by: i32) -> i32 {
+  (ax - bx) * (ax - bx) + (ay - by) * (ay - by)
+}
+
+// A ghost at a tile: the open way, not back, that ends nearest to its
+// target; of equals up before left before down before right; back where
+// there is no other.
+fn choose(maze: text[868], col: i32, row: i32, dir: Way,
+          tcol: i32, trow: i32) -> Way {
+  var best = 1000000
+  var pick = back(dir)
+  for k in 0..4 {
+    let way = (3 - k) as Way
+    let (c, r) = step_to(col, row, way)
+    if way != back(dir) && open(maze, c, r) {
+      let d = far(c, r, tcol, trow)
+      if d < best {
+        best = d
+        pick = way
+      }
+    }
+  }
+  pick
+}
+
+// As in the game: scattering, each to its corner; else red to him, pink
+// four tiles ahead of him, cyan to the far side of the tile two ahead of
+// him as seen from red, orange to him while far, to its corner when near.
+fn target(kind: Kind, scatter: bool, col: i32, row: i32,
+          pcol: i32, prow: i32, pway: Way, bcol: i32, brow: i32) -> (i32, i32) {
+  let corner_col = if kind == Kind.Red || kind == Kind.Cyan { 26 } else { 1 }
+  let corner_row = if kind == Kind.Red || kind == Kind.Pink { 0 } else { 30 }
+  if scatter {
+    (corner_col, corner_row)
+  } else if kind == Kind.Red {
+    (pcol, prow)
+  } else if kind == Kind.Pink {
+    (pcol + 4 * dx(pway), prow + 4 * dy(pway))
+  } else if kind == Kind.Cyan {
+    (2 * (pcol + 2 * dx(pway)) - bcol, 2 * (prow + 2 * dy(pway)) - brow)
+  } else if far(col, row, pcol, prow) > 64 {
+    (pcol, prow)
+  } else {
+    (corner_col, corner_row)
+  }
+}
+
+world {
+  Env.seed = 1
+  Env.radius = 3
+  Env.pellets = true
+  Env.ghosts = true
+  Maze = "############################" +
+         "#............##............#" +
+         "#.####.#####.##.#####.####.#" +
+         "#o####.#####.##.#####.####o#" +
+         "#.####.#####.##.#####.####.#" +
+         "#..........................#" +
+         "#.####.##.########.##.####.#" +
+         "#.####.##.########.##.####.#" +
+         "#......##....##....##......#" +
+         "######.##### ## #####.######" +
+         "     #.##### ## #####.#     " +
+         "     #.##          ##.#     " +
+         "     #.## ###--### ##.#     " +
+         "######.## #      # ##.######" +
+         "      .   #      #   .      " +
+         "######.## #      # ##.######" +
+         "     #.## ######## ##.#     " +
+         "     #.##          ##.#     " +
+         "     #.## ######## ##.#     " +
+         "######.## ######## ##.######" +
+         "#............##............#" +
+         "#.####.#####.##.#####.####.#" +
+         "#.####.#####.##.#####.####.#" +
+         "#o..##.......  .......##..o#" +
+         "###.##.##.########.##.##.###" +
+         "###.##.##.########.##.##.###" +
+         "#......##....##....##......#" +
+         "#.##########.##.##########.#" +
+         "#.##########.##.##########.#" +
+         "#..........................#" +
+         "############################"
+}
+
+//===------------------------------------------------------------------===//
+// An episode
+//===------------------------------------------------------------------===//
+
+// The pellets laid out, everyone in place.
+system reset() {
+  Tiles = [{ pellet: 0 as u8, ghost: 0 as u8 }; 868]
+  Left = 0
+  if Env.pellets {
+    for i in 0..868 {
+      let tile = Maze[i]
+      if tile == '.' {
+        Tiles[i].pellet = 1 as u8
+        Left += 1
+      } else if tile == 'o' {
+        Tiles[i].pellet = 2 as u8
+        Left += 1
+      }
+    }
+  }
+  Pac.col = 13
+  Pac.row = 23
+  Pac.pcol = 13
+  Pac.prow = 23
+  Pac.face = Way.Left
+  Phase.scatter = true
+  Phase.left = 56
+  for g: mut Ghost {
+    g.col = 13
+    g.row = 11
+    g.pcol = 13
+    g.prow = 11
+    g.dir = Way.Left
+    g.wait = if g.kind == Kind.Red { 0 } else { g.kind as i32 * 32 - 24 }
+    g.out = g.kind == Kind.Red
+  }
+  Step.episode += 1
+  Step.since = 0
+  Step.over = false
+  Step.start = true
+}
+
+// He goes the way he is told, where it is open.
+system act() {
+  Pac.pcol = Pac.col
+  Pac.prow = Pac.row
+  Step.ate = 0
+  Step.caught = false
+  Step.cleared = false
+  let way = Step.action
+  if free(Maze, Pac.col, Pac.row, way) {
+    let (c, r) = step_to(Pac.col, Pac.row, way)
+    Pac.col = c
+    Pac.row = r
+    Step.blocked = false
+  } else {
+    Step.blocked = true
+  }
+  Pac.face = way
+}
+
+system eat() {
+  let at = Pac.row * 28 + Pac.col
+  let p = Tiles[at].pellet as i32
+  if p > 0 {
+    Tiles[at].pellet = 0 as u8
+    Step.ate = if p == 2 { 50 } else { 10 }
+    Score += Step.ate
+    Left -= 1
+  }
+}
+
+system track() {
+  Blinky.col = 0
+  Blinky.row = 0
+  for g: Ghost where g.kind == Kind.Red {
+    Blinky.col += g.col
+    Blinky.row += g.row
+  }
+}
+
+system ghosts() {
+  Phase.left -= 1
+  if Phase.left <= 0 {
+    Phase.scatter = !Phase.scatter
+    Phase.left = if Phase.scatter { 56 } else { 160 }
+  }
+  let t = Step.t
+  Catches = 0
+  for g: mut Ghost {
+    g.pcol = g.col
+    g.prow = g.row
+    if !g.out {
+      g.wait -= 1
+      if g.wait <= 0 { g.out = true }
+    } else {
+      let tunnel = g.row == 14 && (g.col < 6 || g.col > 21)
+      let stands = if tunnel { t % 2 == 1 } else { t % 8 == 7 }
+      if !stands {
+        let (tcol, trow) = target(g.kind, Phase.scatter, g.col, g.row,
+                                  Pac.col, Pac.row, Pac.face,
+                                  Blinky.col, Blinky.row)
+        let dir = choose(Maze, g.col, g.row, g.dir, tcol, trow)
+        let (c, r) = step_to(g.col, g.row, dir)
+        g.col = c
+        g.row = r
+        g.dir = dir
+      }
+      let on = g.col == Pac.col && g.row == Pac.row
+      let passed = g.col == Pac.pcol && g.row == Pac.prow &&
+                   g.pcol == Pac.col && g.prow == Pac.row
+      if on || passed { Catches += 1 }
+    }
+  }
+  Step.caught = Catches > 0
+}
+
+system judge() {
+  Step.cleared = Env.pellets && Left == 0
+  Step.over = Step.caught || Step.cleared
+}
+
+// The ghosts put on their tiles, then what he sees.
+system observe() {
+  for i in 0..868 { Tiles[i].ghost = 0 as u8 }
+  Placed = [{ at: -1 }; 4]
+  Placing.n = 0
+  for g: Ghost where g.out {
+    let k = Placing.n += 1
+    Placed[k].at = g.row * 28 + g.col
+  }
+  for k in 0..4 {
+    let at = Placed[k].at
+    if at >= 0 { Tiles[at].ghost = 1 as u8 }
+  }
+  let r = Env.radius
+  let side = 2 * r + 1
+  Sight = [{ on: 0 as u8 }; side * side * 3]
+  for y in 0..side {
+    for x in 0..side {
+      let row = Pac.row + y - r
+      let col = wrap(Pac.col + x - r)
+      let cell = (y * side + x) * 3
+      if row < 0 || row > 30 {
+        Sight[cell].on = 1 as u8
+      } else {
+        let at = row * 28 + col
+        let tile = Maze[at]
+        if tile == '#' || tile == '-' { Sight[cell].on = 1 as u8 }
+        if Tiles[at].pellet as i32 > 0 { Sight[cell + 1].on = 1 as u8 }
+        if Tiles[at].ghost as i32 > 0 { Sight[cell + 2].on = 1 as u8 }
+      }
+    }
+  }
+}
+
+system advance() {
+  Step.t += 1
+  Step.since += 1
+}
+
+// The first episode: the ghosts made (if there are any), everyone placed.
+system populate() {
+  if Env.ghosts {
+    for kind in 0..4 {
+      spawn { Ghost { kind: kind as Kind, col: 13, row: 11, pcol: 13, prow: 11,
+                      dir: Way.Left, wait: 0, out: false } }
+    }
+  }
+}
+
+schedule begin() {
+  populate()
+  reset()
+  observe()
+}
+
+// A step: Step.action done, and Sight what he sees after it, in the next
+// episode's first place where this one ended (Step.over says it did).
+schedule step() {
+  act()
+  eat()
+  track() run_if Env.ghosts
+  ghosts() run_if Env.ghosts
+  judge()
+  advance()
+  reset() run_if Step.over
+  observe()
+}
