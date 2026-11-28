@@ -19,6 +19,7 @@
 //
 //   L = mean_t |zhat_{t+1} - z_{t+1}|^2
 //     + lambda * mean_u max(0, 1 - std(z . u))^2        (SVReg)
+//              (+ max(0, std(z . u) - ceiling)^2 where there is one)
 //     + beta * mean_t |b_{t+1} - b_t|^2 / (2 tr Var b)  (slowness)
 //
 // u: `directions` directions at random on the sphere, drawn anew for
@@ -43,6 +44,11 @@ extern proc predictor_set(model: i64, lambda: f32, beta: f32, rate: f32,
 // z_{t+1} (stop-gradient: dL/dz then is not the loss's gradient, only
 // what the encoder is to learn from). 1 and 0 at first.
 extern proc predictor_mode(model: i64, residual: i32, stop: i32)
+
+// A ceiling on SVReg's deviations as well as its floor of 1 (0, the
+// first: none, as the paper's): so that no one direction of a large
+// spread meets the floor for all the others, the latent a curve.
+extern proc predictor_ceiling(model: i64, ceiling: f32)
 
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,

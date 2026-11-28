@@ -6,12 +6,13 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
 // predictor, no gate), stop 0 (1: stop-gradient on the target), dim 32
-// (the latent's dimensions, at most 64). A line every
+// (the latent's dimensions, at most 64), ceiling 0 (SVReg's on the
+// deviation along a direction; 0 none). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -49,7 +50,7 @@ capacity Actions 8192
 // The predictor's size and learning; held: the records held out.
 unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
-  lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32
+  lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
 unique Train { batches: i32, batch: i32, every: i32, held: i32 }
 // Summed since the last line.
@@ -95,6 +96,7 @@ system configure() {
   if argument_count() > 4 { Model.residual = number(argument(4)) as i32 }
   if argument_count() > 5 { Model.stop = number(argument(5)) as i32 }
   if argument_count() > 6 { Run.classes = min(number(argument(6)) as i32, 64) }
+  if argument_count() > 7 { Model.ceiling = number(argument(7)) as f32 }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -111,7 +113,8 @@ system open_model() {
                                 Run.classes / 8, Model.embed, Run.seed)
   predictor_set(Model.handle, Model.lambda, Model.beta, Model.rate, Model.directions)
   predictor_mode(Model.handle, Model.residual, Model.stop)
-  put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}")
+  predictor_ceiling(Model.handle, Model.ceiling)
+  put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}, ceiling {Model.ceiling}")
 }
 
 system rate_up() {

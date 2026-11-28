@@ -80,6 +80,21 @@ system residual_again() {
   predictor_mode(Model.handle, 1, 0)
 }
 
+// The ceiling at 1.5, low enough that some directions pass it, then none.
+system ceiling_on() {
+  predictor_ceiling(Model.handle, 1.5)
+  let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
+  Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  put("with a ceiling: weights differ by {apart * 1000000.0} millionths; SVReg {predictor_part(Model.handle, 1)}")
+  Probe.n = 0
+  Probe.most = 0.0
+  Probe.apart = 0.0
+}
+
+system ceiling_off() {
+  predictor_ceiling(Model.handle, 0.0)
+}
+
 system latent_grads() {
   Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
   Probe.n = 0
@@ -134,6 +149,8 @@ schedule start() {
 schedule check_own() { own() }
 schedule check_plain() { plain_latents() }
 schedule back_to_residual() { residual_again() }
+schedule with_ceiling() { ceiling_on() }
+schedule without_ceiling() { ceiling_off() }
 schedule check_latents() { latent_grads() }
 schedule probing() {
   probe()
@@ -155,6 +172,10 @@ main {
   loop { probing() } until Probe.n == 48
   report()
   back_to_residual()
+  with_ceiling()
+  loop { probing() } until Probe.n == 48
+  report()
+  without_ceiling()
   check_latents()
   loop { probing() } until Probe.n == 48
   report()

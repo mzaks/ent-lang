@@ -180,7 +180,18 @@ Sight bits hold 0.95 of it, and Slow SVReg (seeds 1 to 3, 4000 batches)
 then has the column in its latents (0.93 by the nearest frames), the
 row laid out still better (0.99) and far places in better order
 (distance ρ 0.756 against 0.591); but the column is still not in the
-two leading components (−0.06): it is there at a small scale.
+two leading components (−0.06): it is there at a small scale. A step
+across moves the latent 0.6, a step up or down 2.1 (the sight's bits
+change 31 and 49): the latent is a curve ordered by row
+(`check/layout.py` draws it).
+
+Not, or not only, SVReg's floor met by one large direction for all the
+others: with a ceiling as well (`predictor_ceiling`; learn_map's 8th
+argument), at 2, the variance is spread over five directions or so
+(participation ratio 4.9 against 1.9) and position read better (0.84
+against 0.78), but the column is still not in the leading six
+components (0.13), a step across still 0.75 against 2.0, and far
+places in worse order (distance ρ 0.50 against 0.76).
 
 ## Stages
 

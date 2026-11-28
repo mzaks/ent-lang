@@ -13,6 +13,8 @@
 // CHECK: predictor's weights: 64 probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
 // CHECK: plain predictor's weights: 64 probed, differ by 0.{{[0-9]+}} millionths
 // CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
+// CHECK: with a ceiling: weights differ by 0.{{[0-9]+}} millionths; SVReg 0.037{{[0-9]+}}
+// CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
 // CHECK: loss 29.77{{[0-9]+}}: prediction 28.83{{[0-9]+}}, SVReg 0.029{{[0-9]+}}, slowness 0.904{{[0-9]+}}, gates 0.1
 // CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
 // CHECK: step 100 loss 15.3{{[0-9]+}}

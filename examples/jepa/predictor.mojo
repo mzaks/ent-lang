@@ -55,6 +55,7 @@ struct Model(Movable):
     var beta: Float64
     var rate: Float64
     var dirs: Int
+    var ceiling: Float64  # SVReg's ceiling on the deviation, 0 none
     var residual: Bool  # zhat = z_t + c * f, else zhat = f
     var stop: Bool  # no gradient through the target z_{t+1}
     # The weights, one after another: W1 (hid x nin), b1, W2 (d x hid),
@@ -96,6 +97,7 @@ struct Model(Movable):
         self.beta = 1.0
         self.rate = 5.0e-4
         self.dirs = 64
+        self.ceiling = 0.0
         self.residual = True
         self.stop = False
         self.o_w1 = 0
@@ -250,14 +252,20 @@ struct Model(Movable):
                 var_ += e * e
             var_ /= Float64(n)
             var sd = sqrt(var_)
+            # dR/dsd: below the floor, and above the ceiling where there is one.
+            var slope = 0.0
             if sd < 1.0:
                 sv += (1.0 - sd) * (1.0 - sd) / Float64(self.dirs)
-                if want and sd > 1.0e-12:
-                    var scale = -2.0 * (1.0 - sd) / (Float64(self.dirs) * Float64(n) * sd)
-                    for i in range(n):
-                        var dp = self.lam * scale * (p[i] - mean)
-                        for j in range(d):
-                            gz[i * d + j] += dp * u[j]
+                slope = -2.0 * (1.0 - sd)
+            elif self.ceiling > 0.0 and sd > self.ceiling:
+                sv += (sd - self.ceiling) * (sd - self.ceiling) / Float64(self.dirs)
+                slope = 2.0 * (sd - self.ceiling)
+            if want and slope != 0.0 and sd > 1.0e-12:
+                var scale = slope / (Float64(self.dirs) * Float64(n) * sd)
+                for i in range(n):
+                    var dp = self.lam * scale * (p[i] - mean)
+                    for j in range(d):
+                        gz[i * d + j] += dp * u[j]
 
         # Slowness of the last `slow` dimensions.
         var first = d - self.slow
@@ -379,6 +387,11 @@ def predictor_mode(handle: Int64, residual: Int32, stop: Int32) abi("C"):
     var model = model_at(handle)
     model[].residual = residual != 0
     model[].stop = stop != 0
+
+
+@export("ent_predictor_predictor_ceiling")
+def predictor_ceiling(handle: Int64, ceiling: Float32) abi("C"):
+    model_at(handle)[].ceiling = Float64(ceiling)
 
 
 @export("ent_predictor_predictor_loss")
