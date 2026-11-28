@@ -39,7 +39,7 @@ capacity Unit 1024
 capacity Neuron 256
 capacity Readout 64
 capacity Input 512
-capacity Synapse 65536
+capacity Synapse 131072
 capacity Out 16384
 capacity Tape 4096
 capacity ReadTape 1024

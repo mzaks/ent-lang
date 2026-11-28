@@ -172,7 +172,15 @@ because the map is of the rows: in the two leading components his row
 is 0.92 (stop-gradient 0.05), his column nothing (−0.06), nor how far
 from the middle column he is (0.01): the latent has not folded the maze
 on its axis of symmetry. With all the dimensions the column is 0.59.
-Why the columns are not laid out is not known yet.
+A first part of why: what is in the latent of his column is what his
+sight holds of it (by the five nearest frames, 0.85 from the latents,
+0.83 from the Sight bits themselves): at radius 3 the views along the
+long corridors across the maze differ in few bits. At radius 5 the
+Sight bits hold 0.95 of it, and Slow SVReg (seeds 1 to 3, 4000 batches)
+then has the column in its latents (0.93 by the nearest frames), the
+row laid out still better (0.99) and far places in better order
+(distance ρ 0.756 against 0.591); but the column is still not in the
+two leading components (−0.06): it is there at a small scale.
 
 ## Stages
 

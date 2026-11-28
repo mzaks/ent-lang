@@ -15,6 +15,11 @@ geometry paper's measures, on frames never learned from.
   moving average of five frames (1 is smooth; local geometry);
 - participation ratio: how many directions the latents use.
 
+A second line splits the map by coordinate: his row and his column from
+the two leading components (as map R^2), and from all the latents by
+the five nearest frames of the first half (what is there however it is
+laid out).
+
 Needs numpy. The maze is read from pacenv.ent, next to this folder.
 """
 import os
@@ -68,6 +73,14 @@ def ridge_r2(x, y, fit, test, alpha=1.0):
     return float(np.mean(1.0 - resid / total))
 
 
+def nearest_r2(x, y, fit, test, k=5):
+    a, b = x[fit], x[test]
+    d = (b ** 2).sum(1)[:, None] - 2 * b @ a.T + (a ** 2).sum(1)[None]
+    idx = np.argsort(d, 1, kind="stable")[:, :k]
+    pred = y[fit][idx].mean(1)
+    return float(1.0 - ((y[test] - pred) ** 2).sum() / ((y[test] - y[test].mean()) ** 2).sum())
+
+
 def ranks(v):
     r = np.empty(len(v))
     r[np.argsort(v, kind="stable")] = np.arange(len(v))
@@ -107,6 +120,10 @@ def main():
     print("%d frames, %d dimensions: position R^2 %.3f, map R^2 %.3f, distance rho %.3f, "
           "jaggedness %.2f, participation ratio %.1f"
           % (n, z.shape[1], position, map_r2, rho, jag, pr))
+    print("map R^2 of his row %.3f, of his column %.3f; nearest frames: row %.3f, column %.3f"
+          % (ridge_r2(pcs, pos[:, 1:], fit, test, alpha=1e-6),
+             ridge_r2(pcs, pos[:, :1], fit, test, alpha=1e-6),
+             nearest_r2(z, pos[:, 1], fit, test), nearest_r2(z, pos[:, 0], fit, test)))
 
 
 main()
