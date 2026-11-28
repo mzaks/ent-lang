@@ -9,7 +9,8 @@ Mojo. What it is to show first: whether a map of the maze forms in the
 latent from what Pac-Man sees around him and what he does, without ever
 being told where he is.
 
-Built so far: the environment and its data, the encoder, and the predictor.
+Built so far: the environment and its data, the encoder, the predictor,
+the training and the probes.
 
 | file | what is in it |
 |---|---|
@@ -20,6 +21,8 @@ Built so far: the environment and its data, the encoder, and the predictor.
 | `check/encoder_grad.ent` | whether it learns the gradient it is given |
 | `predictor.ent`, `predictor.mojo` | the gated residual predictor and the losses, in Mojo: loss and dL/dz back for a batch of latents, Adam on its own weights |
 | `check/predictor_grad.ent` | whether its gradients are its loss's |
+| `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
+| `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
 
 ```
 tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius]]]]]
@@ -97,6 +100,22 @@ Its weights' gradients and the latents' against difference quotients
 (the latents' moved in `Latents` on ent's side, so the rows' layout
 across the call is checked too): within a millionth of the largest.
 
+## Training and probing
+
+```
+cd <a folder with pacman.bin>        (explore.ent -- 100000 1 0 0)
+tools/ent build -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent -o learn_map
+./learn_map [batches [seed [lambda [beta]]]]
+python3 -m venv build/jepa/venv && build/jepa/venv/bin/pip install numpy
+build/jepa/venv/bin/python examples/jepa/check/probe.py latents.bin
+```
+
+A batch (16 runs of 6 frames): forward, the predictor's step, backwards,
+Adam for the encoder; 0.17 s on one core with 256 hidden neurons and 32
+latent dimensions. The last 5000 records of pacman.bin are never drawn:
+their latents are what the probes see. `./learn_map 0` is the untrained
+control (one batch, both learning rates nought).
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -111,4 +130,5 @@ across the call is checked too): within a millionth of the largest.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
-predictor's (where Mojo is).
+predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the
+training.

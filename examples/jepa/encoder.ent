@@ -34,9 +34,10 @@ import learn
 import train
 import bptt
 
-// pacman.bin's header (explore.ent), and where frame `Frame.at`'s Sight
-// starts in it.
-unique Data { records: i32, radius: i32, channels: i32, sight_bytes: i32, record_bytes: i32 }
+// pacman.bin's header (explore.ent); `train`: the records batches are
+// drawn from, the first ones (the rest held out; all of them unless a
+// program says otherwise).
+unique Data { records: i32, train: i32, radius: i32, channels: i32, sight_bytes: i32, record_bytes: i32 }
 // count: the frames of the batch drawn (batch * length).
 unique Frames { length: i32, batch: i32, count: i32 }
 unique Frame { at: i32, base: i32 }
@@ -74,12 +75,14 @@ system load() {
     Data.channels = u32_at(Bytes[16].value, Bytes[17].value, Bytes[18].value, Bytes[19].value)
     Data.sight_bytes = u32_at(Bytes[20].value, Bytes[21].value, Bytes[22].value, Bytes[23].value)
     Data.record_bytes = u32_at(Bytes[24].value, Bytes[25].value, Bytes[26].value, Bytes[27].value)
+    if Data.train <= 0 || Data.train > Data.records { Data.train = Data.records }
     let side = 2 * Data.radius + 1
     Run.inputs = side * side * Data.channels
   }
 }
 
-// The batch's runs of frames: each from a start at random whose next
+// The batch's runs of frames: each from a start at random (among
+// Data.train's records) whose next
 // `Frames.length - 1` records follow from it (none starts an episode).
 // Draws.n counts the batches drawn, for the numbers at random.
 system draw() {
@@ -89,7 +92,7 @@ system draw() {
   Actions = []
   var tries: i64 = 0
   while len(Seq) < Frames.batch * Frames.length {
-    let first = wyrand_below(key, tries, (Data.records - Frames.length + 1) as u64) as i32
+    let first = wyrand_below(key, tries, (Data.train - Frames.length + 1) as u64) as i32
     tries += 1
     var follows = true
     for k in 1..Frames.length {

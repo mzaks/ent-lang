@@ -1,0 +1,264 @@
+// Training the world model on pacman.bin (explore.ent): the spiking
+// encoder (encoder.ent) and the predictor with its losses (predictor.ent,
+// in Mojo), Slow SVReg's way, batch by batch. Then the held-out frames
+// (the last of pacman.bin, never drawn for a batch) encoded, and their
+// latents written to latents.bin for the probes (check/probe.py).
+//
+//   cd <a folder with pacman.bin>
+//   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
+//       -- [batches [seed [lambda [beta]]]]
+//
+// batches 1000 (0: none learned, both learning rates nought for one, the
+// untrained control), seed 1, lambda 10, beta 1. A line every
+// `Train.every` batches: the loss and its parts, as the predictor
+// measured them on the batches since the last, the gates' mean, and the
+// hidden neurons' spikes a step and how many never fired since.
+//
+// A batch: its frames forward (latents), the predictor's step (its
+// loss, dL/dz), the frames again with their steps written down and
+// backwards, a step of Adam for the encoder.
+//
+// latents.bin: "PACZ", the latent's dimensions, the frames (u32 each);
+// then a frame each: his column, his row, the action (a byte each); then
+// the latents, a frame's after another, f32.
+import console
+import files
+import text
+import math
+import network
+import learn
+import train
+import bptt
+import encoder
+import predictor
+
+capacity Bytes 100000000
+capacity Unit 1024
+capacity Neuron 256
+capacity Readout 64
+capacity Input 512
+capacity Synapse 65536
+capacity Out 16384
+capacity Tape 4096
+capacity ReadTape 1024
+capacity Seq 8192
+capacity Actions 8192
+
+// The predictor's size and learning; held: the records held out.
+unique Model {
+  handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
+  lambda: f32, beta: f32, rate: f32
+}
+unique Train { batches: i32, batch: i32, every: i32, held: i32 }
+// Summed since the last line.
+unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
+component Rate { spikes: f32 }
+buffer Places { col: u8, row: u8, action: u8 } capacity 8192
+
+world {
+  Net.alpha = 0.9
+  Net.kappa = 0.9
+  Net.thr = 1.0
+  Net.gamma = 0.3
+  Net.rate = 0.001
+  Run.seed = 1
+  Run.hidden = 256
+  Run.classes = 32
+  Run.steps = 8
+  Run.window = 8
+  Run.w_in = 3.0
+  Run.w_rec = 0.5
+  Run.density = 0.2
+  Frames.length = 6
+  Frames.batch = 16
+  Backward.through = 1.0
+  Model.hidden = 256
+  Model.history = 3
+  Model.embed = 10
+  Model.directions = 64
+  Model.lambda = 10.0
+  Model.beta = 1.0
+  Model.rate = 0.0005
+  Train.batches = 1000
+  Train.every = 50
+  Train.held = 5000
+}
+
+system configure() {
+  if argument_count() > 0 { Train.batches = number(argument(0)) as i32 }
+  if argument_count() > 1 { Run.seed = number(argument(1)) }
+  if argument_count() > 2 { Model.lambda = number(argument(2)) as f32 }
+  if argument_count() > 3 { Model.beta = number(argument(3)) as f32 }
+  if Train.batches == 0 {
+    Train.batches = 1
+    Net.rate = 0.0
+    Model.rate = 0.0
+  }
+}
+
+system hold() {
+  Data.train = Data.records - Train.held
+}
+
+system open_model() {
+  Model.handle = predictor_open(Run.classes, Model.hidden, Model.history,
+                                Run.classes / 8, Model.embed, Run.seed)
+  predictor_set(Model.handle, Model.lambda, Model.beta, Model.rate, Model.directions)
+  put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}")
+}
+
+system rate_up() {
+  for e with Neuron { e.add(Rate { spikes: 0.0 }) }
+}
+
+system count() {
+  for u: Unit, r: mut Rate { r.spikes += u.fired }
+}
+
+system predict() {
+  let loss = predictor_train(Model.handle, Frames.length, Train.batch as i64,
+                             Latents, Actions, Grads)
+  Log.loss += loss
+  Log.pred += predictor_part(Model.handle, 0)
+  Log.sv += predictor_part(Model.handle, 1)
+  Log.slow += predictor_part(Model.handle, 2)
+  Log.batches += 1
+  Log.frames += Frames.count
+}
+
+system adam_due() {
+  Batch.due = true
+}
+
+system batch_done() {
+  Train.batch += 1
+}
+
+system report() {
+  if Train.batch % Train.every == 0 || Train.batch == Train.batches {
+    Log.spikes = 0.0
+    Log.silent = 0
+    for r: Rate { Log.spikes += r.spikes }
+    for r: Rate where r.spikes == 0.0 { Log.silent += 1 }
+    let n = Log.batches as f64
+    let rate = Log.spikes / (Run.hidden * Run.steps * Log.frames) as f32
+    put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent")
+    for r: mut Rate { r.spikes = 0.0 }
+    Log.loss = 0.0
+    Log.pred = 0.0
+    Log.sv = 0.0
+    Log.slow = 0.0
+    Log.batches = 0
+    Log.frames = 0
+  }
+}
+
+// The held-out records as one batch of frames, and where he was.
+system held_out() {
+  Seq = []
+  Actions = []
+  Places = []
+  for r in Data.train..Data.records {
+    Seq += { record: r }
+    let at = 32 + r * Data.record_bytes
+    Actions += { a: Bytes[at].value as i32 }
+    Places += { col: Bytes[at + 2].value, row: Bytes[at + 3].value, action: Bytes[at].value }
+  }
+  Frames.count = len(Seq)
+  Latents = [{ z: 0.0 }; Frames.count * Run.classes]
+  Frame.at = 0
+}
+
+system dump() {
+  Bytes = []
+  Bytes += { value: 'P' as u8 }
+  Bytes += { value: 'A' as u8 }
+  Bytes += { value: 'C' as u8 }
+  Bytes += { value: 'Z' as u8 }
+  for k in 0..4 { Bytes += { value: ((Run.classes >> (8 * k)) & 255) as u8 } }
+  for k in 0..4 { Bytes += { value: ((Frames.count >> (8 * k)) & 255) as u8 } }
+  for i in 0..len(Places) {
+    Bytes += { value: Places[i].col }
+    Bytes += { value: Places[i].row }
+    Bytes += { value: Places[i].action }
+  }
+  for i in 0..len(Latents) {
+    let b = bits_of(Latents[i].z)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("latents.bin", Bytes) {
+    put("latents.bin: {Frames.count} held-out frames, {Run.classes} dimensions")
+  } else {
+    put_error("latents.bin could not be written")
+    exit_status(1)
+  }
+}
+
+schedule start() {
+  configure()
+  load()
+  hold()
+  setup()
+  tape_up()
+  rate_up()
+  open_model()
+}
+
+schedule batch_start() {
+  draw()
+  batch_up()
+}
+
+schedule look_counted() {
+  encode()
+  propagate()
+  traces()
+  integrate()
+  read_out()
+  accumulate()
+  count()
+  tick()
+}
+
+schedule predicted() {
+  predict()
+  rewind()
+}
+
+schedule batch_end() {
+  adam_due()
+  apply()
+  batch_done()
+  report()
+}
+
+schedule probe_frames() { held_out() }
+schedule written() { dump() }
+
+main {
+  start()
+  loop {
+    batch_start()
+    loop {
+      frame_start()
+      loop { look_counted() } until Clock.step == Run.steps
+      frame_end()
+    } until Frame.at == Frames.count
+    predicted()
+    loop {
+      frame_start()
+      loop { look_taped() } until Clock.step == Run.steps
+      unwinding()
+      loop { look_back() } until Clock.step == 0
+      frame_done()
+    } until Frame.at == Frames.count
+    batch_end()
+  } until Train.batch == Train.batches
+  probe_frames()
+  loop {
+    frame_start()
+    loop { look() } until Clock.step == Run.steps
+    frame_end()
+  } until Frame.at == Frames.count
+  written()
+}
