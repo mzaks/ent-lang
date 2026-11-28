@@ -8,6 +8,6 @@
 // RUN: %ent run -I %S/../../examples/snn_train -I %S/../../examples/jepa \
 // RUN:   %S/../../examples/jepa/learn_map.ent -- 4 | FileCheck %s
 
-// CHECK: 15000 records to learn from, 5000 held out; 147 inputs, 256 hidden, 32 latent dimensions, 8 steps a frame; batches of 16 runs of 6 frames; lambda 10.0, beta 1.0
+// CHECK: 15000 records to learn from, 5000 held out; 147 inputs, 256 hidden, 32 latent dimensions, 8 steps a frame; batches of 16 runs of 6 frames; lambda 10.0, beta 1.0, residual 1, stop 0
 // CHECK: batch 4 loss {{[0-9.]+}}: prediction {{[0-9.]+}}, SVReg {{[0-9.]+}}, slowness {{[0-9.]+}}; gates 0.{{[0-9]+}}; spikes 0.{{[0-9]+}} a neuron a step, {{[0-9]+}} of 256 silent
 // CHECK: latents.bin: 5000 held-out frames, 32 dimensions

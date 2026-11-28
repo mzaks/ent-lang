@@ -38,6 +38,12 @@ extern proc predictor_open(dim: i32, hidden: i32, history: i32, slow: i32,
 extern proc predictor_set(model: i64, lambda: f32, beta: f32, rate: f32,
                           directions: i32)
 
+// For the paper's baselines: residual 0, a plain guess zhat_{t+1} = f(..)
+// (no gate, no copy of z_t); stop 1, no gradient through the target
+// z_{t+1} (stop-gradient: dL/dz then is not the loss's gradient, only
+// what the encoder is to learn from). 1 and 0 at first.
+extern proc predictor_mode(model: i64, residual: i32, stop: i32)
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64

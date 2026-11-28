@@ -55,6 +55,8 @@ struct Model(Movable):
     var beta: Float64
     var rate: Float64
     var dirs: Int
+    var residual: Bool  # zhat = z_t + c * f, else zhat = f
+    var stop: Bool  # no gradient through the target z_{t+1}
     # The weights, one after another: W1 (hid x nin), b1, W2 (d x hid),
     # b2, E (ACTIONS x emb), c (d).
     var o_w1: Int
@@ -94,6 +96,8 @@ struct Model(Movable):
         self.beta = 1.0
         self.rate = 5.0e-4
         self.dirs = 64
+        self.residual = True
+        self.stop = False
         self.o_w1 = 0
         self.o_b1 = self.o_w1 + hid * self.nin
         self.o_w2 = self.o_b1 + hid
@@ -176,15 +180,21 @@ struct Model(Movable):
                         s += self.w[row + u] * self.g[u]
                     self.f[k] = s
                 for k in range(d):
-                    var guess = z[i * d + k] + self.w[self.o_c + k] * self.f[k]
+                    var guess = self.f[k]
+                    if self.residual:
+                        guess = z[i * d + k] + self.w[self.o_c + k] * self.f[k]
                     var diff = guess - z[(i + 1) * d + k]
                     lp += diff * diff
                     if want:
                         var dz = 2.0 * diff / Float64(count)
-                        gz[(i + 1) * d + k] -= dz
-                        gz[i * d + k] += dz
-                        self.grad[self.o_c + k] += dz * self.f[k]
-                        self.df[k] = dz * self.w[self.o_c + k]
+                        if not self.stop:
+                            gz[(i + 1) * d + k] -= dz
+                        if self.residual:
+                            gz[i * d + k] += dz
+                            self.grad[self.o_c + k] += dz * self.f[k]
+                            self.df[k] = dz * self.w[self.o_c + k]
+                        else:
+                            self.df[k] = dz
                 if want:
                     for u in range(self.hid):
                         self.dg[u] = 0.0
@@ -362,6 +372,13 @@ def predictor_set(
     model[].beta = Float64(beta)
     model[].rate = Float64(rate)
     model[].dirs = Int(directions)
+
+
+@export("ent_predictor_predictor_mode")
+def predictor_mode(handle: Int64, residual: Int32, stop: Int32) abi("C"):
+    var model = model_at(handle)
+    model[].residual = residual != 0
+    model[].stop = stop != 0
 
 
 @export("ent_predictor_predictor_loss")

@@ -116,6 +116,64 @@ latent dimensions. The last 5000 records of pacman.bin are never drawn:
 their latents are what the probes see. `./learn_map 0` is the untrained
 control (one batch, both learning rates nought).
 
+### The maze alone
+
+pacman.bin of `explore.ent -- 100000 1 0 0`, the held-out 5000 frames
+probed; 256 hidden neurons, 32 latent dimensions, lambda 10, beta 1. The
+seed is the network's, the predictor's, the batches' and the directions'
+(the data is the same).
+
+| | position R² | map R² | distance ρ | jaggedness | participation ratio |
+|---|---|---|---|---|---|
+| untrained | 0.28 | −0.02 | 0.00 | 4.50 | 11.0 |
+| seed 1, 1000 batches | 0.70 | 0.39 | 0.46 | 1.39 | 2.4 |
+| seed 1, 8000 | 0.744 | 0.437 | 0.595 | 1.28 | 2.7 |
+| seed 2, 8000 | 0.736 | 0.447 | 0.621 | 1.26 | 2.4 |
+| seed 3, 8000 | 0.731 | 0.449 | 0.620 | 1.27 | 2.3 |
+
+The loss falls most in the first 4000 batches (1.5, 1.0, 0.65, 0.55,
+0.52 at 1000, 2000, 4000, 6000, 8000, seed 1); what the longer run adds
+is mostly the order of far places (distance ρ). SVReg settles near
+0.02 and the participation ratio stays near 2.5: the latent does not
+go on narrowing. The hidden neurons fire 0.28 to 0.33 a step, 7 to 12
+of 256 never. A linear readout gives three quarters of where he is,
+though 280 of the 300 tiles look different at radius 3: the map is a
+curved sheet of two or three dimensions more than a flat one. The
+paper's map R² from a ResNet encoder is 0.6 to 0.9.
+
+### What each part does
+
+4000 batches, seeds 1 to 3, mean ± deviation; the rest as above. Run
+with `./learn_map 4000 seed lambda beta residual stop dim`.
+
+| | position R² | map R² | distance ρ | jaggedness | participation ratio |
+|---|---|---|---|---|---|
+| Slow SVReg (λ 10, β 1, gated residual) | 0.774 ± 0.024 | 0.436 ± 0.006 | 0.591 ± 0.018 | 1.27 ± 0.01 | 2.3 ± 0.1 |
+| SVReg (β 0, plain predictor) | 0.625 ± 0.012 | 0.429 ± 0.002 | 0.586 ± 0.012 | 1.32 ± 0.01 | 2.0 ± 0.1 |
+| SVReg + gated residual | 0.773 ± 0.028 | 0.436 ± 0.007 | 0.577 ± 0.020 | 1.29 ± 0.01 | 2.4 ± 0.1 |
+| SVReg + slowness | 0.671 ± 0.010 | 0.425 ± 0.006 | 0.582 ± 0.010 | 1.31 ± 0.01 | 2.0 ± 0.0 |
+| stop-gradient (λ 0, plain) | 0.608 ± 0.052 | 0.011 ± 0.002 | 0.060 ± 0.029 | 3.68 ± 0.10 | 11.5 ± 1.5 |
+| Slow SVReg, λ 1 | 0.690 ± 0.015 | 0.437 ± 0.006 | 0.618 ± 0.016 | 1.33 ± 0.03 | 1.8 ± 0.1 |
+| Slow SVReg, λ 100 | 0.785 ± 0.018 | 0.428 ± 0.005 | 0.555 ± 0.004 | 1.38 ± 0.02 | 3.1 ± 0.1 |
+| Slow SVReg, 64 dimensions | 0.786 ± 0.021 | 0.436 ± 0.004 | 0.586 ± 0.013 | 1.27 ± 0.00 | 2.1 ± 0.0 |
+
+As the paper found: with stop-gradient where he is can be read (0.61)
+but there is no map (map R² 0.01, distance ρ 0.06, a route jagged,
+3.7). Without it, and with SVReg, the map comes whatever else is there.
+What raises the content here is the gated residual predictor (position
+0.63 to 0.77); the slowness adds 0.05 without it and nothing with it
+(the paper: the slow channels for its cube, the gate for its pushed
+block). λ trades the two: at 1 the best order of far places and the
+least content and dimensions used, at 100 the reverse. 64 dimensions
+change nothing.
+
+The map R² stops near 0.43 for every variant without stop-gradient
+because the map is of the rows: in the two leading components his row
+is 0.92 (stop-gradient 0.05), his column nothing (−0.06), nor how far
+from the middle column he is (0.01): the latent has not folded the maze
+on its axis of symmetry. With all the dimensions the column is 0.59.
+Why the columns are not laid out is not known yet.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

@@ -64,10 +64,25 @@ system open_model() {
 system own() {
   let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
   put("predictor's weights: {64} probed, differ from difference quotients by {apart * 1000000.0} millionths of the largest")
+  predictor_mode(Model.handle, 0, 0)
+  let plain = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
+  put("plain predictor's weights: {64} probed, differ by {plain * 1000000.0} millionths")
+}
+
+system plain_latents() {
+  Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  Probe.n = 0
+  Probe.most = 0.0
+  Probe.apart = 0.0
+}
+
+system residual_again() {
+  predictor_mode(Model.handle, 1, 0)
 }
 
 system latent_grads() {
   Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  Probe.n = 0
   put("loss {Model.loss}: prediction {predictor_part(Model.handle, 0)}, SVReg {predictor_part(Model.handle, 1)}, slowness {predictor_part(Model.handle, 2)}, gates {predictor_part(Model.handle, 3)}")
   Probe.most = 0.0
   Probe.apart = 0.0
@@ -117,6 +132,8 @@ schedule start() {
 }
 
 schedule check_own() { own() }
+schedule check_plain() { plain_latents() }
+schedule back_to_residual() { residual_again() }
 schedule check_latents() { latent_grads() }
 schedule probing() {
   probe()
@@ -134,6 +151,10 @@ main {
     frame_end()
   } until Frame.at == Frames.count
   check_own()
+  check_plain()
+  loop { probing() } until Probe.n == 48
+  report()
+  back_to_residual()
   check_latents()
   loop { probing() } until Probe.n == 48
   report()
