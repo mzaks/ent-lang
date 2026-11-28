@@ -18,7 +18,9 @@ geometry paper's measures, on frames never learned from.
 A second line splits the map by coordinate: his row and his column from
 the two leading components (as map R^2), and from all the latents by
 the five nearest frames of the first half (what is there however it is
-laid out).
+laid out). A third the scale: how far the latent moves, on average, for
+a step across (left or right) and for a step up or down (the frames that
+follow each other, where he moved).
 
 Needs numpy. The maze is read from pacenv.ent, next to this folder.
 """
@@ -124,6 +126,13 @@ def main():
           % (ridge_r2(pcs, pos[:, 1:], fit, test, alpha=1e-6),
              ridge_r2(pcs, pos[:, :1], fit, test, alpha=1e-6),
              nearest_r2(z, pos[:, 1], fit, test), nearest_r2(z, pos[:, 0], fit, test)))
+
+    step = np.linalg.norm(np.diff(z, axis=0), axis=1)
+    moved = np.diff(pos, axis=0)
+    across = (np.abs(moved[:, 0]) > 0) & (moved[:, 1] == 0) & (np.abs(moved[:, 0]) < 2)
+    upright = (moved[:, 0] == 0) & (np.abs(moved[:, 1]) == 1)
+    print("a step across moves the latent %.3f, a step up or down %.3f"
+          % (step[across].mean(), step[upright].mean()))
 
 
 main()
