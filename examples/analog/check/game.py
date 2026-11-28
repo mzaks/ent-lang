@@ -2,14 +2,18 @@
 """Pac-Man eats his maze's dots steered by the RRAM cells alone, the
 circuit in the game's loop (game.ent, maze.py game=1, way 3):
 
-  examples/analog/check/game.py [stop] [maze=small] [ghosts=n] [pace=1] [fear=1] [reach=6] [fright=48] [reltol=r] [sigma=s] [seed=n] [...]
+  examples/analog/check/game.py [stop] [maze=small] [ghosts=n] [pace=1] [fear=1] [reach=6] [fright=48] [reltol=r] [sigma=s] [seed=n] [tag=t] [record=name title=... about=...] [...]
 
 writes the circuit (with what else is given: k=, c=, ug=, r=, gs=),
 prepares it, writes "game.txt" (the tiles' nodes and sources, the edges'
 cells, by their numbers in the prepared circuit) and runs the model by
 way 3 (reltol 1e-4 unless given) without its waves, for at most `stop`
 seconds of the circuit (2 unless given; 12 for Pac-Man's maze), a move
-each period of the food's pulses.
+each period of the food's pulses. `sigma`, `seed`: the cells' spread
+(axon.py's: each cell's g0, uth, emin and v0 its own, Gaussian). `tag`:
+added to the run's name, so that several run at once. `record`: the
+game is kept as examples/analog/recordings/<name>.txt too, for
+replay.ent's list, with `title` and `about` (what the list says of it).
 
 With `ghosts` (none unless given) the tiles at and next to a ghost are
 held and not gone to, and the ghosts go a tile every `pace` periods, by
@@ -46,6 +50,7 @@ its form is said there).
 import importlib.util
 import os
 import subprocess
+import textwrap
 import sys
 import time
 
@@ -142,7 +147,10 @@ def main():
     waits = [0, 8, 40, 72]
     ghosts = [((13, 11), waits[k % 4]) if which == "pacman" else (open_[-1 - k], 0)
               for k in range(count)]
-    name = f"maze_{which}_game"
+    name = f"maze_{which}_game" + settings.pop("tag", "")
+    record = settings.pop("record", "")
+    title = settings.pop("title", f"{which}, {count} ghosts")
+    about = settings.pop("about", "")
     subprocess.run([sys.executable, os.path.join(ANALOG, "maze.py"), repr(stop), name,
                     f"maze={which}", "game=1", f"fear={int(layered)}",
                     *(f"{k}={v}" for k, v in settings.items())],
@@ -238,20 +246,40 @@ def main():
             moves.write(f"{at!r} {tile[0]} {tile[1]} {ate} {left} {ratio!r}\n")
             moves.flush()
             frames.append([f"{at!r} {tile[0]} {tile[1]} {ate} {left} {ratio!r} {int(afraid)}"] +
-                          ["".join(layer.get((c, r), " ") for r in range(len(rows))
-                                   for c in range(len(rows[0]))) for layer in (ways, fears)])
+                          [dict(layer) for layer in (ways, fears)])
             count = nearer + aside + stayed + cut + fled
             if count % 25 == 0:
                 print(f"at {at:.3f} s: {count} moves, {len(food)} of {dots} dots left "
                       f"({time.time() - began:.0f} s)", flush=True)
     run.wait()
-    with open(os.path.join(folder, "replay.txt"), "w") as file:
-        file.write(f"{len(rows[0])} {len(rows)} {start[0]} {start[1]} {len(frames)} "
-                   f"{maze.PERIOD!r} {len(ghosts)} {int(caught)}\n" +
-                   "".join("".join("O" if (c, r) in power else ch for c, ch in enumerate(line)) + "\n"
-                           for r, line in enumerate(rows)) +
-                   " ".join(f"{g[0]} {g[1]} 0" if wait == 0 else "-1 -1 0" for g, wait in ghosts) +
-                   "\n" + "".join(f"{a}\n{b}\n{c}\n" for a, b, c in frames))
+    outcome = (f"{dots - len(food)} of {dots} dots in {len(frames)} moves" +
+               (f"; afraid on {fled} of them; {eaten} ghost{'' if eaten == 1 else 's'} eaten" if layered else "") +
+               ("; caught." if caught else "; every dot eaten." if not food else "; dots left."))
+    # (The lines the list shows: `a` what it is, `o` how it went; each as
+    # wide as replay.ent's panel.)
+    lines = [f"a{line}" for line in textwrap.wrap(about, 50)] + \
+        [f"o{line}" for line in textwrap.wrap(outcome, 50)]
+    text = (f"pacman-replay 2\n{title}\n{len(lines)}\n" + "".join(line + "\n" for line in lines) +
+            f"{len(rows[0])} {len(rows)} {start[0]} {start[1]} {len(frames)} "
+            f"{maze.PERIOD!r} {len(ghosts)} {int(caught)}\n" +
+            "".join("".join("O" if (c, r) in power else ch for c, ch in enumerate(line)) + "\n"
+                    for r, line in enumerate(rows)) +
+            " ".join(f"{g[0]} {g[1]} 0" if wait == 0 else "-1 -1 0" for g, wait in ghosts) + "\n")
+    # (Each move's line, then the tiles whose way is another than the move
+    # before, by their number in the maze's rows and the letter, for each
+    # layer a line.)
+    before = [{p: "-" for p in open_}, {p: "-" for p in open_}]
+    for line, *layers in frames:
+        text += line + "\n"
+        for was, now in zip(before, layers):
+            text += " ".join(f"{p[1] * len(rows[0]) + p[0]}{now[p]}" for p in open_
+                             if now[p] != was[p]) + "\n"
+        before = layers
+    for path in [os.path.join(folder, "replay.txt")] + \
+            ([os.path.join(ANALOG, "recordings", record + ".txt")] if record else []):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as file:
+            file.write(text)
     print(f"to see it: build examples/analog/replay.ent and start it in {folder}")
     print(f"{said.strip()} ({time.time() - began:.1f} s)")
     if took:

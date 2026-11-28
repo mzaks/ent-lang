@@ -31,6 +31,8 @@ demos=(
   "orrery|examples/orrery.ent|--touch-keys Space:hold"
   "bounce|examples/bounce.ent|--touch-keys Space:hold"
   "layout|examples/layout_demo.ent|--touch-keys Space:stack,Enter:card,I:inspect,O:hide,Z:zoom"
+  # (Recorded games, the recordings in the page: examples/analog/recordings.)
+  "rram-pacman|examples/analog/replay.ent|--touch-keys Space:stop,Up:faster,Down:slower,R:again,F:fear"
   "clay-sidebar|examples/clay/sidebar.ent|"
   "clay-transitions|examples/clay/transitions.ent|"
   "clay-video|examples/clay/video_demo.ent|"
