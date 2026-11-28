@@ -5,6 +5,9 @@
      On a touch screen, keys the program was built with (`ent build --web
      --touch-keys`) are drawn under it, or over its sides where the screen
      is wider than high; they press the program's keys.
+     While the program is fetched and started, ent-lang's mark is shown
+     over it, its beads running along their strands, and under it how much
+     of the program has come; it goes once the program has drawn a frame.
      Emscripten puts the program's script where SCRIPT is. -->
 <html lang="en">
 <head>
@@ -25,6 +28,26 @@
            -webkit-touch-callout: none; }
   #status { position: fixed; top: 12px; left: 16px; pointer-events: none; }
   #status:empty { display: none; }
+  /* What is shown until the program draws: the mark, and under it a line
+     as long as the share of the program that has come. */
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column;
+             align-items: center; justify-content: center; gap: 22px;
+             background: #16181d; transition: opacity 0.35s ease-out; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading svg { width: min(128px, 30vmin); height: auto;
+                 filter: drop-shadow(0 10px 28px rgba(63, 193, 201, 0.18)); }
+  #loading .strand { stroke-dasharray: 130; animation: strand 2.4s ease-in-out infinite; }
+  @keyframes strand { 0% { stroke-dashoffset: 130; } 45%, 100% { stroke-dashoffset: 0; } }
+  #loading .bar { width: min(128px, 30vmin); height: 3px; border-radius: 2px;
+                  background: #262b35; overflow: hidden; }
+  #loading .bar i { display: block; height: 100%; width: 0; border-radius: 2px;
+                    background: #3FC1C9; transition: width 0.2s linear; }
+  /* (How much is not known: the line goes to and fro.) */
+  #loading .bar.unknown i { width: 35%; animation: unknown 1.2s ease-in-out infinite alternate; }
+  @keyframes unknown { from { margin-left: 0; } to { margin-left: 65%; } }
+  @media (prefers-reduced-motion: reduce) {
+    #loading .strand, #loading .bar.unknown i { animation: none; }
+  }
   #output { position: fixed; left: 0; right: 0; bottom: 0; max-height: 30vh;
             overflow: auto; margin: 0; padding: 8px 16px;
             white-space: pre-wrap; background: rgba(22, 24, 29, 0.85); }
@@ -78,7 +101,45 @@
 <main>
   <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
 </main>
-<div id="status">Loading…</div>
+<div id="loading">
+  <svg viewBox="0 0 100 100" role="img" aria-label="ent-lang: loading">
+    <rect width="100" height="100" rx="22" fill="#0F1C2E"/>
+    <g transform="translate(6 6) scale(0.88)" fill="none" stroke-linecap="round">
+      <path class="strand" d="M8 50H92" stroke="#3FC1C9" stroke-width="10"/>
+      <path d="M8 30C30 30 34 70 54 70H92" stroke="#0F1C2E" stroke-width="20"/>
+      <path class="strand" d="M8 30C30 30 34 70 54 70H92" stroke="#3FC1C9" stroke-width="10"/>
+      <path d="M8 70C30 70 34 30 54 30H92" stroke="#0F1C2E" stroke-width="20"/>
+      <path class="strand" d="M8 70C30 70 34 30 54 30H92" stroke="#3FC1C9" stroke-width="10"/>
+      <!-- (Each bead along its strand to where the mark has it, one after
+           the other; there they stay a while, then again.) -->
+      <g fill="#F2A541" stroke="#0F1C2E" stroke-width="3.5">
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 70C30 70 34 30 54 30H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.12;0.52;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.12;0.2;0.92;1"/>
+        </circle>
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 50H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.2;0.6;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.2;0.28;0.92;1"/>
+        </circle>
+        <circle r="9.5" opacity="0">
+          <animateMotion dur="2.4s" repeatCount="indefinite" path="M8 30C30 30 34 70 54 70H74"
+            calcMode="spline" keyPoints="0;0;1;1" keyTimes="0;0.28;0.68;1"
+            keySplines="0 0 1 1;0.4 0 0.2 1;0 0 1 1"/>
+          <animate attributeName="opacity" dur="2.4s" repeatCount="indefinite"
+            values="0;0;1;1;0" keyTimes="0;0.28;0.36;0.92;1"/>
+        </circle>
+      </g>
+    </g>
+  </svg>
+  <div class="bar unknown"><i></i></div>
+</div>
+<div id="status"></div>
 <pre id="output"></pre>
 <div id="turn" hidden>Turn the phone sideways: more room</div>
 <script>
@@ -89,9 +150,38 @@
     canvas: canvas,
     print: function (text) { output.textContent += text + "\n"; },
     printErr: function (text) { output.textContent += text + "\n"; },
-    setStatus: function (text) { statusLine.textContent = text; },
-    onRuntimeInitialized: function () { statusLine.textContent = ""; canvas.focus(); },
+    // (Emscripten says how much has come as "... (12345/67890)".)
+    setStatus: function (text) {
+      var share = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(text || "");
+      if (!share || !+share[2]) return;
+      bar.classList.remove("unknown");
+      bar.firstElementChild.style.width = Math.min(100, 100 * share[1] / share[2]) + "%";
+    },
+    // The mark goes once the program has drawn a frame (the first the
+    // browser shows after it started), or after a second and a half where
+    // it draws none: a program without a window.
+    onRuntimeInitialized: function () {
+      canvas.focus();
+      bar.classList.remove("unknown");
+      bar.firstElementChild.style.width = "100%";
+      var frame = window.requestAnimationFrame;
+      window.requestAnimationFrame = function (drawn) {
+        return frame.call(window, function (time) {
+          drawn(time);
+          window.requestAnimationFrame = frame;
+          loaded();
+        });
+      };
+      setTimeout(loaded, 1500);
+    },
   };
+  var loading = document.getElementById("loading");
+  var bar = loading.querySelector(".bar");
+  function loaded() {
+    if (loading.classList.contains("done")) return;
+    loading.classList.add("done");
+    setTimeout(function () { loading.remove(); }, 400);
+  }
   // (The keys go to the program wherever on the page one clicks.)
   document.addEventListener("click", function () { canvas.focus(); });
   // The keys are the program's, not the browser's: F1 to F10 (F5 reloaded
@@ -116,7 +206,10 @@
     if (document.fullscreenElement) navigator.keyboard.lock(["Escape"]).catch(function () {});
     else navigator.keyboard.unlock();
   });
-  window.onerror = function () { statusLine.textContent = "The program stopped: see below."; };
+  window.onerror = function () {
+    loaded();
+    statusLine.textContent = "The program stopped: see below.";
+  };
 
   // The keys of a touch screen (`ent build --web --touch-keys`), shown
   // where there is no mouse and a finger points: a phone or a tablet.
