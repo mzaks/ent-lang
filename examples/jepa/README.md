@@ -238,7 +238,17 @@ Why not, three ways:
 - Where he stops: of the 40 steps of a goal not reached, 37.6 are into a
   wall; he stands on 2.3 tiles and never comes nearer than 11.7. Of the
   moves he learned from only 2.3% were blocked (the exploring policy
-  takes an open way): the model guesses a move into a wall moves him.
+  takes an open way).
+
+But that is how any planner of four steps misses here: the flat map's,
+on the goals it misses, is 36 of 40 steps into a wall too (the goal
+behind it, every way round farther first). With more walls met
+(`explore.ent`'s 6th argument, `wander`, 30: 13.6% of the moves
+blocked) the planner reaches no more (6 and 18). And with the moves as
+the maze makes them, but the learned latent of each tile as the cost
+(the encoder's geometry without the predictor), it reaches 20% across
+and 70% up or down at horizon 4 (43% and 91% at 16): up or down as well
+as a flat map; the predictor, in the planner's loop, loses most of it.
 
 ## Stages
 
