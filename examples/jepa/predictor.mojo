@@ -314,6 +314,72 @@ struct Model(Movable):
         self.parts[3] = gates / Float64(d)
         return lp + self.lam * sv + self.beta * sl
 
+    # One guess: the next latent from a window of the last `hist`
+    # (oldest first, in window[0 .. hist * d]) and an action, into out.
+    def guess(mut self, window: List[Float64], at: Int, act: Int, mut out: List[Float64]):
+        var d = self.d
+        for j in range(self.hist * d):
+            self.x[j] = window[at + j]
+        for j in range(self.emb):
+            self.x[self.hist * d + j] = self.w[self.o_e + act * self.emb + j]
+        for u in range(self.hid):
+            var s = self.w[self.o_b1 + u]
+            var row = self.o_w1 + u * self.nin
+            for j in range(self.nin):
+                s += self.w[row + j] * self.x[j]
+            self.g[u] = gelu(s)
+        var last = at + (self.hist - 1) * d
+        for k in range(d):
+            var s = self.w[self.o_b2 + k]
+            var row = self.o_w2 + k * self.hid
+            for u in range(self.hid):
+                s += self.w[row + u] * self.g[u]
+            if self.residual:
+                out[k] = window[last + k] + self.w[self.o_c + k] * s
+            else:
+                out[k] = s
+
+    # Every sequence of `horizon` actions from the window, as a tree (a
+    # level's windows from the one before), each costed by the squared
+    # distance of its guesses to the goal, summed over its steps. The
+    # first action of the cheapest; ties to the lower number.
+    def plan(mut self, window: List[Float64], goal: List[Float64], horizon: Int) -> Int:
+        var d = self.d
+        var span = self.hist * d
+        var windows = window.copy()
+        var costs: List[Float64] = [0.0]
+        var firsts: List[Int] = [0]
+        var nodes = 1
+        var next = List[Float64](length=d, fill=0.0)
+        for level in range(horizon):
+            var wider = List[Float64](length=nodes * 4 * span, fill=0.0)
+            var wider_costs = List[Float64](length=nodes * 4, fill=0.0)
+            var wider_firsts = List[Int](length=nodes * 4, fill=0)
+            for node in range(nodes):
+                for act in range(ACTIONS):
+                    var child = node * 4 + act
+                    self.guess(windows, node * span, act, next)
+                    var to = child * span
+                    for j in range(span - d):
+                        wider[to + j] = windows[node * span + d + j]
+                    var far = 0.0
+                    for k in range(d):
+                        wider[to + span - d + k] = next[k]
+                        var e = next[k] - goal[k]
+                        far += e * e
+                    wider_costs[child] = costs[node] + far
+                    wider_firsts[child] = act if level == 0 else firsts[node]
+            windows = wider^
+            costs = wider_costs^
+            firsts = wider_firsts^
+            nodes *= 4
+        var best = 0
+        for node in range(nodes):
+            if costs[node] < costs[best]:
+                best = node
+        self.parts[0] = costs[best]
+        return firsts[best]
+
     def adam(mut self):
         self.steps += 1
         var b1 = 0.9
@@ -387,6 +453,25 @@ def predictor_mode(handle: Int64, residual: Int32, stop: Int32) abi("C"):
     var model = model_at(handle)
     model[].residual = residual != 0
     model[].stop = stop != 0
+
+
+@export("ent_predictor_predictor_plan")
+def predictor_plan(
+    handle: Int64, horizon: Int32, nz: Int32, z: ImmPointer[Float32, _]
+) abi("C") -> Int32:
+    var model = model_at(handle)
+    var d = model[].d
+    var span = model[].hist * d
+    if Int(nz) < span + d or horizon < 1:
+        print("predictor: a plan needs", model[].hist, "latents and a goal's")
+        return -1
+    var window = List[Float64](length=span, fill=0.0)
+    var goal = List[Float64](length=d, fill=0.0)
+    for i in range(span):
+        window[i] = Float64(z[unsafe_offset=i])
+    for k in range(d):
+        goal[k] = Float64(z[unsafe_offset=span + k])
+    return Int32(model[].plan(window, goal, Int(horizon)))
 
 
 @export("ent_predictor_predictor_ceiling")

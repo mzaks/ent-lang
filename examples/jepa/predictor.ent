@@ -50,6 +50,13 @@ extern proc predictor_mode(model: i64, residual: i32, stop: i32)
 // spread meets the floor for all the others, the latent a curve.
 extern proc predictor_ceiling(model: i64, ceiling: f32)
 
+// Planning: from the latents of the last `history` frames (oldest first)
+// and a goal's after them (in `latents`), every sequence of `horizon`
+// actions guessed forward; the first action (0 right .. 3 up) of the one
+// whose guesses come nearest the goal, the squared distances summed over
+// its steps (predictor_part 0 then says what that came to).
+extern proc predictor_plan(model: i64, horizon: i32, latents: Latents) -> i32
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64

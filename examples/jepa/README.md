@@ -193,6 +193,29 @@ against 0.78), but the column is still not in the leading six
 components (0.13), a step across still 0.75 against 2.0, and far
 places in worse order (distance ρ 0.50 against 0.76).
 
+## Planning to a tile
+
+`plan.ent`, after training when learn_map is given goals (its 9th
+argument; the 10th 1 for the control of actions at random): he is put on
+the goal to see it, then on a start 8 to 16 steps away through the maze,
+by turns mostly across and mostly up or down; at each step every
+sequence of four actions is guessed forward by the predictor
+(`predictor_plan`, 256 a step), each costed by its guesses' squared
+distance to the goal's latent summed over its steps, and he takes the
+first action of the cheapest, sees, and plans again, for at most 40
+steps. Radius 5, Slow SVReg, 4000 batches, seeds 1 to 3, 150 goals of
+each kind:
+
+| policy | across reached | up or down reached | way left across (of) | up or down (of) |
+|---|---|---|---|---|
+| actions at random | 4 | 0 | 11.6 (12.1) | 13.7 (12.8) |
+| the untrained encoder | 2 | 0 | 12.1 (12.1) | 13.0 (12.8) |
+| trained | 12 | 17 | 11.4 (12.1) | 10.4 (12.8) |
+
+The latent says something of the way: the goals reached are reached in
+10 to 13 steps. But he comes 2.4 steps nearer up or down and only 0.7
+across, and most goals are not reached.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

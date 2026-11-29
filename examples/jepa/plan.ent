@@ -1,0 +1,259 @@
+// Planning in the world model's latent space, in headless Pac-Man
+// (pacenv.ent): the trained encoder (encoder.ent) sees his sight, the
+// predictor (predictor.ent) guesses forward every sequence of
+// `Goals.horizon` actions from his last frames' latents, and he takes the
+// first action of the one that comes nearest the latent of the goal's
+// sight; then he sees again and plans again (model-predictive control),
+// until he stands on the goal or `Goals.budget` steps are gone.
+//
+// The goals: from a tile at random, one at random of those 8 to 16 steps
+// away through the maze, by turns mostly across (at least twice as many
+// columns as rows away) and mostly up or down (the other way round), as
+// the latent moves less for a step across than for one up or down. What
+// is said at the end: how many of each kind were reached, and in how
+// many steps on average.
+//
+// The program (learn_map.ent) sets the network as it trained it, and
+// Goals.total (none: every schedule here does nothing), then runs
+// planning_up(), then for each goal:
+//
+//   goal_up()                 the goal's sight: Latents' row `history`
+//   live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
+//   start_up()                his sight at the start: row 0, then copied
+//   live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
+//   loop {
+//     deciding()  step()  seen()
+//     live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
+//     judged()
+//   } until Goals.done
+//
+// and plans_said() at the end.
+import console
+import math
+import wyhash
+import network
+import train
+import encoder
+import predictor
+import pacenv
+
+unique Goals {
+  total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool,
+  col: i32, row: i32, scol: i32, srow: i32, far: i32, across: bool,
+  steps: i32, done: bool,
+  reached_across: i32, reached_up: i32, tried_across: i32, tried_up: i32,
+  steps_across: i32, steps_up: i32,
+  far_across: i32, far_up: i32, left_across: i32, left_up: i32
+}
+// The model handle, which the program sets.
+unique Model_ { handle: i64 }
+buffer Way_ { d: i32 } capacity 868
+buffer Queue_ { at: i32 } capacity 868
+buffer Pick { at: i32 } capacity 868
+// The way through the maze to the goal from each tile.
+buffer Togo { d: i32 } capacity 868
+
+// Goals.total, history, horizon, budget and Model_.handle set by the
+// program before.
+system plan_begin() {
+  Env.radius = Data.radius
+  Env.pellets = false
+  Env.ghosts = false
+  Goals.n = 0
+  Latents = [{ z: 0.0 }; (Goals.history + 1) * Run.classes]
+}
+
+// A start and a goal of the kind whose turn it is.
+system choose() {
+  let key = wyhash64(Run.seed as u64 + 99, Goals.n as u64)
+  Goals.across = Goals.n % 2 == 0
+  var tries: i64 = 0
+  Pick = []
+  while len(Pick) == 0 {
+    let start = wyrand_below(key, tries, 868) as i32
+    tries += 1
+    if open(Maze, start % 28, start / 28) {
+      Way_ = [{ d: -1 }; 868]
+      Queue_ = []
+      Way_[start].d = 0
+      Queue_ += { at: start }
+      var next = 0
+      while next < len(Queue_) {
+        let at = Queue_[next].at
+        next += 1
+        for k in 0..4 {
+          let (c, r) = step_to(at % 28, at / 28, k as Way)
+          if open(Maze, c, r) && Way_[r * 28 + c].d < 0 {
+            Way_[r * 28 + c].d = Way_[at].d + 1
+            Queue_ += { at: r * 28 + c }
+          }
+        }
+      }
+      for i in 0..len(Queue_) {
+        let at = Queue_[i].at
+        let d = Way_[at].d
+        let dc = iabs(at % 28 - start % 28)
+        let dr = iabs(at / 28 - start / 28)
+        let kind = if Goals.across { dc >= 2 * dr } else { dr >= 2 * dc }
+        if d >= 8 && d <= 16 && kind { Pick += { at: at } }
+      }
+      if len(Pick) > 0 {
+        let at = Pick[wyrand_below(key, tries + 1000, len(Pick) as u64) as i32].at
+        Goals.scol = start % 28
+        Goals.srow = start / 28
+        Goals.col = at % 28
+        Goals.row = at / 28
+        Goals.far = Way_[at].d
+      }
+    }
+  }
+  Togo = [{ d: -1 }; 868]
+  Queue_ = []
+  Togo[Goals.row * 28 + Goals.col].d = 0
+  Queue_ += { at: Goals.row * 28 + Goals.col }
+  var next = 0
+  while next < len(Queue_) {
+    let at = Queue_[next].at
+    next += 1
+    for k in 0..4 {
+      let (c, r) = step_to(at % 28, at / 28, k as Way)
+      if open(Maze, c, r) && Togo[r * 28 + c].d < 0 {
+        Togo[r * 28 + c].d = Togo[at].d + 1
+        Queue_ += { at: r * 28 + c }
+      }
+    }
+  }
+}
+
+// He is put on the goal to see it; its latent goes to row `history`.
+system on_goal() {
+  Pac.col = Goals.col
+  Pac.row = Goals.row
+  Frame.at = Goals.history
+}
+
+system on_start() {
+  Pac.col = Goals.scol
+  Pac.row = Goals.srow
+  Pac.face = Way.Left
+  Frame.at = 0
+  Goals.steps = 0
+  Goals.done = false
+}
+
+// The start's latent as all the history there is.
+system fill_history() {
+  let d = Run.classes
+  for f in 1..Goals.history {
+    for k in 0..d { Latents[f * d + k].z = Latents[k].z }
+  }
+}
+
+// The plan's first action; or, as the control, one at random.
+system decide() {
+  if Goals.random {
+    Step.action = wyrand_below(wyhash64(Run.seed as u64 + 7, Goals.n as u64), Goals.steps as i64, 4) as Way
+  } else {
+    let way = predictor_plan(Model_.handle, Goals.horizon, Latents)
+    Step.action = (max(way, 0)) as Way
+  }
+}
+
+// The history moved on by one frame; the new one is seen into its last
+// row.
+system shift() {
+  let d = Run.classes
+  for i in 0..(Goals.history - 1) * d { Latents[i].z = Latents[i + d].z }
+  Frame.at = Goals.history - 1
+  Goals.steps += 1
+}
+
+system judge_goal() {
+  let there = Pac.col == Goals.col && Pac.row == Goals.row
+  if there || Goals.steps >= Goals.budget {
+    Goals.done = true
+    let left = Togo[Pac.row * 28 + Pac.col].d
+    if Goals.across {
+      Goals.far_across += Goals.far
+      Goals.left_across += left
+    } else {
+      Goals.far_up += Goals.far
+      Goals.left_up += left
+    }
+    if Goals.across {
+      Goals.tried_across += 1
+      if there {
+        Goals.reached_across += 1
+        Goals.steps_across += Goals.steps
+      }
+    } else {
+      Goals.tried_up += 1
+      if there {
+        Goals.reached_up += 1
+        Goals.steps_up += Goals.steps
+      }
+    }
+    Goals.n += 1
+  }
+}
+
+system live_begin() {
+  Clock.step = 0
+}
+
+system encode_live() {
+  for u: mut Unit, i: Input { u.fired = Sight[i.channel].on as f32 }
+}
+
+system say_plans() {
+  let across = if Goals.reached_across > 0 { Goals.steps_across as f32 / Goals.reached_across as f32 } else { 0.0 }
+  let up = if Goals.reached_up > 0 { Goals.steps_up as f32 / Goals.reached_up as f32 } else { 0.0 }
+  put("way left at the end: across {Goals.left_across as f32 / max(Goals.tried_across, 1) as f32} of {Goals.far_across as f32 / max(Goals.tried_across, 1) as f32}, up or down {Goals.left_up as f32 / max(Goals.tried_up, 1) as f32} of {Goals.far_up as f32 / max(Goals.tried_up, 1) as f32}")
+  put("goals across reached {Goals.reached_across} of {Goals.tried_across} (in {across} steps), up or down {Goals.reached_up} of {Goals.tried_up} (in {up} steps); horizon {Goals.horizon}, budget {Goals.budget}, random {Goals.random}")
+}
+
+world {
+  Goals.done = true
+  Goals.horizon = 4
+  Goals.budget = 40
+}
+
+schedule goal_up() run_if Goals.total > 0 {
+  choose()
+  on_goal()
+  observe()
+}
+
+schedule start_up() run_if Goals.total > 0 {
+  on_start()
+  observe()
+}
+
+schedule history_up() run_if Goals.total > 0 { fill_history() }
+
+schedule live_start() run_if Goals.total > 0 {
+  live_begin()
+  rest()
+}
+
+schedule look_live() run_if Goals.total > 0 {
+  encode_live()
+  propagate()
+  traces()
+  integrate()
+  read_out()
+  accumulate()
+  tick()
+}
+
+schedule live_end() run_if Goals.total > 0 { store() }
+
+schedule deciding() run_if Goals.total > 0 { decide() }
+schedule seen() run_if Goals.total > 0 { shift() }
+schedule judged() run_if Goals.total > 0 { judge_goal() }
+schedule plans_said() run_if Goals.total > 0 { say_plans() }
+
+schedule planning_up() run_if Goals.total > 0 {
+  plan_begin()
+  reset()
+}
