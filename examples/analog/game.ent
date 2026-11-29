@@ -66,7 +66,8 @@
 // fear's layer its node and the device that feeds it (-1: no such
 // layer); then for each edge its two tiles, its two cells' devices, the
 // one from the first tile to the second, then the other, its two
-// synapses' devices, and the fear layer's two cells' (-1); then each
+// synapses' devices, and the fear layer's two cells' and two synapses'
+// (-1); then each
 // ghost's first tile and the periods it waits before it is there.
 // Without the file there is no game.
 //
@@ -96,6 +97,12 @@
 // two tiles that have not yet fired is cut until the period ends (the
 // wave need go no further than to him; a line that holds every neuron
 // still at rest, as it were), and the tiles it has not come to say -3.
+// With the second layer (the host's monsters): `scare <tile> <0 or 1>`
+// (that layer's tile is fed), `dark <tile> <0 or 1>` (its edges cut in
+// that layer; `held` is of the dots' layer alone, `cut` of both),
+// `near 0 <microseconds>` (that long after its pulse the second layer's
+// edges between tiles still at rest are cut); and each period
+// `feared <microseconds>` says when its wave came to his tile (-1: not).
 import console
 import files
 import decimal
@@ -119,15 +126,17 @@ unique Game {
   on: bool, period: i64, next: i64, at: i32, food: i32, tiles: i32, edges: i32, moves: i32,
   ghosts: i32, pace: i32, turn: i32, dc: i32, dr: i32, due: bool, caught: bool, cols: i32,
   rows: i32, fear: i64, delay: i64, fright: i32, back: i32, scared: i32, feared: bool,
-  hosted: bool, ask: bool, him: i32, hush: bool, check: i64, margin: i64
+  hosted: bool, ask: bool, him: i32, hush: bool, check: i64, margin: i64, near: i64,
+  fhush: bool
 }
 buffer GameNumbers { v: f64 } capacity 16
 buffer GameTiles {
   node: i32, source: i32, food: i32, col: i32, row: i32, neuron: i32, held: bool, fnode: i32,
-  fsource: i32
+  fsource: i32, scare: bool, dark: bool
 } capacity 16
 buffer GameEdges {
-  a: i32, b: i32, c: i32, d: i32, s: i32, r: i32, fc: i32, fd: i32, cut: bool, hushed: bool
+  a: i32, b: i32, c: i32, d: i32, s: i32, r: i32, fc: i32, fd: i32, fs: i32, fr: i32, cut: bool, hushed: bool,
+  fhushed: bool
 } capacity 16
 // Each cell's state over its g0 (its resistance read at a small voltage
 // goes as exp(1.8 z / g0), rram.va), by its device's number.
@@ -201,7 +210,8 @@ system game_read() {
       GameTiles += { node: GameNumbers[at].v as i32, source: GameNumbers[at + 1].v as i32, food: food,
                      col: GameNumbers[at + 3].v as i32, row: GameNumbers[at + 4].v as i32,
                      neuron: GameNumbers[at + 5].v as i32, held: false,
-                     fnode: GameNumbers[at + 6].v as i32, fsource: fsource }
+                     fnode: GameNumbers[at + 6].v as i32, fsource: fsource,
+                     scare: false, dark: false }
       if food > 0 { Game.food += 1 }
       if GameNumbers[at + 1].v >= 0.0 { GameSources[GameNumbers[at + 1].v as i32].dot = true }
       if fsource >= 0 {
@@ -213,16 +223,17 @@ system game_read() {
     }
     GameEdges = []
     for k in 0..Game.edges {
-      let at = 14 + 8 * Game.tiles + 8 * k
+      let at = 14 + 8 * Game.tiles + 10 * k
       GameEdges += { a: GameNumbers[at].v as i32, b: GameNumbers[at + 1].v as i32,
                      c: GameNumbers[at + 2].v as i32, d: GameNumbers[at + 3].v as i32,
                      s: GameNumbers[at + 4].v as i32, r: GameNumbers[at + 5].v as i32,
                      fc: GameNumbers[at + 6].v as i32, fd: GameNumbers[at + 7].v as i32,
-                     cut: false, hushed: false }
+                     fs: GameNumbers[at + 8].v as i32, fr: GameNumbers[at + 9].v as i32,
+                     cut: false, hushed: false, fhushed: false }
     }
     GameGhosts = []
     for k in 0..Game.ghosts {
-      let at = 14 + 8 * Game.tiles + 8 * Game.edges + 2 * k
+      let at = 14 + 8 * Game.tiles + 10 * Game.edges + 2 * k
       let tile = GameNumbers[at].v as i32
       let wait = GameNumbers[at + 1].v as i32
       GameGhosts += { tile: if wait > 0 { -1 } else { tile }, before: tile, first: tile, wait: wait,
@@ -248,7 +259,9 @@ system game_switches() {
 system game_held() {
   for k in 0..Game.tiles {
     if !Game.hosted { GameTiles[k].held = false }
-    if GameTiles[k].fsource >= 0 { GameSources[GameTiles[k].fsource].on = false }
+    if GameTiles[k].fsource >= 0 {
+      GameSources[GameTiles[k].fsource].on = Game.hosted && GameTiles[k].scare
+    }
     if GameTiles[k].source >= 0 { GameSources[GameTiles[k].source].on = GameTiles[k].food > 0 }
   }
   for g in 0..Game.ghosts {
@@ -274,6 +287,16 @@ system game_held() {
     GameSwitches[GameEdges[j].d].cut = cut
     GameSwitches[GameEdges[j].s].cut = cut
     GameSwitches[GameEdges[j].r].cut = cut
+    // (A host's second layer: cut where a tile is dark, where the edge
+    // is, and past where its wave is to go.)
+    if Game.hosted && GameEdges[j].fs >= 0 {
+      let fcut = GameTiles[GameEdges[j].a].dark || GameTiles[GameEdges[j].b].dark ||
+                 GameEdges[j].cut || GameEdges[j].fhushed
+      GameSwitches[GameEdges[j].fc].cut = fcut
+      GameSwitches[GameEdges[j].fd].cut = fcut
+      GameSwitches[GameEdges[j].fs].cut = fcut
+      GameSwitches[GameEdges[j].fr].cut = fcut
+    }
   }
   for dv: Device, k: mut Synapse in turn by dv.index {
     let cut = GameSwitches[dv.index].cut
@@ -312,9 +335,20 @@ fn of_four(k: i32, n0: i32, n1: i32, n2: i32, n3: i32) -> i32 {
 // Looked at every 0.2 ms.
 system game_reach() {
   for p: Place, c: Clock in turn by p.index { GameFired[p.index].t = c.fired }
-  let fired = GameFired[GameTiles[Game.him].node].t
   let start = Game.next - Game.period
-  if fired > start && Multi.low >= fired + Game.margin {
+  // (The second layer's wave: `near` after its pulse the edges between
+  // two of its tiles that have not fired are cut.)
+  if Game.near > 0 && !Game.fhush && Multi.low >= start + Game.delay + Game.near {
+    for j in 0..Game.edges {
+      GameEdges[j].fhushed = GameEdges[j].fs >= 0 &&
+                             GameFired[GameTiles[GameEdges[j].a].fnode].t <= start &&
+                             GameFired[GameTiles[GameEdges[j].b].fnode].t <= start
+    }
+    Game.fhush = true
+    Game.due = true
+  }
+  let fired = if Game.him >= 0 { GameFired[GameTiles[Game.him].node].t } else { start }
+  if !Game.hush && fired > start && Multi.low >= fired + Game.margin {
     for j in 0..Game.edges {
       GameEdges[j].hushed = GameFired[GameTiles[GameEdges[j].a].node].t <= start &&
                             GameFired[GameTiles[GameEdges[j].b].node].t <= start
@@ -346,6 +380,11 @@ system game_host() {
         if what == "dot" && tile < Game.tiles { GameTiles[tile].food = if on { 1 } else { 0 } }
         if what == "held" && tile < Game.tiles { GameTiles[tile].held = on }
         if what == "cut" && tile < Game.edges { GameEdges[tile].cut = on }
+        if what == "scare" && tile < Game.tiles { GameTiles[tile].scare = on }
+        if what == "dark" && tile < Game.tiles { GameTiles[tile].dark = on }
+        if what == "near" {
+          Game.near = ((text::number(slice(line, second + 1, 1000000)) as f64) * 1e-6 / Multi.unit) as i64
+        }
         if what == "at" && tile < Game.tiles {
           Game.him = tile
           Game.margin = ((text::number(slice(line, second + 1, 1000000)) as f64) * 1e-6 / Multi.unit) as i64
@@ -355,7 +394,11 @@ system game_host() {
   }
   Game.ask = false
   Game.hush = false
-  for j in 0..Game.edges { GameEdges[j].hushed = false }
+  Game.fhush = false
+  for j in 0..Game.edges {
+    GameEdges[j].hushed = false
+    GameEdges[j].fhushed = false
+  }
   Game.due = true
 }
 
@@ -433,6 +476,13 @@ system game_played() {
   }
   let now = (Game.next as f64) * Multi.unit
   if Game.hosted {
+    if Game.feared && Game.him >= 0 {
+      // (When the second layer's wave came to his tile, after its pulse.)
+      let began = Game.next - Game.period + Game.delay
+      let spike = GameFired[GameTiles[Game.him].fnode].t
+      let after = if spike >= began { ((spike - began) as f64) * Multi.unit * 1e6 } else { -1.0 }
+      put("feared {after}")
+    }
     put("wave {now}")
     Game.ask = true
     Game.next += Game.period

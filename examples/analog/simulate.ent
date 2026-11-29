@@ -336,8 +336,8 @@ schedule mr_ended() {
   mr_lines() run_if Run.way == 3
   game_played() run_if Run.way == 3 && Game.on && Multi.low >= Game.next
   game_host() run_if Run.way == 3 && Game.ask
-  game_reach() run_if Run.way == 3 && Game.on && Game.hosted && Game.him >= 0 && !Game.hush &&
-               Multi.low >= Game.check
+  game_reach() run_if Run.way == 3 && Game.on && Game.hosted && Multi.low >= Game.check &&
+               (Game.him >= 0 && !Game.hush || Game.near > 0 && !Game.fhush)
   game_held() run_if Run.way == 3 && Game.due
 }
 schedule done() {

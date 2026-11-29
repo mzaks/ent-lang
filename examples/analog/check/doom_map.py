@@ -76,6 +76,8 @@ class Level:
         # what he needs for it, where anything: a key, a switch pressed.)
         self.door = np.zeros(len(sectors), bool)
         self.lock = {}
+        # (The doors that stay open once opened; the others shut again.)
+        self.stay = set()
         self.switches = []
         for k in range(len(lines)):
             special = int(self.special[k])
@@ -83,10 +85,13 @@ class Level:
                 self.door[back[k]] = True
                 if special in LOCKED:
                     self.lock[int(back[k])] = LOCKED[special]
+                if special in (31, 32, 33, 34, 118):
+                    self.stay.add(int(back[k]))
             if special in SWITCHES and (shut & (of_tag == tag[k])).any():
                 for sector in np.nonzero(shut & (of_tag == tag[k]))[0]:
                     self.door[sector] = True
                     self.lock[int(sector)] = f"switch {tag[k]}"
+                    self.stay.add(int(sector))
                 self.switches.append((f"switch {tag[k]}", (self.x1[k] + self.x2[k]) / 2,
                                       (self.y1[k] + self.y2[k]) / 2,
                                       self.y2[k] - self.y1[k], -(self.x2[k] - self.x1[k])))
@@ -145,6 +150,45 @@ class Level:
             t = ((x1 - x) * ey - (y1 - y) * ex) / denominator
             u = ((x1 - x) * dy - (y1 - y) * dx) / denominator
         return (denominator != 0) & (t > 0) & (t < 1) & (u >= 0) & (u <= 1)
+
+    def sees(self, x, y, tx, ty, opened=(), eye=41.0, height=56.0):
+        """Whether from (x, y), his eyes `eye` over the floor there, any
+        of a thing at (tx, ty) of that height on its floor is seen: over
+        and under what is between (P_CheckSight's slopes), no wall and
+        no door that is not one of `opened` in the way."""
+        mine, its = self.sector_at(x, y), self.sector_at(tx, ty)
+        if mine < 0 or its < 0:
+            return False
+        z = self.floor[mine] + eye
+        dx, dy = tx - x, ty - y
+        ex, ey = self.x2 - self.x1, self.y2 - self.y1
+        denominator = dx * ey - dy * ex
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = ((self.x1 - x) * ey - (self.y1 - y) * ex) / denominator
+            u = ((self.x1 - x) * dy - (self.y1 - y) * dx) / denominator
+        hit = (denominator != 0) & (t > 0) & (t < 1) & (u >= 0) & (u <= 1)
+        bottom, top = self.floor[its] - z, self.floor[its] + height - z
+        for k in np.nonzero(hit)[0]:
+            front, back = self.front[k], self.back[k]
+            if back < 0:
+                return False
+            ceilings = []
+            for sector in (front, back):
+                if self.door[sector]:
+                    if sector not in opened:
+                        return False
+                    ceilings.append(self.floor[sector] + 72)
+                else:
+                    ceilings.append(self.ceiling[sector])
+            low = max(self.floor[front], self.floor[back])
+            high = min(ceilings)
+            if high <= low:
+                return False
+            bottom = max(bottom, (low - z) / t[k])
+            top = min(top, (high - z) / t[k])
+            if top <= bottom:
+                return False
+        return True
 
     def stands(self, px, py):
         """Whether the player stands at each of the points: his square

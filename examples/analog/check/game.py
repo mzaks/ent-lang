@@ -113,9 +113,9 @@ def game_text(net, rows, start, ghosts, pace, power, fear, fright):
                     synapse[(a, b)], synapse[(b, a)]]
         if layered:
             a, b = node[maze.fear_name(x)], node[maze.fear_name(y)]
-            numbers += [cell[(a, b)], cell[(b, a)]]
+            numbers += [cell[(a, b)], cell[(b, a)], synapse[(a, b)], synapse[(b, a)]]
         else:
-            numbers += [-1, -1]
+            numbers += [-1, -1, -1, -1]
     for g, wait in ghosts:
         numbers += [open_.index(g), wait]
     return " ".join(str(n) for n in numbers) + "\n"

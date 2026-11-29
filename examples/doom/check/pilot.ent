@@ -2,10 +2,12 @@
 // input and output (examples/analog/check/doom.py: the circuit of RRAM
 // cells as the pilot). Started where `doom1.wad` is, with the map (1 to
 // 9 of episode 1), the skill (0 to 4) and 1 for no monsters as its words.
-// It says where the player is (`at <tic> <x> <y> <angle> <health> <left> <keys>`,
+// It says where the player is (`at <tic> <x> <y> <angle> <health> <left> <keys> <bullets>`,
 // x and y in 65536ths of a map unit, the angle in 2^32nds of a turn, left
 // 1 once the level's exit is pressed, then the keys he has: 1 the blue
-// card, 2 the yellow, 4 the red, 8, 16 and 32 the skulls), then for
+// card, 2 the yellow, 4 the red, 8, 16 and 32 the skulls; and his
+// bullets), before it a line `m <id> <type> <x> <y> <health>` for each
+// monster alive; then for
 // each line `<forward> <side> <turn> <buttons>` it reads (a tic's command
 // as a demo has it: forward and side -50 to 50, the turn in 256ths of a
 // full one, the buttons' bits) plays that tic and says it again. `end`,
@@ -53,8 +55,11 @@ system begin_level() {
 
 system say() {
   let left = if Level.exited { 1 } else { 0 }
+  for m: Mobj in turn by m.id where m.flags & MF_COUNTKILL != 0 && m.health > 0 && !m.gone {
+    put("m {m.id} {m.type} {m.x} {m.y} {m.health}")
+  }
   for m: Mobj where m.type == MT_PLAYER {
-    put("at {Clock.leveltime} {m.x} {m.y} {m.angle} {max(m.health, 0)} {left} {Inv[0].cards}")
+    put("at {Clock.leveltime} {m.x} {m.y} {m.angle} {max(m.health, 0)} {left} {Inv[0].cards} {Ammo[AM_CLIP].count}")
   }
   flush()
 }
