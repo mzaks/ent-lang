@@ -9,7 +9,9 @@
 // bullets; and how many monsters are alive), before it a line
 // `m <id> <type> <x> <y> <health>` for each monster alive that nothing
 // hides from him, whichever way he looks (the game's own sight, as a
-// monster's of him: over ledges, through open doors only), and `s <k>`
+// monster's of him: over ledges, through open doors only), a line
+// `p <id> <x> <y> <momx> <momy>` for each thing in flight that he could
+// see so (a fireball: where it is and how far it goes a tic), and `s <k>`
 // for each of the places given it (`place <k> <x> <y>` lines, then `go`,
 // before anything else) that he sees for the first time; then for
 // each line `<forward> <side> <turn> <buttons>` it reads (a tic's command
@@ -127,6 +129,14 @@ system say() {
                    Lumps[Level.lump + ML_REJECT].at, Pilot.x, Pilot.y, Pilot.z, Pilot.height,
                    Pilot.subsector, m.x, m.y, m.z, m.height, m.subsector) {
       put("m {m.id} {m.type} {m.x} {m.y} {m.health}")
+    }
+  }
+  // (What flies that he could see: fireballs.)
+  for m: Mobj in turn by m.id where m.flags & MF_MISSILE != 0 && !m.gone {
+    if check_sight(Lines, Sectors, Subsectors, Segs, Nodes, Bytes, Tm, Sight,
+                   Lumps[Level.lump + ML_REJECT].at, Pilot.x, Pilot.y, Pilot.z, Pilot.height,
+                   Pilot.subsector, m.x, m.y, m.z, m.height, m.subsector) {
+      put("p {m.id} {m.x} {m.y} {m.momx} {m.momy}")
     }
   }
   for m: Mobj where m.type == MT_PLAYER {
