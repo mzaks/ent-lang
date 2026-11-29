@@ -229,6 +229,7 @@ def main():
     # whether he is frightened; his bullets.
     mobs, foes, sighted, scared, fear_to = {}, {}, set(), set(), {}
     alert, bullets, alive, shot = [False], [0], [0], [None]
+    busy = [False]
     # (What flies that he sees: where, and how far a tic.)
     flying = []
 
@@ -289,9 +290,11 @@ def main():
         else:
             edge = {p for p in known if any(n not in known and free(p, n) for n in next_to[p])}
             edge.update(item[1] for item in wanted())
-        if alert[0] and circuit:
-            # (Frightened he goes by the second layer alone: the first
-            # is fed nothing, and has no wave.)
+        if alert[0] and circuit and busy[0]:
+            # (Frightened, and shooting or after a monster, he goes by
+            # the second layer alone: the first is fed nothing, and has
+            # no wave. Not where he has none to shoot at and one in sight
+            # that he gave up: he goes on his way then.)
             edge = set()
         # (Held: what he has not seen, and where a monster is, but his own tile.)
         scare = {f[3] for f in foes.values() if f[3]}
@@ -499,6 +502,8 @@ def main():
                 # says. Frightened with none in sight: that way, slowly.
                 foe = None
                 fear = fear_to.get(mine)
+                if len(commands) % tics == 0:
+                    busy[0] = False
                 # (Not one he has shot at six times for nothing, for a while;
                 # and none without bullets.)
                 targets = [k for k in sighted if (alert[0] or reflex or foes[k][3] is None) and
@@ -511,6 +516,7 @@ def main():
                 elif targets:
                     foe = min(targets, key=lambda k: math.hypot(mobs[k][0] - x, mobs[k][1] - y))
                 if foe is not None:
+                    busy[0] = True
                     mx, my = mobs[foe][:2]
                     off = (math.degrees(math.atan2(my - y, mx - x)) - angle + 180) % 360 - 180
                     far = math.hypot(mx - x, my - y)
@@ -526,6 +532,7 @@ def main():
                         vain[foe] = (mobs[foe][3], 0, len(commands)) if count == 6 else \
                             (mobs[foe][3], count, -1000)
                 elif alert[0] and fear and not sighted:
+                    busy[0] = True
                     goal = grid.centre(fear)
                     off = (math.degrees(math.atan2(goal[1] - y, goal[0] - x)) - angle + 180) % 360 - 180
                     turn = max(-12, min(12, round(off / 360 * 256)))
