@@ -22,6 +22,14 @@ RADIUS, HEIGHT, STEP = 16, 56, 24
 # ones; not those that want a key), and the switch that ends the level.
 DOORS = {1, 31, 117, 118}
 EXIT = {11, 51}
+# The doors that want a key, and the key; the things that are the keys.
+LOCKED = {26: "blue", 32: "blue", 27: "yellow", 34: "yellow", 28: "red", 33: "red"}
+KEYS = {5: "blue", 40: "blue", 6: "yellow", 39: "yellow", 13: "red", 38: "red"}
+# The switches that open the doors of their tag for good (pressed: the
+# key to those doors, as it were: "switch <tag>").
+SWITCHES = {103, 61}
+# The lines that send the floors of their tag down and up again: lifts.
+LIFTS = {10, 21, 62, 88, 120, 121, 123}
 # The things that stand in his way and stay (info.c: MF_SOLID, not the
 # monsters), and half their width: barrels, lamps, columns, torches,
 # trees, what hangs or is impaled.
@@ -61,18 +69,54 @@ class Level:
         front = np.array([sides[l[5]][5] for l in lines])
         back = np.array([sides[l[6]][5] if l[6] >= 0 else -1 for l in lines])
         self.front, self.back = front, back
-        # (A door: the sector behind a line that opens one, shut.)
+        tag = np.array([l[4] for l in lines])
+        of_tag = np.array([s[6] for s in sectors])
+        shut = self.ceiling <= self.floor
+        # (A door: the sector behind a line that opens one, shut. `lock`:
+        # what he needs for it, where anything: a key, a switch pressed.)
         self.door = np.zeros(len(sectors), bool)
+        self.lock = {}
+        self.switches = []
         for k in range(len(lines)):
-            if self.special[k] in DOORS and back[k] >= 0 and \
-                    self.ceiling[back[k]] <= self.floor[back[k]]:
+            special = int(self.special[k])
+            if (special in DOORS or special in LOCKED) and back[k] >= 0 and shut[back[k]]:
                 self.door[back[k]] = True
+                if special in LOCKED:
+                    self.lock[int(back[k])] = LOCKED[special]
+            if special in SWITCHES and (shut & (of_tag == tag[k])).any():
+                for sector in np.nonzero(shut & (of_tag == tag[k]))[0]:
+                    self.door[sector] = True
+                    self.lock[int(sector)] = f"switch {tag[k]}"
+                self.switches.append((f"switch {tag[k]}", (self.x1[k] + self.x2[k]) / 2,
+                                      (self.y1[k] + self.y2[k]) / 2,
+                                      self.y2[k] - self.y1[k], -(self.x2[k] - self.x1[k])))
+        self.keys = [(KEYS[t[3]], float(t[0]), float(t[1])) for t in self.things if t[3] in KEYS]
+        # (A lift: where its floor is when it is down, the lowest floor
+        # next to it. A line at one is crossed with the lift up or down.)
+        lift = np.zeros(len(sectors), bool)
+        for k in range(len(lines)):
+            if int(self.special[k]) in LIFTS:
+                lift |= of_tag == tag[k]
+        low = self.floor.copy()
+        for k in range(len(lines)):
+            if back[k] >= 0:
+                for mine, other in ((front[k], back[k]), (back[k], front[k])):
+                    if lift[mine]:
+                        low[mine] = min(low[mine], self.floor[other])
         ceiling = self.ceiling.copy()
         ceiling[self.door] = self.floor[self.door] + 72
         two = back >= 0
         b = np.where(two, back, front)
         opening = np.minimum(ceiling[front], ceiling[b]) - np.maximum(self.floor[front], self.floor[b])
         step = np.abs(self.floor[front] - self.floor[b])
+        for down_front, down_back in ((True, False), (False, True), (True, True)):
+            fl_front = np.where(down_front, low[front], self.floor[front])
+            fl_back = np.where(down_back, low[b], self.floor[b])
+            other = np.abs(fl_front - fl_back)
+            better = other < step
+            step = np.where(better, other, step)
+            opening = np.where(better, np.minimum(ceiling[front], ceiling[b]) -
+                               np.maximum(fl_front, fl_back), opening)
         # A line the player does not get across, and one he does not see across.
         self.solid = ~two | ((self.flags & 1) != 0) | (opening < HEIGHT) | (step > STEP)
         self.wall = ~two | (np.minimum(self.ceiling[front], self.ceiling[b]) <=
@@ -179,7 +223,16 @@ class Grid:
             for n in ((c + 1, r), (c, r + 1)):
                 if n in standing:
                     a, b = self.place[(c, r)], self.place[n]
-                    for corner in (None, (b[0], a[1]), (a[0], b[1])):
+                    # (Or by some place near where the squares meet: a
+                    # passage askew, as a door across a corner.)
+                    mx, my = self.x0 + max(c, n[0]) * tile, self.y1 - max(r, n[1]) * tile
+                    if n[0] == c:
+                        mx += tile / 2
+                    else:
+                        my -= tile / 2
+                    near = sorted(((dx, dy) for dx in range(-40, 41, 16) for dy in range(-40, 41, 16)),
+                                  key=lambda d: (d[0] ** 2 + d[1] ** 2, d))
+                    for corner in [None, (b[0], a[1]), (a[0], b[1])] + [(mx + dx, my + dy) for dx, dy in near]:
                         if self.walks([a, corner, b] if corner else [a, b]):
                             edges.add(((c, r), n))
                             if corner:
@@ -209,15 +262,53 @@ class Grid:
         self.goal = None
         best = None
         for mx, my, nx, ny in level.exits:
-            length = math.hypot(nx, ny)
-            for p in self.open_:
-                x, y = self.centre(p)
-                d = math.hypot(x - mx, y - my)
-                front = (x - mx) * nx + (y - my) * ny
-                clear = not level.crossed(x, y, np.array([mx + nx / length]), np.array([my + ny / length]),
-                                          level.wall | level.doorline).any()
-                if front > 0 and clear and (best is None or d < best):
-                    best, self.goal, self.switch = d, p, (mx, my)
+            p, d = self.before(mx, my, nx, ny)
+            if p and (best is None or d < best):
+                best, self.goal, self.switch = d, p, (mx, my)
+        # What he needs for an edge: where the way between its tiles goes
+        # through a door with a lock.
+        self.locked = {}
+        mask = level.doorline & np.isin(level.doorof, list(level.lock))
+        for a, b in self.edges:
+            way = [self.place[a], self.bend.get((a, b)), self.place[b]]
+            way = [p for p in way if p]
+            for p in (a, b):
+                sector = level.sector_at(*self.place[p])
+                if sector in level.lock:
+                    self.locked[(a, b)] = level.lock[sector]
+            for p, q in zip(way, way[1:]):
+                hit = level.crossed(p[0], p[1], np.array([q[0]]), np.array([q[1]]), mask)[0]
+                for k in np.nonzero(mask)[0][hit]:
+                    self.locked[(a, b)] = level.lock[int(level.doorof[k])]
+        # What gives him those: (what, its tile, where in it, whether it
+        # is to be pressed): the keys, walked over, and the switches.
+        self.pickups = []
+        here = set(self.open_)
+        for what, x, y in level.keys:
+            p = self.cell(x, y)
+            if p in here:
+                self.pickups.append((what, p, (x, y), False))
+        for what, mx, my, nx, ny in level.switches:
+            p, _ = self.before(mx, my, nx, ny)
+            if p:
+                self.pickups.append((what, p, (mx, my), True))
+
+    def before(self, mx, my, nx, ny):
+        """The tile before a switch (the middle of its line, and the way
+        its front looks): the nearest one in front of it with nothing
+        between, and how far; (None, 0) where none."""
+        level = self.level
+        length = math.hypot(nx, ny)
+        best = (None, 0.0)
+        for p in self.open_:
+            x, y = self.centre(p)
+            d = math.hypot(x - mx, y - my)
+            front = (x - mx) * nx + (y - my) * ny
+            if front > 0 and (best[0] is None or d < best[1]) and not level.crossed(
+                    x, y, np.array([mx + nx / length]), np.array([my + ny / length]),
+                    level.wall | level.doorline).any():
+                best = (p, d)
+        return best
 
     def centre(self, p):
         """A tile's place."""
@@ -317,6 +408,8 @@ def main():
     print("\n".join(grid.picture()))
     print(f"{len(grid.open_)} tiles, {len(grid.edges)} edges, {len(grid.door)} in doors; "
           f"starts at {grid.start}, the exit's switch before {grid.goal}")
+    print(f"{len(grid.locked)} edges with a lock; what opens them:",
+          ", ".join(f"{what} at {p}" for what, p, _, _ in grid.pickups) or "nothing")
     # (How far the exit is, by the edges.)
     far, queue = {grid.start: 0}, [grid.start]
     while queue:

@@ -9,8 +9,21 @@ he has looked past is an edge no longer: a dot eaten. Where he has been
 nothing fires, so nothing calls him back. Once he sees the place before
 the exit's switch, that tile alone is fed, and he goes and presses it.
 
-  examples/analog/check/doom.py [map=1] [tile=64] [tics=4] [waves=700]
+  examples/analog/check/doom.py [map=1] [tile=64] [tics=4] [waves=700] [reach=300]
       [monsters=0] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
+
+Keys and switches: a key or a switch that opens doors, once seen, is fed
+as the edge is, and he goes there (over the key; the switch pressed). An
+edge through a door with a lock is cut in the circuit until he has what
+opens it; one he fails at eight times is cut for good ("no way"). The
+exit seen but no wave from it at his tile: the edge is fed again until
+he has more.
+
+A wave is run only where what he knows is another than at the last one
+(a tile seen, a key, a door found shut): else he reads the ways the
+cells keep. And it goes no further than to him: `reach` microseconds
+after his tile has fired the tiles still at rest are held for the rest
+of the period (0: the whole wave).
 
 The game is the port's (examples/doom/check/pilot.ent), a tic at a time:
 each wave of the circuit he plays `tics` tics by what the cells said.
@@ -61,7 +74,8 @@ WAIT = 70
 
 def pilot():
     """The game a tic at a time (examples/doom/check/pilot.ent), built."""
-    program = os.path.join(DOOM, "run", "pilot")
+    # (Its own, so that several run at once.)
+    program = os.path.join(DOOM, "run", f"pilot_{os.getpid()}")
     environment = dict(os.environ)
     environment.setdefault("ENT_BIN", os.path.join(common.ROOT, "build", "bin"))
     source = os.path.join(common.ROOT, "examples", "doom")
@@ -81,6 +95,7 @@ def main():
     skill = int(settings.pop("skill", "2"))
     reltol = settings.pop("reltol", "0.0001")
     wired = settings.pop("circuit", "1") == "1"
+    reach = int(settings.pop("reach", "300"))
     name = f"doom_e1m{number}" + settings.pop("tag", "")
     level = doom_map.Level(settings.pop("wad", doom_map.WAD), f"E1M{number}")
     grid = doom_map.Grid(level, tile)
@@ -96,11 +111,19 @@ def main():
     folder = os.path.join(common.RUN, name)
     os.makedirs(folder, exist_ok=True)
     circuit = None
+    maze_file = os.path.join(folder, "maze.txt")
+    with open(maze_file, "w") as file:
+        file.write(grid.maze_text())
+    # (The edges by their numbers in the circuit.)
+    maze.game_rows(f"file:{maze_file}")
+    edge_number = {}
+    for k, (a, b) in enumerate(maze.edges(open_)):
+        edge_number[(a, b)] = edge_number[(b, a)] = k
+    lock = {}
+    for (a, b), what in grid.locked.items():
+        lock[edge_number[(a, b)]] = what
     if wired:
         # The circuit: the maze of the grid, every tile with its source.
-        maze_file = os.path.join(folder, "maze.txt")
-        with open(maze_file, "w") as file:
-            file.write(grid.maze_text())
         stop = (waves + 2) * maze.PERIOD
         subprocess.run([sys.executable, os.path.join(ANALOG, "maze.py"), repr(stop), name,
                         f"maze=file:{maze_file}", "game=1", "fear=0",
@@ -121,7 +144,8 @@ def main():
                 file.write(text)
         circuit = subprocess.Popen([common.build()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    text=True, cwd=folder)
-    game = subprocess.Popen([pilot(), str(number), str(skill), "0" if monsters else "1"],
+    program = pilot()
+    game = subprocess.Popen([program, str(number), str(skill), "0" if monsters else "1"],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             cwd=os.path.join(DOOM, "wad"))
 
@@ -131,11 +155,30 @@ def main():
         word = game.stdout.readline().split()
         if not word:
             return None, False
+        for bit, what in ((1, "blue"), (2, "yellow"), (4, "red"), (8, "blue"), (16, "yellow"), (32, "red")):
+            if int(word[7]) & bit and what not in has:
+                has.add(what)
+                print(f"tic {word[1]}: he has the {what} key", flush=True)
         return (int(word[2]) / 65536, int(word[3]) / 65536, int(word[4]) * 360 / 2 ** 32,
                 int(word[5])), word[6] == "1"
 
     known, opened, fed, cut = set(), set(), set(), set(open_)
+    # What he has (keys, switches pressed); the edges found shut though
+    # the map has them; those the circuit has cut; the tiles no wave came to.
+    has, blocked, severed, quiet = set(), set(), set(), set()
     said = {}
+    # (The exit seen but no wave from it at his tile: what he had then.
+    # Until he has more, the edge of what he has seen is fed again.)
+    unreached = [None]
+
+    def free(p, n):
+        """Whether he gets from a tile to the one next to it now."""
+        e = edge_number[(p, n)]
+        return e not in blocked and (e not in lock or lock[e] in has)
+
+    def wanted():
+        """The keys and switches he has seen and not yet got."""
+        return [item for item in grid.pickups if item[1] in known and item[0] not in has]
 
     def look(here):
         unknown = [p for p in open_ if p not in known]
@@ -144,12 +187,18 @@ def main():
     def tell():
         """The tiles seen and those at the edge, to the circuit: what is
         another than it has."""
-        if grid.goal in known:
+        state = (frozenset(has), len(opened), len(blocked))
+        if grid.goal in known and unreached[0] != state:
             edge = {grid.goal}
         else:
-            edge = {p for p in known if any(n not in known for n in next_to[p])}
+            edge = {p for p in known if any(n not in known and free(p, n) for n in next_to[p])}
+            edge.update(item[1] for item in wanted())
         lines = [f"held {index[p]} 0" for p in sorted(cut & known)]
         lines += [f"dot {index[p]} {int(p in edge)}" for p in sorted(fed ^ edge)]
+        shut = blocked | {e for e, what in lock.items() if what not in has}
+        lines += [f"cut {e} {int(e in shut)}" for e in sorted(severed ^ shut)]
+        severed.clear()
+        severed.update(shut)
         cut.difference_update(known)
         fed.clear()
         fed.update(edge)
@@ -169,104 +218,155 @@ def main():
         while queue:
             p = queue.pop(0)
             for n in next_to[p]:
-                if n in known and n not in far:
+                if n in known and n not in far and free(p, n):
                     far[n] = far[p] + 1
                     if not circuit:
                         said[n] = p
                     queue.append(n)
+        if not circuit:
+            quiet.clear()
+            quiet.update(known - set(far))
         return far
 
     here, _ = where()
     look(here)
     # (All cut and none fed to begin with, then what he sees.)
     first = [f"held {k} 1" for k in range(len(open_))] + [f"dot {k} 0" for k in range(len(open_))]
-    send(first + tell() + ["go"])
+    send(first + tell() + ([f"at {index[grid.start]} {reach}"] if reach else []) + ["go"])
     commands = []
     log = open(os.path.join(folder, "log.txt"), "w")
     began = time.time()
     still = pressed = 0
     tally = {"nearer": 0, "other": 0, "none": 0}
-    back = None
+    fails = {}
+    at, stray = [None, None], 0
+    pending, ran = True, 0
+    back, retreat, tries = None, 0, 0
     done = False
     wave = 0
     while wave < waves and not done:
         # A wave: what the cells say now.
         far = searched()
-        while circuit:
+        ran += int(pending)
+        while circuit and pending:
             word = circuit.stdout.readline().split()
             if not word:
                 print("the circuit ended")
                 sys.exit(1)
             if word[0] == "says":
                 said[open_[int(word[1])]] = open_[int(word[2])] if int(word[2]) >= 0 else None
+                (quiet.add if word[2] == "-3" else quiet.discard)(open_[int(word[1])])
             if word[0] == "wave":
                 break
         wave += 1
         # (His tile's way against the search's: a step nearer a fed tile,
         # another way, or none said where the search has one.)
-        mine = grid.cell(here[0], here[1])
+        mine = at[0] or grid.cell(here[0], here[1])
+        if fed == {grid.goal} and mine in quiet and mine != grid.goal:
+            unreached[0] = (frozenset(has), len(opened), len(blocked))
+            print(f"wave {wave}: the exit is seen, but no wave from it comes to him", flush=True)
         if far.get(mine, 0) > 0:
             to = said.get(mine)
             kind = "none" if to is None else "nearer" if far.get(to, 1e9) == far[mine] - 1 else "other"
             tally[kind] += 1
         for _ in range(tics):
             x, y, angle, _health = here
+            # (His tile: the one he was at until he is in the square of
+            # the one he goes to, as the way between two may lead over a
+            # third's; or has been in another's for a while.)
             mine = grid.cell(x, y)
             if mine not in known:
                 mine = min(known, key=lambda p: (grid.centre(p)[0] - x) ** 2 + (grid.centre(p)[1] - y) ** 2)
+            stray = stray + 1 if mine != at[0] else 0
+            if mine == at[1] or at[0] is None or stray > 20:
+                at[0], stray = mine, 0
+            mine = at[0]
             to = said.get(mine)
             target, use = None, False
+            item = ([item for item in wanted() if item[1] == mine] or [None])[0]
             if mine == grid.goal:
                 # (At the switch: towards it, and pressed.)
                 target = grid.switch
                 use = True
+            elif item:
+                # (At a key: over it. At a switch: towards it, and pressed.)
+                target, use = item[2], item[3]
             elif to is not None and to in known:
                 target = grid.towards(x, y, mine, to) if mine in next_to[to] else grid.centre(to)
             else:
                 # (At the edge with nothing said: the tile not yet seen
                 # next to him, which a door hides.)
-                hidden = [n for n in next_to[mine] if n not in known]
+                hidden = [n for n in next_to[mine] if n not in known and free(mine, n)]
                 if hidden:
-                    target = grid.centre(hidden[0])
+                    to = hidden[0]
+                    target = grid.centre(to)
+            at[1] = to
             if back is not None:
                 # (Stuck: to the middle of his tile first.)
                 target, use = grid.centre(back), False
                 if math.hypot(target[0] - x, target[1] - y) < 8 or mine != back:
                     back = None
-            forward = turn = buttons = 0
+            forward = side = turn = buttons = 0
             if target:
                 off = (math.degrees(math.atan2(target[1] - y, target[0] - x)) - angle + 180) % 360 - 180
                 turn = max(-12, min(12, round(off / 360 * 256)))
                 far = math.hypot(target[0] - x, target[1] - y)
                 forward = 0 if use and far < 40 else 50 if abs(off) < 20 else 25 if abs(off) < 60 else 0
+                # (A switch is pressed from near it.)
+                use = use and far < 60
                 door, door_far = grid.door_between(x, y, target[0], target[1], opened)
-                if door >= 0 and door_far < 56 and abs(off) < 20:
+                if door >= 0 and door_far < 56 and abs(off) < 20 and \
+                        level.lock.get(door, "") in has | {""}:
                     use = True
                     opened.add(door)
                 if use and abs(off) < 20 and pressed == 0:
                     buttons |= BT_USE
+                    if item and item[3]:
+                        # (The switch pressed: its doors open.)
+                        has.add(item[0])
+                        opened.update(d for d, what in level.lock.items() if what == item[0])
+                        print(f"tic {len(commands)}: he pressed {item[0]}", flush=True)
             # (Not getting on: a door shut again, perhaps.)
             if still > 12 and pressed == 0:
                 buttons |= BT_USE
             # (A press, then none for a while: a door pressed again as it
             # opens shuts.)
             pressed = (pressed + 1) % WAIT if (buttons & BT_USE or pressed) else 0
-            commands.append((forward, 0, turn, buttons))
-            game.stdin.write(f"{forward} 0 {turn} {buttons}\n")
+            if retreat:
+                # (Stuck: some steps back first, every other time to a side
+                # as well; from a stand he does not get past some corners
+                # that he does with a run.)
+                retreat -= 1
+                forward, side = -50, (0, 40, -40)[tries % 3]
+                buttons = 0
+            commands.append((forward, side, turn, buttons))
+            game.stdin.write(f"{forward} {side} {turn} {buttons}\n")
             game.stdin.flush()
             now, done = where()
             if now is None:
                 print("the game ended")
                 sys.exit(1)
             moved = math.hypot(now[0] - x, now[1] - y)
-            still = still + 1 if forward and moved < 2 else 0
+            still = still + 1 if forward > 0 and moved < 2 else 0
             if still == 25:
-                back, still = mine, 0
+                still, tries = 0, tries + 1
+                if tries % 2:
+                    back = mine
+                else:
+                    retreat = 10
+                # (Again and again at the same edge: it is shut to him,
+                # whatever the map says, and is cut.)
+                if to in next_to.get(mine, ()):
+                    e = edge_number[(mine, to)]
+                    fails[e] = fails.get(e, 0) + 1
+                    if fails[e] == 8:
+                        blocked.add(e)
+                        print(f"tic {len(commands)}: no way from {mine} to {to}", flush=True)
             here = now
             look(here)
             if done:
                 break
-        mine = grid.cell(here[0], here[1])
+        mine = at[0]
         to = said.get(mine)
         log.write(f"{len(commands)} {here[0]:.0f} {here[1]:.0f} {here[2]:.0f} {mine[0]} {mine[1]} "
                   f"{to[0] if to else -1} {to[1] if to else -1} {len(known)} {len(fed)}\n")
@@ -275,7 +375,17 @@ def main():
             print(f"wave {wave}: tic {len(commands)}, at ({here[0]:.0f}, {here[1]:.0f}), "
                   f"{len(known)} of {len(open_)} tiles known, {len(fed)} fed, "
                   f"{time.time() - began:.0f} s", flush=True)
-        send(tell() + ["end" if done else "go"])
+        # (A wave only where what he knows is another than at the last:
+        # else the cells keep the ways they have, and he reads those.)
+        lines = tell()
+        # (Or where no wave came to the tile he is at now.)
+        pending = bool(lines) or not circuit or at[0] in quiet
+        if pending and reach and not done:
+            # (The wave no further than to him: `reach` microseconds
+            # after his tile has fired the tiles still at rest are held.)
+            lines.append(f"at {index[at[0]]} {reach}")
+        if done or pending:
+            send(lines + ["end" if done else "go"])
     for process in (circuit, game) if circuit else (game,):
         try:
             process.stdin.write("end\n")
@@ -287,6 +397,7 @@ def main():
         summary = [line for line in circuit.stdout.read().splitlines() if line.startswith("way 3")]
         circuit.wait()
     game.wait()
+    os.remove(program)
     # The game as a demo: Doom 1.9, this skill, episode 1, the map, one player.
     demo = bytes([109, skill, 1, number, 0, 0, 0, 0 if monsters else 1, 0, 1, 0, 0, 0])
     for forward, side, turn, buttons in commands:
@@ -294,7 +405,7 @@ def main():
     with open(os.path.join(folder, "demo.lmp"), "wb") as file:
         file.write(demo + bytes([128]))
     print("\n".join(summary))
-    print(f"E1M{number}: {wave} waves, {len(commands)} tics ({len(commands) / 35:.1f} s of the game), "
+    print(f"E1M{number}: {ran} waves in {wave} readings, {len(commands)} tics ({len(commands) / 35:.1f} s of the game), "
           f"{len(known)} of {len(open_)} tiles seen, {time.time() - began:.0f} s; at his tile the "
           f"cells said a step nearer a fed tile {tally['nearer']} times, another way "
           f"{tally['other']}, none {tally['none']}; "
