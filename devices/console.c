@@ -21,6 +21,47 @@ void ent_console_put(const ent_text *line) {
 
 void ent_console_flush(void) { fflush(ent_stdout()); }
 
+static int ent_console_over = 0;
+
+const ent_text *ent_console_input_line(void) {
+  fflush(ent_stdout());
+#if defined(__EMSCRIPTEN__)
+  ent_console_over = 1;
+  return 0;
+#else
+  // (As long as it is: read in parts until its end is there.)
+  size_t room = 256, length = 0;
+  char *line = malloc(room);
+  int ended = 0;
+  while (line && !ended && fgets(line + length, (int)(room - length), stdin)) {
+    length += strlen(line + length);
+    ended = length > 0 && line[length - 1] == '\n';
+    if (!ended && length + 1 >= room) {
+      char *more = realloc(line, room *= 2);
+      if (!more)
+        break;
+      line = more;
+    }
+  }
+  if (!line || (length == 0 && !ended)) {
+    free(line);
+    ent_console_over = 1;
+    return 0;
+  }
+  while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r'))
+    length -= 1;
+  ent_text *made = 0;
+  if (length > 0 && (size_t)length <= UINT32_MAX) {
+    made = ent_text_new((uint32_t)length);
+    memcpy(made->bytes, line, (size_t)length);
+  }
+  free(line);
+  return made;
+#endif
+}
+
+bool ent_console_input_over(void) { return ent_console_over != 0; }
+
 void ent_console_put_error(const ent_text *line) {
   fflush(ent_stdout());
   if (line)

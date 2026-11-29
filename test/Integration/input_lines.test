@@ -1,0 +1,14 @@
+// The lines of standard input (the console's input_line and input_over):
+// each without its end, an empty one as none, the last without an end
+// too, and after it no more.
+// RUN: %ent build %S/Inputs/input_lines.ent -o %t.program
+// RUN: printf 'one\n\nthree words\r\nlast' | %t.program | FileCheck %s
+// RUN: %t.program < /dev/null | FileCheck %s --check-prefix=NONE
+
+// CHECK: [one]
+// CHECK-NEXT: []
+// CHECK-NEXT: [three words]
+// CHECK-NEXT: [last]
+// CHECK-NEXT: 4 lines
+
+// NONE: 0 lines

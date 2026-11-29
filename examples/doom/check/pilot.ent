@@ -1,0 +1,117 @@
+// The game played a tic at a time by another program, through this one's
+// input and output (examples/analog/check/doom.py: the circuit of RRAM
+// cells as the pilot). Started where `doom1.wad` is, with the map (1 to
+// 9 of episode 1), the skill (0 to 4) and 1 for no monsters as its words.
+// It says where the player is (`at <tic> <x> <y> <angle> <health> <left>`,
+// x and y in 65536ths of a map unit, the angle in 2^32nds of a turn, left
+// 1 once the level's exit is pressed), then for
+// each line `<forward> <side> <turn> <buttons>` it reads (a tic's command
+// as a demo has it: forward and side -50 to 50, the turn in 256ths of a
+// full one, the buttons' bits) plays that tic and says it again. `end`,
+// no more lines, or the level left ends it.
+import console
+import text
+import files
+import wad
+import fixed
+import random
+import data
+import level
+import info
+import render
+import things
+import demo
+import specials
+import items
+import play
+import enemy
+import weapon
+import movers
+import tick
+import sounds
+
+capacity Bytes 16777216
+
+unique Pilot { over: bool }
+
+world {
+  Wad.file = "doom1.wad"
+}
+
+system begin_level() {
+  Level.episode = 1
+  Level.map = max(1, number(argument(0)) as i32)
+  Level.skill = number(argument(1)) as i32
+  Level.nomonsters = number(argument(2)) != 0
+  Random.play = 0
+  Random.other = 0
+  Clock.leveltime = 0
+  Ticcmds = []
+  Demo.tic = 0
+}
+
+system say() {
+  let left = if Level.exited { 1 } else { 0 }
+  for m: Mobj where m.type == MT_PLAYER {
+    put("at {Clock.leveltime} {m.x} {m.y} {m.angle} {max(m.health, 0)} {left}")
+  }
+  flush()
+}
+
+// The next tic's command, from the line read.
+system take() {
+  let line = input_line()
+  if input_over() || line == "end" {
+    Pilot.over = true
+  } else {
+    let a = find(line, " ", 0)
+    let b = find(line, " ", a + 1)
+    let c = find(line, " ", b + 1)
+    Ticcmds += {
+      forwardmove: number(slice(line, 0, a)) as i32,
+      sidemove: number(slice(line, a + 1, b)) as i32,
+      angleturn: ((number(slice(line, b + 1, c)) as i32) << 8) as i16 as i32,
+      buttons: number(slice(line, c + 1, 1000000)) as i32
+    }
+  }
+}
+
+system next() { Clock.leveltime += 1 }
+
+schedule setup() {
+  load_wad()
+  init_data()
+  init_specials()
+  begin_level()
+  load_level()
+  spawn_things()
+  spawn_specials()
+  start_player(true)
+  start_weapon()
+  say()
+}
+schedule ask() { take() }
+schedule tic() run_if !Pilot.over {
+  begin_sounds()
+  think_player()
+  player_sector()
+  use_lines()
+  trigger_lines()
+  think_weapon()
+  think_things(false)
+  run_lights()
+  think_things(true)
+  run_movers()
+  drop_weapon()
+  update_specials()
+  update_buttons()
+  next()
+  say()
+}
+main {
+  setup()
+  loop {
+    ask()
+    tic()
+  } until Pilot.over || Level.exited
+}

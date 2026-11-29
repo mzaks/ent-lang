@@ -59,7 +59,8 @@
 // in seconds; how many tiles, edges and devices; the tile he starts at;
 // how many ghosts, and their pace; `fear` in seconds (0: no fear), and
 // how long after a period's start the pulses come; `fright` and `back`
-// in periods; the voltage a neuron fires through. Then for each tile its
+// in periods; the voltage a neuron fires through; and whether the game is
+// another program's (1: hosted, below). Then for each tile its
 // node, the device that feeds it (-1: none), its dot (0 none, 1 a dot, 2
 // a power pellet), its column and row, its neuron's device, and in the
 // fear's layer its node and the device that feeds it (-1: no such
@@ -80,9 +81,19 @@
 // `ghost <which> <tile> <frightened>` for each ghost, after its move
 // (tile -1: not in the maze); `eaten <which>`; and `caught` where one
 // has him.
+// Hosted (a fourteenth number, 1): the circuit as it is, and the game
+// another program's, which this one is started by and takes turns with
+// through its input and output (check/doom.py: the tiles a level's floor,
+// the dots the edge of what the player has seen). Nobody moves here.
+// Before the first wave, and after each period's `says` and `fear` lines
+// and a line `wave <seconds>`, it reads lines until one says `go`:
+// `dot <tile> <0 or 1>` (the tile is fed the pulses from now on, or no
+// longer), `held <tile> <0 or 1>` (its edges cut, or whole again), and
+// `end` (or no more lines), with which the run ends.
 import console
 import files
 import decimal
+import text
 import math
 import circuit
 import multirate
@@ -101,7 +112,8 @@ const CHASE: i32 = 160
 unique Game {
   on: bool, period: i64, next: i64, at: i32, food: i32, tiles: i32, edges: i32, moves: i32,
   ghosts: i32, pace: i32, turn: i32, dc: i32, dr: i32, due: bool, caught: bool, cols: i32,
-  rows: i32, fear: i64, delay: i64, fright: i32, back: i32, scared: i32, feared: bool
+  rows: i32, fear: i64, delay: i64, fright: i32, back: i32, scared: i32, feared: bool,
+  hosted: bool, ask: bool
 }
 buffer GameNumbers { v: f64 } capacity 16
 buffer GameTiles {
@@ -128,7 +140,8 @@ buffer GameGhosts {
 // series resistance, and whether its edge is cut; a source's own height,
 // whether it is the fear layer's, and whether a ghost is at its tile.
 buffer GameSwitches { own: f64, other: f64, cut: bool } capacity 16
-buffer GameSources { top: f64, fear: bool, on: bool } capacity 16
+// (`dot`: it feeds a tile of the dots' layer.)
+buffer GameSources { top: f64, fear: bool, on: bool, dot: bool } capacity 16
 // When each node last fired, in ticks, by its number.
 buffer GameFired { t: i64 } capacity 16
 
@@ -147,7 +160,7 @@ system game_read() {
     }
   }
   Bytes = []
-  if len(GameNumbers) >= 13 {
+  if len(GameNumbers) >= 14 {
     Game.on = true
     Game.period = (GameNumbers[0].v / Multi.unit + 0.5) as i64
     Game.next = (GameNumbers[1].v / Multi.unit + 0.5) as i64
@@ -156,7 +169,7 @@ system game_read() {
     let devices = GameNumbers[4].v as i32
     GameCells = [{ s: 0.0 }; devices]
     GameSwitches = [{ own: 0.0, other: 0.0, cut: false }; devices]
-    GameSources = [{ top: 0.0, fear: false, on: false }; devices]
+    GameSources = [{ top: 0.0, fear: false, on: false, dot: false }; devices]
     GameFired = [{ t: 0 }; Circuit.nodes]
     Game.at = GameNumbers[5].v as i32
     Game.ghosts = GameNumbers[6].v as i32
@@ -166,6 +179,8 @@ system game_read() {
     Game.fright = GameNumbers[10].v as i32
     Game.back = GameNumbers[11].v as i32
     Multi.fire = GameNumbers[12].v
+    Game.hosted = GameNumbers[13].v != 0.0
+    Game.ask = Game.hosted
     Game.food = 0
     Game.cols = 0
     Game.feared = false
@@ -173,7 +188,7 @@ system game_read() {
     GameWays = [{ best: 1.0, to: -1, said: -1 }; Game.tiles]
     GameFears = [{ best: 1.0, to: -1, said: -1 }; Game.tiles]
     for k in 0..Game.tiles {
-      let at = 13 + 8 * k
+      let at = 14 + 8 * k
       let food = GameNumbers[at + 2].v as i32
       let fsource = GameNumbers[at + 7].v as i32
       GameTiles += { node: GameNumbers[at].v as i32, source: GameNumbers[at + 1].v as i32, food: food,
@@ -181,6 +196,7 @@ system game_read() {
                      neuron: GameNumbers[at + 5].v as i32, held: false,
                      fnode: GameNumbers[at + 6].v as i32, fsource: fsource }
       if food > 0 { Game.food += 1 }
+      if GameNumbers[at + 1].v >= 0.0 { GameSources[GameNumbers[at + 1].v as i32].dot = true }
       if fsource >= 0 {
         GameSources[fsource].fear = true
         Game.feared = true
@@ -190,7 +206,7 @@ system game_read() {
     }
     GameEdges = []
     for k in 0..Game.edges {
-      let at = 13 + 8 * Game.tiles + 8 * k
+      let at = 14 + 8 * Game.tiles + 8 * k
       GameEdges += { a: GameNumbers[at].v as i32, b: GameNumbers[at + 1].v as i32,
                      c: GameNumbers[at + 2].v as i32, d: GameNumbers[at + 3].v as i32,
                      s: GameNumbers[at + 4].v as i32, r: GameNumbers[at + 5].v as i32,
@@ -198,7 +214,7 @@ system game_read() {
     }
     GameGhosts = []
     for k in 0..Game.ghosts {
-      let at = 13 + 8 * Game.tiles + 8 * Game.edges + 2 * k
+      let at = 14 + 8 * Game.tiles + 8 * Game.edges + 2 * k
       let tile = GameNumbers[at].v as i32
       let wait = GameNumbers[at + 1].v as i32
       GameGhosts += { tile: if wait > 0 { -1 } else { tile }, before: tile, first: tile, wait: wait,
@@ -223,8 +239,9 @@ system game_switches() {
 // ghosts are. (Not the frightened ones.)
 system game_held() {
   for k in 0..Game.tiles {
-    GameTiles[k].held = false
+    if !Game.hosted { GameTiles[k].held = false }
     if GameTiles[k].fsource >= 0 { GameSources[GameTiles[k].fsource].on = false }
+    if GameTiles[k].source >= 0 { GameSources[GameTiles[k].source].on = GameTiles[k].food > 0 }
   }
   for g in 0..Game.ghosts {
     let tile = GameGhosts[g].tile
@@ -241,7 +258,7 @@ system game_held() {
       }
     }
   }
-  GameTiles[Game.at].held = false
+  if !Game.hosted { GameTiles[Game.at].held = false }
   for j in 0..Game.edges {
     let cut = GameTiles[GameEdges[j].a].held || GameTiles[GameEdges[j].b].held
     GameSwitches[GameEdges[j].c].cut = cut
@@ -258,7 +275,7 @@ system game_held() {
     k.rs = if GameSwitches[dv.index].cut { CUT } else { GameSwitches[dv.index].own }
   }
   for dv: Device, s: mut Source in turn by dv.index {
-    if GameSources[dv.index].fear {
+    if GameSources[dv.index].fear || (Game.hosted && GameSources[dv.index].dot) {
       s.p1 = if GameSources[dv.index].on { GameSources[dv.index].top } else { 0.0 }
     }
   }
@@ -275,6 +292,32 @@ fn columns(a: i32, b: i32, cols: i32) -> i32 {
 // One of four by its number.
 fn of_four(k: i32, n0: i32, n1: i32, n2: i32, n3: i32) -> i32 {
   if k == 0 { n0 } else if k == 1 { n1 } else if k == 2 { n2 } else { n3 }
+}
+
+// The host's lines, until it says to go on.
+system game_host() {
+  flush()
+  var going = true
+  while going {
+    let line = input_line()
+    if input_over() || line == "end" {
+      Multi.done = true
+      going = false
+    } else if line == "go" {
+      going = false
+    } else {
+      let first = find(line, " ", 0)
+      let second = find(line, " ", first + 1)
+      let tile = text::number(slice(line, first + 1, second)) as i32
+      let on = text::number(slice(line, second + 1, 1000000)) != 0
+      if first > 0 && second > first && tile >= 0 && tile < Game.tiles {
+        if slice(line, 0, first) == "dot" { GameTiles[tile].food = if on { 1 } else { 0 } }
+        if slice(line, 0, first) == "held" { GameTiles[tile].held = on }
+      }
+    }
+  }
+  Game.ask = false
+  Game.due = true
 }
 
 // A period's moves, once every node is past the time read.
@@ -343,6 +386,13 @@ system game_played() {
       GameFears[k].said = GameFears[k].to
     }
   }
+  let now = (Game.next as f64) * Multi.unit
+  if Game.hosted {
+    put("wave {now}")
+    Game.ask = true
+    Game.next += Game.period
+  }
+  if !Game.hosted {
   // Afraid: his tile of the fear layer fired soon after this period's pulse.
   let start = Game.next - Game.period + Game.delay
   let spike = if Game.feared { GameFired[GameTiles[Game.at].fnode].t } else { -1 }
@@ -518,4 +568,5 @@ system game_played() {
   Game.due = true
   Game.next += Game.period
   if Game.food == 0 || Game.caught { Multi.done = true }
+  }
 }

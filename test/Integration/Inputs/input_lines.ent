@@ -1,0 +1,15 @@
+import console
+system echo() {
+  var going = true
+  var count = 0
+  while going {
+    let line = input_line()
+    if input_over() { going = false } else {
+      put("[{line}]")
+      count += 1
+    }
+  }
+  put("{count} lines")
+}
+schedule all() { echo() }
+main { all() }

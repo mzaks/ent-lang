@@ -25,6 +25,15 @@ extern proc flush()
 // program's output).
 extern proc put_error(line: text)
 
+// The next line of standard input, without its end; waits for one. None
+// where there is no more (and for an empty line: `input_over` says which).
+// What was written is handed on first, so that a program asking and one
+// answering through pipes take turns. (A program on a web page has none.)
+extern proc input_line() -> text
+// Whether standard input is at its end: the last `input_line` found no
+// line to give.
+extern proc input_over() -> bool
+
 // The words the program was started with, after its own name
 // (`program a b`: 2, "a", "b"); none past the last. (A program on a web
 // page has none.)

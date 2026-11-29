@@ -101,7 +101,7 @@ def game_text(net, rows, start, ghosts, pace, power, fear, fright):
     layered = maze.fear_name(open_[0]) in node
     numbers = [repr(maze.PERIOD), repr(maze.PERIOD), len(open_), len(edges), device,
                open_.index(start), len(ghosts), pace, repr(fear if layered else 0.0), "1e-3",
-               fright, 24, -0.4]
+               fright, 24, -0.4, 0]
     for p in open_:
         n = node[maze.name(p)]
         f = node[maze.fear_name(p)] if layered else -1

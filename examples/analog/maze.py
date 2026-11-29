@@ -152,10 +152,26 @@ def pacman_rows():
 PERIOD = 20e-3
 
 
+# Pairs of tiles side by side with a wall between (a maze from a file).
+WALLS = set()
+
+
 def game_rows(which):
     """A maze for a game (game.ent), and where Pac-Man starts: his maze
     with a dot's or a power pellet's tile food (`o`) and he at (13, 23);
-    another maze with every tile food but its first, where he starts."""
+    another maze with every tile food but its first, where he starts.
+    `file:<path>`: the maze of that file, its rows as they are, then
+    lines `wall <col> <row> <col> <row>` for two tiles side by side with
+    no way between; he starts at its first tile."""
+    if which.startswith("file:"):
+        with open(which[5:]) as file:
+            lines = file.read().split("\n")
+        rows = [line for line in lines if line and not line.startswith("wall")]
+        for line in lines:
+            if line.startswith("wall"):
+                c, r, c2, r2 = (int(w) for w in line.split()[1:])
+                WALLS.add(((c, r), (c2, r2)))
+        return rows, tiles(rows)[0][0]
     if which == "pacman":
         rows = ["".join("#" if ch == "#" else "o" if PACMAN[r][c] in ".o" else "."
                         for c, ch in enumerate(line)) for r, line in enumerate(pacman_rows())]
@@ -206,7 +222,7 @@ def edges(open_, wrap=0):
             n = (c + d[0], r + d[1])
             if wrap and n[0] == wrap:
                 n = (0, n[1])
-            if n in here:
+            if n in here and ((c, r), n) not in WALLS:
                 out.append(((c, r), n))
     return out
 
