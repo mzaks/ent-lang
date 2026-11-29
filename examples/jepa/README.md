@@ -216,6 +216,30 @@ The latent says something of the way: the goals reached are reached in
 10 to 13 steps. But he comes 2.4 steps nearer up or down and only 0.7
 across, and most goals are not reached.
 
+Why not, three ways:
+
+- The guesses hardly drift (`predictor_drift`, on the held-out frames
+  with the actions taken; learn_map says it when given goals): four
+  steps on they are 1.2 from the frame there, against 26 for the guess
+  of no change; the action taken guesses nearest of the four 0.93 of the
+  time up or down, 0.56 across.
+- With what a perfect model would give (`check/plan_oracle.py`, the
+  moves as the maze makes them and a cost from where he is), the same
+  planner reaches, of 150 each, across and up or down:
+
+  | cost | horizon 4 | 8 | 16 |
+  |---|---|---|---|
+  | the way through the maze | 150, 145 | 150, 145 | 150, 145 |
+  | the straight line (a flat map) | 101, 84 | 134, 117 | 149, 145 |
+  | a column 0.29 of a row (as learned) | 62, 124 | 73, 135 | 101, 136 |
+
+  (the misses with the way itself are a tie: by a goal without a wall
+  to stand against, stepping on and off costs as standing still.)
+- Where he stops: of the 40 steps of a goal not reached, 37.6 are into a
+  wall; he stands on 2.3 tiles and never comes nearer than 11.7. Of the
+  moves he learned from only 2.3% were blocked (the exploring policy
+  takes an open way): the model guesses a move into a wall moves him.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

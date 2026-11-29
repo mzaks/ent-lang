@@ -255,7 +255,18 @@ system plan_setup() {
   Model_.handle = Model.handle
 }
 
+// The held-out frames (encoded, one continuous sequence) guessed 1 to 4
+// steps on: how far the guesses drift, and whether they tell the actions
+// apart.
+system drift() {
+  for k in 1..5 {
+    let err = predictor_drift(Model.handle, k, Latents, Actions)
+    put("guessed {k} steps on: {err} from the frame (no change: {predictor_part(Model.handle, 0)}); the action taken nearest, across {predictor_part(Model.handle, 1)}, up or down {predictor_part(Model.handle, 2)}")
+  }
+}
+
 schedule probe_frames() { held_out() }
+schedule drifted() run_if Train.goals > 0 { drift() }
 schedule planner() { plan_setup() }
 schedule written() { dump() }
 
@@ -285,6 +296,7 @@ main {
     frame_end()
   } until Frame.at == Frames.count
   written()
+  drifted()
   planner()
   planning_up()
   loop {

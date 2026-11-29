@@ -380,6 +380,72 @@ struct Model(Movable):
         self.parts[0] = costs[best]
         return firsts[best]
 
+    # One continuous sequence's frames guessed `horizon` steps on with the
+    # actions taken: the mean squared distance of the guess to the frame
+    # there (returned), and of the frame now to it (parts 0, the guess of
+    # no change); and how often the action taken first, the rest as taken,
+    # guesses nearest to it of the four, for an action across (parts 1)
+    # and up or down (parts 2). Ties (actions with the same guess) count as
+    # a share.
+    def drift(mut self, z: List[Float64], a: List[Int], horizon: Int) -> Float64:
+        var d = self.d
+        var span = self.hist * d
+        var n = len(a)
+        var err = 0.0
+        var still = 0.0
+        var count = 0
+        var right_across = 0.0
+        var right_up = 0.0
+        var n_across = 0
+        var n_up = 0
+        var window = List[Float64](length=span, fill=0.0)
+        var next = List[Float64](length=d, fill=0.0)
+        var far = List[Float64](length=ACTIONS, fill=0.0)
+        for t in range(self.hist - 1, n - horizon):
+            var target = (t + horizon) * d
+            for first in range(ACTIONS):
+                for j in range(span):
+                    window[j] = z[(t - self.hist + 1) * d + j]
+                for k in range(horizon):
+                    var act = first if k == 0 else a[t + k]
+                    self.guess(window, 0, act, next)
+                    for j in range(span - d):
+                        window[j] = window[j + d]
+                    for j in range(d):
+                        window[span - d + j] = next[j]
+                var e = 0.0
+                for j in range(d):
+                    var x = next[j] - z[target + j]
+                    e += x * x
+                far[first] = e
+            var taken = a[t]
+            err += far[taken]
+            for j in range(d):
+                var x = z[t * d + j] - z[target + j]
+                still += x * x
+            count += 1
+            var best = far[0]
+            for f in range(1, ACTIONS):
+                if far[f] < best:
+                    best = far[f]
+            var share = 0.0
+            if far[taken] <= best:
+                var ties = 0
+                for f in range(ACTIONS):
+                    if far[f] <= best:
+                        ties += 1
+                share = 1.0 / Float64(ties)
+            if taken == 0 or taken == 2:
+                right_across += share
+                n_across += 1
+            else:
+                right_up += share
+                n_up += 1
+        self.parts[0] = still / Float64(max(count, 1))
+        self.parts[1] = right_across / Float64(max(n_across, 1))
+        self.parts[2] = right_up / Float64(max(n_up, 1))
+        return err / Float64(max(count, 1))
+
     def adam(mut self):
         self.steps += 1
         var b1 = 0.9
@@ -472,6 +538,18 @@ def predictor_plan(
     for k in range(d):
         goal[k] = Float64(z[unsafe_offset=span + k])
     return Int32(model[].plan(window, goal, Int(horizon)))
+
+
+@export("ent_predictor_predictor_drift")
+def predictor_drift(
+    handle: Int64, horizon: Int32,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    if Int(nz) != Int(na) * model[].d or Int(na) <= model[].hist + Int(horizon):
+        print("predictor: a drift needs a latent an action, more than the history and horizon")
+        return -1.0
+    return model[].drift(latents(nz, z), actions(na, a), Int(horizon))
 
 
 @export("ent_predictor_predictor_ceiling")

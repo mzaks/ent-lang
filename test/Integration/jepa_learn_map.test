@@ -12,5 +12,8 @@
 // CHECK: 15000 records to learn from, 5000 held out; 147 inputs, 256 hidden, 32 latent dimensions, 8 steps a frame; batches of 16 runs of 6 frames; lambda 10.0, beta 1.0, residual 1, stop 0, ceiling 0.0
 // CHECK: batch 4 loss {{[0-9.]+}}: prediction {{[0-9.]+}}, SVReg {{[0-9.]+}}, slowness {{[0-9.]+}}; gates 0.{{[0-9]+}}; spikes 0.{{[0-9]+}} a neuron a step, {{[0-9]+}} of 256 silent
 // CHECK: latents.bin: 5000 held-out frames, 32 dimensions
+// CHECK: guessed 1 steps on: {{[0-9.]+}} from the frame (no change: {{[0-9.]+}}); the action taken nearest, across {{[0-9.]+}}, up or down {{[0-9.]+}}
+// CHECK: guessed 4 steps on:
 // CHECK: way left at the end: across {{[0-9.]+}} of {{[0-9.]+}}, up or down {{[0-9.]+}} of {{[0-9.]+}}
+// CHECK: goals not reached: of {{[0-9.]+}} steps {{[0-9.]+}} blocked, {{[0-9.]+}} back the way he came; {{[0-9.]+}} tiles stood on; nearest {{[0-9.]+}} steps away
 // CHECK: goals across reached {{[0-9]+}} of 1 (in {{[0-9.]+}} steps), up or down {{[0-9]+}} of 1 (in {{[0-9.]+}} steps); horizon 4, budget 40, random false

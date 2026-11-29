@@ -57,6 +57,15 @@ extern proc predictor_ceiling(model: i64, ceiling: f32)
 // its steps (predictor_part 0 then says what that came to).
 extern proc predictor_plan(model: i64, horizon: i32, latents: Latents) -> i32
 
+// How far guesses drift: one continuous sequence (a latent an action, the
+// action taken from that frame) guessed `horizon` steps on with the
+// actions taken, the mean squared distance to the frame there; part 0
+// then the same for the guess of no change, parts 1 and 2 how often the
+// action taken first guesses nearest it of the four, across and up or
+// down.
+extern proc predictor_drift(model: i64, horizon: i32, latents: Latents,
+                            actions: Actions) -> f64
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64
