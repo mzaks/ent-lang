@@ -9,7 +9,9 @@
 // bullets; and how many monsters are alive), before it a line
 // `m <id> <type> <x> <y> <health>` for each monster alive that nothing
 // hides from him, whichever way he looks (the game's own sight, as a
-// monster's of him: over ledges, through open doors only); then for
+// monster's of him: over ledges, through open doors only), and `s <k>`
+// for each of the places given it (`place <k> <x> <y>` lines, then `go`,
+// before anything else) that he sees for the first time; then for
 // each line `<forward> <side> <turn> <buttons>` it reads (a tic's command
 // as a demo has it: forward and side -50 to 50, the turn in 256ths of a
 // full one, the buttons' bits) plays that tic and says it again. `end`,
@@ -19,6 +21,7 @@ import text
 import files
 import wad
 import fixed
+import angles
 import random
 import data
 import level
@@ -39,7 +42,32 @@ capacity Bytes 16777216
 
 // (Where the player is, for what he sees; and how many monsters live.)
 unique Pilot {
-  over: bool, x: i32, y: i32, z: i32, height: i32, subsector: i32, alive: i32
+  over: bool, x: i32, y: i32, z: i32, height: i32, subsector: i32, alive: i32, angle: u32
+}
+// The places the other program asks of (`place <k> <x> <y>` lines before
+// the first `go`, in map units; several may be of one k, a tile's):
+// whether he has seen each k, a thing of his own height standing at one
+// of its places.
+buffer Spots { tile: i32, x: i32, y: i32, subsector: i32 } capacity 32768
+buffer Told { told: bool } capacity 8192
+
+system places() {
+  var going = true
+  while going {
+    let line = input_line()
+    if input_over() || line == "go" {
+      going = false
+    } else {
+      let a = find(line, " ", 0)
+      let b = find(line, " ", a + 1)
+      let c = find(line, " ", b + 1)
+      let tile = number(slice(line, a + 1, b)) as i32
+      let x = (number(slice(line, b + 1, c)) as i32) << FRACBITS
+      let y = (number(slice(line, c + 1, 1000000)) as i32) << FRACBITS
+      Spots += { tile: tile, x: x, y: y, subsector: point_in_subsector(Nodes, x, y) }
+      while len(Told) <= tile { Told += { told: false } }
+    }
+  }
 }
 
 world {
@@ -66,6 +94,29 @@ system say() {
     Pilot.z = m.z
     Pilot.height = m.height
     Pilot.subsector = m.subsector
+    Pilot.angle = m.angle
+  }
+  // (The places he sees now, each said once: in his view of 90 degrees
+  // and no further than 2048, or within 64; and nothing between by the
+  // game's sight.)
+  for k in 0..len(Spots) {
+    if !Told[Spots[k].tile].told {
+      let dx = Spots[k].x - Pilot.x
+      let dy = Spots[k].y - Pilot.y
+      let far = aprox_distance(dx, dy)
+      let off = point_to_angle(dx, dy) - Pilot.angle
+      if far <= 64 * FRACUNIT ||
+         (far <= 2048 * FRACUNIT && (off <= ANG45 || off >= 0 - ANG45)) {
+        if check_sight(Lines, Sectors, Subsectors, Segs, Nodes, Bytes, Tm, Sight,
+                       Lumps[Level.lump + ML_REJECT].at, Pilot.x, Pilot.y, Pilot.z, Pilot.height,
+                       Pilot.subsector, Spots[k].x, Spots[k].y,
+                       Sectors[Subsectors[Spots[k].subsector].sector].floorheight,
+                       Pilot.height, Spots[k].subsector) {
+          Told[Spots[k].tile].told = true
+          put("s {Spots[k].tile}")
+        }
+      }
+    }
   }
   Pilot.alive = 0
   // (The monsters he could see were he looking their way: the game's own
@@ -114,6 +165,7 @@ schedule setup() {
   spawn_specials()
   start_player(true)
   start_weapon()
+  places()
   say()
 }
 schedule ask() { take() }

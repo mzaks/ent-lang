@@ -10,7 +10,7 @@ nothing fires, so nothing calls him back. Once he sees the place before
 the exit's switch, that tile alone is fed, and he goes and presses it.
 
   examples/analog/check/doom.py [map=1] [tile=64] [tics=4] [waves=700] [reach=300]
-      [monsters=0] [reflex=0] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
+      [monsters=0] [reflex=0] [sight=game] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
 
 Monsters (`monsters=1`): the circuit has its second layer (maze.py
 fear=1), dark where he has not seen. A monster he sees (the game's own
@@ -24,6 +24,12 @@ with none in sight he goes that way slowly. A monster that stands where
 he does not walk is shot when seen; `reflex=1`: every one seen. One
 shot at six times for nothing is left for 10 seconds. While he has one
 in mind a wave is run at every reading.
+
+What he sees is the game's (pilot.ent: P_CheckSight from him to a tile's
+place, or one of four a little off it, in his view of 90 degrees and
+within 2048, or within 64): over ledges, through a door as far as it is
+open. `sight=own`: this program's as below, by the walls and the doors
+he has opened alone.
 
 Keys and switches: a key or a switch that opens doors, once seen, is fed
 as the edge is, and he goes there (over the key; the switch pressed). An
@@ -117,6 +123,7 @@ def main():
     wired = settings.pop("circuit", "1") == "1"
     reach = int(settings.pop("reach", "300"))
     reflex = settings.pop("reflex", "0") == "1"
+    own_sight = settings.pop("sight", "game") == "own"
     name = f"doom_e1m{number}" + settings.pop("tag", "")
     level = doom_map.Level(settings.pop("wad", doom_map.WAD), f"E1M{number}")
     grid = doom_map.Grid(level, tile)
@@ -180,6 +187,9 @@ def main():
                 return None, False
             if word[0] == "at":
                 break
+            if word[0] == "s":
+                known.add(open_[int(word[1])])
+                continue
             mobs[int(word[1])] = (int(word[3]) / 65536, int(word[4]) / 65536, int(word[2]), int(word[5]))
         bullets[0] = int(word[8])
         if int(word[9]) < alive[0] and shot[0] in foes:
@@ -241,6 +251,8 @@ def main():
         return [item for item in grid.pickups if item[1] in known and item[0] not in has]
 
     def look(here):
+        if not own_sight:
+            return
         unknown = [p for p in open_ if p not in known]
         known.update(grid.seen(here[0], here[1], here[2], unknown, opened))
 
@@ -311,6 +323,14 @@ def main():
         return far
 
     at = [None, None]
+    # (The tiles' places, for the game to say which he sees; none: this
+    # program's own sight, `sight=own`.)
+    # (A tile: its place, or one of four a little off it, as a place on
+    # a line of the map is in no room the game can tell.)
+    game.stdin.write("".join(f"place {index[p]} {round(grid.centre(p)[0]) + dx} {round(grid.centre(p)[1]) + dy}\n"
+                             for p in (() if own_sight else open_)
+                             for dx, dy in ((0, 0), (12, 12), (-12, 12), (12, -12), (-12, -12))) + "go\n")
+    game.stdin.flush()
     here, _ = where()
     look(here)
     spot(here, 0)
