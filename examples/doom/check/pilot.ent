@@ -2,12 +2,14 @@
 // input and output (examples/analog/check/doom.py: the circuit of RRAM
 // cells as the pilot). Started where `doom1.wad` is, with the map (1 to
 // 9 of episode 1), the skill (0 to 4) and 1 for no monsters as its words.
-// It says where the player is (`at <tic> <x> <y> <angle> <health> <left> <keys> <bullets>`,
+// It says where the player is (`at <tic> <x> <y> <angle> <health> <left> <keys> <bullets> <alive>`,
 // x and y in 65536ths of a map unit, the angle in 2^32nds of a turn, left
 // 1 once the level's exit is pressed, then the keys he has: 1 the blue
 // card, 2 the yellow, 4 the red, 8, 16 and 32 the skulls; and his
-// bullets), before it a line `m <id> <type> <x> <y> <health>` for each
-// monster alive; then for
+// bullets; and how many monsters are alive), before it a line
+// `m <id> <type> <x> <y> <health>` for each monster alive that nothing
+// hides from him, whichever way he looks (the game's own sight, as a
+// monster's of him: over ledges, through open doors only); then for
 // each line `<forward> <side> <turn> <buttons>` it reads (a tic's command
 // as a demo has it: forward and side -50 to 50, the turn in 256ths of a
 // full one, the buttons' bits) plays that tic and says it again. `end`,
@@ -35,7 +37,10 @@ import sounds
 
 capacity Bytes 16777216
 
-unique Pilot { over: bool }
+// (Where the player is, for what he sees; and how many monsters live.)
+unique Pilot {
+  over: bool, x: i32, y: i32, z: i32, height: i32, subsector: i32, alive: i32
+}
 
 world {
   Wad.file = "doom1.wad"
@@ -55,11 +60,26 @@ system begin_level() {
 
 system say() {
   let left = if Level.exited { 1 } else { 0 }
+  for m: Mobj in turn by m.id where m.type == MT_PLAYER {
+    Pilot.x = m.x
+    Pilot.y = m.y
+    Pilot.z = m.z
+    Pilot.height = m.height
+    Pilot.subsector = m.subsector
+  }
+  Pilot.alive = 0
+  // (The monsters he could see were he looking their way: the game's own
+  // sight, P_CheckSight, as a monster's of him.)
   for m: Mobj in turn by m.id where m.flags & MF_COUNTKILL != 0 && m.health > 0 && !m.gone {
-    put("m {m.id} {m.type} {m.x} {m.y} {m.health}")
+    Pilot.alive += 1
+    if check_sight(Lines, Sectors, Subsectors, Segs, Nodes, Bytes, Tm, Sight,
+                   Lumps[Level.lump + ML_REJECT].at, Pilot.x, Pilot.y, Pilot.z, Pilot.height,
+                   Pilot.subsector, m.x, m.y, m.z, m.height, m.subsector) {
+      put("m {m.id} {m.type} {m.x} {m.y} {m.health}")
+    }
   }
   for m: Mobj where m.type == MT_PLAYER {
-    put("at {Clock.leveltime} {m.x} {m.y} {m.angle} {max(m.health, 0)} {left} {Inv[0].cards} {Ammo[AM_CLIP].count}")
+    put("at {Clock.leveltime} {m.x} {m.y} {m.angle} {max(m.health, 0)} {left} {Inv[0].cards} {Ammo[AM_CLIP].count} {Pilot.alive}")
   }
   flush()
 }

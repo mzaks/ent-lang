@@ -13,9 +13,9 @@ the exit's switch, that tile alone is fed, and he goes and presses it.
       [monsters=0] [reflex=0] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
 
 Monsters (`monsters=1`): the circuit has its second layer (maze.py
-fear=1), dark where he has not seen. A monster he sees (in his view,
-over and under what is between, through no shut door) is in his mind
-for 3 seconds: its tile is fed in the second layer, and held in the
+fear=1), dark where he has not seen. A monster he sees (the game's own
+sight says nothing hides it, pilot.ent, and it is in his view of 90
+degrees or next to him) is in his mind for 3 seconds: its tile is fed in the second layer, and held in the
 first, so his way goes round it. He is frightened where the second
 layer's wave comes to his tile within ten tiles' time (it is cut a
 little past that); then a monster in sight is turned to and shot (the
@@ -182,6 +182,10 @@ def main():
                 break
             mobs[int(word[1])] = (int(word[3]) / 65536, int(word[4]) / 65536, int(word[2]), int(word[5]))
         bullets[0] = int(word[8])
+        if int(word[9]) < alive[0] and shot[0] in foes:
+            # (One fewer alive: the one he shot at.)
+            del foes[shot[0]]
+        alive[0] = int(word[9])
         for bit, what in ((1, "blue"), (2, "yellow"), (4, "red"), (8, "blue"), (16, "yellow"), (32, "red")):
             if int(word[7]) & bit and what not in has:
                 has.add(what)
@@ -190,27 +194,24 @@ def main():
                 int(word[5])), word[6] == "1"
 
     known, opened, fed, cut = set(), set(), set(), set(open_)
-    door_open, ajar = opened, {}
     lit = set()
     # The monsters alive (the game's), by their numbers; those he has in
     # mind (where last seen, when, the tile), those he sees now; the
     # tiles the second layer is fed at; each tile's way by that layer;
     # whether he is frightened; his bullets.
     mobs, foes, sighted, scared, fear_to = {}, {}, set(), set(), {}
-    alert, bullets = [False], [0]
+    alert, bullets, alive, shot = [False], [0], [0], [None]
 
     def spot(here, tic):
-        """The monsters he sees from where he is (in his view, no wall
-        or shut door between) are in his mind, for MIND tics."""
+        """The monsters he sees from where he is are in his mind, for
+        MIND tics: those the game says nothing hides from him (its own
+        sight) that are in his view, or next to him."""
         x, y, angle, _ = here
         sighted.clear()
-        # (Through a door only while it is open: one that does not stay
-        # open is, from 20 to 190 tics after he pressed it.)
-        opened = {d for d in door_open if d in level.stay or ajar.get(d, -999) + 20 <= tic <= ajar.get(d, -999) + 190}
         for k, (mx, my, _kind, _health) in mobs.items():
             off = (math.degrees(math.atan2(my - y, mx - x)) - angle + 180) % 360 - 180
             far = math.hypot(mx - x, my - y)
-            if ((abs(off) <= 45 and far <= 2048) or far <= 2 * tile) and level.sees(x, y, mx, my, opened):
+            if (abs(off) <= 45 and far <= 2048) or far <= 2 * tile:
                 c = grid.cell(mx, my)
                 if c not in known:
                     near = [(c[0] + dc, c[1] + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1)]
@@ -220,7 +221,7 @@ def main():
                                                            grid.centre(p)[1] - my)) if near else None
                 foes[k] = (mx, my, tic, c)
                 sighted.add(k)
-        for k in [k for k in foes if k not in mobs or tic - foes[k][2] > MIND]:
+        for k in [k for k in foes if tic - foes[k][2] > MIND]:
             del foes[k]
     # What he has (keys, switches pressed); the edges found shut though
     # the map has them; those the circuit has cut; the tiles no wave came to.
@@ -331,7 +332,7 @@ def main():
     fails = {}
     stray = 0
     dead = False
-    kills = len(mobs)
+    kills = alive[0]
     pending, ran = True, 0
     back, retreat, tries = None, 0, 0
     done = False
@@ -417,7 +418,6 @@ def main():
                         level.lock.get(door, "") in has | {""}:
                     use = True
                     opened.add(door)
-                    ajar[door] = len(commands)
                 if use and abs(off) < 20 and pressed == 0:
                     buttons |= BT_USE
                     if item and item[3]:
@@ -452,6 +452,7 @@ def main():
                         (far < 300 or len(commands) % 12 == 0):
                     buttons = BT_ATTACK
                     shots += 1
+                    shot[0] = foe
                     health, count, _ = vain.get(foe, (mobs[foe][3], 0, -1000))
                     count = count + 1 if mobs[foe][3] >= health else 0
                     vain[foe] = (mobs[foe][3], 0, len(commands)) if count == 6 else \
@@ -552,7 +553,7 @@ def main():
           f"{tally['other']}, none {tally['none']}; "
           f"{'the exit reached' if done else 'he died' if dead else 'the exit not reached'}"
           + (f"; health {here[3]}, {shots} shots ({bullets[0]} bullets left), "
-             f"{kills - len(mobs)} of {kills} monsters dead" if monsters else ""))
+             f"{kills - alive[0]} of {kills} monsters dead" if monsters else ""))
     sys.exit(0 if done else 1)
 
 
