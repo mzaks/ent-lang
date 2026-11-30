@@ -10,7 +10,7 @@ nothing fires, so nothing calls him back. Once he sees the place before
 the exit's switch, that tile alone is fed, and he goes and presses it.
 
   examples/analog/check/doom.py [map=1] [tile=64] [tics=4] [waves=700] [reach=300]
-      [monsters=0] [reflex=0] [dodge=1] [lives=1] [dish=0] [sight=game] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
+      [monsters=0] [reflex=0] [dodge=1] [lives=1] [dish=0] [cells=0] [sight=game] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
 
 Monsters (`monsters=1`): the circuit has its second layer (maze.py
 fear=1), dark where he has not seen. A monster he sees (the game's own
@@ -60,6 +60,8 @@ where he walks: how far his way is off his heading in, the turn out. It
 is trained in steer.py's turning for `train` minutes of its time first
 and learns no more in the game; it turns slowly, so he walks only once
 it has him within 30 degrees (`slow`). Aiming is the host's still.
+`cells=1`: RRAM cell pairs in the dish's place (steer.py's Cells), as
+they come and learning in the game.
 
 The game is the port's (examples/doom/check/pilot.ent), a tic at a time:
 each wave of the circuit he plays `tics` tics by what the cells said.
@@ -155,7 +157,14 @@ def main():
         dish.learn(False)
         print("the dish trained: within 15 degrees of the way, by minute, "
               + " ".join(f"{a:.2f}" for a, _ in rows), flush=True)
+    if settings.pop("cells", "0") == "1":
+        # (cells=1: RRAM cell pairs turn him, steer.py's Cells: as they
+        # come, and learning in the game from its first tic.)
+        import steer
+        dish = steer.Cells(int(settings.pop("dish_seed", "1")), 1.0, turn=int(settings.pop("turn", "5")),
+                           sigma=float(settings.pop("spread", "0.05")), stuck=int(settings.pop("stuck", "0")))
     wide = [0, 0]
+    by_time = []
     slow = [float(v) for v in settings.pop("slow", "15,30").split(",")]
     own_sight = settings.pop("sight", "game") == "own"
     name = f"doom_e1m{number}" + settings.pop("tag", "")
@@ -609,6 +618,7 @@ def main():
                         turn = said_turn
                         wide[0] += 1
                         wide[1] += abs(walk) < 15
+                        by_time.append(abs(walk) < 15)
                 commands.append((forward, side, turn, buttons))
                 game.stdin.write(f"{forward} {side} {turn} {buttons}\n")
                 game.stdin.flush()
@@ -702,7 +712,9 @@ def main():
               f"{'the exit reached' if done else 'he died' if dead else 'the exit not reached'}"
               + (f"; health {here[3]}, {shots} shots ({bullets[0]} bullets left), "
                  f"{kills - alive[0]} of {kills} monsters dead, {dodged} tics stepping aside" if monsters else "")
-              + (f"; turned by the dish, within 15 degrees of his way {wide[1]} of {wide[0]} tics" if dish else ""),
+              + (f"; turned by the {'cells' if hasattr(dish, 'z') else 'dish'}, within 15 degrees of his way "
+                 f"{wide[1]} of {wide[0]} tics (of the first 100 {sum(by_time[:100])}, of the next 100 "
+                 f"{sum(by_time[100:200])})" if dish else ""),
               flush=True)
         if not done:
             break

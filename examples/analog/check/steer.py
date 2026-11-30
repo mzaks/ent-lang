@@ -25,6 +25,17 @@ degrees of it and how often a move was towards it:
 
 doom.py `dish=1` has such a dish turn him (trained here first for
 `train` minutes of its time).
+
+`cells=1`: RRAM cells in the dish's place (class Cells), a pair for each
+of the 8 rows, read against each other as the maze's pairs are: the
+lower resistance says the way to turn. They begin as they come (each
+state at random), with no layout to tell them: every tic a move nearer
+the way sets the cell of the side he turned and resets the other by one
+pulse, a move away the other way round. This is the cell's read
+equation (models/rram.va: i = I0 exp(-z gmax / g0) sinh(u / U0)) with a
+pulse as a step of its state, not the circuit simulated: each cell's g0
+its own (`sigma`), each pulse's step and each reading scattered. The
+window is `window` seconds where it is given, not a minute.
 """
 import ctypes
 import math
@@ -159,7 +170,7 @@ class Steer:
             return round(self.turn * ways / max(1, n))
         return self.turn * (1 if ways > 0 else -1 if ways < 0 else 0)
 
-    def train(self, minutes, seed=1, span=SPAN, hold=(70, 175)):
+    def train(self, minutes, seed=1, span=SPAN, hold=(70, 175), window=60.0):
         """A way that jumps to another every 2 to 5 s; says the share of
         tics within 15 degrees of it and of moves towards it, by minute."""
         import random
@@ -177,15 +188,90 @@ class Steer:
             heading = wrap(heading + turn * 360 / 256)
             near += abs(off) < 15
             tics += 1
-            if tics == 60 * 35:
+            if tics == round(window * 35):
                 rows.append((near / tics, (self.towards - towards) / max(1, self.judged - judged)))
                 near = tics = 0
                 judged, towards = self.judged, self.towards
         return rows
 
 
+class Cells:
+    """A pair of RRAM cells a row in the dish's place (see above)."""
+    GMAX, G0 = 1.8, 0.285      # models/rram.va
+    ZMIN = 0.05
+
+    def __init__(self, seed=1, gain=1.0, turn=5, sigma=0.05, step=0.02, scatter=0.3,
+                 read=0.05, dead=0.0, stuck=0):
+        import random
+        self.rng = random.Random(seed * 104729 + 7)
+        self.turn, self.step, self.scatter, self.read_noise, self.dead = turn, step, scatter, read, dead
+        self.gain = gain
+        # (z: 1 the high resistance, ZMIN the low; as they come.)
+        self.z = [[self.rng.uniform(self.ZMIN, 1.0) for _ in range(2)] for _ in range(8)]
+        self.g0 = [[self.G0 * (1 + self.rng.gauss(0, sigma)) for _ in range(2)] for _ in range(8)]
+        # (stuck: that many cells that take no pulse.)
+        cells = [(r, k) for r in range(8) for k in range(2)]
+        self.stuck = set(self.rng.sample(cells, stuck))
+        self.last = None
+        self.judged = self.towards = 0
+        self.pulses = 0
+
+    def learn(self, on):
+        self.gain = 1.0 if on else 0.0
+
+    def freeze(self):
+        pass
+
+    def current(self, row, k):
+        return math.exp(-self.z[row][k] * self.GMAX / self.g0[row][k]) \
+            * (1 + self.rng.gauss(0, self.read_noise))
+
+    def pulse(self, row, k, set_):
+        if (row, k) in self.stuck:
+            return
+        step = self.step * math.exp(self.rng.gauss(0, self.scatter))
+        z = self.z[row][k] + (-step if set_ else step)
+        self.z[row][k] = max(self.ZMIN, min(1.0, z))
+        self.pulses += 1
+
+    def tic(self, off):
+        # What the last turn did: nearer the way or not.
+        if self.last is not None:
+            row, side, was = self.last
+            if abs(abs(off) - abs(was)) > 1e-9:
+                good = abs(off) < abs(was)
+                self.judged += 1
+                self.towards += good
+                if self.gain:
+                    self.pulse(row, side if good else 1 - side, True)
+                    self.pulse(row, 1 - side if good else side, False)
+        row = max(0, min(7, int((-off / SPAN + 1) * 4)))
+        left, right = self.current(row, 0), self.current(row, 1)
+        if abs(left - right) <= self.dead * max(left, right):
+            self.last = None
+            return 0
+        side = 0 if left > right else 1
+        self.last = (row, side, off)
+        return self.turn if side == 0 else -self.turn
+
+    train = Steer.train
+
+
 def main():
     settings = dict(a.split("=", 1) for a in sys.argv[1:])
+    if settings.get("cells", "0") == "1":
+        for seed in [int(s) for s in settings.get("seed", "1").split(",")]:
+            cells = Cells(seed, float(settings.get("gain", 1)), int(settings.get("turn", 5)),
+                          float(settings.get("sigma", 0.05)), float(settings.get("step", 0.02)),
+                          float(settings.get("scatter", 0.3)), float(settings.get("read", 0.05)),
+                          stuck=int(settings.get("stuck", 0)))
+            rows = cells.train(float(settings.get("minutes", 1)), seed, float(settings.get("span", 180)),
+                               tuple(int(v) for v in settings.get("hold", "70,175").split(",")),
+                               float(settings.get("window", 5)))
+            print(f"seed {seed}, cells, gain {cells.gain:g}: within 15 degrees "
+                  + " ".join(f"{a:.2f}" for a, _ in rows) + f"; {cells.pulses} pulses; pairs "
+                  + " ".join("L" if a < b else "R" for a, b in cells.z), flush=True)
+        return
     minutes = float(settings.get("minutes", 10))
     seeds = [int(s) for s in settings.get("seed", "1").split(",")]
     gain = float(settings.get("gain", 1))
