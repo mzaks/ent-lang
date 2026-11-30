@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A neuron that spikes</title>
+<meta name="description" content="What a spiking neuron is, for programmers: a leaky bucket you can fill, then the real circuit model used in this guide's mazes, running in the page. A chapter of a guide to neuromorphic computing.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>2</b> Chapter two</p>
+    <h1>A neuron that <em>spikes</em></h1>
+    <p class="lead">The "neuron" in a neural network is a number. The one in your head is a tiny machine that stays quiet, and then, all at once, does not. This chapter builds one of those, twice.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-9s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-4s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-16s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>Two things called "neuron"</h2>
+<p>If you have trained or used a neural network, you know one kind. It is a line of arithmetic: multiply the inputs by weights, add them up, squash the sum. It has no time in it. Every neuron in the layer is computed on every pass, whether its input changed or not.</p>
+<pre><code data-lang="python">def neuron(inputs, weights, bias):
+    return max(0.0, sum(x * w for x, w in zip(inputs, weights)) + bias)</code></pre>
+<p>A biological neuron is another kind of thing. It is a small bag of salt water with a voltage across its skin. Inputs nudge that voltage up or down. Most of the time nothing more happens. But if the voltage is pushed past a certain point, the neuron <span class="fires">fires</span>: the voltage shoots up and falls back within a few thousandths of a second. That pulse is called a <strong>spike</strong>, and the spike is the neuron's only output. It is not a number. It is an event, and what it tells the next neuron is <em>when</em>.</p>
+<p>A <strong>spiking neural network</strong> is a network of that second kind, and <strong>neuromorphic</strong> hardware is hardware built to run it, or built like it. The rest of this guide is about what you can do with such things. First, one neuron.</p>
+
+<h2>The simplest one: a leaky bucket</h2>
+<p>Picture a bucket with a small hole. Pour water in: the level rises. Stop pouring: it drains. Add one rule: when the level reaches the rim, the bucket tips over, empties, and counts one.</p>
+<p>That is the <strong>leaky integrate-and-fire</strong> neuron, the workhorse of the field. The level is the voltage, the water is input current, the hole is the leak, the tipping is the spike. Pour:</p>
+
+<div class="play" id="lif">
+  <div class="stage"><canvas width="1296" height="430" aria-label="A scrolling trace of a leaky integrate-and-fire neuron's voltage, rising to a threshold and resetting"></canvas></div>
+  <div class="bar">
+    <label>input current <input type="range" name="current" min="0" max="100" value="38" aria-label="input current"></label>
+    <button type="button" name="kick">One kick</button>
+    <label><input type="checkbox" name="noise"> noisy input</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Slide the current up from nothing and three things show.</p>
+<ul>
+  <li><strong>Below a certain current it never fires.</strong> The leak wins: the voltage settles at a level under the threshold and stays there. Small inputs are forgotten.</li>
+  <li><strong>Above it, more current means more spikes a second.</strong> The neuron turns a strength into a rate. That is one way spikes carry a number.</li>
+  <li><strong>Kicks add up only if they come close together.</strong> Take the current down to nothing and press "One kick" slowly, then quickly. The neuron notices things that happen <em>together</em>. That is another way spikes carry information, and the one the maze chapters use.</li>
+</ul>
+<p>The whole model is this:</p>
+<pre><code data-lang="python">def step(v, current, dt):
+    v += dt * (-(v - REST) + R * current) / TAU   # leak towards rest, fill by the input
+    if v >= THRESHOLD:
+        return RESET, True                         # tip over: a spike
+    return v, False</code></pre>
+<p>Notice what the output is: a boolean, most of the time false. A million of these neurons that are not firing cost a million times nothing to send onwards. That sparseness is where the promise of low power comes from, and we will come back to it.</p>
+
+<h2>What the bucket leaves out</h2>
+<p>The bucket's spike is a line of code: <code>return RESET, True</code>. A real neuron has to <em>make</em> its spike out of physics, and the way it does that explains several things the bucket only asserts.</p>
+<p>The skin of a neuron has channels in it that let charged atoms through. Two kinds matter here.</p>
+<ul>
+  <li><strong>Sodium channels</strong> open when the voltage rises, and letting sodium in raises the voltage more. That is positive feedback: past a certain point the voltage runs away upwards. This is the spike's rising edge, and the reason there is a threshold at all.</li>
+  <li><strong>Potassium channels</strong> open too when the voltage is high, but <em>slowly</em>, and they pull the voltage down. They arrive late, end the spike, and take a moment to close again. During that moment the neuron is hard to fire. This is the reset, and the pause after it.</li>
+</ul>
+<p>Fast push up, slow pull down. That is a spike.</p>
+
+<h2>The real one</h2>
+<p>Here is that neuron as an electrical circuit: a capacitor (the skin), a leak, a fast sodium branch and a slow potassium branch. It is called a Morris-Lecar oscillator, and it is the neuron on every tile of this guide's Pac-Man and Doom mazes.</p>
+<p>This panel is not a drawing. It solves the model's two equations in your browser, with the same constants as the simulated circuits, slowed down 50 times so you can watch.</p>
+
+<div class="play" id="ml">
+  <div class="stage"><canvas width="1296" height="520" aria-label="A scrolling trace of the membrane voltage of a Morris-Lecar neuron and the share of its potassium channels that are open"></canvas></div>
+  <div class="bar">
+    <span>Trace: <b class="k-amber">membrane voltage</b>, <b class="k-teal">potassium channels open</b>.</span>
+    <label>input current <input type="range" name="current" min="0" max="100" value="0" aria-label="input current in tenths of a microampere"></label>
+    <button type="button" name="kick">One kick</button>
+    <button type="button" name="two">Two kicks, 3 ms apart</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Things to see, in this order:</p>
+<ol>
+  <li><strong>One kick.</strong> A pulse of half a microampere for two milliseconds. The voltage jumps from about −69 millivolts to about +40 and comes back in three milliseconds. Watch the teal line: the potassium channels open <em>after</em> the voltage has risen, and that is what brings it down.</li>
+  <li><strong>All or nothing.</strong> Slide the current up slowly from zero. Up to about 0.35 microamperes the voltage only leans. Just above that it fires, full size. There is no small spike.</li>
+  <li><strong>It starts fast.</strong> Unlike the bucket, this neuron cannot fire slowly. The moment it fires at all it fires some 86 times a second, and more current only takes it to about 200. Different neurons have different characters, and the bucket has none.</li>
+  <li><strong>Two kicks, 3 ms apart.</strong> The second one lands while the potassium channels are still open, and does nothing. A neuron that has just fired is deaf for a moment.</li>
+  <li><strong>Too much.</strong> Push the current past about 7 microamperes. It fires once and then sticks high, silent. Real neurons do this too. The bucket would just tip faster and faster.</li>
+</ol>
+<p>Item 4 is worth a second look, because a later chapter leans on it. In the maze, a wave of spikes spreads from tile to tile and never runs backwards. Nothing forbids it. The tiles behind the wave have just fired and are briefly deaf, so the wave has nowhere to go but on. A search program needs a "visited" set for that. Here it is a property of the part.</p>
+
+<h2>Why bother with spikes?</h2>
+<p>A programmer's fair question: the first neuron in this chapter was one line and needed no differential equations. What do spikes buy?</p>
+<ul>
+  <li><strong>Silence is free.</strong> A spiking neuron that has nothing to say sends nothing, and on hardware built for it, uses next to nothing. A layer of ordinary neurons is multiplied through on every pass. Your brain runs some 86 billion neurons on about 20 watts, and most of them are quiet at any moment.</li>
+  <li><strong>Time is part of the data.</strong> When a spike comes, and which came first, carries information without any extra wires or numbers. The maze chapters compute with nothing else.</li>
+  <li><strong>The parts can be sloppy.</strong> A spike is all or nothing, so it survives a noisy trip, like a digital signal. But <em>when</em> it happens is analog. You get some of the robustness of one and some of the richness of the other.</li>
+  <li><strong>It is local.</strong> A neuron needs to know only its own inputs. Nothing has to schedule it or step through an array of its colleagues.</li>
+</ul>
+<div class="note">
+  <p><strong>What this guide can and cannot show.</strong> Everything here is simulated on an ordinary processor, where a spiking neuron costs <em>more</em> than the one-line kind, not less. You have just watched a browser solve differential equations to produce one bit. The savings are a property of hardware that works this way natively. The following chapters show what such hardware could <em>do</em>; what it would <em>save</em> is argued, and measured by others, not here.</p>
+</div>
+
+<h2>Which neuron where</h2>
+<table>
+  <tr><th>In this guide</th><th>Neuron</th><th>Why that one</th></tr>
+  <tr><td>Pong (chapter 4)</td><td>Leaky integrate-and-fire, with extras</td><td>A thousand of them stand in for a dish of living cells. Cheap enough to run a thousand at once.</td></tr>
+  <tr><td><a href="pacman.html">Pac-Man</a> and <a href="doom.html">Doom</a></td><td>Morris-Lecar, as a circuit</td><td>It is a circuit that could be built, and its spike is a real voltage that can write a memristor.</td></tr>
+</table>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The neuron's model in the circuit simulator is this, in Verilog-A, the language circuit models are written in. <code>u</code> is the voltage across it and <code>z</code> the share of potassium channels open. The first statement is the current through the three branches; the second says how <code>z</code> follows the voltage.</p>
+<pre><code data-lang="wire">I(a, b) &lt;+ gl * (u - el)
+         + gna / 2 * (1 + tanh((u - una1) / una2)) * (u - ena)
+         + z * gk * (u - ek);
+
+I(x) &lt;+ ddt(V(x)) - fk * cosh((u - uk1) / (2 * uk2)) *
+                    ((1 + tanh((u - uk1) / uk2)) / 2 - z);</code></pre>
+    <p>The constants are those of Jenderny, Ochs and Xue (2024): a 2 nanofarad capacitor, a leak of 20 microsiemens towards −70 millivolts, sodium and potassium branches of 0.2 millisiemens each towards +50 and −90 millivolts. The panel above integrates exactly this with a fourth-order Runge-Kutta step of 10 microseconds. Source: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/analog/models/ml.va">examples/analog/models/ml.va</a>.</p>
+    <p>The numbers quoted in this chapter (the threshold near 0.35 microamperes, 86 to about 200 spikes a second, the sticking above 7) were measured on this model by running it, not taken from the paper.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the bucket panel, find the smallest current at which it fires at all. Then tick "noisy input" with the current a little <em>below</em> that. It fires now and then. Noise lets a neuron report an input too weak to cross the threshold by itself.</li>
+  <li>In the bucket panel with no current, how fast must you press "One kick" for it to fire? That time is the neuron's memory: about how long one input is remembered.</li>
+  <li>In the real neuron, set the current just above where it starts firing and watch the teal line between spikes. The next spike starts when the potassium channels have nearly closed. The firing rate is set by how slowly they close.</li>
+  <li>Hold the real neuron in "too much", then slide the current back down slowly. At what current does it start firing again? Is it the same as on the way up?</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>One neuron is a clock at best. The next chapter connects two with a synapse, lets the timing of their spikes change the connection, and arrives at the oldest idea in learning: cells that fire together wire together.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide, as planned. Chapters 2, 6 and 7 are written.</p>
+  <ol>
+    <li><span>1</span>Why a different kind of computer</li>
+    <li class="here"><span>2</span>A neuron that spikes</li>
+    <li><span>3</span>Neurons that talk, and learn from timing</li>
+    <li><span>4</span>Pong on 64 electrodes</li>
+    <li><span>5</span>A resistor that remembers</li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span>What was circuit, what was program</li>
+    <li><span>9</span>Next: a world model</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>The circuit neuron follows Jenderny, Ochs and Xue, "A memristive circuit for self-organized network topology formation based on guided axon growth", Scientific Reports 14:16643 (2024), after Morris and Lecar (1981).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// A scrolling trace on a panel's canvas: lines of values in 0..1 against
+// time, newest at the right.
+function Scope(canvas, lines, seconds, labels) {
+  var g = canvas.getContext("2d"), data = lines.map(function () { return []; }), marks = [];
+  var keep = 900;
+  canvas.classList.add("scope");
+  this.push = function (values, mark) {
+    values.forEach(function (v, i) { data[i].push(v); if (data[i].length > keep) data[i].shift(); });
+    marks.push(mark || 0); if (marks.length > keep) marks.shift();
+  };
+  this.draw = function () {
+    // (As large as it is shown, so that its words stay readable on a phone.)
+    var r = window.devicePixelRatio || 1, W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r);
+    if (!W || !H) return;
+    if (canvas.width != W || canvas.height != H) { canvas.width = W; canvas.height = H; }
+    var left = 74 * r, top = 14 * r, bottom = H - 22 * r;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, W, H);
+    g.font = "500 " + (12 * r) + "px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
+    labels.forEach(function (l) {
+      var y = bottom - l[0] * (bottom - top);
+      g.strokeStyle = l[2] || "#22395a"; g.lineWidth = r; g.setLineDash(l[2] ? [6 * r, 5 * r] : []);
+      g.beginPath(); g.moveTo(left, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#9fb0c6"; g.fillText(l[1], left - 6 * r, y);
+    });
+    var n = data[0].length, dx = (W - left) / keep, x0 = W - n * dx;
+    for (var k = 0; k < n; k++) if (marks[k]) {
+      g.fillStyle = "rgba(255, 143, 177, 0.35)"; g.fillRect(x0 + k * dx, bottom + 4 * r, Math.max(2 * r, dx * marks[k]), 8 * r);
+    }
+    lines.forEach(function (colour, i) {
+      g.strokeStyle = colour; g.lineWidth = (i ? 2 : 2.5) * r; g.lineJoin = "round"; g.beginPath();
+      for (var k = 0; k < n; k++) {
+        var y = bottom - Math.max(-0.05, Math.min(1.08, data[i][k])) * (bottom - top);
+        if (k) g.lineTo(x0 + k * dx, y); else g.moveTo(x0 + k * dx, y);
+      }
+      g.stroke();
+    });
+    g.fillStyle = "#9fb0c6"; g.textAlign = "right"; g.textBaseline = "alphabetic";
+    g.fillText(seconds, W - 8 * r, H - 6 * r);
+  };
+}
+
+// The first panel: a leaky integrate-and-fire neuron. Millivolts and
+// milliseconds; 300 ms of it across the panel, a tenth of the pace.
+(function () {
+  var root = document.getElementById("lif"), say = root.querySelector(".say");
+  var REST = -65, THRESHOLD = -50, RESET = -65, TAU = 20, PEAK = -20;
+  function level(v) { return (v + 70) / 60; }
+  var scope = new Scope(root.querySelector("canvas"), ["#F2A541"], "300 ms across", [
+    [level(REST), "rest"], [level(THRESHOLD), "threshold", "#ff8fb1"]]);
+  var v = REST, t = 0, spikes = [], kick = 0, shown = 0;
+  root.querySelector("[name=kick]").addEventListener("click", function () { kick += 6; });
+  var last = 0, owed = 0;
+  function frame(now) {
+    var real = Math.min(0.05, (now - last) / 1000); last = now; owed += real * 100;
+    var drive = +root.querySelector("[name=current]").value * 0.6;
+    var noisy = root.querySelector("[name=noise]").checked, dt = 1 / 3;
+    while (owed > dt) {
+      owed -= dt; t += dt;
+      var input = drive + (noisy ? (Math.random() - 0.5) * 60 : 0);
+      v += dt * (-(v - REST) + input) / TAU + kick; var kicked = kick > 0; kick = 0;
+      var fired = v >= THRESHOLD;
+      if (fired) { spikes.push(t); scope.push([level(PEAK)], 0); v = RESET; }
+      scope.push([level(v)], kicked ? 4 : 0);
+    }
+    while (spikes.length && spikes[0] < t - 300) spikes.shift();
+    scope.draw();
+    if (now - shown > 250) {
+      shown = now;
+      var settle = REST + drive, text;
+      if (!spikes.length && drive == 0) text = "No input: it rests. Slide the current up, or kick it.";
+      else if (!spikes.length && settle < THRESHOLD && !noisy) text = "The leak wins: the voltage settles " + (THRESHOLD - settle).toFixed(0) + " mV under the threshold. No spikes.";
+      else text = spikes.length + (spikes.length == 1 ? " spike" : " spikes") + " in the 300 ms shown: about " + Math.round(spikes.length / 0.3) + " a second.";
+      if (say.textContent != text) say.textContent = text;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The second panel: the Morris-Lecar oscillator of the mazes' circuits
+// (examples/analog/models/ml.va with the paper's values), solved here by
+// Runge-Kutta steps of 10 microseconds, shown 50 times slower.
+(function () {
+  var root = document.getElementById("ml"), say = root.querySelector(".say");
+  var C = 2e-9, GL = 20e-6, EL = -70e-3, GNA = 0.2e-3, ENA = 50e-3, UNA1 = -1.2e-3, UNA2 = 18e-3;
+  var GK = 0.2e-3, EK = -90e-3, UK1 = 0, UK2 = 10e-3, FK = 66.7;
+  function slope(u, z, j) {
+    var i = GL * (u - EL) + GNA / 2 * (1 + Math.tanh((u - UNA1) / UNA2)) * (u - ENA) + z * GK * (u - EK);
+    return [(j - i) / C, FK * Math.cosh((u - UK1) / (2 * UK2)) * ((1 + Math.tanh((u - UK1) / UK2)) / 2 - z)];
+  }
+  function step(s, j, h) {
+    var a = slope(s[0], s[1], j), b = slope(s[0] + h / 2 * a[0], s[1] + h / 2 * a[1], j);
+    var c = slope(s[0] + h / 2 * b[0], s[1] + h / 2 * b[1], j), e = slope(s[0] + h * c[0], s[1] + h * c[1], j);
+    return [s[0] + h / 6 * (a[0] + 2 * b[0] + 2 * c[0] + e[0]), s[1] + h / 6 * (a[1] + 2 * b[1] + 2 * c[1] + e[1])];
+  }
+  function level(u) { return (u + 0.1) / 0.17; }
+  var scope = new Scope(root.querySelector("canvas"), ["#F2A541", "#3FC1C9"], "90 ms across", [
+    [level(-0.0694), "−69 mV"], [level(0), "0"], [level(0.04), "+40 mV"]]);
+  var s = [-0.0694, 0], t = 0, kicks = [], spikes = [], up = false, shown = 0;
+  root.querySelector("[name=kick]").addEventListener("click", function () { kicks.push(t + 0.002); });
+  root.querySelector("[name=two]").addEventListener("click", function () { kicks.push(t + 0.002); kicks.push(t + 0.005); });
+  var last = 0, owed = 0, h = 1e-5, every = 10, count = 0;
+  function frame(now) {
+    var real = Math.min(0.05, (now - last) / 1000); last = now; owed += real / 50;
+    var drive = +root.querySelector("[name=current]").value * 1e-7;
+    while (owed > h) {
+      owed -= h; t += h;
+      var kicked = false;
+      for (var k = 0; k < kicks.length; k++) if (t >= kicks[k] && t < kicks[k] + 0.002) kicked = true;
+      s = step(s, drive + (kicked ? 0.5e-6 : 0), h);
+      if (!up && s[0] > 0) { up = true; spikes.push(t); }
+      if (up && s[0] < -0.02) up = false;
+      if (++count % every == 0) scope.push([level(s[0]), s[1] * 0.6], kicked ? 1 : 0);
+    }
+    kicks = kicks.filter(function (k) { return k + 0.002 > t; });
+    while (spikes.length && spikes[0] < t - 0.1) spikes.shift();
+    scope.draw();
+    if (now - shown > 250) {
+      shown = now;
+      var micro = (drive * 1e6).toFixed(1), text = "Input " + micro + " µA. ";
+      if (up && spikes.length <= 1 && drive > 6e-6) text += "Stuck high: too much current, and it cannot come down far enough to fire again.";
+      else if (spikes.length > 1 && drive > 0) text += "Firing about " + (spikes.length * 10) + " times a second.";
+      else if (spikes.length) text += spikes.length + (spikes.length == 1 ? " spike" : " spikes") + " in the last 100 ms.";
+      else if (drive > 0) text += "Leaning at " + (s[0] * 1000).toFixed(0) + " mV, not firing.";
+      else text += "At rest, " + (s[0] * 1000).toFixed(0) + " mV. Kick it.";
+      if (say.textContent != text) say.textContent = text;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

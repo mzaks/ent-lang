@@ -270,3 +270,6 @@ li > pre { margin-top: 10px; }
 nav.chapters a { color: inherit; }
 .k-teal { color: var(--link); }
 .k-amber { color: var(--amber-ink); }
+
+/* A trace drawn at the size it is shown (its script sizes it). */
+.play canvas.scope { height: clamp(210px, 36vw, 290px); cursor: default; }
