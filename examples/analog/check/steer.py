@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""A dish that turns him: the cl_bridge culture (examples/cl_bridge, a
+LIF model of a cortical culture on 64 electrodes, not a validated one)
+between the way the cells say and the turn of his body.
+
+As Pong's best setup there (game.c: the ball's place relative to the
+paddle, the sensory rows on the side of the dish they want, each motor
+region against its own background, the reward for each move):
+
+  in    how far the way he is to go is off his heading, -90 to 90
+        degrees in 8 rows, a stim on that row's electrode at RATE Hz
+        (rows 0-3 on column 3, 4-7 on column 4);
+  out   the spikes of column 2 against those of column 5, each less its
+        own background of 2 s: more on the one, he turns one way at
+        TURN demo units a tic, more on the other, the other way;
+  learn every 100 ms, where his heading moved: nearer the way or not,
+        less what was expected, as a pulse of dopamine on the reward or
+        the punish channel (reward-modulated STDP, `gain` 0: none).
+
+On its own it trains and tests a dish on a way that jumps to another
+every few seconds, and prints how much of the time he is within 15
+degrees of it and how often a move was towards it:
+
+    python3 examples/analog/check/steer.py [minutes=10] [seed=1] [gain=1]
+
+doom.py `dish=1` has such a dish turn him (trained here first for
+`train` minutes of its time).
+"""
+import ctypes
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "cl_bridge"))
+
+TICK = 0.005                   # the dish's 5 steps of 1 ms
+SENSORY = [3, 11, 19, 27, 36, 44, 52, 60]
+REWARD, PUNISH = 28, 35
+UP, DOWN = 2, 5                # the motor columns
+MOTOR_TAU, BASE_TAU = 0.1, 2.0
+DEAD_ZONE = 0.1
+RPE_RATE = 0.05
+MOVE_S = 0.1
+RATE = 20.0                    # stims a second
+TURN = 3                       # demo units a tic (1.4 degrees each), 35 tics a second
+SPAN = 90.0                    # the rows' range, degrees either way
+
+
+def wrap(a):
+    return (a + 180) % 360 - 180
+
+
+class Steer:
+    def __init__(self, seed=1, gain=1.0, flip=False, graded=False, turn=TURN, rate=RATE,
+                 tau=MOTOR_TAU, base_tau=BASE_TAU):
+        self.frozen = False
+        self.graded, self.turn, self.rate = graded, turn, rate
+        import ent_dish
+        lib = ctypes.CDLL(str(ent_dish.build_library()))
+        lib.dish_params_size.restype = ctypes.c_int32
+        lib.dish_create.restype = ctypes.c_void_p
+        lib.dish_create.argtypes = [ctypes.c_void_p]
+        lib.dish_params_set.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_double]
+        lib.dish_defaults.argtypes = [ctypes.c_void_p]
+        lib.dish_stimulate.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_float]
+        lib.dish_step.argtypes = [ctypes.c_void_p, ctypes.c_int32]
+        lib.dish_step.restype = ctypes.c_int64
+        lib.dish_spikes.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64]
+        lib.dish_spikes.restype = ctypes.c_int64
+        lib.dish_set_reward_gain.argtypes = [ctypes.c_void_p, ctypes.c_float]
+        params = ctypes.create_string_buffer(lib.dish_params_size())
+        lib.dish_defaults(params)
+        for name, value in (("seed", seed), ("axon", 0.11), ("hard", 1), ("modulated", 1),
+                            ("reward_channel", REWARD), ("punish_channel", PUNISH),
+                            ("reward_gain", gain), ("tau_elig", 200)):
+            lib.dish_params_set(params, name.encode(), float(value))
+        self.lib, self.dish = lib, lib.dish_create(params)
+        self.channel, self.step = (ctypes.c_int32 * 4096)(), (ctypes.c_int32 * 4096)()
+        # (flip: the rows the other way round, the wiring against him.)
+        self.rows = SENSORY[::-1] if flip else SENSORY
+        self.t = self.up = self.down = self.base_up = self.base_down = 0.0
+        self.decay = math.exp(-TICK / tau)
+        self.base_decay = math.exp(-TICK / base_tau)
+        self.next_sense = 0.0
+        self.judged_at, self.judged_off = 0.0, None
+        self.expect = 0.5
+        self.out = []
+        self.owed = 0.0
+        self.judged = self.towards = 0
+
+    def learn(self, on):
+        self.lib.dish_set_reward_gain(self.dish, 1.0 if on else 0.0)
+
+    def freeze(self):
+        """The regions' backgrounds stay as they are now."""
+        self.frozen = True
+
+    def tick(self, off):
+        """5 ms of the dish with the way `off` degrees from his heading
+        (more: to his left); says -1, 0 or 1: turn right, not, left."""
+        for channel, amount in self.out:
+            self.lib.dish_stimulate(self.dish, channel, amount)
+        self.out = []
+        if self.lib.dish_step(self.dish, 5) < 0:
+            raise RuntimeError("the dish had no room for its spikes")
+        up = down = 0
+        while True:
+            n = self.lib.dish_spikes(self.dish, self.channel, self.step, 4096)
+            if n <= 0:
+                break
+            for i in range(n):
+                column = self.channel[i] % 8
+                up += column == UP
+                down += column == DOWN
+        self.up = self.decay * self.up + up
+        self.down = self.decay * self.down + down
+        if not self.frozen:
+            self.base_up = self.base_decay * self.base_up + (1 - self.base_decay) * self.up
+            self.base_down = self.base_decay * self.base_down + (1 - self.base_decay) * self.down
+        gap = (self.up - self.base_up) - (self.down - self.base_down)
+        big = max(self.up, self.down)
+        way = 0.0
+        if big > 0 and abs(gap) > DEAD_ZONE * big:
+            # (graded: as much as the one leads; else all or nothing.)
+            way = max(-1.0, min(1.0, gap / big)) if self.graded else (1.0 if gap > 0 else -1.0)
+        if self.t >= self.next_sense:
+            row = max(0, min(7, int((-off / SPAN + 1) * 4)))
+            self.out.append((self.rows[row], 1.0))
+            self.next_sense = self.t + 1 / self.rate
+        self.t += TICK
+        return way
+
+    def judge(self, off):
+        """Each MOVE_S: was his heading moved nearer the way? As dopamine."""
+        if self.t < self.judged_at + MOVE_S - 1e-9:
+            return
+        if self.judged_off is not None and abs(wrap(off - self.judged_off)) > 1e-9 \
+                and abs(abs(off) - abs(self.judged_off)) > 1e-9:
+            got = 1.0 if abs(off) < abs(self.judged_off) else 0.0
+            self.judged += 1
+            self.towards += int(got)
+            err = got - self.expect
+            self.expect += RPE_RATE * err
+            if err:
+                self.out.append((REWARD if err > 0 else PUNISH, abs(err)))
+        self.judged_at, self.judged_off = self.t, off
+
+    def tic(self, off):
+        """One tic of the game (1/35 s): the turn in demo units."""
+        self.owed += 1 / 35 / TICK
+        ways, n = 0.0, 0
+        while self.owed >= 1:
+            self.owed -= 1
+            ways += self.tick(off)
+            n += 1
+        self.judge(off)
+        if self.graded:
+            return round(self.turn * ways / max(1, n))
+        return self.turn * (1 if ways > 0 else -1 if ways < 0 else 0)
+
+    def train(self, minutes, seed=1, span=SPAN, hold=(70, 175)):
+        """A way that jumps to another every 2 to 5 s; says the share of
+        tics within 15 degrees of it and of moves towards it, by minute."""
+        import random
+        rng = random.Random(seed * 7919 + 1)
+        heading, way, jump = 0.0, rng.uniform(-180, 180), 0
+        rows, near, tics = [], 0, 0
+        judged = towards = 0
+        for n in range(int(minutes * 60 * 35)):
+            if n >= jump:
+                way = wrap(heading + rng.uniform(-span, span))
+                jump = n + rng.randint(*hold)
+            off = wrap(way - heading)
+            turn = self.tic(off)
+            # (He is judged before his new heading: the move of the last tic.)
+            heading = wrap(heading + turn * 360 / 256)
+            near += abs(off) < 15
+            tics += 1
+            if tics == 60 * 35:
+                rows.append((near / tics, (self.towards - towards) / max(1, self.judged - judged)))
+                near = tics = 0
+                judged, towards = self.judged, self.towards
+        return rows
+
+
+def main():
+    settings = dict(a.split("=", 1) for a in sys.argv[1:])
+    minutes = float(settings.get("minutes", 10))
+    seeds = [int(s) for s in settings.get("seed", "1").split(",")]
+    gain = float(settings.get("gain", 1))
+    flip = settings.get("flip", "0") == "1"
+    for seed in seeds:
+        rows = Steer(seed, gain, flip, settings.get("graded", "0") == "1",
+                     int(settings.get("turn", TURN)), float(settings.get("rate", RATE)),
+                     float(settings.get("tau", MOTOR_TAU)),
+                     float(settings.get("base", BASE_TAU))).train(
+                         minutes, seed, float(settings.get("span", SPAN)),
+                         tuple(int(v) for v in settings.get("hold", "70,175").split(",")))
+        print(f"seed {seed}, gain {gain:g}{', flipped' if flip else ''}: within 15 degrees "
+              + " ".join(f"{a:.2f}" for a, _ in rows) + "; moves towards "
+              + " ".join(f"{b:.2f}" for _, b in rows), flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -10,7 +10,7 @@ nothing fires, so nothing calls him back. Once he sees the place before
 the exit's switch, that tile alone is fed, and he goes and presses it.
 
   examples/analog/check/doom.py [map=1] [tile=64] [tics=4] [waves=700] [reach=300]
-      [monsters=0] [reflex=0] [dodge=1] [lives=1] [sight=game] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
+      [monsters=0] [reflex=0] [dodge=1] [lives=1] [dish=0] [sight=game] [skill=2] [reltol=r] [sigma=s] [seed=n] [tag=t] [circuit=1]
 
 Monsters (`monsters=1`): the circuit has its second layer (maze.py
 fear=1), dark where he has not seen. A monster he sees (the game's own
@@ -54,6 +54,12 @@ where the circuit is to be another (a lock he has no key for now, a
 tile seen for the first time). The exit seen and not reached, he goes
 for the keys and switches he has seen, not the edge. Each life has its
 demo and log (`demo2.lmp`, `log2.txt`).
+
+A dish (`dish=1`): a culture (check/steer.py, cl_bridge's) turns him
+where he walks: how far his way is off his heading in, the turn out. It
+is trained in steer.py's turning for `train` minutes of its time first
+and learns no more in the game; it turns slowly, so he walks only once
+it has him within 30 degrees (`slow`). Aiming is the host's still.
 
 The game is the port's (examples/doom/check/pilot.ent), a tic at a time:
 each wave of the circuit he plays `tics` tics by what the cells said.
@@ -136,6 +142,21 @@ def main():
     reflex = settings.pop("reflex", "0") == "1"
     dodge = settings.pop("dodge", "1") == "1"
     lives = int(settings.pop("lives", "1"))
+    # (dish=1: a culture turns him where he walks, steer.py's, trained
+    # there first for `train` minutes of its time; then it learns no more.)
+    dish = None
+    if settings.pop("dish", "0") == "1":
+        import steer
+        dish_seed = int(settings.pop("dish_seed", "1"))
+        dish = steer.Steer(dish_seed, 1.0, graded=settings.pop("graded", "0") == "1",
+                           turn=int(settings.pop("turn", "5")), rate=float(settings.pop("rate", "40")),
+                           base_tau=float(settings.pop("base", "120")))
+        rows = dish.train(float(settings.pop("train", "5")), dish_seed)
+        dish.learn(False)
+        print("the dish trained: within 15 degrees of the way, by minute, "
+              + " ".join(f"{a:.2f}" for a, _ in rows), flush=True)
+    wide = [0, 0]
+    slow = [float(v) for v in settings.pop("slow", "15,30").split(",")]
     own_sight = settings.pop("sight", "game") == "own"
     name = f"doom_e1m{number}" + settings.pop("tag", "")
     level = doom_map.Level(settings.pop("wad", doom_map.WAD), f"E1M{number}")
@@ -477,11 +498,16 @@ def main():
                     if math.hypot(target[0] - x, target[1] - y) < 8 or mine != back:
                         back = None
                 forward = side = turn = buttons = 0
+                walk = None
                 if target:
                     off = (math.degrees(math.atan2(target[1] - y, target[0] - x)) - angle + 180) % 360 - 180
                     turn = max(-12, min(12, round(off / 360 * 256)))
+                    walk = off
                     far = math.hypot(target[0] - x, target[1] - y)
                     forward = 0 if use and far < 40 else 50 if abs(off) < 20 else 25 if abs(off) < 60 else 0
+                    if dish and forward:
+                        # (The dish turns slowly: he walks only once it has him about there.)
+                        forward = 50 if abs(off) < slow[0] else 25 if abs(off) < slow[1] else 0
                     # (A switch is pressed from near it.)
                     use = use and far < 60
                     door, door_far = grid.door_between(x, y, target[0], target[1], opened)
@@ -517,6 +543,7 @@ def main():
                     foe = min(targets, key=lambda k: math.hypot(mobs[k][0] - x, mobs[k][1] - y))
                 if foe is not None:
                     busy[0] = True
+                    walk = None
                     mx, my = mobs[foe][:2]
                     off = (math.degrees(math.atan2(my - y, mx - x)) - angle + 180) % 360 - 180
                     far = math.hypot(mx - x, my - y)
@@ -537,6 +564,7 @@ def main():
                     off = (math.degrees(math.atan2(goal[1] - y, goal[0] - x)) - angle + 180) % 360 - 180
                     turn = max(-12, min(12, round(off / 360 * 256)))
                     forward, buttons = (25 if abs(off) < 30 else 0), 0
+                    walk = off
                 # (Not getting on: a door shut again, perhaps.)
                 if still > 12 and pressed == 0:
                     buttons |= BT_USE
@@ -574,6 +602,13 @@ def main():
                     retreat -= 1
                     forward, side = -50, (0, 40, -40)[tries % 3]
                     buttons = 0
+                if dish:
+                    # (Its time goes on while he aims, which is the host's.)
+                    said_turn = dish.tic(walk or 0.0)
+                    if walk is not None:
+                        turn = said_turn
+                        wide[0] += 1
+                        wide[1] += abs(walk) < 15
                 commands.append((forward, side, turn, buttons))
                 game.stdin.write(f"{forward} {side} {turn} {buttons}\n")
                 game.stdin.flush()
@@ -666,7 +701,8 @@ def main():
               f"{tally['other']}, none {tally['none']}; "
               f"{'the exit reached' if done else 'he died' if dead else 'the exit not reached'}"
               + (f"; health {here[3]}, {shots} shots ({bullets[0]} bullets left), "
-                 f"{kills - alive[0]} of {kills} monsters dead, {dodged} tics stepping aside" if monsters else ""),
+                 f"{kills - alive[0]} of {kills} monsters dead, {dodged} tics stepping aside" if monsters else "")
+              + (f"; turned by the dish, within 15 degrees of his way {wide[1]} of {wide[0]} tics" if dish else ""),
               flush=True)
         if not done:
             break
