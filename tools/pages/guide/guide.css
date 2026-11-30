@@ -253,3 +253,20 @@ footer { padding-top: 24px; padding-bottom: 56px; color: var(--muted);
 .hl-n, .hl-s { color: #ff9fbc; }
 
 pre, code { font-variant-ligatures: none; }
+
+/* Three programs in a row. */
+.loop.three { grid-template-columns: 1fr auto 1fr auto 1fr; }
+.loop.three .arrows { max-width: 120px; }
+.loop.three .box { box-shadow: 5px 5px 0 var(--shadow); }
+.loop.three .box.sim { box-shadow: 5px 5px 0 var(--teal); }
+.loop.three .box.game { box-shadow: 5px 5px 0 var(--amber); }
+.live.doom { aspect-ratio: 1500 / 600; }
+li > pre { margin-top: 10px; }
+@media (max-width: 760px) {
+  .loop.three { grid-template-columns: 1fr; }
+  .loop.three .arrows { max-width: none; }
+}
+
+nav.chapters a { color: inherit; }
+.k-teal { color: var(--link); }
+.k-amber { color: var(--amber-ink); }
