@@ -435,6 +435,20 @@ def main():
                 send(lines + ([f"at {index[grid.start]} {reach}"] if reach else []) + ["go"])
         commands = []
         log = open(os.path.join(folder, f"log{life + 1 if life else ''}.txt"), "w")
+        # What replay.ent of examples/doom/cells shows beside the game: the
+        # tiles, then for each reading a line `r <tic> <his tile> <a wave
+        # ran: 1> <the tile the cells say, -1 none> <frightened: 1>
+        # <waves so far>`, `k` and the tiles seen for the first time, `f`
+        # and the tiles fed, `x` and the monsters' tiles in his mind, and
+        # with the steering cells `p` and how many of each row's pairs
+        # say left.
+        record = open(os.path.join(folder, f"record{life + 1 if life else ''}.txt"), "w")
+        record.write(f"doom-cells 1\nmap {number} {skill} {int(monsters)} {tics} {len(open_)} "
+                     f"{index[grid.start]} {index[grid.goal]}\n")
+        for p in open_:
+            centre = grid.centre(p)
+            record.write(f"{centre[0]:.0f} {centre[1]:.0f}\n")
+        recorded = set()
         began = time.time()
         still = pressed = 0
         tally = {"nearer": 0, "other": 0, "none": 0}
@@ -452,6 +466,7 @@ def main():
             # A wave: what the cells say now.
             far = searched()
             ran += int(pending)
+            waved = pending
             while circuit and pending:
                 word = circuit.stdout.readline().split()
                 if not word:
@@ -666,6 +681,16 @@ def main():
             log.write(f"{len(commands)} {here[0]:.0f} {here[1]:.0f} {here[2]:.0f} {mine[0]} {mine[1]} "
                       f"{to[0] if to else -1} {to[1] if to else -1} {len(known)} {len(fed)}\n")
             log.flush()
+            record.write(f"r {len(commands)} {index[mine]} {int(waved)} {index[to] if to else -1} "
+                         f"{int(alert[0])} {ran}\n")
+            record.write("k " + " ".join(str(index[p]) for p in sorted(known - recorded)) + "\n")
+            recorded |= known
+            record.write("f " + " ".join(str(index[p]) for p in sorted(fed)) + "\n")
+            record.write("x " + " ".join(str(index[f[3]]) for f in foes.values() if f[3] in index) + "\n")
+            if steered:
+                record.write("p " + " ".join(
+                    str(sum(a < b for a, b in dish.z[r * dish.n:(r + 1) * dish.n])) for r in range(8)) + "\n")
+            record.flush()
             if wave % 25 == 0:
                 print(f"wave {wave}: tic {len(commands)}, at ({here[0]:.0f}, {here[1]:.0f}), "
                       f"{len(known)} of {len(open_)} tiles known, {len(fed)} fed, "
@@ -714,6 +739,8 @@ def main():
         demo = bytes([109, skill, 1, number, 0, 0, 0, 0 if monsters else 1, 0, 1, 0, 0, 0])
         for forward, side, turn, buttons in commands:
             demo += bytes([forward & 255, side & 255, turn & 255, buttons])
+        record.write(f"end {len(commands)} {int(done)}\n")
+        record.close()
         with open(os.path.join(folder, f"demo{life + 1 if life else ''}.lmp"), "wb") as file:
             file.write(demo + bytes([128]))
         print("\n".join(summary))

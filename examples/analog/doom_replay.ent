@@ -1,0 +1,590 @@
+// Copyright(C) 1993-1996 Id Software, Inc.
+// Copyright(C) 2005-2014 Simon Howard
+//
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU General Public License
+// as published by the Free Software Foundation; either version 2
+// of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// Doom played by the maze's RRAM cells (check/doom.py), shown again: the
+// game of examples/doom plays what he did, tic by tic, and beside it is
+// what he knew: the recordings beside this file (doom_recordings/*.txt,
+// which doom_recordings/make.py writes from a run). Nobody plays here:
+// there are no keys for the game, no menu, no title, and a level that is
+// over begins again.
+//
+//   tools/ent run -I examples/doom examples/analog/doom_replay.ent
+//   tools/ent build --web -I examples/doom examples/analog/doom_replay.ent -o page/index.html
+//
+// It needs the shareware `doom1.wad` beside the recordings, a copy of
+// build/doom/wad/doom1.wad (not in the repository)
+// (examples/doom/reference/fetch.sh).
+//
+// The map to the right is of the tiles the circuit has a neuron for: dark
+// the ones he has not seen, grey the ones he has, green the ones fed (the
+// wave of spikes starts there: the edge of what he knows, a key, a
+// switch, the exit), red those of the monsters in his mind (fed in the
+// second layer), the line from him the way the cells at his tile say.
+// With the steering cells in the circuit, eight bars: of each row's
+// pairs (how far his way is off his heading, left to right) how many say
+// left.
+//
+// Space stops and goes on; Up and Down show it faster and slower; R from
+// the start; 1 to 9 or a click a run.
+//
+// With a file "shot.txt" where the program is started, two numbers in it
+// (a run of the list, from 0, and a tic), the program plays that run to
+// there, keeps the picture as "shot.png" and ends.
+import window
+import files
+import text
+import decimal
+import math
+import wad
+import data
+import level
+import video
+import automap
+import fixed
+import tables
+import angles
+import render
+import info
+import things
+import sprites
+import random
+import demo
+import specials
+import items
+import play
+import enemy
+import weapon
+import movers
+import tick
+import sounds
+import audio
+import music
+import chip
+import screen
+
+// As many bytes as the biggest WAD.
+capacity Bytes 16777216
+
+asset recordings = "doom_recordings/*.txt"
+asset wadfile = "doom_recordings/doom1.wad"
+
+// The game's side of the window, and the panel's width.
+const GAME_W: i32 = 960
+const GAME_H: i32 = 600
+const PANEL: i32 = 540
+// A tile's side, in the map's units (check/doom_map.py).
+const TILE: i32 = 64
+
+// `runs`: how many the list has, `run` the one shown, `wanted` the one to
+// show (-1: none other); `owed`: the tics to play yet, `due`: one now;
+// `reading`: the last reading at or before the tic; `ended`: for how
+// long the run has been over, seconds.
+unique Replay {
+  runs: i32, run: i32, wanted: i32, read: bool, fresh: bool, paused: bool, held: bool,
+  owed: f32, due: bool, speed: f32, ended: f32, tiles: i32, start: i32, goal: i32,
+  every: i32, reading: i32, lines: i32, minx: i32, miny: i32, maxx: i32, maxy: i32,
+  px: i32, py: i32, turned: f32, shot: bool, until: i32, frames: i32, map: i32,
+  monsters: bool
+}
+// All the recordings, one after the other (the WAD has `Bytes`).
+buffer Recs { value: u8 } capacity 16777216
+component Run { number: i32, path: text[126], title: text[62], from: i32, to: i32 } capacity 16
+component Line { number: i32, about: bool, words: text[94] } capacity 32
+// A tile's place, and the reading at which he had seen it.
+buffer Tiles { x: i32, y: i32, seen: i32 } capacity 4096
+// A reading: the tic, his tile, whether a wave ran, the tile the cells
+// say, whether he is frightened, the waves so far; where in `Ints` its
+// fed tiles are and how many, and the monsters' tiles; and the steering
+// rows' eight numbers (-1: none).
+buffer Reads {
+  tic: i32, tile: i32, waved: bool, to: i32, alert: bool, waves: i32, fed: i32, fed_n: i32,
+  foe: i32, foe_n: i32, rows: i32
+} capacity 16384
+buffer Ints { v: i32 } capacity 4194304
+
+world {
+  Window.width = 1500
+  Window.height = 600
+  Window.title = "ent-lang: Doom by RRAM cells"
+  Window.background = 0x000000
+  Window.fps = 60
+  Level.episode = 1
+  Level.map = 1
+  Level.skill = 2
+  View.blocks = 10
+  Replay.speed = 1.0
+  Replay.wanted = 0
+  Replay.run = -1
+}
+
+// The whole number at or after `at` on its line, and where the line goes
+// on after it (`at` where there is none).
+fn rec_int(recs: Recs, at: i32) -> (i32, i32) {
+  var k = at
+  while k < len(recs) && recs[k].value == 32 { k += 1 }
+  var negative = false
+  if k < len(recs) && recs[k].value == 45 {
+    negative = true
+    k += 1
+  }
+  var value = 0
+  let first = k
+  while k < len(recs) && recs[k].value >= 48 && recs[k].value <= 57 {
+    value = value * 10 + (recs[k].value as i32 - 48)
+    k += 1
+  }
+  if k == first { (0, at) } else if negative { (0 - value, k) } else { (value, k) }
+}
+
+// Where the line after the one at `at` begins.
+fn rec_line(recs: Recs, at: i32) -> i32 {
+  var k = at
+  while k < len(recs) && recs[k].value != 10 { k += 1 }
+  k + 1
+}
+
+// The list: each recording's title its second line; and all of them
+// kept, as the WAD is read into `Bytes` after this.
+system list() {
+  var count = 0
+  for file in recordings {
+    let all = read_text(file)
+    let first = find(all, character(10), 0)
+    let size = read_file(file, Bytes)
+    let from = len(Recs)
+    for k in 0..size { Recs += { value: Bytes[k].value } }
+    spawn { Run { number: count, path: file,
+                  title: slice(all, first + 1, find(all, character(10), first + 1)),
+                  from: from, to: from + size } }
+    count += 1
+  }
+  Replay.runs = count
+  if read_file("shot.txt", Bytes) > 0 {
+    let (run, a0) = read_real(Bytes, 0)
+    let (tic, a1) = read_real(Bytes, a0)
+    Replay.shot = a1 > a0
+    Replay.wanted = run as i32
+    Replay.until = tic as i32
+  }
+  Bytes = []
+  Wad.file = wadfile
+}
+
+// The run wanted, read; and the game as it is before a level.
+system load() {
+  for e with Line { e.destroy() }
+  let wanted = Replay.wanted
+  Replay.read = false
+  for g: Run in turn by g.number where g.number == wanted {
+    let all = read_text(g.path)
+    var at = rec_line(Recs, rec_line(Recs, g.from))
+    let (count, c0) = rec_int(Recs, at)
+    at = rec_line(Recs, at)
+    for k in 0..count {
+      let end = rec_line(Recs, at)
+      spawn { Line { number: k, about: Recs[at].value == 97,
+                     words: slice(all, at - g.from + 2, end - g.from - 1) } }
+      at = end
+    }
+    Replay.lines = count
+    // (`map` and the level, the skill, monsters, the tics a reading, the
+    // tiles, his first and the exit's.)
+    let (map, a0) = rec_int(Recs, at + 4)
+    let (skill, a1) = rec_int(Recs, a0)
+    let (monsters, a2) = rec_int(Recs, a1)
+    let (every, a3) = rec_int(Recs, a2)
+    let (tiles, a4) = rec_int(Recs, a3)
+    let (start, a5) = rec_int(Recs, a4)
+    let (goal, a6) = rec_int(Recs, a5)
+    at = rec_line(Recs, at)
+    Tiles = []
+    var minx = 1000000
+    var miny = 1000000
+    var maxx = 0 - 1000000
+    var maxy = 0 - 1000000
+    for k in 0..tiles {
+      let (x, b0) = rec_int(Recs, at)
+      let (y, b1) = rec_int(Recs, b0)
+      Tiles += { x: x, y: y, seen: 1000000 }
+      minx = min(minx, x)
+      miny = min(miny, y)
+      maxx = max(maxx, x)
+      maxy = max(maxy, y)
+      at = rec_line(Recs, at)
+    }
+    Reads = []
+    Ints = []
+    Ticcmds = []
+    while at < g.to {
+      let kind = Recs[at].value
+      if kind == 114 {
+        let (tic, r0) = rec_int(Recs, at + 1)
+        let (tile, r1) = rec_int(Recs, r0)
+        let (waved, r2) = rec_int(Recs, r1)
+        let (to, r3) = rec_int(Recs, r2)
+        let (alert, r4) = rec_int(Recs, r3)
+        let (waves, r5) = rec_int(Recs, r4)
+        Reads += { tic: tic, tile: tile, waved: waved != 0, to: to, alert: alert != 0,
+                   waves: waves, fed: 0, fed_n: 0, foe: 0, foe_n: 0, rows: 0 - 1 }
+      }
+      if (kind == 107 || kind == 102 || kind == 120 || kind == 112) && len(Reads) > 0 {
+        let last = len(Reads) - 1
+        let first = len(Ints)
+        var b = at + 1
+        var more = true
+        while more {
+          let (v, next) = rec_int(Recs, b)
+          if next == b { more = false } else {
+            if kind == 107 {
+              if v >= 0 && v < tiles { Tiles[v].seen = last }
+            } else { Ints += { v: v } }
+            b = next
+          }
+        }
+        if kind == 102 {
+          Reads[last].fed = first
+          Reads[last].fed_n = len(Ints) - first
+        }
+        if kind == 120 {
+          Reads[last].foe = first
+          Reads[last].foe_n = len(Ints) - first
+        }
+        if kind == 112 && len(Ints) - first == 8 { Reads[last].rows = first }
+      }
+      if kind == 99 {
+        let (forward, c1) = rec_int(Recs, at + 1)
+        let (side, c2) = rec_int(Recs, c1)
+        let (turn, c3) = rec_int(Recs, c2)
+        let (buttons, c4) = rec_int(Recs, c3)
+        Ticcmds += { forwardmove: forward, sidemove: side, angleturn: (turn << 8) as i16 as i32,
+                     buttons: buttons }
+      }
+      at = rec_line(Recs, at)
+    }
+    Replay.tiles = tiles
+    Replay.start = start
+    Replay.goal = goal
+    Replay.every = every
+    Replay.minx = minx
+    Replay.miny = miny
+    Replay.maxx = maxx
+    Replay.maxy = maxy
+    Replay.map = map
+    Replay.monsters = monsters != 0
+    Level.episode = 1
+    Level.map = map
+    Level.skill = skill
+    Level.nomonsters = monsters == 0
+    Level.exited = false
+    Level.secret = false
+    Level.reborn = false
+    Wi.on = false
+    Wi.over = false
+    Fin.on = false
+    Random.play = 0
+    Random.other = 0
+    Clock.leveltime = 0
+    Demo.tic = 0
+    Demo.over = false
+    Pause.on = false
+    Replay.read = true
+    Replay.fresh = true
+    Replay.run = wanted
+    Replay.reading = 0
+    Replay.owed = 0.0
+    Replay.ended = 0.0
+  }
+  Replay.wanted = 0 - 1
+}
+
+system freshened() { Replay.fresh = false }
+
+// The keys and the mouse; the time; whether a tic is due.
+system pace() {
+  if key_pressed(32) { Replay.paused = !Replay.paused }
+  if key_pressed(265) { Replay.speed = min(Replay.speed * 2.0, 8.0) }
+  if key_pressed(264) { Replay.speed = max(Replay.speed / 2.0, 0.25) }
+  if key_pressed(82) && Replay.run >= 0 { Replay.wanted = Replay.run }
+  for k in 0..9 {
+    if key_pressed(49 + k) && k < Replay.runs && k != Replay.run { Replay.wanted = k }
+  }
+  let click = Mouse.left && !Replay.held
+  Replay.held = Mouse.left
+  if click && Mouse.x >= GAME_W as f32 {
+    let row = ((Mouse.y - 98.0) / 21.0) as i32
+    if Mouse.y >= 98.0 && row < Replay.runs && row != Replay.run { Replay.wanted = row }
+  }
+  let over = Replay.read && (Demo.tic >= len(Ticcmds) || Level.exited)
+  if Replay.read && !Replay.paused && !over {
+    Replay.owed = min(Replay.owed + min(Window.dt, 0.1) * 35.0 * Replay.speed, 8.0)
+  }
+  if Replay.shot && Replay.read { Replay.owed = if Demo.tic < Replay.until { 8.0 } else { 0.0 } }
+  // (A run that is over stands for a while, then begins again.)
+  if over && !Replay.shot {
+    Replay.ended += Window.dt
+    if Replay.ended > 4.0 && Replay.wanted < 0 { Replay.wanted = Replay.run }
+  }
+  Replay.due = Replay.read && !over && Replay.owed >= 1.0
+}
+
+// Where he looks from (as doom.ent's): the picture's eye, and the map's
+// place for him.
+system look() {
+  for m: Mobj where m.type == MT_PLAYER {
+    Viewpoint.x = m.x
+    Viewpoint.y = m.y
+    Viewpoint.angle = m.angle
+    Replay.px = m.x >> FRACBITS
+    Replay.py = m.y >> FRACBITS
+    Replay.turned = ((m.angle >> 16) as f32) * 6.2831853 / 65536.0
+  }
+  Viewpoint.z = Pl[0].viewz
+  View.extralight = Pl[0].extralight
+  View.fixed = fixed_colormap(Powers)
+  Shade.palette = screen_palette(Inv, Powers)
+  Clock.leveltime += 1
+}
+
+// A tic is played: the next due, and the reading that goes with it.
+system ticked() {
+  Replay.owed -= 1.0
+  let over = Demo.tic >= len(Ticcmds) || Level.exited
+  Replay.due = !over && Replay.owed >= 1.0
+  while Replay.reading + 1 < len(Reads) && Reads[Replay.reading + 1].tic <= Demo.tic {
+    Replay.reading += 1
+  }
+}
+
+// The game's picture, on its side of the window.
+system show_left() {
+  Pixels = [{ color: 0 }; SCREENWIDTH * SCREENHEIGHT]
+  let first = if Shade.palette * 256 + 256 <= len(Palette) { Shade.palette * 256 } else { 0 }
+  for i in 0..len(Screen) { Pixels[i].color = Palette[first + Screen[i].pixel as i32].rgb }
+  draw_pixels(Pixels, SCREENWIDTH, SCREENHEIGHT, 0.0, 0.0, GAME_W as f32, GAME_H as f32)
+}
+
+// The panel: what this is, the runs, the one picked.
+system draw_panel() {
+  let x = GAME_W as f32 + 14.0
+  rect(GAME_W as f32, 0.0, PANEL as f32, GAME_H as f32, 0x000000)
+  rect(GAME_W as f32, 0.0, 1.0, GAME_H as f32, 0x303030)
+  label("Doom steered by memristors", x, 8.0, 22.0, 0xffff00)
+  label("He knows only the tiles he has seen. Each is a spiking neuron, each", x, 36.0, 13.0, 0xc8c8c8)
+  label("edge a pair of memristor cells. A wave of spikes from the green tiles", x, 52.0, 13.0, 0xc8c8c8)
+  label("leaves in every pair the way there; he reads the pair at his own tile.", x, 68.0, 13.0, 0xc8c8c8)
+  label("RECORDED RUNS (of a simulation of the circuit; nobody plays)", x, 84.0, 12.0, 0x808080)
+  for g: Run in turn by g.number {
+    let y = 98.0 + g.number as f32 * 21.0
+    let picked = g.number == Replay.run
+    let over = Mouse.x >= GAME_W as f32 && Mouse.y >= y && Mouse.y < y + 21.0
+    if picked { rect(GAME_W as f32 + 6.0, y, PANEL as f32 - 12.0, 20.0, 0x7a1f1f) }
+    else if over { rect(GAME_W as f32 + 6.0, y, PANEL as f32 - 12.0, 20.0, 0x402020) }
+    label(g.title, x, y + 3.0, 14.0, if picked { 0xffffff } else { 0xc8c8c8 })
+  }
+  let below = 104.0 + Replay.runs as f32 * 21.0
+  for l: Line in turn by l.number {
+    label(l.words, x, below + l.number as f32 * 16.0, 13.0,
+          if l.about { 0xffffff } else { 0xffb852 })
+  }
+  label("Space stop   Up, Down faster, slower   R again   1-9 a run", x, 568.0, 12.0, 0x808080)
+  label("github.com/mzaks/ent-lang  examples/analog", x, 584.0, 11.0, 0x606060)
+}
+
+fn map_x(x: i32, minx: i32, scale: f32, left: f32) -> f32 { left + (x - minx) as f32 * scale }
+fn map_y(y: i32, maxy: i32, scale: f32, top: f32) -> f32 { top + (maxy - y) as f32 * scale }
+
+// What he knows, now.
+system draw_map() {
+  let left = GAME_W as f32 + 14.0
+  let top = 112.0 + Replay.runs as f32 * 21.0 + Replay.lines as f32 * 16.0 + 40.0
+  let width = PANEL as f32 - 28.0
+  let height = 556.0 - top
+  let minx = Replay.minx - TILE
+  let maxy = Replay.maxy + TILE
+  let wide = (Replay.maxx - Replay.minx + 2 * TILE) as f32
+  let high = (Replay.maxy - Replay.miny + 2 * TILE) as f32
+  let scale = min(width / wide, height / high)
+  let ox = left + (width - wide * scale) / 2.0
+  let side = max(TILE as f32 * scale - 1.0, 1.0)
+  let r = Replay.reading
+  let read = len(Reads) > 0
+  // The words over it: the game's time, the waves, how he is.
+  let tenths = Demo.tic * 10 / 35
+  let seen_now = if read { r + 1 } else { 0 }
+  let waves = if read { Reads[r].waves } else { 0 }
+  label("game time {tenths / 10}.{tenths % 10} s    {waves} waves in {seen_now} readings",
+        left, top - 36.0, 14.0, 0x35d063)
+  if read && Reads[r].waved { label("a wave ran", left + 330.0, top - 36.0, 14.0, 0x35d063) }
+  if read && Reads[r].alert { label("FRIGHTENED", left + 420.0, top - 36.0, 14.0, 0xd03535) }
+  if Replay.paused { label("stopped", left + 420.0, top - 18.0, 13.0, 0xffff00) }
+  if Level.exited { label("THE EXIT", left + 330.0, top - 18.0, 13.0, 0x35d063) }
+  if Replay.speed != 1.0 {
+    let quarters = (Replay.speed * 4.0) as i32
+    label("shown {quarters / 4}.{quarters % 4 * 25} times as fast", left, top - 18.0, 13.0, 0x808080)
+  }
+  for k in 0..Replay.tiles {
+    let x = map_x(Tiles[k].x, minx, scale, ox) - side / 2.0
+    let y = map_y(Tiles[k].y, maxy, scale, top) - side / 2.0
+    rect(x, y, side, side, if Tiles[k].seen <= r { 0x505866 } else { 0x16181c })
+  }
+  if read {
+    for k in 0..Reads[r].fed_n {
+      let t = Ints[Reads[r].fed + k].v
+      if t >= 0 && t < Replay.tiles {
+        rect(map_x(Tiles[t].x, minx, scale, ox) - side / 2.0,
+             map_y(Tiles[t].y, maxy, scale, top) - side / 2.0, side, side, 0x35d063)
+      }
+    }
+    for k in 0..Reads[r].foe_n {
+      let t = Ints[Reads[r].foe + k].v
+      if t >= 0 && t < Replay.tiles {
+        rect(map_x(Tiles[t].x, minx, scale, ox) - side / 2.0 - 1.0,
+             map_y(Tiles[t].y, maxy, scale, top) - side / 2.0 - 1.0, side + 2.0, side + 2.0, 0xe02020)
+      }
+    }
+    // (The exit, once seen.)
+    if Replay.goal >= 0 && Replay.goal < Replay.tiles && Tiles[Replay.goal].seen <= r {
+      circle(map_x(Tiles[Replay.goal].x, minx, scale, ox),
+             map_y(Tiles[Replay.goal].y, maxy, scale, top), 4.0, 0x4080ff)
+    }
+    // (The way the cells at his tile say.)
+    let to = Reads[r].to
+    let x = map_x(Replay.px, minx, scale, ox)
+    let y = map_y(Replay.py, maxy, scale, top)
+    if to >= 0 && to < Replay.tiles {
+      let tx = map_x(Tiles[to].x, minx, scale, ox)
+      let ty = map_y(Tiles[to].y, maxy, scale, top)
+      let far = max(sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y)), 0.001)
+      line(x, y, x + (tx - x) / far * 14.0, y + (ty - y) / far * 14.0, 0x35d063)
+    }
+    // (He, and where he faces.)
+    line(x, y, x + cos(Replay.turned) * 9.0, y - sin(Replay.turned) * 9.0, 0xffff00)
+    circle(x, y, 3.0, 0xffff00)
+    // (The steering rows: of each one's pairs how many say left.)
+    if Reads[r].rows >= 0 {
+      let bx = left + width - 8.0 * 14.0
+      label("turn: pairs saying left", bx - 150.0, top + height - 12.0, 12.0, 0x808080)
+      for k in 0..8 {
+        let n = Ints[Reads[r].rows + k].v
+        rect(bx + k as f32 * 14.0, top + height - 24.0, 12.0, 24.0, 0x202020)
+        rect(bx + k as f32 * 14.0, top + height - n as f32 * 3.0, 12.0, n as f32 * 3.0, 0xffb852)
+      }
+    }
+  }
+}
+
+system draw_none() {
+  label("no recording: doom_recordings/make.py writes them", GAME_W as f32 + 14.0, 120.0, 14.0, 0xffffff)
+}
+
+system shoot() {
+  if Demo.tic >= Replay.until || Level.exited {
+    Replay.frames += 1
+    if Replay.frames == 3 { screenshot("shot.png") }
+  }
+}
+
+schedule setup() {
+  list()
+  load_wad()
+  load_palette()
+  init_data()
+  init_specials()
+  init_sprites()
+  init_status()
+  init_messages()
+  init_audio()
+  init_music()
+  init_chip()
+  init_tunes()
+  load_level()
+  spawn_things()
+  spawn_specials()
+  start_player(true)
+  start_weapon()
+  start_status()
+  start_messages()
+  start_screen()
+  set_view_size()
+  init_view_tables()
+}
+schedule asked() {
+  begin()
+  pace()
+  load() run_if Replay.wanted >= 0
+}
+// The level of the run picked, from nothing.
+schedule fresh() run_if Replay.fresh {
+  leave_level()
+  quiet()
+  load_level()
+  spawn_things()
+  spawn_specials()
+  start_player(true)
+  start_weapon()
+  start_status()
+  start_messages()
+  arrive()
+  border_anew()
+  look()
+  freshened()
+}
+// A tic of the game, by the recording's keys (doom.ent's `frame`).
+schedule tic() run_if Replay.due {
+  begin_sounds()
+  think_player()
+  player_sector()
+  use_lines()
+  trigger_lines()
+  think_weapon()
+  think_things(false)
+  run_lights()
+  think_things(true)
+  run_movers()
+  drop_weapon()
+  update_specials()
+  update_buttons()
+  hear()
+  tick_status()
+  tick_messages()
+  look()
+  ticked()
+}
+schedule draw() {
+  clear_screen()
+  draw_border()
+  render_view()
+  draw_walls()
+  draw_planes()
+  draw_masked()
+  draw_weapon()
+  draw_status()
+  draw_messages()
+  draw_border_over()
+  show_left()
+  draw_panel()
+  draw_map() run_if Replay.read
+  draw_none() run_if Replay.runs == 0
+  shoot() run_if Replay.shot
+  present()
+}
+
+main {
+  setup()
+  loop {
+    asked()
+    fresh()
+    loop { tic() } until !Replay.due
+    draw()
+  } until Window.closed || Replay.frames >= 4
+}

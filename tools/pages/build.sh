@@ -33,12 +33,17 @@ demos=(
   "layout|examples/layout_demo.ent|--touch-keys Space:stack,Enter:card,I:inspect,O:hide,Z:zoom"
   # (Recorded games, the recordings in the page: examples/analog/recordings.)
   "rram-pacman|examples/analog/replay.ent|--touch-keys Space:stop,Up:faster,Down:slower,R:again,F:fear"
+  # (Recorded runs of Doom, the game played again from them, with the
+  # shareware WAD in the page: examples/analog/doom_recordings.)
+  "rram-doom|examples/analog/doom_replay.ent|-I examples/doom --touch-keys Space:stop,Up:faster,Down:slower,R:again,1,2,3,4,5,6,7"
   "clay-sidebar|examples/clay/sidebar.ent|"
   "clay-transitions|examples/clay/transitions.ent|"
   "clay-video|examples/clay/video_demo.ent|"
 )
 
 cd "$root"
+# (The Doom page's WAD: examples/doom/reference/fetch.sh gets it.)
+cp build/doom/wad/doom1.wad examples/analog/doom_recordings/doom1.wad
 for demo in "${demos[@]}"; do
   [[ "$demo" == \#* ]] && continue
   IFS='|' read -r name source flags <<<"$demo"
