@@ -275,3 +275,22 @@ nav.chapters a { color: inherit; }
 .play canvas.scope { height: clamp(210px, 36vw, 290px); cursor: default; }
 .k-pink { color: #d6497a; }
 @media (prefers-color-scheme: dark) { .k-pink { color: #ff9fbc; } }
+
+/* A live page that is taller than it is wide (the two dishes). */
+.live.tall { aspect-ratio: auto; height: min(86vh, 900px); background: #0F1C2E; }
+
+/* Bars of measured numbers: a name, a bar, the number. */
+.bars { margin: 1.6rem 0; padding: 1.1rem 1.2rem 0.9rem; background: #0F1C2E; color: #e9eef4;
+  border-radius: 14px; box-shadow: 8px 8px 0 #1a2f4c; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+.bars > div { display: grid; grid-template-columns: minmax(8.5rem, 15rem) 1fr 3.2rem; gap: 0.8rem;
+  align-items: center; margin: 0.5rem 0; }
+.bars > div > span { line-height: 1.25; }
+.bars i { display: block; height: 1.15rem; border-radius: 0 6px 6px 0; background: #F2A541;
+  width: calc(100% * var(--v) / var(--max, 1.4)); min-width: 3px; }
+.bars i.dim { background: #5a6f8c; }
+.bars i.low { background: #ff8fb1; }
+.bars i.teal { background: #3FC1C9; }
+.bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.bars p { margin: 0.8rem 0 0; font-size: 0.85rem; color: #9fb0c6; }
+@media (max-width: 520px) { .bars > div { grid-template-columns: 1fr 3.2rem; gap: 0.2rem 0.6rem; }
+  .bars > div > span { grid-column: 1 / -1; } }
