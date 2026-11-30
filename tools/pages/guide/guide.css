@@ -314,3 +314,7 @@ nav.chapters a { color: inherit; }
 table.ledger td { vertical-align: top; }
 table.ledger td:first-child { white-space: nowrap; }
 @media (max-width: 560px) { table.ledger td:first-child { white-space: normal; } }
+
+/* Four arrows in a row. */
+.play .bar .pad { display: inline-flex; gap: 0.35rem; }
+.play .bar .pad button { min-width: 2.6rem; padding-left: 0.5rem; padding-right: 0.5rem; }
