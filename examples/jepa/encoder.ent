@@ -102,7 +102,9 @@ system draw() {
     if follows {
       for k in 0..Frames.length {
         Seq += { record: first + k }
-        Actions += { a: Bytes[32 + (first + k) * Data.record_bytes].value as i32 }
+        // The action, and 4 more if it was blocked (the record's bit 1).
+        let at = 32 + (first + k) * Data.record_bytes
+        Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) }
       }
     }
   }

@@ -260,6 +260,16 @@ nothing changes, 2.4: the model guesses a move into a wall moves him,
 as far as a step, and the planner pushes on into it. The history he
 starts with is not it.
 
+With more walls met (wander 30) the guess into a wall is 0.94 from the
+frame; with a blocked move's guess weighed more in the prediction loss
+(learn_map's 12th argument, wall; the action + 4 tells the predictor it
+was blocked) 0.19 at 5 times and 0.04 at 20: the model knows he does not
+move into a wall. But he reaches no more (5 and 20, 4 and 18 of 150),
+and still stands at a wall 35 to 37 of 40 steps: now because no way of
+four steps looks nearer than standing, as with the flat map; and the
+moves in the planner's loop are guessed worse (2.5 and 3.3 from the
+frame, no change 3.8 and 4.1).
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

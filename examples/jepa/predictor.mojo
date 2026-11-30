@@ -56,6 +56,7 @@ struct Model(Movable):
     var rate: Float64
     var dirs: Int
     var ceiling: Float64  # SVReg's ceiling on the deviation, 0 none
+    var wall: Float64  # the weight of a blocked move's guess (an action + 4)
     var residual: Bool  # zhat = z_t + c * f, else zhat = f
     var stop: Bool  # no gradient through the target z_{t+1}
     # The weights, one after another: W1 (hid x nin), b1, W2 (d x hid),
@@ -98,6 +99,7 @@ struct Model(Movable):
         self.rate = 5.0e-4
         self.dirs = 64
         self.ceiling = 0.0
+        self.wall = 1.0
         self.residual = True
         self.stop = False
         self.o_w1 = 0
@@ -165,7 +167,8 @@ struct Model(Movable):
                     var src = (i - self.hist + 1 + k) * d
                     for j in range(d):
                         self.x[k * d + j] = z[src + j]
-                var act = a[i]
+                var act = a[i] & 3
+                var weight = self.wall if a[i] >= ACTIONS else 1.0
                 for j in range(self.emb):
                     self.x[self.hist * d + j] = self.w[self.o_e + act * self.emb + j]
                 for u in range(self.hid):
@@ -186,9 +189,9 @@ struct Model(Movable):
                     if self.residual:
                         guess = z[i * d + k] + self.w[self.o_c + k] * self.f[k]
                     var diff = guess - z[(i + 1) * d + k]
-                    lp += diff * diff
+                    lp += weight * diff * diff
                     if want:
-                        var dz = 2.0 * diff / Float64(count)
+                        var dz = 2.0 * weight * diff / Float64(count)
                         if not self.stop:
                             gz[(i + 1) * d + k] -= dz
                         if self.residual:
@@ -407,7 +410,7 @@ struct Model(Movable):
                 for j in range(span):
                     window[j] = z[(t - self.hist + 1) * d + j]
                 for k in range(horizon):
-                    var act = first if k == 0 else a[t + k]
+                    var act = first if k == 0 else a[t + k] & 3
                     self.guess(window, 0, act, next)
                     for j in range(span - d):
                         window[j] = window[j + d]
@@ -418,7 +421,7 @@ struct Model(Movable):
                     var x = next[j] - z[target + j]
                     e += x * x
                 far[first] = e
-            var taken = a[t]
+            var taken = a[t] & 3
             err += far[taken]
             for j in range(d):
                 var x = z[t * d + j] - z[target + j]
@@ -572,6 +575,11 @@ def predictor_drift(
         print("predictor: a drift needs a latent an action, more than the history and horizon")
         return -1.0
     return model[].drift(latents(nz, z), actions(na, a), Int(horizon))
+
+
+@export("ent_predictor_predictor_wall")
+def predictor_wall(handle: Int64, weight: Float32) abi("C"):
+    model_at(handle)[].wall = Float64(weight)
 
 
 @export("ent_predictor_predictor_ceiling")

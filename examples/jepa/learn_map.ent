@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -16,7 +16,8 @@
 // many goals to plan to in the maze, plan.ent: half across, half up or
 // down), random 0 (1: the control, actions at random instead of planned),
 // warm 0 (1: his history at a goal's start the frames of a way into it,
-// not the start's again; 2: the goals both ways, cold first). A line every
+// not the start's again; 2: the goals both ways, cold first), wall 1 (how
+// many times a blocked move's guess counts in the prediction loss). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -58,7 +59,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -92,6 +93,7 @@ world {
   Train.batches = 1000
   Train.every = 50
   Train.held = 5000
+  Train.wall = 1
 }
 
 system configure() {
@@ -106,6 +108,7 @@ system configure() {
   if argument_count() > 8 { Train.goals = number(argument(8)) as i32 }
   if argument_count() > 9 { Train.random = number(argument(9)) as i32 }
   if argument_count() > 10 { Train.warm = number(argument(10)) as i32 }
+  if argument_count() > 11 { Train.wall = number(argument(11)) as i32 }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -123,7 +126,8 @@ system open_model() {
   predictor_set(Model.handle, Model.lambda, Model.beta, Model.rate, Model.directions)
   predictor_mode(Model.handle, Model.residual, Model.stop)
   predictor_ceiling(Model.handle, Model.ceiling)
-  put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}, ceiling {Model.ceiling}")
+  predictor_wall(Model.handle, Train.wall as f32)
+  put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}, ceiling {Model.ceiling}, wall {Train.wall}")
 }
 
 system rate_up() {
@@ -180,7 +184,7 @@ system held_out() {
   for r in Data.train..Data.records {
     Seq += { record: r }
     let at = 32 + r * Data.record_bytes
-    Actions += { a: Bytes[at].value as i32 }
+    Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) }
     Places += { col: Bytes[at + 2].value, row: Bytes[at + 3].value, action: Bytes[at].value }
   }
   Frames.count = len(Seq)
