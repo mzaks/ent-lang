@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neurons that talk, and learn from timing</title>
+<meta name="description" content="Two spiking neurons and a synapse: how a spike is passed on, how the timing of two spikes changes the connection (STDP), and how a reward decides which changes are kept. A chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>3</b> Chapter three</p>
+    <h1>Neurons that talk, and learn from <em>timing</em></h1>
+    <p class="lead">A network learns by changing its connections. Yours were changed by an optimiser that saw the whole network. A synapse sees two neurons and a clock. This chapter is about how far that gets it.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-14s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-8s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-3s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-19s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>A spike arrives</h2>
+<p><a href="neuron.html">The last chapter</a> ended with one neuron firing into nothing. Connect it to a second one. The connection is called a <strong>synapse</strong>, and what it does is small: when neuron A <span class="fires">fires</span>, neuron B's voltage gets a bump. How large a bump is the synapse's <strong>weight</strong>.</p>
+<p>That is all a spike can do to the next neuron. Whether B then fires is B's business: it is still the leaky bucket, and one bump usually does not reach the rim.</p>
+
+<div class="play" id="pass">
+  <div class="stage"><canvas width="1296" height="430" aria-label="A scrolling trace of neuron B's voltage, bumped each time neuron A fires"></canvas></div>
+  <div class="bar">
+    <span>Trace: <b class="k-amber">B's voltage</b>. Pink marks below: A fired.</span>
+    <button type="button" name="fire">A fires</button>
+    <label>A's rate <input type="range" name="rate" min="0" max="100" value="12" aria-label="how often A fires by itself"></label>
+    <label>weight <input type="range" name="weight" min="-100" max="100" value="55" aria-label="the synapse's weight"></label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<ul>
+  <li><strong>One spike is rarely enough.</strong> At this weight a single bump is about half the way to the threshold, and the leak takes it back within a few hundredths of a second.</li>
+  <li><strong>B fires when A's spikes come close together.</strong> Raise A's rate, or press "A fires" twice quickly. B is a detector of things that happen at the same time. With many inputs in place of one A, it detects inputs that <em>agree</em>.</li>
+  <li><strong>A weight can be negative.</strong> Slide it below zero and A's spikes push B away from the threshold. Such synapses are called inhibitory, and about a fifth of the neurons in the brain's cortex make only that kind. They keep the rest from all firing at once.</li>
+</ul>
+<p>For a programmer the weight is the familiar part. It is the same number as in a neural network's matrix: the thing learning changes.</p>
+
+<h2>Who sets the weight?</h2>
+<p>In the networks you know, an optimiser sets it. It runs the whole network forwards, compares the output with the right answer, and passes an error backwards through every layer, so that each weight is told how it contributed to the mistake. That is backpropagation, and it works very well.</p>
+<p>It also asks for a lot. Something must hold the right answer, see the whole network, remember every neuron's activity from the forward pass, and send information backwards along connections that only conduct forwards. A processor does all that by keeping everything in one memory. A brain has no such place, and neither has a chip made of neurons and synapses. There, a synapse can know three things:</p>
+<ul>
+  <li>when the neuron before it fired,</li>
+  <li>when the neuron after it fired,</li>
+  <li>and, perhaps, some signal that is broadcast to everyone.</li>
+</ul>
+<p>A learning rule that uses only those is called <strong>local</strong>. The question of this chapter is what a local rule can learn.</p>
+
+<h2>Cells that fire together</h2>
+<p>The oldest local rule is Donald Hebb's, from 1949, usually quoted as "cells that fire together wire together": if A keeps taking part in making B fire, strengthen the synapse from A to B.</p>
+<p>Half a century later experiments made it more precise, and the precise version is about order. A can only have helped B fire if A fired <em>first</em>.</p>
+<ul>
+  <li>A fires a little <strong>before</strong> B: A may have caused it. <span class="cell">Strengthen.</span></li>
+  <li>A fires a little <strong>after</strong> B: A was too late to matter. <span class="dot">Weaken.</span></li>
+  <li>Far apart either way: nothing to do with each other. Leave it.</li>
+</ul>
+<p>This is <strong>spike-timing-dependent plasticity</strong>, STDP. The curve below is the rule: how much one pairing changes the weight, against the time between the two spikes. Set the time, and watch the weight as the pair fires again and again.</p>
+
+<div class="play" id="stdp">
+  <div class="stage"><canvas width="1296" height="500" aria-label="The STDP curve with a marker at the chosen time difference, and the weight changing as the pair of neurons fires repeatedly"></canvas></div>
+  <div class="bar">
+    <label>B fires after A by <input type="range" name="gap" min="-60" max="60" value="10" aria-label="how many milliseconds B fires after A"></label>
+    <button type="button" name="middle">Weight to the middle</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>A few things about this rule that matter later.</p>
+<ul>
+  <li><strong>It is a rule about causes.</strong> It strengthens synapses whose spikes <em>predict</em> the next neuron's. Run it on a network fed by the world, and connections come to mirror what follows what.</li>
+  <li><strong>It needs no teacher.</strong> Nobody said what B should do. That is its strength and, as the next section shows, its limit.</li>
+  <li><strong>It needs brakes.</strong> A stronger synapse makes B fire more, which strengthens the synapse more. Here the steps shrink as the weight nears either end (soft bounds). Real networks, and the one in the Pong chapter, need more than that to stay calm.</li>
+</ul>
+<p>In code the rule keeps one fading number per neuron, a <em>trace</em> of how recently it fired. No list of spike times is needed.</p>
+<pre><code data-lang="python">def step(w, a_fired, b_fired, dt):
+    global a_trace, b_trace
+    a_trace *= exp(-dt / TAU)                 # how recently A fired
+    b_trace *= exp(-dt / TAU)                 # how recently B fired
+    if a_fired:
+        a_trace += 1
+        w -= A_MINUS * w * b_trace            # A after B: weaken
+    if b_fired:
+        b_trace += 1
+        w += A_PLUS * (W_MAX - w) * a_trace   # B after A: strengthen
+    return w</code></pre>
+
+<h2>Good for whom?</h2>
+<p>STDP learns what goes with what. It has no idea whether that is <em>good</em>. A network playing Pong with STDP alone will learn the regularities of Pong, hits and misses alike.</p>
+<p>The fix is the third thing a synapse can know: a signal broadcast to everyone. In brains one such signal is dopamine, released when things turn out better than expected. The rule becomes a rule of three factors, and it works in two steps.</p>
+<ol>
+  <li><strong>Remember, but do not change.</strong> When A and B fire in order, the synapse does not change its weight. It sets a mark, called its <em>eligibility</em>: "I was just involved in something". The mark fades in about a second.</li>
+  <li><strong>Change when the verdict comes.</strong> If a reward arrives while the mark is still there, the weight moves in the direction the mark says. A punishment moves it the other way. No verdict, no change.</li>
+</ol>
+<p>So the reward does not need to know which synapses were responsible. Every synapse hears it, and only those still marked act on it. Try it: make a pairing, then decide.</p>
+
+<div class="play" id="reward">
+  <div class="stage"><canvas width="1296" height="430" aria-label="Scrolling traces of a synapse's eligibility, the dopamine signal and the weight"></canvas></div>
+  <div class="bar">
+    <span>Trace: the <b class="k-teal">mark</b> (eligibility), <b class="k-pink">dopamine</b>, and below them the <b class="k-amber">weight</b>, from weak to strong.</span>
+    <button type="button" name="pair">A then B</button>
+    <button type="button" name="unpair">B then A</button>
+    <button type="button" name="good">Reward</button>
+    <button type="button" name="bad">Punish</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<ul>
+  <li><strong>The reward must come soon.</strong> Press "A then B", wait three seconds, then "Reward". Nothing: the mark is gone. The eligibility's lifetime is how far back in time a network can assign credit.</li>
+  <li><strong>A reward with no mark does nothing.</strong> Synapses that were not involved are left alone.</li>
+  <li><strong>The same pairing can be made stronger or weaker.</strong> The world decides, not the pairing.</li>
+</ul>
+<p>This is the learning rule of the next chapter's Pong. The constants in the panel are the ones used there: the eligibility fades over one second, the dopamine over a fifth of a second. Only the step size is larger here, so that one press shows.</p>
+
+<h2>The same idea, as a part</h2>
+<p>All of this was arithmetic on a number called weight. Neuromorphic hardware wants the rule to be a property of a component, so that nothing has to compute it.</p>
+<p>The memristor chapters do exactly that with the plainest timing rule there is. Between two neurons sit two memristors, and the voltages of the two spikes themselves switch them: whichever neuron fired last leaves its mark. Nothing reads a clock and nothing multiplies. The <a href="pacman.html">Pac-Man chapter</a> finds its way through a maze with nothing but that.</p>
+<table>
+  <tr><th>Rule</th><th>What the synapse knows</th><th>Where in this guide</th></tr>
+  <tr><td>STDP</td><td>the two spike times</td><td>the culture model in Pong, always on</td></tr>
+  <tr><td>Three-factor</td><td>the two spike times and a broadcast reward</td><td>how the Pong culture is taught</td></tr>
+  <tr><td>Last one to fire wins</td><td>only the order of two spikes</td><td>the memristor pairs in Pac-Man and Doom</td></tr>
+</table>
+
+<div class="note">
+  <p><strong>What to keep in mind.</strong> These rules are simplified stories about real synapses, which have many more mechanisms and are not fully understood. And a local rule is a weaker learner than backpropagation: nobody has trained anything like a large language model this way. What local rules offer is that they can run <em>in</em> the hardware, while it is in use, at almost no cost. The next chapters are honest about how far that went here: far in the mazes, and less far in Pong than the story above might suggest.</p>
+</div>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The culture model of the Pong chapter keeps, for every synapse, a weight and an eligibility, and one dopamine level for the whole dish. With reward-modulated learning on, the STDP step goes into the eligibility and not into the weight:</p>
+<pre><code data-lang="wire">elig   = exp(-1 / tau_elig) * elig + dw_stdp
+weight = weight + reward_gain * dopamine * elig</code></pre>
+    <p>with <code>tau_elig</code> 1000 ms, the dopamine fading with 200 ms, the STDP traces with 20 ms, and a single pairing worth at most 0.2% of the weight's range. It follows Izhikevich (2007) and Florian (2007). Source: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/cl_bridge">examples/cl_bridge</a>.</p>
+    <p>The three panels on this page run those same few lines in JavaScript, with a leaky integrate-and-fire neuron from the last chapter where one is needed.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the first panel, set A's rate to nothing and the weight high. How close together must two presses of "A fires" be for B to fire? Now halve the weight. How many presses does it take?</li>
+  <li>In the STDP panel, find the time difference that strengthens fastest, then move one step to the other side of zero. A change of two thousandths of a second turns learning into unlearning. What does that ask of the hardware's timing?</li>
+  <li>In the reward panel, press "A then B" and "Reward" in a steady rhythm, and slowly stretch the pause between them. Find the pause at which the weight stops rising.</li>
+  <li>Think of Pong: the paddle moves, and half a second later the ball is hit or missed. Which synapses still carry a mark when the verdict comes? Which do not, that should? Keep your answer for the next chapter.</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>A thousand of these neurons, wired at random like cells in a dish, with 64 electrodes to talk to them, a game of Pong, and a reward. The next chapter shows what they learn, what they do not, and how to tell the difference.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide, as planned. Chapters 2, 3, 6 and 7 are written.</p>
+  <ol>
+    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li class="here"><span>3</span>Neurons that talk, and learn from timing</li>
+    <li><span>4</span>Pong on 64 electrodes</li>
+    <li><span>5</span>A resistor that remembers</li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span>What was circuit, what was program</li>
+    <li><span>9</span>Next: a world model</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Hebb, The Organization of Behavior (1949). The timing rule: Bi and Poo (1998), among others. Reward-modulated STDP: Izhikevich (2007), Florian (2007).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// The first panel: A's spikes bump B, a leaky integrate-and-fire neuron.
+(function () {
+  var root = document.getElementById("pass"), say = root.querySelector(".say");
+  var REST = -65, THRESHOLD = -50, TAU = 20, PEAK = -20;
+  function level(v) { return (v + 82) / 72; }
+  var scope = new Scope(root.querySelector("canvas"), ["#F2A541"], "300 ms across", [
+    [level(REST), "rest"], [level(THRESHOLD), "threshold", "#ff8fb1"]]);
+  var v = REST, t = 0, spikes = [], sent = [], press = 0, shown = 0;
+  root.querySelector("[name=fire]").addEventListener("click", function () { press++; });
+  var last = 0, owed = 0;
+  function frame(now) {
+    var real = Math.min(0.05, (now - last) / 1000); last = now; owed += real * 100;
+    var rate = +root.querySelector("[name=rate]").value, dt = 1 / 3;
+    var bump = +root.querySelector("[name=weight]").value / 100 * 14;
+    while (owed > dt) {
+      owed -= dt; t += dt;
+      var a = press > 0 || Math.random() < rate * dt / 1000;
+      if (press > 0) press--;
+      v += dt * -(v - REST) / TAU;
+      if (a) { v = Math.max(-80, v + bump); sent.push(t); }
+      if (v >= THRESHOLD) { spikes.push(t); scope.push([level(PEAK)], 0); v = REST; }
+      scope.push([level(v)], a ? 4 : 0);
+    }
+    while (spikes.length && spikes[0] < t - 300) spikes.shift();
+    while (sent.length && sent[0] < t - 300) sent.shift();
+    scope.draw();
+    if (now - shown > 250) {
+      shown = now;
+      var text = "In the 300 ms shown: A fired " + sent.length + " times, B " + spikes.length + ". One bump is " +
+        (bump >= 0 ? "+" : "−") + Math.abs(bump).toFixed(1) + " mV; from rest to the threshold is 15.";
+      if (say.textContent != text) say.textContent = text;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The second panel: the STDP curve, and a weight under repeated pairings
+// at one time difference. Soft bounds; the steps ten times the Pong
+// model's so that they show.
+(function () {
+  var root = document.getElementById("stdp"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var TAU = 20, A = 0.02, w = 0.5, history = [], since = 0, pulse = 0;
+  root.querySelector("[name=middle]").addEventListener("click", function () { w = 0.5; history = []; });
+  function change(gap, weight) {
+    if (gap > 0) return A * (1 - weight) * Math.exp(-gap / TAU);
+    if (gap < 0) return -A * weight * Math.exp(gap / TAU);
+    return 0;
+  }
+  var last = 0;
+  function frame(now) {
+    var real = Math.min(0.05, (now - last) / 1000); last = now; since += real;
+    var gap = +root.querySelector("[name=gap]").value;
+    if (since > 0.12) { since = 0; w += change(gap, w); history.push(w); if (history.length > 260) history.shift(); pulse = 1; }
+    pulse = Math.max(0, pulse - real * 6);
+    var W = canvas.width, H = canvas.height;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, W, H);
+    // The curve: left half of the panel.
+    var x0 = 60, x1 = 700, mid = (x0 + x1) / 2, y0 = 250, tall = 190;
+    g.strokeStyle = "#22395a"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.moveTo(mid, 40); g.lineTo(mid, 460); g.stroke();
+    function px(ms) { return mid + ms / 60 * (x1 - x0) / 2; }
+    [[1, "#3FC1C9"], [-1, "#ff8fb1"]].forEach(function (side) {
+      g.strokeStyle = side[1]; g.lineWidth = 6; g.beginPath();
+      for (var ms = 0.5; ms <= 60; ms += 0.5) {
+        var y = y0 - side[0] * Math.exp(-ms / TAU) * tall;
+        if (ms == 0.5) g.moveTo(px(side[0] * ms), y); else g.lineTo(px(side[0] * ms), y);
+      }
+      g.stroke();
+    });
+    var here = gap > 0 ? Math.exp(-gap / TAU) : gap < 0 ? -Math.exp(gap / TAU) : 0;
+    g.fillStyle = "#F2A541"; g.strokeStyle = "#0F1C2E"; g.lineWidth = 4;
+    g.beginPath(); g.arc(px(gap), y0 - here * tall, 15 + 6 * pulse, 0, 7); g.fill(); g.stroke();
+    g.font = "500 30px system-ui, sans-serif"; g.textBaseline = "middle";
+    g.fillStyle = "#3FC1C9"; g.textAlign = "left"; g.fillText("A first: stronger", mid + 110, 70);
+    g.fillStyle = "#ff8fb1"; g.textAlign = "right"; g.fillText("B first: weaker", mid - 110, 430);
+    g.fillStyle = "#9fb0c6"; g.textAlign = "center";
+    g.fillText("−60 ms", x0 + 50, y0 - 26); g.fillText("+60 ms", x1 - 50, y0 + 28);
+    // The weight: right half.
+    var bx = 800, bw = 440, top = 60, bottom = 440;
+    g.strokeStyle = "#22395a"; g.lineWidth = 2; g.strokeRect(bx, top, bw, bottom - top);
+    g.strokeStyle = "#F2A541"; g.lineWidth = 6; g.lineJoin = "round"; g.beginPath();
+    history.forEach(function (value, k) {
+      var x = bx + bw - (history.length - 1 - k) * bw / 260, y = bottom - value * (bottom - top);
+      if (k) g.lineTo(x, y); else g.moveTo(x, y);
+    });
+    g.stroke();
+    g.fillStyle = "#9fb0c6"; g.textAlign = "left";
+    g.fillText("weight", bx, 34); g.textAlign = "right"; g.fillText("strongest", bx + bw, 34);
+    g.fillText("none", bx + bw, bottom + 28);
+    var text = gap == 0 ? "A and B fire at the same instant: neither came first, nothing changes." :
+      (gap > 0 ? "A fires " + gap + " ms before B" : "A fires " + (-gap) + " ms after B") + ": each pairing " +
+      (gap > 0 ? "strengthens" : "weakens") + " the synapse. Weight " + Math.round(w * 100) + "% of its range.";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The third panel: a mark and a verdict. The pairing goes into the
+// eligibility (1 s), a reward into the dopamine (0.2 s), and the weight
+// moves by their product; at the pace of the clock.
+(function () {
+  var root = document.getElementById("reward"), say = root.querySelector(".say");
+  function middle(x) { return 0.72 + x * 0.22; }
+  var scope = new Scope(root.querySelector("canvas"), ["#F2A541", "#3FC1C9", "#ff8fb1"], "9 s across", [
+    [0.72, "zero"], [0.02, "weak"], [0.42, "strong"]]);
+  var w = 0.5, mark = 0, dopamine = 0, shown = 0, told = "Press \"A then B\", then \"Reward\" within a second.";
+  function on(name, action) { root.querySelector("[name=" + name + "]").addEventListener("click", action); }
+  on("pair", function () { mark = Math.min(1.2, mark + 1); });
+  on("unpair", function () { mark = Math.max(-1.2, mark - 1); });
+  on("good", function () { dopamine = 1; told = Math.abs(mark) < 0.08 ? "A reward, but no synapse is marked: nothing changes." : "Reward while the mark was at " + mark.toFixed(2).replace("-", "−") + ": the weight moves the way the mark says."; });
+  on("bad", function () { dopamine = -1; told = Math.abs(mark) < 0.08 ? "A punishment, but no synapse is marked: nothing changes." : "Punishment while the mark was at " + mark.toFixed(2).replace("-", "−") + ": the weight moves against it."; });
+  var last = 0, owed = 0;
+  function frame(now) {
+    var real = Math.min(0.05, (now - last) / 1000); last = now; owed += real;
+    var dt = 0.01;
+    while (owed > dt) {
+      owed -= dt;
+      mark *= Math.exp(-dt / 1.0); dopamine *= Math.exp(-dt / 0.2);
+      w = Math.max(0, Math.min(1, w + 1.4 * dopamine * mark * dt));
+      scope.push([0.02 + w * 0.4, middle(mark), middle(dopamine)], 0);
+    }
+    scope.draw();
+    if (now - shown > 200) {
+      shown = now;
+      var text = told + " Weight " + Math.round(w * 100) + "% of its range.";
+      if (say.textContent != text) say.textContent = text;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

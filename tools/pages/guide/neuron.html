@@ -146,14 +146,14 @@ I(x) &lt;+ ddt(V(x)) - fk * cosh((u - uk1) / (2 * uk2)) *
 </ol>
 
 <h2>What comes next</h2>
-<p>One neuron is a clock at best. The next chapter connects two with a synapse, lets the timing of their spikes change the connection, and arrives at the oldest idea in learning: cells that fire together wire together.</p>
+<p>One neuron is a clock at best. <a href="synapse.html">The next chapter</a> connects two with a synapse, lets the timing of their spikes change the connection, and arrives at the oldest idea in learning: cells that fire together wire together.</p>
 
 <nav class="chapters" aria-label="Chapters">
-  <p>The guide, as planned. Chapters 2, 6 and 7 are written.</p>
+  <p>The guide, as planned. Chapters 2, 3, 6 and 7 are written.</p>
   <ol>
     <li><span>1</span>Why a different kind of computer</li>
     <li class="here"><span>2</span>A neuron that spikes</li>
-    <li><span>3</span>Neurons that talk, and learn from timing</li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
     <li><span>4</span>Pong on 64 electrodes</li>
     <li><span>5</span>A resistor that remembers</li>
     <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
@@ -169,47 +169,6 @@ I(x) &lt;+ ddt(V(x)) - fk * cosh((u - uk1) / (2 * uk2)) *
 
 <script src="guide.js"></script>
 <script>
-// A scrolling trace on a panel's canvas: lines of values in 0..1 against
-// time, newest at the right.
-function Scope(canvas, lines, seconds, labels) {
-  var g = canvas.getContext("2d"), data = lines.map(function () { return []; }), marks = [];
-  var keep = 900;
-  canvas.classList.add("scope");
-  this.push = function (values, mark) {
-    values.forEach(function (v, i) { data[i].push(v); if (data[i].length > keep) data[i].shift(); });
-    marks.push(mark || 0); if (marks.length > keep) marks.shift();
-  };
-  this.draw = function () {
-    // (As large as it is shown, so that its words stay readable on a phone.)
-    var r = window.devicePixelRatio || 1, W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r);
-    if (!W || !H) return;
-    if (canvas.width != W || canvas.height != H) { canvas.width = W; canvas.height = H; }
-    var left = 74 * r, top = 14 * r, bottom = H - 22 * r;
-    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, W, H);
-    g.font = "500 " + (12 * r) + "px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
-    labels.forEach(function (l) {
-      var y = bottom - l[0] * (bottom - top);
-      g.strokeStyle = l[2] || "#22395a"; g.lineWidth = r; g.setLineDash(l[2] ? [6 * r, 5 * r] : []);
-      g.beginPath(); g.moveTo(left, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
-      g.fillStyle = "#9fb0c6"; g.fillText(l[1], left - 6 * r, y);
-    });
-    var n = data[0].length, dx = (W - left) / keep, x0 = W - n * dx;
-    for (var k = 0; k < n; k++) if (marks[k]) {
-      g.fillStyle = "rgba(255, 143, 177, 0.35)"; g.fillRect(x0 + k * dx, bottom + 4 * r, Math.max(2 * r, dx * marks[k]), 8 * r);
-    }
-    lines.forEach(function (colour, i) {
-      g.strokeStyle = colour; g.lineWidth = (i ? 2 : 2.5) * r; g.lineJoin = "round"; g.beginPath();
-      for (var k = 0; k < n; k++) {
-        var y = bottom - Math.max(-0.05, Math.min(1.08, data[i][k])) * (bottom - top);
-        if (k) g.lineTo(x0 + k * dx, y); else g.moveTo(x0 + k * dx, y);
-      }
-      g.stroke();
-    });
-    g.fillStyle = "#9fb0c6"; g.textAlign = "right"; g.textBaseline = "alphabetic";
-    g.fillText(seconds, W - 8 * r, H - 6 * r);
-  };
-}
-
 // The first panel: a leaky integrate-and-fire neuron. Millivolts and
 // milliseconds; 300 ms of it across the panel, a tenth of the pace.
 (function () {

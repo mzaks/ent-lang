@@ -28,3 +28,44 @@
     code.innerHTML = out + escape(text.slice(last));
   });
 })();
+
+// A scrolling trace on a panel's canvas: lines of values in 0..1 against
+// time, newest at the right.
+function Scope(canvas, lines, seconds, labels) {
+  var g = canvas.getContext("2d"), data = lines.map(function () { return []; }), marks = [];
+  var keep = 900;
+  canvas.classList.add("scope");
+  this.push = function (values, mark) {
+    values.forEach(function (v, i) { data[i].push(v); if (data[i].length > keep) data[i].shift(); });
+    marks.push(mark || 0); if (marks.length > keep) marks.shift();
+  };
+  this.draw = function () {
+    // (As large as it is shown, so that its words stay readable on a phone.)
+    var r = window.devicePixelRatio || 1, W = Math.round(canvas.clientWidth * r), H = Math.round(canvas.clientHeight * r);
+    if (!W || !H) return;
+    if (canvas.width != W || canvas.height != H) { canvas.width = W; canvas.height = H; }
+    var left = 74 * r, top = 14 * r, bottom = H - 22 * r;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, W, H);
+    g.font = "500 " + (12 * r) + "px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
+    labels.forEach(function (l) {
+      var y = bottom - l[0] * (bottom - top);
+      g.strokeStyle = l[2] || "#22395a"; g.lineWidth = r; g.setLineDash(l[2] ? [6 * r, 5 * r] : []);
+      g.beginPath(); g.moveTo(left, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#9fb0c6"; g.fillText(l[1], left - 6 * r, y);
+    });
+    var n = data[0].length, dx = (W - left) / keep, x0 = W - n * dx;
+    for (var k = 0; k < n; k++) if (marks[k]) {
+      g.fillStyle = "rgba(255, 143, 177, 0.35)"; g.fillRect(x0 + k * dx, bottom + 4 * r, Math.max(2 * r, dx * marks[k]), 8 * r);
+    }
+    lines.forEach(function (colour, i) {
+      g.strokeStyle = colour; g.lineWidth = (i ? 2 : 2.5) * r; g.lineJoin = "round"; g.beginPath();
+      for (var k = 0; k < n; k++) {
+        var y = bottom - Math.max(-0.05, Math.min(1.08, data[i][k])) * (bottom - top);
+        if (k) g.lineTo(x0 + k * dx, y); else g.moveTo(x0 + k * dx, y);
+      }
+      g.stroke();
+    });
+    g.fillStyle = "#9fb0c6"; g.textAlign = "right"; g.textBaseline = "alphabetic";
+    g.fillText(seconds, W - 8 * r, H - 6 * r);
+  };
+}

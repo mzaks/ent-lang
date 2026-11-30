@@ -273,3 +273,5 @@ nav.chapters a { color: inherit; }
 
 /* A trace drawn at the size it is shown (its script sizes it). */
 .play canvas.scope { height: clamp(210px, 36vw, 290px); cursor: default; }
+.k-pink { color: #d6497a; }
+@media (prefers-color-scheme: dark) { .k-pink { color: #ff9fbc; } }
