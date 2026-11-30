@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pac-Man: search by a wave</title>
+<meta name="description" content="How a wave of spikes finds the way through a maze, and how pairs of memristors remember it: a chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>6</b> Chapter six</p>
+    <h1>Pac-Man: search by a <em>wave</em></h1>
+    <p class="lead">You know how to find the nearest dot in a maze: a queue, a loop, a visited set. Here the maze finds it by itself, and remembers the answer in 640 resistors.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-3s" repeatCount="indefinite" path="M-20 75H1220"/></circle><circle r="11"><animateMotion dur="19s" begin="-12s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-7s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle><circle r="11"><animateMotion dur="23s" begin="-18s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-1s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle><circle r="11"><animateMotion dur="27s" begin="-14s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>The job</h2>
+<p>Pac-Man stands on a tile. Somewhere there are dots. Which way is the nearest one?</p>
+<p>You have written this. It is a breadth-first search: start from every dot at once, spread outwards one tile at a time, and note for each tile the neighbour the search arrived from. That neighbour is the way to step.</p>
+<pre><code data-lang="python">from collections import deque
+
+def ways_to_food(open_tiles, food):
+    way = {}                       # tile -> the neighbour to step to
+    seen = set(food)
+    queue = deque(food)
+    while queue:
+        tile = queue.popleft()
+        for other in neighbours(tile):
+            if other in open_tiles and other not in seen:
+                seen.add(other)
+                way[other] = tile  # the search came from `tile`
+                queue.append(other)
+    return way</code></pre>
+<p>Fourteen lines, and on a laptop it takes microseconds for Pac-Man's maze. Nobody needs new hardware for this. But look at what the processor is doing: one tile at a time, it fetches a tile from memory, fetches its neighbours, writes a few words back, and goes round the loop again. All the work is moving data between a memory and one place that computes.</p>
+<p>Now forget the queue and look at what the search <em>is</em>.</p>
+
+<h2>A search is a wave</h2>
+<p>Drop a stone in a pond with walls in it. The ripple reaches near places first and far places later, goes round the walls, and never needs a list of where it has been. A breadth-first search is that ripple, done one tile at a time by someone with a notebook.</p>
+<p>In the maze below every open tile does one thing: when a neighbour <span class="fires">fires</span>, it fires a moment later, once. The tiles with a <span class="dot">dot</span> fire first. Watch the order the tiles light up in, and the mark each one keeps: an <span class="cell">arrow</span> to the neighbour that fired before it.</p>
+
+<div class="play" id="wave">
+  <div class="stage"><canvas width="1292" height="748" aria-label="A small maze in which a wave of firing tiles spreads from the dots and leaves an arrow on every tile"></canvas></div>
+  <div class="bar">
+    <span>A click puts:</span>
+    <label><input type="radio" name="put" value="dot" checked> a dot</label>
+    <label><input type="radio" name="put" value="pac"> Pac-Man</label>
+    <label><input type="checkbox" name="order"> show when each tile fired</label>
+    <label>wave <input type="range" name="pace" min="1" max="10" value="4" aria-label="how fast the wave runs"></label>
+    <button type="button" name="clear">No dots</button>
+    <button type="button" name="again">Start again</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Three things to notice.</p>
+<ul>
+  <li><strong>No tile knows the maze.</strong> Each knows only its neighbours. There is no queue, no visited set and no loop over tiles. A tile that has just fired cannot fire again at once, so the wave cannot turn back: that is the visited set.</li>
+  <li><strong>Every tile works at the same time.</strong> The wave takes as long as the farthest tile is far, however many tiles there are. A maze ten times as wide with the same longest way would take the same time.</li>
+  <li><strong>The answer ends up where it is needed.</strong> Pac-Man does not ask anyone for a route. He looks at the arrow on the tile he stands on.</li>
+</ul>
+<div class="note">
+  <p><strong>This panel is a drawing, not the circuit.</strong> It works out the wave with the very search above, so that you can click around. The recorded games further down come from a simulation of the real circuit, device by device.</p>
+</div>
+
+<h2>You may know this under another name</h2>
+<p>Game developers did not wait for neurons. Computing one field of arrows for the whole map, from the goal outwards, and letting everyone read the arrow under their feet is a standard technique with several names:</p>
+<ul>
+  <li><strong>Flow field</strong> pathfinding, in real-time strategy games, where hundreds or thousands of units move at once and a search per unit costs too much. Elijah Emerson built it for Supreme Commander 2 and wrote it up in <a href="https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter23_Crowd_Pathfinding_and_Steering_Using_Flow_Field_Tiles.pdf">a chapter of Game AI Pro</a>; Planetary Annihilation <a href="https://www.pcgamer.com/planetary-annihilation-devs-show-planet-creation-tech-clever-unit-pathfinding/">used it too</a>. Tower defence games are the textbook case, many walkers and one goal: see Red Blob Games' <a href="https://www.redblobgames.com/pathfinding/tower-defense/">interactive explanation</a>.</li>
+  <li><strong>Dijkstra map</strong>, in roguelikes. The name is from the developer of Brogue, in <a href="https://www.roguebasin.com/index.php/The_Incredible_Power_of_Dijkstra_Maps">The Incredible Power of Dijkstra Maps</a>. The same article shows the trick behind this chapter's second layer: turn a map of distances from what you fear upside down, and it is a map for fleeing.</li>
+  <li><strong>Wavefront</strong> planning in robotics, <a href="https://www.csc.liv.ac.uk/~trp/COMP329_files/COMP329_Lecture12.pdf">also called grassfire or wildfire</a>, and the <a href="https://en.wikipedia.org/wiki/Lee_algorithm"><strong>Lee algorithm</strong></a> in circuit board routing, published by C. Y. Lee in 1961.</li>
+  <li><strong>Collaborative diffusion</strong>: Alexander Repenning's 2006 paper <a href="https://en.wikipedia.org/wiki/Collaborative_diffusion">Collaborative Diffusion: Programming Antiobjects</a>, in which each tile of the maze works out a scent from its neighbours' and the ghosts only sniff. Its example is Pac-Man.</li>
+</ul>
+<p>In all of these a processor still visits the tiles one after another to make the field. What is different here is who does the work: the tiles themselves, all at once, and the field is not an array in memory but the state of the parts.</p>
+
+<h2>A tile that fires: one neuron</h2>
+<p>What fires? A spiking neuron, here built as a small circuit. In essence: a capacitor that charges, and when its voltage passes a threshold it lets go in a short pulse, a <span class="fires">spike</span>, and rests. Between two neighbouring tiles sits a synapse each way, which passes a push on when the one side is up and the other is not.</p>
+<p>That is the whole wave. A dot's tile is driven with pulses from outside. Its spike pushes its neighbours over their thresholds; theirs push the next. In the simulated circuit the wave moves about 150 millionths of a second per tile.</p>
+<p>For a programmer: a neuron is an object with a little state and no caller. Nothing schedules it. It reacts to its inputs by physics, and its only output is the moment it fires. The information is in the <em>timing</em>: a tile that fires later is farther from food.</p>
+
+<h2>Remembering the wave: two memristors per edge</h2>
+<p>A wave is gone a millisecond later. To be of use the order of firing has to be kept somewhere. This is where the second part comes in.</p>
+<p>A <em>memristor</em> is a resistor that remembers. Push enough voltage through it one way and it becomes a good conductor (it is <em>set</em>); push the other way and it becomes a poor one (<em>reset</em>). Take the voltage away and it stays as it was. It is one bit of memory that is written by what happens at its two ends, with no write instruction.</p>
+<p>Each edge of the maze, between tiles A and B, gets two of them, one facing each way. When a tile fires, its voltage is high and its neighbour's is not, and that difference is across both cells at once:</p>
+<ul>
+  <li>the cell facing <em>from</em> the firing tile is <span class="cell">set</span>,</li>
+  <li>the cell facing <em>towards</em> it is reset.</li>
+</ul>
+<p>So each cell ends up as the tile that fired <em>last</em> left it. Try it:</p>
+
+<div class="play" id="edge">
+  <div class="edge">
+    <button type="button" class="tile" data-tile="a">A fires</button>
+    <div class="cells">
+      <div class="cell" data-cell="ab">cell A → B: <b>not written yet</b></div>
+      <div class="cell" data-cell="ba">cell B → A: <b>not written yet</b></div>
+    </div>
+    <button type="button" class="tile" data-tile="b">B fires</button>
+    <div class="read">Press A, then B: that is a wave passing from A to B.</div>
+  </div>
+</div>
+
+<p>If the wave came from A, then B fired last, and the cell B → A is the set one. Read from B, it says: <em>go to A</em>. That is right, because A fired first and so is nearer the food. Run the wave the other way and the pair flips.</p>
+<p>Two cells and not one, because real memristors are sloppy. One cell's "set" can conduct worse than another cell's "reset". Comparing the two cells of a pair with each other needs no agreed threshold, and it still works when every cell is different. Memory arrays made of such cells are often read as pairs for the same reason.</p>
+
+<h2>The whole machine</h2>
+<p>Pac-Man's maze has 300 open tiles and 320 edges between them. So the circuit is:</p>
+<table>
+  <tr><th>Part</th><th class="num">How many</th><th>What it does</th></tr>
+  <tr><td>Spiking neurons</td><td class="num">300</td><td>one per tile; fire in the order of their distance to food</td></tr>
+  <tr><td>Synapses</td><td class="num">640</td><td>two per edge; pass the wave on</td></tr>
+  <tr><td>Memristor cells</td><td class="num">640</td><td>two per edge; keep which end fired last</td></tr>
+</table>
+<p>Every tile with a dot is fed a pulse, again and again. Each wave writes all the pairs anew, so when a dot is eaten its tile stops firing and the next wave leads to the dots that are left. Pac-Man reads the pair at his own tile and steps.</p>
+<p>Here it is. These are recorded games: the circuit was simulated, and the games play back what it said. The small green marks are the ways the cells hold.</p>
+
+<div class="play wide watch">
+  <div class="live" id="live">
+    <button type="button" class="poster"><img src="../shots/rram-pacman.webp" alt="Pac-Man in his maze with green marks on the tiles and a list of recorded games beside it"><span>Load the recorded games (1 MB)</span></button>
+  </div>
+  <div class="bar">
+    <span>Click a game in its list, or <kbd>1</kbd>–<kbd>9</kbd>. <kbd>Space</kbd> stops, <kbd>Up</kbd>/<kbd>Down</kbd> change the pace, <kbd>F</kbd> shows the second layer.</span>
+    <a href="../rram-pacman/">Open it on a page of its own</a>
+  </div>
+</div>
+
+<p>A tour, in this order:</p>
+<ol>
+  <li><strong>Game 1.</strong> No ghosts, every cell the same. He eats all 244 dots in 318 moves.</li>
+  <li><strong>Game 3.</strong> Every cell's conductance, thresholds and speed drawn at random, 20% about the value meant. Now and then a pair is written the wrong way and he takes a step aside. The next wave puts it right: 244 dots in 356 moves. The machine tolerates bad parts, which a program does not.</li>
+  <li><strong>Game 5.</strong> Four ghosts as fast as he is. Their tiles are taken out of the circuit, so the wave goes round them. It is not enough: the cells lead to the nearest dot also when that is into a trap. Caught after 61 dots. A shortest way is not a plan.</li>
+  <li><strong>Game 6.</strong> A second circuit of the same kind, where the <span class="ghost">ghosts'</span> tiles fire. How late that wave reaches his tile says how near a ghost is. When one is near he goes where that wave came later, away from it. Press <kbd>F</kbd> to see the layer. 194 dots, three ghosts eaten, then caught.</li>
+  <li><strong>Game 7, lucky number seven.</strong> The same as game 6, with every cell 5% different from the next. He wins: all 244 dots with four ghosts after him, 352 moves, afraid on 32 of them, two ghosts eaten. Of the four games with the fear layer (6 to 9) it is the only one he wins; the others end at 194, 215 and 214 dots. Do not read much into the 5%: one different turn early on and the whole chase goes another way. Fear keeps him alive longer. Whether he clears the maze is mostly the chase's luck.</li>
+</ol>
+
+<h2>How the game and the circuit are wired together</h2>
+<p>If you build software you will want to know where the game ends and the circuit begins. For Pac-Man they are one program with one loop.</p>
+<p>The circuit simulator advances the whole circuit in very small steps of time, well under a microsecond each while a spike is on its way. The game is a module of that same program. It does not run every step. It is scheduled with a condition: run when the circuit's clock has passed the next 20 milliseconds.</p>
+
+<div class="loop" role="img" aria-label="The loop: the simulator steps the circuit; every 20 milliseconds of circuit time the game reads the cells, makes a move and changes the circuit; then the simulator goes on">
+  <div class="box sim"><b>Circuit simulator</b><span>300 neurons, 640 synapses, 640 cells, solved step by step. Knows nothing of Pac-Man.</span></div>
+  <div class="arrows"><span>every 20 ms of circuit time: cell states, firing times →</span><span>← sources on or off, edges cut</span></div>
+  <div class="box game"><b>Game</b><span>Reads the pairs at his tile, moves him and the ghosts, applies the rules.</span></div>
+</div>
+
+<p>One period of 20 ms goes like this:</p>
+<ol>
+  <li><strong>Pulse.</strong> The voltage source at every tile that still has a dot gives a short pulse. Those neurons fire.</li>
+  <li><strong>Wave.</strong> The spikes spread through the synapses, about 0.15 ms a tile, and are through the maze well inside the period. Each one writes the cells of the edges it passes. The game does nothing during this.</li>
+  <li><strong>Read.</strong> At the end of the period the game looks at the cells of the up to four edges at his tile and picks the pair that differs most. With the fear layer it also looks at <em>when</em> his tile's neuron in that layer fired after the pulse: that delay is the distance to the nearest ghost, as a time.</li>
+  <li><strong>Move.</strong> Ordinary game code: he steps, eats, the ghosts step by the arcade's rules, and it is checked whether he was caught.</li>
+  <li><strong>Write back.</strong> The game changes the circuit for the next period. An eaten dot's source is set to give nothing. The edges at a ghost's tile and the tiles next to it are cut: the synapses there conduct nothing and the cells get a very large resistor in series. In the fear layer the sources at the ghosts' new tiles are switched on.</li>
+</ol>
+<p>Then the simulator goes on, the next pulse comes, and the next wave writes the ways for the maze as it now is.</p>
+<p>So the interface between game and circuit is small, and it is what a chip's pins would be: <em>in</em>, which sources pulse and which edges are switched off; <em>out</em>, the states of a few cells and the time a neuron fired.</p>
+<p>Some details a developer may ask about:</p>
+<ul>
+  <li><strong>The circuit is a plain netlist.</strong> A short Python script writes it in SPICE's format, the text format circuit simulators have read since the 1970s: one line per neuron part, synapse, cell and source. A second file tells the game which node and which devices belong to which tile and edge.</li>
+  <li><strong>Reading is a shortcut here.</strong> The game takes each cell's state straight from the simulator's tables. A chip would put a small voltage across the pair and compare the two currents. The Doom chapter's steering cells are read that honest way.</li>
+  <li><strong>Cutting an edge is a switch.</strong> On a chip that would be a transistor in series, opened by whatever senses the ghost. In the simulation the game sets a conductance to zero.</li>
+  <li><strong>It is deterministic.</strong> The same circuit and the same game give the same moves on every run, so a recording can be made again and checked.</li>
+  <li><strong>What you watch above is a recording.</strong> A full game takes 10 to 20 minutes of one processor core and about 1.5 GB of memory to simulate. So each game was run once and its moves, the ways the cells said and the tiles cut were kept as text, 312 kB for all nine. The page plays that text back with a second small program compiled to WebAssembly.</li>
+</ul>
+<p>In Doom the wiring is different. The game is a separate program that talks to the circuit simulator through a pipe, a line of text at a time. That is the next chapter.</p>
+
+<h2>How good is it?</h2>
+<p>The search in the first section is the referee. On Pac-Man's maze, with the cells all the same:</p>
+<ul>
+  <li>Of 320 edges, the cells say what the search says on 306. The other 14 lie where waves from two dots meet, where either way is about as good.</li>
+  <li>From every tile, following the cells reaches food. Over all 298 starting tiles together the ways are 12 steps longer than the shortest.</li>
+  <li>Moved the food from the top of the maze to the bottom: the search turned 152 edges round, and the cells turned the same 152.</li>
+</ul>
+<p>With sloppy cells, on small test mazes: at 10% spread up to 2 of 20 edges read the wrong way; at 20% up to 4 tiles do not reach the food. In the game it matters little, because the next wave writes everything again.</p>
+
+<h2>What is honest to claim</h2>
+<div class="note">
+  <ul>
+    <li><strong>No chip was made.</strong> Everything here is a simulation of a circuit, using a published model of a real memristor cell (IHP's RRAM). Simulating a tenth of a second of this circuit takes minutes on a laptop. The search it replaces takes microseconds. So this is slower than the program by a very large factor, <em>as a simulation</em>.</li>
+    <li><strong>The neurons are stiffer than a chip's would be.</strong> A set cell connects its two tiles so well that they would fire as one. In the simulation the neurons are made strong enough not to care. A chip would put a transistor between.</li>
+    <li><strong>Part of it is an ordinary program:</strong> the game itself, feeding the dots' tiles, taking the ghosts' tiles out, reading the pair at his tile, and the rule "when the fear wave comes early, go where it came later".</li>
+    <li><strong>What the circuit does:</strong> finds the ways, keeps them, and times how near the ghosts are.</li>
+  </ul>
+</div>
+<p>Then why bother? Because of what the first panel showed. The wave needs no processor, no clock that steps through tiles and no traffic between memory and compute: the tiles are the memory and the compute. Its time grows with distance, not with size. And the answer stays in the cells with the power off. On hardware made for it, a search would cost a pulse or so per tile and nothing while it waits. That argument is from physics and from other people's measured chips, not from anything measured here.</p>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The circuit simulator and the game are written in <a href="https://github.com/mzaks/ent-lang">ent-lang</a>, a language in which a program is data in tables and systems that run over them. It compiles to native code and, as on this page, to WebAssembly. The circuit is an ordinary SPICE netlist, written by a short script; the simulator solves it step by step, like ngspice does.</p>
+    <p>The game is hooked into the simulator's loop by one line in its schedule: run the system <code>game_played</code> when a game is on and the circuit's clock has reached the next period.</p>
+<pre><code data-lang="ent">game_played() run_if Game.on &amp;&amp; Multi.low &gt;= Game.next</code></pre>
+    <p>And this is all it takes to stop feeding a dot that was eaten: the pulse height of that tile's source becomes zero.</p>
+<pre><code data-lang="ent">for dv: Device, s: mut Source where dv.index == source { s.p1 = 0.0 }</code></pre>
+    <p>This is the part of the game that reads the pairs, a little shortened. One loop over the edges; <code>s</code> is a cell's state as the simulator left it, lower when the cell is set.</p>
+<pre><code data-lang="ent">for j in 0..Game.edges {
+  let a = GameEdges[j].a
+  let b = GameEdges[j].b
+  let sc = GameCells[GameEdges[j].c].s      // the cell from a to b
+  let sd = GameCells[GameEdges[j].d].s      // the cell from b to a
+  if sc &lt; sd {                              // a's is the set one:
+    let ratio = exp64(1.8 * (sd - sc))      // how sure the pair is
+    if ratio &gt; GameWays[a].best {
+      GameWays[a].best = ratio
+      GameWays[a].to = b                    // from a, step to b
+    }
+  }
+  if sd &lt; sc {
+    let ratio = exp64(1.8 * (sc - sd))
+    if ratio &gt; GameWays[b].best {
+      GameWays[b].best = ratio
+      GameWays[b].to = a
+    }
+  }
+}</code></pre>
+    <p>A tile has up to four edges. Of those that say "go from here", the pair that differs most wins. Source: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/analog">examples/analog</a> (<code>maze.py</code> writes the circuit, <code>game.ent</code> plays, <code>check/maze.py</code> is the comparison with the search).</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the first panel, put two dots at opposite ends and tick "show when each tile fired". Find the tiles where the two waves meet. Those are the tiles where the real circuit and the search may disagree, and it does not matter which way he goes from there.</li>
+  <li>Put Pac-Man in, then press "No dots". The arrows stay: memristors keep their state. He follows a stale map to where a dot used to be. What would you add so that he knows the map is old? (The Doom chapter needs an answer to this.)</li>
+  <li>In the second panel press A, A, A, then B once. One press of B undoes three of A. The pair keeps the <em>last</em> order, not a count.</li>
+  <li>In the recorded games, play game 5 and stop it just before he is caught. Look at the green marks around him. Each one is right, and together they are wrong for him. What information is missing from the circuit? Then press <kbd>6</kbd>.</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>Pac-Man sees his whole maze from the start. In the next chapter the same circuit is put into Doom, where the map is not known: tiles are added as he sees them, the wave starts from the edge of what he knows, and the cells turn out to be a memory that outlives him.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide, as planned. Only this chapter is written.</p>
+  <ol>
+    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>2</span>A neuron that spikes</li>
+    <li><span>3</span>Neurons that talk, and learn from timing</li>
+    <li><span>4</span>Pong on 64 electrodes</li>
+    <li><span>5</span>A resistor that remembers</li>
+    <li class="here"><span>6</span>Pac-Man: search by a wave</li>
+    <li><span>7</span>Doom: a map you build as you go</li>
+    <li><span>8</span>What was circuit, what was program</li>
+    <li><span>9</span>Next: a world model</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>The circuit follows the neuron and synapse of Jenderny, Ochs and Xue (2024); the memristor is IHP's RRAM cell model. Pac-Man is Namco's; this is a study of a circuit, not their game.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// The first panel: a wave through a small maze. A drawing of the idea:
+// the order of firing is worked out by a breadth-first search.
+(function () {
+  var rows = [
+    "###################",
+    "#........#........#",
+    "#.##.###.#.###.##.#",
+    "#.................#",
+    "#.##.#.#####.#.##.#",
+    "#....#...#...#....#",
+    "####.###.#.###.####",
+    "#........#........#",
+    "#.##.###...###.##.#",
+    "#.................#",
+    "###################"
+  ];
+  var W = rows[0].length, H = rows.length, S = 68;
+  var root = document.getElementById("wave");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var say = root.querySelector(".say");
+  var open = [], dots = [], way = [], fired = [], when = [], flash = [], shown = [];
+  var pac = -1, wave = -1, far = 0, rest = 0, eaten = 0, steps = 0;
+
+  function at(x, y) { return y * W + x; }
+  function start() {
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var k = at(x, y);
+      open[k] = rows[y][x] == "."; dots[k] = false; way[k] = -1;
+      fired[k] = -1; when[k] = -1; flash[k] = 0; shown[k] = -1;
+    }
+    dots[at(1, 1)] = true; dots[at(17, 9)] = true;
+    pac = at(9, 8); wave = -1; rest = 0; eaten = 0; steps = 0;
+  }
+  function near(k) {
+    var x = k % W, y = (k - x) / W, out = [];
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var n = at(x + d[0], y + d[1]);
+      if (open[n]) out.push(n);
+    });
+    return out;
+  }
+  // When each tile will fire in the wave that begins now.
+  function begin() {
+    var queue = [], k;
+    far = 0;
+    for (k = 0; k < W * H; k++) {
+      when[k] = -1;
+      if (open[k] && dots[k]) { when[k] = 0; queue.push(k); }
+    }
+    if (!queue.length) { wave = -1; rest = 0.5; step(); return; }
+    for (var i = 0; i < queue.length; i++) {
+      near(queue[i]).forEach(function (n) {
+        if (when[n] < 0) { when[n] = when[queue[i]] + 1; far = when[n]; queue.push(n); }
+      });
+    }
+    for (k = 0; k < W * H; k++) fired[k] = -1;
+    wave = 0;
+  }
+  // A tile fires: its pairs are written, the arrow is to who fired before.
+  function fire(k) {
+    fired[k] = when[k]; shown[k] = when[k]; flash[k] = 1;
+    way[k] = -1;
+    near(k).forEach(function (n) {
+      if (way[k] < 0 && when[n] == when[k] - 1) way[k] = n;
+    });
+  }
+  function step() {
+    if (pac < 0) return;
+    if (way[pac] >= 0) { pac = way[pac]; steps++; }
+    if (dots[pac]) { dots[pac] = false; eaten++; }
+  }
+  var last = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var pace = +root.querySelector("[name=pace]").value;
+    if (wave >= 0) {
+      wave += dt * pace * 6;
+      for (var k = 0; k < W * H; k++) {
+        if (when[k] >= 0 && fired[k] < 0 && when[k] <= wave) fire(k);
+      }
+      if (wave > far + 1) { wave = -1; rest = 0.35; step(); }
+    } else {
+      rest -= dt;
+      if (rest <= 0) begin();
+    }
+    for (var j = 0; j < W * H; j++) flash[j] = Math.max(0, flash[j] - dt * 3);
+    draw(); tell();
+    requestAnimationFrame(frame);
+  }
+  function tell() {
+    var n = dots.filter(Boolean).length, text;
+    if (!n && pac >= 0 && way[pac] >= 0) {
+      text = "No dot is fed, so nothing fires. The arrows are the last wave's, and he still follows them.";
+    } else if (!n) {
+      text = "No dot is fed, so nothing fires. Click a tile to put a dot there.";
+    } else {
+      text = n + (n == 1 ? " dot is" : " dots are") + " fed pulses. Each wave writes every arrow anew; then he takes one step along the arrow on his own tile.";
+    }
+    if (eaten) text += " Eaten: " + eaten + " in " + steps + " steps.";
+    if (say.textContent != text) say.textContent = text;
+  }
+  function rr(x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function draw() {
+    var order = root.querySelector("[name=order]").checked;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, canvas.width, canvas.height);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var k = at(x, y), px = x * S, py = y * S;
+      if (!open[k]) {
+        g.fillStyle = "#24406a"; rr(px + 4, py + 4, S - 8, S - 8, 12); g.fill();
+        continue;
+      }
+      g.fillStyle = "#0a1420"; rr(px + 3, py + 3, S - 6, S - 6, 10); g.fill();
+      if (flash[k] > 0) {
+        g.fillStyle = "rgba(242, 165, 65, " + (0.95 * flash[k]) + ")";
+        rr(px + 3, py + 3, S - 6, S - 6, 10); g.fill();
+      }
+      if (way[k] >= 0) {
+        var dx = way[k] % W - x, dy = Math.floor(way[k] / W) - y;
+        var cx = px + S / 2, cy = py + S / 2;
+        g.strokeStyle = "#3FC1C9"; g.fillStyle = "#3FC1C9"; g.lineWidth = 5; g.lineCap = "round";
+        g.beginPath(); g.moveTo(cx - dx * 14, cy - dy * 14);
+        g.lineTo(cx + dx * 12, cy + dy * 12); g.stroke();
+        g.beginPath(); g.moveTo(cx + dx * 24, cy + dy * 24);
+        g.lineTo(cx + dx * 10 - dy * 10, cy + dy * 10 + dx * 10);
+        g.lineTo(cx + dx * 10 + dy * 10, cy + dy * 10 - dx * 10);
+        g.closePath(); g.fill();
+      }
+      if (dots[k]) {
+        g.fillStyle = "#ff8fb1"; g.beginPath();
+        g.arc(px + S / 2, py + S / 2, 13, 0, 7); g.fill();
+      }
+      if (order && shown[k] >= 0) {
+        g.fillStyle = flash[k] > 0.3 ? "#0F1C2E" : "#9fb0c6"; g.font = "600 22px system-ui, sans-serif";
+        g.textAlign = "left"; g.textBaseline = "top";
+        g.fillText(shown[k], px + 7, py + 6);
+      }
+    }
+    if (pac >= 0) {
+      var qx = (pac % W) * S + S / 2, qy = Math.floor(pac / W) * S + S / 2;
+      g.fillStyle = "#ffe066"; g.strokeStyle = "#0F1C2E"; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(qx, qy);
+      g.arc(qx, qy, 25, 0.6, 5.7); g.closePath(); g.fill(); g.stroke();
+    }
+  }
+  canvas.addEventListener("click", function (e) {
+    var box = canvas.getBoundingClientRect();
+    var x = Math.floor((e.clientX - box.left) / box.width * W);
+    var y = Math.floor((e.clientY - box.top) / box.height * H);
+    var k = at(x, y);
+    if (!open[k]) return;
+    if (root.querySelector("[name=put]:checked").value == "pac") pac = k;
+    else dots[k] = !dots[k];
+  });
+  root.querySelector("[name=clear]").addEventListener("click", function () {
+    for (var k = 0; k < W * H; k++) dots[k] = false;
+  });
+  root.querySelector("[name=again]").addEventListener("click", start);
+  start();
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The second panel: one edge. A cell is set when its first end fires and
+// reset when its second does.
+(function () {
+  var root = document.getElementById("edge");
+  var cells = { ab: "", ba: "" };
+  var read = root.querySelector(".read");
+  function show(name, label) {
+    var el = root.querySelector("[data-cell=" + name + "]");
+    el.className = "cell " + cells[name];
+    el.innerHTML = "cell " + label + ": <b>" +
+      (cells[name] == "set" ? "set (conducts well)" :
+       cells[name] == "reset" ? "reset (conducts badly)" : "not written yet") + "</b>";
+  }
+  root.querySelectorAll(".tile").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var a = button.dataset.tile == "a";
+      cells.ab = a ? "set" : "reset";
+      cells.ba = a ? "reset" : "set";
+      show("ab", "A → B"); show("ba", "B → A");
+      button.classList.add("fire");
+      setTimeout(function () { button.classList.remove("fire"); }, 160);
+      read.innerHTML = a
+        ? "A fired last. Read at A: <span>go to B</span>. (B fired before it, or will not fire at all.)"
+        : "B fired last. Read at B: <span>go to A</span>. (A fired before it: A is nearer the food.)";
+    });
+  });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+
+// The recorded games load when asked for.
+document.querySelector("#live .poster").addEventListener("click", function () {
+  var frame = document.createElement("iframe");
+  frame.src = "../rram-pacman/";
+  frame.title = "Recorded games of Pac-Man steered by the simulated circuit";
+  frame.allow = "fullscreen";
+  var live = document.getElementById("live");
+  live.innerHTML = ""; live.appendChild(frame);
+  frame.addEventListener("load", function () { frame.contentWindow.focus(); });
+});
+</script>
+</body>
+</html>
