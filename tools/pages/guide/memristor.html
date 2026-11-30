@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A resistor that remembers</title>
+<meta name="description" content="The memristor: a resistor whose resistance depends on the voltages it has seen. A real device model to switch by hand, why a grid of them multiplies a matrix, and what makes them hard. A chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>5</b> Chapter five</p>
+    <h1>A resistor that <em>remembers</em></h1>
+    <p class="lead">A synapse's weight has to live somewhere. In a chip that wants to compute the way neurons do, it lives in a part a few nanometres thick, whose resistance is whatever the last strong voltage left it.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>Where does a weight live?</h2>
+<p>In your computer a weight is a number in memory. To use it, the processor fetches it, multiplies, and stores a result. For a large network nearly all the time and energy goes into that fetching and storing, not into the arithmetic. The memory is in one place and the computing in another, and everything queues on the road between.</p>
+<p>The last chapter ended on the idea that structure does the computing. Taken literally: put the weight <em>where the signal passes</em>, and let the signal passing through it be the multiplication. Physics offers this for free. A voltage across a resistor gives a current:</p>
+<pre><code data-lang="wire">current = voltage × conductance</code></pre>
+<p>That is a multiplication, done by one part, at once. Wires joined together add their currents, so a sum costs nothing either. A weight could be a conductance, if only a resistor could be changed after it was made, and would keep the change without power.</p>
+<p>Such a part exists. It is called a memristor, a resistor with memory. The idea is Leon Chua's, from 1971; the name became widely known in 2008, when a group at HP Labs showed that a thin film of metal oxide behaves as one. The kind used in this guide is called RRAM, resistive memory.</p>
+
+<h2>How it works</h2>
+<p>Two metal plates with six nanometres of hafnium oxide between them. The oxide is an insulator: almost no current passes.</p>
+<ul>
+  <li><strong>Set.</strong> Put enough positive voltage across it and atoms in the oxide move. A thin conducting thread, a <em>filament</em>, grows from one plate towards the other. The gap that is left is so narrow that electrons get across. The part now conducts well.</li>
+  <li><strong>Reset.</strong> A negative voltage drives the atoms back. The gap widens, and the part insulates again.</li>
+  <li><strong>Read.</strong> A small voltage moves nothing. It only gives a current that tells how wide the gap is.</li>
+</ul>
+<p>Take the voltage away and the atoms stay where they are. That is the memory: no charge to leak, no power to hold it.</p>
+<p>Below is one such cell. Drag the voltage and watch the gap and the current.</p>
+
+<div class="play" id="cell">
+  <div class="stage"><canvas width="1296" height="560" aria-label="A memristor cell drawn with its filament and gap, beside a plot of its current against the voltage across it"></canvas></div>
+  <div class="bar">
+    <label>voltage <input type="range" name="volts" min="-150" max="150" value="0" aria-label="the voltage across the cell, from minus 1.5 to plus 1.5 volts"></label>
+    <button type="button" name="sweep">Sweep up and down</button>
+    <button type="button" name="clear">Clear the plot</button>
+    <label>set limit <input type="range" name="gate" min="100" max="140" value="100" step="10" aria-label="the gate voltage of the cell's transistor, which limits how far a set goes"></label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Things to see, in this order:</p>
+<ol>
+  <li><strong>Reading is safe.</strong> Move the voltage between −0.3 and +0.3 V. A current flows, the gap does not move. The cell can be read as often as you like.</li>
+  <li><strong>The set is sudden.</strong> Raise the voltage slowly. Near 0.6 V the gap snaps shut and the current jumps about twentyfold. It feeds on itself: a narrower gap means more current and a stronger field, which narrows the gap.</li>
+  <li><strong>It stays.</strong> Go back to zero. The gap stays closed. Read it at 0.2 V: about 12 kΩ, where it was about 240 kΩ before. (After a reset by a sweep it comes back to about 180.)</li>
+  <li><strong>The reset is gradual.</strong> Go negative. From about −0.5 V the gap opens, a little at first, further the further you go. Stop at −0.8 V and return to zero: the cell is left in between.</li>
+  <li><strong>The loop.</strong> Press "Sweep up and down". The plot draws the figure this device is known by. The current on the way up is not the current on the way down, and both pass through zero together: no voltage, no current, whatever the state.</li>
+</ol>
+<p>This panel is not a drawing. It runs the equations of a published model of a real cell, made by the research foundry IHP on a 130 nm process, with that paper's constants. The circuits of the next two chapters are simulated with the same model.</p>
+
+<h2>More than one bit</h2>
+<p>You saw it in step 4: a reset that stops early leaves the cell part-way. And the "set limit" slider does the same from the other side. In a real cell a transistor in series limits the current of a set, and so how far the filament grows. In this model, three settings give three low resistances:</p>
+<table>
+  <tr><th>Set limit (gate voltage)</th><th>Resistance after a set, read at 0.2 V</th></tr>
+  <tr><td class="num">1.0 V</td><td class="num">12.2 kΩ</td></tr>
+  <tr><td class="num">1.2 V</td><td class="num">8.6 kΩ</td></tr>
+  <tr><td class="num">1.4 V</td><td class="num">6.7 kΩ</td></tr>
+</table>
+<p>So one cell can hold more than a bit: a handful of levels that can be told apart. That is what makes it a candidate for a weight and not only for memory. It is also where the trouble starts, as the section after next says.</p>
+
+<h2>A grid of them multiplies a matrix</h2>
+<p>Lay wires in rows, lay wires in columns across them, and put a cell at every crossing. This is a <strong>crossbar</strong>. Put voltages on the rows. Each cell passes a current of its row's voltage times its own conductance, and each column wire collects the currents of its cells.</p>
+<p>The column currents are a matrix multiplied by a vector: the layer of a neural network, in one step, by Ohm's law and a junction. Click cells to set or reset them, and rows to switch them on.</p>
+
+<div class="play" id="cross">
+  <div class="stage"><canvas width="1296" height="600" aria-label="A four by four crossbar of memristor cells; rows carry voltages, columns collect the currents"></canvas></div>
+  <div class="bar">
+    <span><b class="k-amber">Bright cell</b>: set, conducts. Dim: reset. <b class="k-teal">Bright row</b>: 0.2 V on it. Click either to change it.</span>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Each column's current is about 16 µA for every set cell on a live row, plus a little under 1 µA that leaks through every reset one. A program would do sixteen multiplications and twelve additions for this grid. The grid does none: the answer is simply there, as fast as the wires settle. A grid of a thousand by a thousand does a million multiplications the same way.</p>
+<p>The panel is ideal. It uses the cell model's read currents, but wires without resistance, and columns held at zero volts by the circuit that measures them.</p>
+
+<h2>What makes it hard</h2>
+<p>If this were easy, your laptop would be full of crossbars. It is honest to list why it is not.</p>
+<ul>
+  <li><strong>No two cells are alike.</strong> A filament is a few atoms wide, and it grows a little differently in every cell and on every write. A "set" in one cell can conduct worse than a "reset" in another.</li>
+  <li><strong>Few levels.</strong> The table above shows three levels, cleanly apart, in a model. In silicon, noise and drift eat into them. A network weight wants many more.</li>
+  <li><strong>Writing is slow and wears the cell.</strong> Reading is cheap. Each write moves atoms, and after enough writes a cell sticks.</li>
+  <li><strong>The wires are not ideal.</strong> In a large grid the wires' own resistance and currents sneaking through unselected cells disturb the sums.</li>
+  <li><strong>The cell is not a straight line.</strong> Its current does not grow in proportion to the voltage, as the plot shows. The multiplication is only exact at one read voltage.</li>
+</ul>
+<p>For these reasons most memristor work, including what follows here, does not try to store precise numbers. It looks for uses that tolerate sloppy parts.</p>
+
+<h2>How this guide uses it</h2>
+<p>The next two chapters use the cell in the most forgiving way there is: as a single bit, read against a partner.</p>
+<p>In the maze circuits every edge between two tiles has a pair of cells, one facing each way. When a tile's neuron fires, the voltage of the spike itself lands across both: it sets one and resets the other. Nothing else writes them. Afterwards the pair is read by comparing the two currents with each other, never with a fixed threshold. A pair written "set, reset" reads the same whether its set means 12 kΩ or 20.</p>
+<p>That is the timing rule of <a href="synapse.html">chapter 3</a> in its barest form: whichever neuron fired last leaves its mark, and the mark is the device's own physics. The <a href="pacman.html">Pac-Man chapter</a> runs a game on 640 of these cells, and repeats it with every cell's constants scattered 20% at random. The game is still won.</p>
+
+<div class="note">
+  <p><strong>What is real here.</strong> The cell is a model fitted to measured devices by its authors, and we checked that our version of it reproduces the curves of their paper for two of three gate voltages (for the third, the paper's figure and its own equations disagree). No chip was built or measured for this guide. Everything from here on is a simulated circuit, at the level of voltages and currents.</p>
+</div>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The model is written once, in Verilog-A, the language circuit simulators share. Its heart is two lines: the current through the gap, and how fast the gap moves.</p>
+<pre><code data-lang="wire">i     = I0 * exp(-z * gmax / g0) * sinh(u / U0)
+
+dz/dt = -v0 / gmax * exp(-Ea / (kB * T))
+        * sinh(gamma * da / dox * q / (kB * T) * (u - sgn(u) * uth))</code></pre>
+    <p>Here <code>z</code> is the gap as a share of its largest, <code>u</code> the voltage across the cell and <code>T</code> its temperature, which rises with the power it carries. The first line says the current falls off exponentially with the gap. The second says atoms hop faster the stronger the field and the hotter the filament, and not at all below a threshold. The sudden set comes out of these two lines together; nothing in them says "switch".</p>
+    <p>The model: Al Beattie and others, "Wave digital emulation of an enhanced compact model for RRAM devices with multilevel capability", IEEE Transactions on Nanotechnology 22 (2023). Our copy, with its notes on what had to be smoothed so that a simulator can step through the jump: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/analog/models/rram.va">models/rram.va</a>. The page above steps the same equations in JavaScript.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>Hold the cell at +0.5 V, below where it snapped when you swept. Wait ten seconds. What does that say about "the" set voltage of a memristor?</li>
+  <li>Using only the voltage slider, leave the cell at three different resistances, one after another. Which direction gives you fine control, set or reset?</li>
+  <li>In the crossbar, make the third column's current exactly twice the first's. Then switch off one row. Is it still twice?</li>
+  <li>A pair of cells is read by which of the two conducts better. How bad can the cells be before a pair reads wrong? Keep your answer for game 3 of the next chapter.</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>A maze, a neuron on every tile, two of these cells on every edge, and a game of <a href="pacman.html">Pac-Man</a> steered by nothing else.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide, as planned. Chapters 2 to 7 are written.</p>
+  <ol>
+    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li class="here"><span>5</span>A resistor that remembers</li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span>What was circuit, what was program</li>
+    <li><span>9</span>Next: a world model</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Chua, "Memristor: the missing circuit element" (1971). Strukov, Snider, Stewart and Williams, "The missing memristor found", Nature (2008). The cell: Al Beattie et al., IEEE Transactions on Nanotechnology 22 (2023).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// The cell of examples/analog/models/rram.va (IHP's HfO2 cell, the model of
+// Al Beattie et al. 2023, its Table I): the current through the gap z, and
+// the gap's rate. Stepped explicitly, a step never more than 0.002 of the
+// gap, which only slows jumps that are faster than can be watched.
+var P = {i0:1e-3,u0:0.45,g0:0.285,gmax:1.8,v0:1e7,ea:0.6,da:0.25,dox:6,t0:298,rth:1500,gamma0:40,gammar:26,beta:4.25,alpha:2.9,gbar:1,uth:0.31,emin:1.4,ewidth:0.01,ug0:1,uhat:0.2,zeta:70,wl:1.1538461538461537,eth:1.9230769230769231,dth:0.35,rmax:1e8,delta:1e-3};
+var KQ = 1.602176634e-19 / 1.38e-23;
+function current(z, u) { return P.i0 * Math.exp(-z * P.gmax / P.g0) * Math.sinh(u / P.u0); }
+function zmin(ug) { return (P.wl / (P.eth * ug) + P.dth) / P.gmax; }
+function rate(z, u, ug) {
+  var i = current(z, u), temp = P.t0 + P.rth * u * i, lo = zmin(ug), zc = Math.min(Math.max(z, lo), 1), speed, gam;
+  if (u >= 0) { speed = P.v0; gam = P.gamma0 - P.beta * Math.pow(zc * P.gmax / P.gbar, P.alpha); }
+  else { speed = P.v0 / Math.pow(P.zeta, (ug - P.ug0) / P.uhat); gam = P.gammar - P.beta * Math.pow(zc * P.gmax / P.gbar, P.alpha); }
+  gam = gam / (1 + Math.exp(Math.min(-(gam * Math.abs(u) / P.dox - P.emin) / P.ewidth, 700)));
+  var raw = -speed / P.gmax * Math.exp(-P.ea * KQ / temp) * Math.sinh(gam * P.da / P.dox * KQ / temp * (u - (u > 0 ? P.uth : u < 0 ? -P.uth : 0)));
+  raw = raw / (1 + Math.abs(raw) / P.rmax);
+  var w = raw < 0 ? (z >= lo ? 1 - Math.exp(-(z - lo) / P.delta) : (z - lo) / P.delta) : (z <= 1 ? 1 - Math.exp(-(1 - z) / P.delta) : (1 - z) / P.delta);
+  return raw * w;
+}
+function step(z, u, ug, dt, n, cap) {
+  var h = dt / n, lo = zmin(ug);
+  for (var k = 0; k < n; k++) { var d = rate(z, u, ug) * h; d = Math.max(-cap, Math.min(cap, d)); z = Math.min(1, Math.max(lo, z + d)); }
+  return z;
+}
+
+// The first panel: one cell, a voltage by hand or swept.
+(function () {
+  var root = document.getElementById("cell"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var slider = root.querySelector("[name=volts]"), gate = root.querySelector("[name=gate]");
+  var z = 1, trail = [], sweep = -1, last = 0, ug = 1;
+  root.querySelector("[name=sweep]").addEventListener("click", function () { sweep = 0; trail = []; });
+  root.querySelector("[name=clear]").addEventListener("click", function () { trail = []; });
+  slider.addEventListener("input", function () { sweep = -1; });
+  var x0 = 610, x1 = 1250, y0 = 50, y1 = 480;
+  function px(u) { return x0 + (u + 1.5) / 3 * (x1 - x0); }
+  function py(i) { var l = Math.log10(Math.max(1e-7, Math.abs(i))); return y1 - (l + 7) / 4 * (y1 - y0); }
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (sweep >= 0) {
+      sweep += dt / 9;
+      var ph = sweep, u = ph < 0.25 ? 6 * ph : ph < 0.75 ? 1.5 - 6 * (ph - 0.25) : -1.5 + 6 * (ph - 0.75);
+      if (ph >= 1) { sweep = -1; u = 0; }
+      slider.value = Math.round(u * 100);
+    }
+    var u = +slider.value / 100;
+    // (The limit is the transistor's in a set: it changes nothing in a cell at rest.)
+    if (u > P.uth || z >= zmin(+gate.value / 100)) ug = +gate.value / 100;
+    z = step(z, u, ug, dt, 300, 0.002);
+    var i = current(z, u);
+    var lastPoint = trail[trail.length - 1];
+    if (!lastPoint || Math.abs(lastPoint[0] - u) > 0.004 || Math.abs(lastPoint[2] - z) > 0.002) { trail.push([u, i, z]); if (trail.length > 4000) trail.shift(); }
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 560);
+    // The cell: two plates, the oxide, the filament and its gap.
+    var cx = 270, top = 110, bottom = 430, wide = 300;
+    g.fillStyle = "#16263d"; g.fillRect(cx - wide / 2, top, wide, bottom - top);
+    g.fillStyle = "#8ea3bf"; g.fillRect(cx - wide / 2 - 20, top - 46, wide + 40, 46); g.fillRect(cx - wide / 2 - 20, bottom, wide + 40, 46);
+    var gap = 18 + (z - 0.4) / 0.6 * 150, tip = top + gap;
+    g.fillStyle = "#F2A541"; g.beginPath(); g.moveTo(cx - 60, bottom); g.lineTo(cx - 9, tip); g.lineTo(cx + 9, tip); g.lineTo(cx + 60, bottom); g.fill();
+    var glow = Math.min(1, Math.abs(i) / 2e-4);
+    if (glow > 0.02) { g.strokeStyle = "rgba(255, 224, 102, " + glow + ")"; g.lineWidth = 6; g.beginPath(); g.moveTo(cx, top); g.lineTo(cx, tip); g.stroke(); }
+    g.font = "500 28px system-ui, sans-serif"; g.textBaseline = "middle"; g.textAlign = "center";
+    g.fillStyle = "#0F1C2E"; g.fillText("metal", cx, top - 23); g.fillText("metal", cx, bottom + 23);
+    g.fillStyle = "#9fb0c6"; g.textAlign = "left"; g.fillText("oxide", cx - wide / 2 + 14, top + 30);
+    g.textAlign = "right"; g.fillText("filament", cx + wide / 2 - 14, bottom - 30); g.textAlign = "center";
+    g.fillStyle = "#e9eef4"; g.fillText((u > 0 ? "+" : u < 0 ? "−" : "") + Math.abs(u).toFixed(2) + " V", cx, top - 80);
+    // The plot: current (log) against voltage.
+    g.strokeStyle = "#22395a"; g.lineWidth = 2;
+    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    g.beginPath(); g.moveTo(px(0), y0); g.lineTo(px(0), y1); g.stroke();
+    g.fillStyle = "#9fb0c6"; g.font = "500 24px system-ui, sans-serif";
+    [[1e-3, "1 mA"], [1e-5, "10 µA"], [1e-7, "0.1 µA"]].forEach(function (l) {
+      g.textAlign = "right"; g.fillText(l[1], x0 - 10, py(l[0]));
+      g.strokeStyle = "#182b45"; g.beginPath(); g.moveTo(x0, py(l[0])); g.lineTo(x1, py(l[0])); g.stroke();
+    });
+    g.textAlign = "center"; [-1.5, 0, 1.5].forEach(function (v) { g.fillText((v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + " V", px(v) + (v < 0 ? 34 : v > 0 ? -34 : 0), y1 + 26); });
+    g.fillText("current, either way (each line ten times the last)", (x0 + x1) / 2, y0 - 24);
+    g.strokeStyle = "#3FC1C9"; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath();
+    trail.forEach(function (p, k) { if (k) g.lineTo(px(p[0]), py(p[1])); else g.moveTo(px(p[0]), py(p[1])); });
+    g.stroke();
+    g.fillStyle = "#F2A541"; g.strokeStyle = "#0F1C2E"; g.lineWidth = 4; g.beginPath(); g.arc(px(u), py(i), 13, 0, 7); g.fill(); g.stroke();
+    var r = 0.2 / current(z, 0.2), lo = zmin(ug);
+    var text = "Gap " + Math.round((z - lo) / (1 - lo) * 100) + "% open. Read at 0.2 V it would show " + (r >= 1e5 ? Math.round(r / 1e4) * 10 : (r / 1e3).toFixed(1)) + " kΩ. Voltage " + (u < 0 ? "−" : "") + Math.abs(u).toFixed(2) + " V, current " +
+      (Math.abs(i) >= 1e-4 ? (Math.abs(i) * 1e3).toFixed(2) + " mA" : (Math.abs(i) * 1e6).toFixed(1) + " µA") + ".";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The second panel: a crossbar, ideal (no wire resistance, columns held at
+// 0 V), each cell's current the model's at its row's voltage.
+(function () {
+  var root = document.getElementById("cross"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var N = 4, on = [[1, 0, 1, 0], [0, 1, 1, 0], [1, 0, 0, 1], [0, 0, 1, 1]], live = [1, 1, 0, 1];
+  var x0 = 400, y0 = 80, sx = 190, sy = 105, low = zmin(1);
+  function draw() {
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 600);
+    g.font = "500 28px system-ui, sans-serif"; g.textBaseline = "middle";
+    var sums = [0, 0, 0, 0];
+    for (var r = 0; r < N; r++) {
+      var y = y0 + r * sy;
+      g.strokeStyle = live[r] ? "#3FC1C9" : "#22395a"; g.lineWidth = 8; g.beginPath(); g.moveTo(x0 - 110, y); g.lineTo(x0 + (N - 1) * sx + 70, y); g.stroke();
+      g.fillStyle = live[r] ? "#3FC1C9" : "#6f839e"; g.textAlign = "right"; g.fillText(live[r] ? "0.2 V" : "0 V", x0 - 126, y);
+    }
+    for (var c = 0; c < N; c++) {
+      var x = x0 + c * sx + 34;
+      g.strokeStyle = "#5a6f8c"; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y0 - 50); g.lineTo(x, y0 + (N - 1) * sy + 90); g.stroke();
+    }
+    for (r = 0; r < N; r++) for (c = 0; c < N; c++) {
+      var cxp = x0 + c * sx, cyp = y0 + r * sy, i = current(on[r][c] ? low : 1, live[r] ? 0.2 : 0);
+      sums[c] += i;
+      g.strokeStyle = "#0F1C2E"; g.lineWidth = 5;
+      g.fillStyle = on[r][c] ? (live[r] ? "#F2A541" : "#8a6427") : "#2a3d59";
+      g.beginPath(); g.moveTo(cxp - 8, cyp); g.lineTo(cxp + 34, cyp + 0); g.stroke();
+      g.beginPath(); g.arc(cxp + 17, cyp + 17, 24, 0, 7); g.fill(); g.stroke();
+    }
+    for (c = 0; c < N; c++) {
+      g.fillStyle = "#e9eef4"; g.textAlign = "center";
+      g.fillText((sums[c] * 1e6).toFixed(1) + " µA", x0 + c * sx + 34, y0 + (N - 1) * sy + 122);
+    }
+    g.fillStyle = "#9fb0c6"; g.fillText("the currents the columns collect", x0 + 1.5 * sx + 34, y0 + (N - 1) * sy + 166);
+    var counts = [0, 0, 0, 0];
+    for (r = 0; r < N; r++) for (c = 0; c < N; c++) counts[c] += on[r][c] && live[r] ? 1 : 0;
+    say.textContent = "Column currents: " + sums.map(function (v) { return (v * 1e6).toFixed(1); }).join(", ") + " µA. Set cells on live rows, by column: " + counts.join(", ") + ". One set cell at 0.2 V passes " + (current(low, 0.2) * 1e6).toFixed(1) + " µA, one reset cell " + (current(1, 0.2) * 1e6).toFixed(1) + ".";
+  }
+  canvas.style.cursor = "pointer";
+  canvas.addEventListener("click", function (e) {
+    var box = canvas.getBoundingClientRect(), x = (e.clientX - box.left) * 1296 / box.width, y = (e.clientY - box.top) * 600 / box.height;
+    var r = Math.round((y - y0) / sy), c = Math.round((x - x0 - 17) / sx);
+    if (r < 0 || r >= N) return;
+    if (x < x0 - 60) live[r] = 1 - live[r]; else if (c >= 0 && c < N) on[r][c] = 1 - on[r][c];
+    draw();
+  });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>
