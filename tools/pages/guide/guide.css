@@ -294,3 +294,23 @@ nav.chapters a { color: inherit; }
 .bars p { margin: 0.8rem 0 0; font-size: 0.85rem; color: #9fb0c6; }
 @media (max-width: 520px) { .bars > div { grid-template-columns: 1fr 3.2rem; gap: 0.2rem 0.6rem; }
   .bars > div > span { grid-column: 1 / -1; } }
+
+/* A quiz of jobs: who did it, and what was so. */
+.quiz { padding: 0.4rem 1.1rem 0.2rem; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+.quiz .job { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 1rem; align-items: center;
+  padding: 0.7rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.quiz .job:last-child { border-bottom: 0; }
+.quiz .job p { margin: 0; line-height: 1.35; }
+.quiz .job p b { display: inline-block; min-width: 4.6rem; font-size: 0.78rem; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--amber-ink); }
+.quiz .job span { display: flex; gap: 0.5rem; }
+.quiz .job em { grid-column: 1 / -1; font-style: normal; font-size: 0.9rem; opacity: 0.85; }
+.quiz .job em:empty { display: none; }
+.quiz .job.told button { opacity: 0.35; box-shadow: none; cursor: default; }
+.quiz .job.told button.was { opacity: 1; background: #3FC1C9; color: #0F1C2E; }
+.quiz .job.wrong em { color: #d6497a; }
+@media (prefers-color-scheme: dark) { .quiz .job.wrong em { color: #ff9fbc; } }
+@media (max-width: 560px) { .quiz .job { grid-template-columns: 1fr; } }
+table.ledger td { vertical-align: top; }
+table.ledger td:first-child { white-space: nowrap; }
+@media (max-width: 560px) { table.ledger td:first-child { white-space: normal; } }
