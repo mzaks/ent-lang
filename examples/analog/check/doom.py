@@ -61,7 +61,8 @@ is trained in steer.py's turning for `train` minutes of its time first
 and learns no more in the game; it turns slowly, so he walks only once
 it has him within 30 degrees (`slow`). Aiming is the host's still.
 `cells=1`: RRAM cell pairs in the dish's place (steer.py's Cells), as
-they come and learning in the game.
+they come and learning in the game; `cells=2`: those in the circuit
+simulator, a circuit of its own (steer.py's Wired).
 
 The game is the port's (examples/doom/check/pilot.ent), a tic at a time:
 each wave of the circuit he plays `tics` tics by what the cells said.
@@ -157,6 +158,15 @@ def main():
         dish.learn(False)
         print("the dish trained: within 15 degrees of the way, by minute, "
               + " ".join(f"{a:.2f}" for a, _ in rows), flush=True)
+    steered = settings.get("cells", "0") == "2"
+    if steered:
+        # (cells=2: those pairs in the circuit simulator, steer.py's Wired:
+        # a circuit of its own beside the maze's.)
+        import steer
+        settings.pop("cells")
+        dish = steer.Wired(int(settings.pop("dish_seed", "1")), 1.0, turn=int(settings.pop("turn", "5")),
+                           sigma=float(settings.pop("spread", "0.05")), tag=settings.get("tag", ""),
+                           pairs=int(settings.pop("pairs", "8")))
     if settings.pop("cells", "0") == "1":
         # (cells=1: RRAM cell pairs turn him, steer.py's Cells: as they
         # come, and learning in the game from its first tic.)
@@ -213,7 +223,7 @@ def main():
                                 ("run.txt", f"3 1 0 {reltol} 0.000001 1e-12 1000000 0.0 0.0 0\n")):
             with open(os.path.join(folder, file_name), "w") as file:
                 file.write(text)
-        circuit = subprocess.Popen([common.build()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        circuit = subprocess.Popen([steer._program[0] if steered else common.build()], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    text=True, cwd=folder)
     program = pilot()
     game = subprocess.Popen([program, str(number), str(skill), "0" if monsters else "1"],
@@ -698,6 +708,8 @@ def main():
         game.wait()
         if last:
             os.remove(program)
+            if steered:
+                dish.close()
         # The game as a demo: Doom 1.9, this skill, episode 1, the map, one player.
         demo = bytes([109, skill, 1, number, 0, 0, 0, 0 if monsters else 1, 0, 1, 0, 0, 0])
         for forward, side, turn, buttons in commands:
@@ -714,7 +726,9 @@ def main():
                  f"{kills - alive[0]} of {kills} monsters dead, {dodged} tics stepping aside" if monsters else "")
               + (f"; turned by the {'cells' if hasattr(dish, 'z') else 'dish'}, within 15 degrees of his way "
                  f"{wide[1]} of {wide[0]} tics (of the first 100 {sum(by_time[:100])}, of the next 100 "
-                 f"{sum(by_time[100:200])})" if dish else ""),
+                 f"{sum(by_time[100:200])})" if dish else "")
+              + (f"; {dish.turned_round} pairs turned round, {dish.periods} periods of the steering circuit"
+                 if steered else ""),
               flush=True)
         if not done:
             break

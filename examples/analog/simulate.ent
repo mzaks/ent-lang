@@ -38,6 +38,7 @@ import relax
 import steps
 import multirate
 import game
+import hosted
 
 capacity Bytes 268435456
 capacity Node 2200000
@@ -208,7 +209,11 @@ system told_how() {
   }
 }
 
-schedule setup() { plan() netlist() build() planned_steps() said() }
+schedule setup() {
+  plan() netlist() build() planned_steps() said()
+  host_begun()
+  host_asked() run_if Host.on
+}
 // A time point: begun, rounds until settled, ended.
 schedule begun() {
   started() run_if Run.way == 0
@@ -254,6 +259,8 @@ schedule ended() {
   stepped_on()
   cornered() run_if Step.taken
   next_step()
+  host_turn() run_if Host.on && Step.taken && !Run.three
+  host_asked() run_if Host.ask
 }
 // Way 3 (multirate.ent).
 system mr_way() { Run.way = 3 }

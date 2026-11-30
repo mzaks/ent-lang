@@ -1,0 +1,91 @@
+// A circuit whose sources a host sets, period by period, and whose
+// memristors' currents it is told: RRAM cells written and read by a
+// program outside (check/steer.py's cells, which turn Doom's player).
+//
+// On where the program is started there is "host.txt": the period and,
+// within it, when the currents are taken, in seconds (a period's pulses
+// are the circuit's own: every source a PULSE of that period, its height
+// the host's). Then, before the run and at each period's end, lines from
+// the host:
+//
+//   v <device> <millivolts + 5000>   that source's pulses that high from now
+//   go                               the next period
+//   end                              the run is over
+//
+// and at each period's end, before it asks, for each memristor
+//
+//   i <device> <picoamperes> <state in millionths>
+//
+// (its current at the first time point at or after the time given, and
+// its state at the period's end), then `period <number>`. Ways 0 to 2.
+
+import console
+import files
+import decimal
+import text
+import circuit
+import steps
+import devices
+
+unique Host { on: bool, period: f64, sample: f64, next: f64, taken: bool, periods: i32, devices: i32, ask: bool }
+buffer HostCurrents { i: f64 } capacity 4096
+
+system host_asked() {
+  Host.ask = false
+  flush()
+  var going = true
+  while going {
+    let line = input_line()
+    if input_over() || line == "end" {
+      Step.done = true
+      going = false
+    } else if line == "go" {
+      going = false
+    } else {
+      let first = find(line, " ", 0)
+      let second = find(line, " ", first + 1)
+      if first > 0 && second > first && slice(line, 0, first) == "v" {
+        let device = text::number(slice(line, first + 1, second)) as i32
+        let height = ((text::number(slice(line, second + 1, 1000000)) as f64) - 5000.0) * 0.001
+        for dv: Device, s: mut Source where dv.index == device { s.p1 = height }
+      }
+    }
+  }
+}
+
+system host_begun() {
+  let size = read_file("host.txt", Bytes)
+  if size > 0 {
+    let (period, next) = read_real(Bytes, 0)
+    let (sample, last) = read_real(Bytes, next)
+    if next > 0 && last > next && period > 0.0 {
+      Host.on = true
+      Host.period = period
+      Host.sample = sample
+      Host.next = period
+    }
+  }
+  Bytes = []
+  if Host.on {
+    Host.devices = 0
+    for dv: Device { Host.devices max= dv.index + 1 }
+    HostCurrents = [{ i: 0.0 }; Host.devices]
+  }
+}
+
+system host_turn() {
+  if !Host.taken && Time.t >= Host.next - Host.period + Host.sample - 1e-12 {
+    for dv: Device, m: Memristor in turn by dv.index { HostCurrents[dv.index].i = dv.i }
+    Host.taken = true
+  }
+  if Time.t >= Host.next - 1e-12 {
+    for dv: Device, m: Memristor in turn by dv.index {
+      put("i {dv.index} {(HostCurrents[dv.index].i * 1e12) as i64} {(m.w * 1e6) as i64}")
+    }
+    put("period {Host.periods}")
+    Host.periods += 1
+    Host.next += Host.period
+    Host.taken = false
+    Host.ask = true
+  }
+}
