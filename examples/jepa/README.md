@@ -250,6 +250,16 @@ the maze makes them, but the learned latent of each tile as the cost
 and 70% up or down at horizon 4 (43% and 91% at 16): up or down as well
 as a flat map; the predictor, in the planner's loop, loses most of it.
 
+In the planner's loop (learn_map's 11th argument, warm: 2 plans the
+same goals from a cold start, his history the start's frame again, and
+a warm one, the frames of a way into it): the guess for the action
+taken, against the frame then seen. Over seeds 1 to 3, cold and warm
+alike (12 and 13 across, 17 and 17 up or down): the moves after the
+first 1.1 from the frame (no change 4.3); but a step into a wall, where
+nothing changes, 2.4: the model guesses a move into a wall moves him,
+as far as a step, and the planner pushes on into it. The history he
+starts with is not it.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

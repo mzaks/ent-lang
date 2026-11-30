@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -14,7 +14,9 @@
 // (the latent's dimensions, at most 64), ceiling 0 (SVReg's on the
 // deviation along a direction; 0 none), goals 0 (after training, so
 // many goals to plan to in the maze, plan.ent: half across, half up or
-// down), random 0 (1: the control, actions at random instead of planned). A line every
+// down), random 0 (1: the control, actions at random instead of planned),
+// warm 0 (1: his history at a goal's start the frames of a way into it,
+// not the start's again; 2: the goals both ways, cold first). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -56,7 +58,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -103,6 +105,7 @@ system configure() {
   if argument_count() > 7 { Model.ceiling = number(argument(7)) as f32 }
   if argument_count() > 8 { Train.goals = number(argument(8)) as i32 }
   if argument_count() > 9 { Train.random = number(argument(9)) as i32 }
+  if argument_count() > 10 { Train.warm = number(argument(10)) as i32 }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -252,6 +255,9 @@ system plan_setup() {
   Goals.total = Train.goals
   Goals.history = Model.history
   Goals.random = Train.random != 0
+  Goals.warm = Train.warm == 1
+  Goals.both = Train.warm == 2
+  Goals.passed = Train.goals == 0
   Model_.handle = Model.handle
 }
 
@@ -298,26 +304,30 @@ main {
   written()
   drifted()
   planner()
-  planning_up()
   loop {
-    goal_up()
-    live_start()
-    loop { look_live() } until Clock.step == Run.steps
-    live_end()
-    start_up()
-    live_start()
-    loop { look_live() } until Clock.step == Run.steps
-    live_end()
-    history_up()
+    planning_up()
     loop {
-      deciding()
-      step()
-      seen()
+      goal_up()
       live_start()
       loop { look_live() } until Clock.step == Run.steps
       live_end()
-      judged()
-    } until Goals.done
-  } until Goals.n >= Goals.total
-  plans_said()
+      start_up()
+      loop {
+        primed()
+        live_start()
+        loop { look_live() } until Clock.step == Run.steps
+        live_end()
+      } until Goals.k >= Goals.history || Goals.total == 0
+      loop {
+        deciding()
+        step()
+        seen()
+        live_start()
+        loop { look_live() } until Clock.step == Run.steps
+        live_end()
+        judged()
+      } until Goals.done
+    } until Goals.n >= Goals.total
+    plans_said()
+  } until Goals.passed
 }

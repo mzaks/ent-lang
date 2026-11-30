@@ -57,6 +57,11 @@ extern proc predictor_ceiling(model: i64, ceiling: f32)
 // its steps (predictor_part 0 then says what that came to).
 extern proc predictor_plan(model: i64, horizon: i32, latents: Latents) -> i32
 
+// The guess of the next latent from the last `history` (oldest first, at
+// the start of `latents`) and an action, into `into` (its D rows).
+extern proc predictor_guess(model: i64, action: i32, latents: Latents,
+                            into: mut Grads)
+
 // How far guesses drift: one continuous sequence (a latent an action, the
 // action taken from that frame) guessed `horizon` steps on with the
 // actions taken, the mean squared distance to the frame there; part 0

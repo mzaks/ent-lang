@@ -540,6 +540,28 @@ def predictor_plan(
     return Int32(model[].plan(window, goal, Int(horizon)))
 
 
+@export("ent_predictor_predictor_guess")
+def predictor_guess(
+    handle: Int64, action: Int32, nz: Int32, z: ImmPointer[Float32, _],
+    nout: MutPointer[Int32, _], capacity: Int32, out_: MutPointer[Float32, _],
+) abi("C"):
+    var model = model_at(handle)
+    var d = model[].d
+    var span = model[].hist * d
+    if Int(nz) < span or Int(capacity) < d:
+        print("predictor: a guess needs", model[].hist, "latents and room for one")
+        nout[] = 0
+        return
+    var window = List[Float64](length=span, fill=0.0)
+    for i in range(span):
+        window[i] = Float64(z[unsafe_offset=i])
+    var next = List[Float64](length=d, fill=0.0)
+    model[].guess(window, 0, Int(action), next)
+    for k in range(d):
+        out_[unsafe_offset=k] = Float32(next[k])
+    nout[] = Int32(d)
+
+
 @export("ent_predictor_predictor_drift")
 def predictor_drift(
     handle: Int64, horizon: Int32,

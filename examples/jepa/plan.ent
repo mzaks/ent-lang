@@ -19,8 +19,11 @@
 //
 //   goal_up()                 the goal's sight: Latents' row `history`
 //   live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
-//   start_up()                his sight at the start: row 0, then copied
-//   live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
+//   start_up()
+//   loop {                    his history, a frame a row (Path)
+//     primed()
+//     live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
+//   } until Goals.k >= Goals.history
 //   loop {
 //     deciding()  step()  seen()
 //     live_start()  loop { look_live() } until Clock.step == Run.steps  live_end()
@@ -39,6 +42,10 @@ import pacenv
 
 unique Goals {
   total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool,
+  warm: bool, both: bool, passed: bool, k: i32,
+  first_err: f64, first_still: f64, first_n: i32,
+  moved_err: f64, moved_still: f64, moved_n: i32,
+  blocked_err: f64, blocked_n: i32,
   col: i32, row: i32, scol: i32, srow: i32, far: i32, across: bool,
   steps: i32, done: bool,
   reached_across: i32, reached_up: i32, tried_across: i32, tried_up: i32,
@@ -53,6 +60,10 @@ unique Model_ { handle: i64 }
 buffer Way_ { d: i32 } capacity 868
 buffer Queue_ { at: i32 } capacity 868
 buffer Pick { at: i32 } capacity 868
+// The frames his history begins with, oldest first, the start last: a
+// way through the maze into the start (warm), or the start each time
+// (cold).
+buffer Path { col: i32, row: i32 } capacity 16
 // The tiles stood on in this goal's run.
 buffer Visited { on: u8 } capacity 868
 // The way through the maze to the goal from each tile.
@@ -65,7 +76,41 @@ system plan_begin() {
   Env.pellets = false
   Env.ghosts = false
   Goals.n = 0
+  Goals.reached_across = 0
+  Goals.reached_up = 0
+  Goals.tried_across = 0
+  Goals.tried_up = 0
+  Goals.steps_across = 0
+  Goals.steps_up = 0
+  Goals.far_across = 0
+  Goals.far_up = 0
+  Goals.left_across = 0
+  Goals.left_up = 0
+  Goals.missed = 0
+  Goals.missed_blocked = 0
+  Goals.missed_back = 0
+  Goals.missed_tiles = 0
+  Goals.missed_nearest = 0
+  Goals.missed_steps = 0
+  Goals.first_err = 0.0
+  Goals.first_still = 0.0
+  Goals.first_n = 0
+  Goals.moved_err = 0.0
+  Goals.moved_still = 0.0
+  Goals.moved_n = 0
+  Goals.blocked_err = 0.0
+  Goals.blocked_n = 0
   Latents = [{ z: 0.0 }; (Goals.history + 1) * Run.classes]
+}
+
+// After a pass of the goals: the same goals again from a warm start, if
+// both were asked for (Goals.both).
+system next_pass() {
+  if Goals.both && !Goals.warm {
+    Goals.warm = true
+  } else {
+    Goals.passed = true
+  }
 }
 
 // A start and a goal of the kind whose turn it is.
@@ -150,14 +195,43 @@ system on_start() {
   Goals.last = Way.Left
   Visited = [{ on: 0 }; 868]
   Visited[Goals.srow * 28 + Goals.scol].on = 1
+  Goals.k = 0
+  Path = [{ col: Goals.scol, row: Goals.srow }; Goals.history]
+  if Goals.warm {
+    var pc = -1
+    var pr = -1
+    var c = Goals.scol
+    var r = Goals.srow
+    var f = Goals.history - 2
+    while f >= 0 {
+      var nc = pc
+      var nr = pr
+      var found = false
+      for w in 0..4 {
+        let (tc, tr) = step_to(c, r, w as Way)
+        if !found && open(Maze, tc, tr) && !(tc == pc && tr == pr) {
+          nc = tc
+          nr = tr
+          found = true
+        }
+      }
+      Path[f].col = nc
+      Path[f].row = nr
+      pc = c
+      pr = r
+      c = nc
+      r = nr
+      f -= 1
+    }
+  }
 }
 
-// The start's latent as all the history there is.
-system fill_history() {
-  let d = Run.classes
-  for f in 1..Goals.history {
-    for k in 0..d { Latents[f * d + k].z = Latents[k].z }
-  }
+// The next frame of his history seen into its row.
+system prime() {
+  Pac.col = Path[Goals.k].col
+  Pac.row = Path[Goals.k].row
+  Frame.at = Goals.k
+  Goals.k += 1
 }
 
 // The plan's first action; or, as the control, one at random.
@@ -168,6 +242,8 @@ system decide() {
     let way = predictor_plan(Model_.handle, Goals.horizon, Latents)
     Step.action = (max(way, 0)) as Way
   }
+  Grads = [{ g: 0.0 }; Run.classes]
+  predictor_guess(Model_.handle, Step.action as i32, Latents, Grads)
 }
 
 // The history moved on by one frame; the new one is seen into its last
@@ -187,7 +263,32 @@ system shift() {
   Goals.nearest = min(Goals.nearest, Togo[Pac.row * 28 + Pac.col].d)
 }
 
+// The guess for the action taken against the frame then seen (and the
+// frame before, the guess of no change): the first step, the moves after
+// it, and the steps into a wall.
 system judge_goal() {
+  let d = Run.classes
+  let now = (Goals.history - 1) * d
+  var err: f64 = 0.0
+  var still: f64 = 0.0
+  for k in 0..d {
+    let e = (Grads[k].g - Latents[now + k].z) as f64
+    let m = (Latents[now - d + k].z - Latents[now + k].z) as f64
+    err += e * e
+    still += m * m
+  }
+  if Goals.steps == 1 {
+    Goals.first_err += err
+    Goals.first_still += still
+    Goals.first_n += 1
+  } else if Step.blocked {
+    Goals.blocked_err += err
+    Goals.blocked_n += 1
+  } else {
+    Goals.moved_err += err
+    Goals.moved_still += still
+    Goals.moved_n += 1
+  }
   let there = Pac.col == Goals.col && Pac.row == Goals.row
   if there || Goals.steps >= Goals.budget {
     Goals.done = true
@@ -238,6 +339,9 @@ system say_plans() {
   let across = if Goals.reached_across > 0 { Goals.steps_across as f32 / Goals.reached_across as f32 } else { 0.0 }
   let up = if Goals.reached_up > 0 { Goals.steps_up as f32 / Goals.reached_up as f32 } else { 0.0 }
   put("way left at the end: across {Goals.left_across as f32 / max(Goals.tried_across, 1) as f32} of {Goals.far_across as f32 / max(Goals.tried_across, 1) as f32}, up or down {Goals.left_up as f32 / max(Goals.tried_up, 1) as f32} of {Goals.far_up as f32 / max(Goals.tried_up, 1) as f32}")
+  let fn_ = max(Goals.first_n, 1) as f64
+  let mn = max(Goals.moved_n, 1) as f64
+  put("guessed a step on in the planner's loop (warm {Goals.warm}): the first {Goals.first_err / fn_} from the frame (no change {Goals.first_still / fn_}), moves after {Goals.moved_err / mn} ({Goals.moved_still / mn}, {Goals.moved_n}), into a wall {Goals.blocked_err / max(Goals.blocked_n, 1) as f64} ({Goals.blocked_n})")
   let m = max(Goals.missed, 1) as f32
   put("the {Goals.missed} goals not reached: of {Goals.missed_steps as f32 / m} steps {Goals.missed_blocked as f32 / m} blocked, {Goals.missed_back as f32 / m} back the way he came; {Goals.missed_tiles as f32 / m} tiles stood on; nearest {Goals.missed_nearest as f32 / m} steps away")
   put("goals across reached {Goals.reached_across} of {Goals.tried_across} (in {across} steps), up or down {Goals.reached_up} of {Goals.tried_up} (in {up} steps); horizon {Goals.horizon}, budget {Goals.budget}, random {Goals.random}")
@@ -260,7 +364,10 @@ schedule start_up() run_if Goals.total > 0 {
   observe()
 }
 
-schedule history_up() run_if Goals.total > 0 { fill_history() }
+schedule primed() run_if Goals.total > 0 {
+  prime()
+  observe()
+}
 
 schedule live_start() run_if Goals.total > 0 {
   live_begin()
@@ -282,7 +389,10 @@ schedule live_end() run_if Goals.total > 0 { store() }
 schedule deciding() run_if Goals.total > 0 { decide() }
 schedule seen() run_if Goals.total > 0 { shift() }
 schedule judged() run_if Goals.total > 0 { judge_goal() }
-schedule plans_said() run_if Goals.total > 0 { say_plans() }
+schedule plans_said() run_if Goals.total > 0 {
+  say_plans()
+  next_pass()
+}
 
 schedule planning_up() run_if Goals.total > 0 {
   plan_begin()

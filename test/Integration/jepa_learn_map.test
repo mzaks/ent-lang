@@ -15,5 +15,6 @@
 // CHECK: guessed 1 steps on: {{[0-9.]+}} from the frame (no change: {{[0-9.]+}}); the action taken nearest, across {{[0-9.]+}}, up or down {{[0-9.]+}}
 // CHECK: guessed 4 steps on:
 // CHECK: way left at the end: across {{[0-9.]+}} of {{[0-9.]+}}, up or down {{[0-9.]+}} of {{[0-9.]+}}
+// CHECK: guessed a step on in the planner's loop (warm false): the first {{[0-9.]+}} from the frame (no change {{[0-9.]+}}), moves after {{[0-9.]+}} ({{[0-9.]+}}, {{[0-9]+}}), into a wall {{[0-9.]+}} ({{[0-9]+}})
 // CHECK: goals not reached: of {{[0-9.]+}} steps {{[0-9.]+}} blocked, {{[0-9.]+}} back the way he came; {{[0-9.]+}} tiles stood on; nearest {{[0-9.]+}} steps away
 // CHECK: goals across reached {{[0-9]+}} of 1 (in {{[0-9.]+}} steps), up or down {{[0-9]+}} of 1 (in {{[0-9.]+}} steps); horizon 4, budget 40, random false
