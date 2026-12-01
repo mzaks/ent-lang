@@ -4,7 +4,11 @@
 // `Goals.horizon` actions from his last frames' latents, and he takes the
 // first action of the one that comes nearest the latent of the goal's
 // sight; then he sees again and plans again (model-predictive control),
-// until he stands on the goal or `Goals.budget` steps are gone.
+// until he stands on the goal or `Goals.budget` steps are gone. With
+// Goals.tried an action that did not move him is not planned first again
+// until he has moved (or all four are so): what he sees says it failed,
+// whatever the predictor guessed. The cost is the latents' squared
+// distance, or a learned one (predictor_distance, predictor_cost).
 //
 // The goals: from a tile at random, one at random of those 8 to 16 steps
 // away through the maze, by turns mostly across (at least twice as many
@@ -42,7 +46,7 @@ import pacenv
 
 unique Goals {
   total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool,
-  warm: bool, both: bool, passed: bool, k: i32,
+  warm: bool, both: bool, passed: bool, k: i32, tried: bool, barred: i32,
   first_err: f64, first_still: f64, first_n: i32,
   moved_err: f64, moved_still: f64, moved_n: i32,
   blocked_err: f64, blocked_n: i32,
@@ -192,6 +196,7 @@ system on_start() {
   Goals.blocked = 0
   Goals.back = 0
   Goals.nearest = Goals.far
+  Goals.barred = 0
   Goals.last = Way.Left
   Visited = [{ on: 0 }; 868]
   Visited[Goals.srow * 28 + Goals.scol].on = 1
@@ -237,8 +242,18 @@ system prime() {
 // The plan's first action; or, as the control, one at random.
 system decide() {
   if Goals.random {
-    Step.action = wyrand_below(wyhash64(Run.seed as u64 + 7, Goals.n as u64), Goals.steps as i64, 4) as Way
+    // With `tried`, the next way round from the one drawn that is not barred.
+    var way = wyrand_below(wyhash64(Run.seed as u64 + 7, Goals.n as u64), Goals.steps as i64, 4) as i32
+    if Goals.tried {
+      var turns = 0
+      while turns < 4 && ((Goals.barred >> way) & 1) != 0 {
+        way = (way + 1) % 4
+        turns += 1
+      }
+    }
+    Step.action = way as Way
   } else {
+    predictor_bar(Model_.handle, if Goals.tried { Goals.barred } else { 0 })
     let way = predictor_plan(Model_.handle, Goals.horizon, Latents)
     Step.action = (max(way, 0)) as Way
   }
@@ -254,7 +269,10 @@ system shift() {
   Frame.at = Goals.history - 1
   if Step.blocked {
     Goals.blocked += 1
+    Goals.barred = (Goals.barred | (1 << (Step.action as i32))) & 15
+    if Goals.barred == 15 { Goals.barred = 0 }
   } else {
+    Goals.barred = 0
     if Goals.steps > 0 && Step.action == back(Goals.last) { Goals.back += 1 }
     Goals.last = Step.action
   }
@@ -273,7 +291,8 @@ system judge_goal() {
   var still: f64 = 0.0
   for k in 0..d {
     let e = (Grads[k].g - Latents[now + k].z) as f64
-    let m = (Latents[now - d + k].z - Latents[now + k].z) as f64
+    // (with a history of one frame there is none before to compare with)
+    let m = if now >= d { (Latents[now - d + k].z - Latents[now + k].z) as f64 } else { 0.0 }
     err += e * e
     still += m * m
   }

@@ -43,6 +43,409 @@ def gelu_slope(x: Float64) -> Float64:
     )
 
 
+# The distance head (predictor_distance): a perceptron of two hidden
+# layers (ReLU) from a whitened latent to an embedding, the distance
+# between two embeddings to be the steps between the two frames. Learned
+# from windows of one continuous sequence, every pair of a window's
+# frames within `reach` of each other, by a low expectile: of the many
+# times the walk took between two places, towards the least.
+struct Head(Movable):
+    var d: Int
+    var h: Int
+    var e: Int
+    var ready: Bool
+    var reach: Int
+    var tau: Float64
+    var mean: List[Float64]
+    # d x d: row k the k-th principal direction over its deviation.
+    var white: List[Float64]
+    # The weights: W1 (h x d), b1, W2 (h x h), b2, W3 (e x h), b3.
+    var o_w1: Int
+    var o_b1: Int
+    var o_w2: Int
+    var o_b2: Int
+    var o_w3: Int
+    var o_b3: Int
+    var size: Int
+    var w: List[Float64]
+    var grad: List[Float64]
+    var m: List[Float64]
+    var v: List[Float64]
+    var steps: Int
+    # Scratch, a batch's: a row a frame.
+    var rows: Int
+    var x: List[Float64]
+    var a1: List[Float64]
+    var a2: List[Float64]
+    var o: List[Float64]
+    var go: List[Float64]
+    var g2: List[Float64]
+    var g1: List[Float64]
+
+    def __init__(out self):
+        self.d = 0
+        self.h = 0
+        self.e = 0
+        self.ready = False
+        self.reach = 24
+        self.tau = 0.03
+        self.mean = List[Float64]()
+        self.white = List[Float64]()
+        self.o_w1 = 0
+        self.o_b1 = 0
+        self.o_w2 = 0
+        self.o_b2 = 0
+        self.o_w3 = 0
+        self.o_b3 = 0
+        self.size = 0
+        self.w = List[Float64]()
+        self.grad = List[Float64]()
+        self.m = List[Float64]()
+        self.v = List[Float64]()
+        self.steps = 0
+        self.rows = 0
+        self.x = List[Float64]()
+        self.a1 = List[Float64]()
+        self.a2 = List[Float64]()
+        self.o = List[Float64]()
+        self.go = List[Float64]()
+        self.g2 = List[Float64]()
+        self.g1 = List[Float64]()
+
+    # New weights, and the whitening of the n latents in z: their
+    # principal directions (Jacobi's rotations of the covariance), each
+    # over its deviation, none taken for less than a hundredth of the
+    # largest.
+    def make(mut self, d: Int, h: Int, e: Int, seed: UInt64, z: List[Float64], n: Int):
+        self.d = d
+        self.h = h
+        self.e = e
+        self.o_w1 = 0
+        self.o_b1 = self.o_w1 + h * d
+        self.o_w2 = self.o_b1 + h
+        self.o_b2 = self.o_w2 + h * h
+        self.o_w3 = self.o_b2 + h
+        self.o_b3 = self.o_w3 + e * h
+        self.size = self.o_b3 + e
+        self.w = List[Float64](length=self.size, fill=0.0)
+        self.grad = List[Float64](length=self.size, fill=0.0)
+        self.m = List[Float64](length=self.size, fill=0.0)
+        self.v = List[Float64](length=self.size, fill=0.0)
+        self.steps = 0
+        self.rows = 0
+        var key = mix(seed ^ 0xD157)
+        var s1 = sqrt(2.0 / Float64(d))
+        for i in range(h * d):
+            self.w[self.o_w1 + i] = s1 * normal(key, UInt64(i))
+        var s2 = sqrt(2.0 / Float64(h))
+        for i in range(h * h):
+            self.w[self.o_w2 + i] = s2 * normal(key, UInt64(1000000000 + i))
+        for i in range(e * h):
+            self.w[self.o_w3 + i] = s2 * normal(key, UInt64(2000000000 + i))
+
+        self.mean = List[Float64](length=d, fill=0.0)
+        for i in range(n):
+            for j in range(d):
+                self.mean[j] += z[i * d + j]
+        for j in range(d):
+            self.mean[j] /= Float64(n)
+        var c = List[Float64](length=d * d, fill=0.0)
+        var row = List[Float64](length=d, fill=0.0)
+        for i in range(n):
+            for j in range(d):
+                row[j] = z[i * d + j] - self.mean[j]
+            for j in range(d):
+                for k in range(j, d):
+                    c[j * d + k] += row[j] * row[k]
+        for j in range(d):
+            for k in range(j, d):
+                c[j * d + k] /= Float64(n)
+                c[k * d + j] = c[j * d + k]
+        var vec = List[Float64](length=d * d, fill=0.0)
+        for j in range(d):
+            vec[j * d + j] = 1.0
+        for _ in range(100):
+            var off = 0.0
+            for p in range(d):
+                for q in range(p + 1, d):
+                    off += c[p * d + q] * c[p * d + q]
+            if off < 1.0e-24:
+                break
+            for p in range(d - 1):
+                for q in range(p + 1, d):
+                    var apq = c[p * d + q]
+                    if abs(apq) < 1.0e-300:
+                        continue
+                    var theta = (c[q * d + q] - c[p * d + p]) / (2.0 * apq)
+                    var t = 1.0 / (abs(theta) + sqrt(theta * theta + 1.0))
+                    if theta < 0.0:
+                        t = -t
+                    var cs = 1.0 / sqrt(t * t + 1.0)
+                    var sn = t * cs
+                    for k in range(d):
+                        var kp = c[k * d + p]
+                        var kq = c[k * d + q]
+                        c[k * d + p] = cs * kp - sn * kq
+                        c[k * d + q] = sn * kp + cs * kq
+                    for k in range(d):
+                        var pk = c[p * d + k]
+                        var qk = c[q * d + k]
+                        c[p * d + k] = cs * pk - sn * qk
+                        c[q * d + k] = sn * pk + cs * qk
+                    for k in range(d):
+                        var kp = vec[k * d + p]
+                        var kq = vec[k * d + q]
+                        vec[k * d + p] = cs * kp - sn * kq
+                        vec[k * d + q] = sn * kp + cs * kq
+        var largest = 0.0
+        for k in range(d):
+            largest = max(largest, c[k * d + k])
+        var floor = 0.01 * sqrt(max(largest, 0.0)) + 1.0e-12
+        self.white = List[Float64](length=d * d, fill=0.0)
+        for k in range(d):
+            var sd = max(sqrt(max(c[k * d + k], 0.0)), floor)
+            for j in range(d):
+                self.white[k * d + j] = vec[j * d + k] / sd
+        self.ready = True
+
+    def room(mut self, rows: Int):
+        if rows == self.rows:
+            return
+        self.rows = rows
+        self.x = List[Float64](length=rows * self.d, fill=0.0)
+        self.a1 = List[Float64](length=rows * self.h, fill=0.0)
+        self.a2 = List[Float64](length=rows * self.h, fill=0.0)
+        self.o = List[Float64](length=rows * self.e, fill=0.0)
+        self.go = List[Float64](length=rows * self.e, fill=0.0)
+        self.g2 = List[Float64](length=self.h, fill=0.0)
+        self.g1 = List[Float64](length=self.h, fill=0.0)
+
+    # The latent at z[at ..] whitened into out[to ..].
+    def whiten(self, z: List[Float64], at: Int, mut out: List[Float64], to: Int):
+        var d = self.d
+        for k in range(d):
+            var s = 0.0
+            for j in range(d):
+                s += self.white[k * d + j] * (z[at + j] - self.mean[j])
+            out[to + k] = s
+
+    # self.x's first `rows` rows through the layers, into self.o.
+    def forward(mut self, rows: Int):
+        var d = self.d
+        var h = self.h
+        for r in range(rows):
+            for u in range(h):
+                var s = self.w[self.o_b1 + u]
+                var at = self.o_w1 + u * d
+                for j in range(d):
+                    s += self.w[at + j] * self.x[r * d + j]
+                self.a1[r * h + u] = max(s, 0.0)
+            for u in range(h):
+                var s = self.w[self.o_b2 + u]
+                var at = self.o_w2 + u * h
+                for j in range(h):
+                    s += self.w[at + j] * self.a1[r * h + j]
+                self.a2[r * h + u] = max(s, 0.0)
+            for k in range(self.e):
+                var s = self.w[self.o_b3 + k]
+                var at = self.o_w3 + k * h
+                for j in range(h):
+                    s += self.w[at + j] * self.a2[r * h + j]
+                self.o[r * self.e + k] = s
+
+    # From dL/d(embedding) in self.go, the weights' gradient (from nought).
+    def backward(mut self, rows: Int):
+        var d = self.d
+        var h = self.h
+        for i in range(self.size):
+            self.grad[i] = 0.0
+        for r in range(rows):
+            for u in range(h):
+                self.g2[u] = 0.0
+                self.g1[u] = 0.0
+            for k in range(self.e):
+                var g = self.go[r * self.e + k]
+                if g == 0.0:
+                    continue
+                self.grad[self.o_b3 + k] += g
+                var at = self.o_w3 + k * h
+                for u in range(h):
+                    self.grad[at + u] += g * self.a2[r * h + u]
+                    self.g2[u] += self.w[at + u] * g
+            for u in range(h):
+                if self.a2[r * h + u] <= 0.0:
+                    continue
+                var g = self.g2[u]
+                self.grad[self.o_b2 + u] += g
+                var at = self.o_w2 + u * h
+                for j in range(h):
+                    self.grad[at + j] += g * self.a1[r * h + j]
+                    self.g1[j] += self.w[at + j] * g
+            for u in range(h):
+                if self.a1[r * h + u] <= 0.0:
+                    continue
+                var g = self.g1[u]
+                self.grad[self.o_b1 + u] += g
+                var at = self.o_w1 + u * d
+                for j in range(d):
+                    self.grad[at + j] += g * self.x[r * d + j]
+
+    # The loss of a batch: windows of `length` frames of xs (whitened, a
+    # row a frame) from `starts`; seg counts the episodes begun, so that
+    # no pair spans two. With `want` the weights' gradient as well.
+    def batch(
+        mut self, xs: List[Float64], seg: List[Int], starts: List[Int],
+        length: Int, want: Bool,
+    ) -> Float64:
+        var d = self.d
+        var e = self.e
+        var rows = len(starts) * length
+        self.room(rows)
+        for wd in range(len(starts)):
+            for j in range(length * d):
+                self.x[wd * length * d + j] = xs[starts[wd] * d + j]
+        self.forward(rows)
+        var pairs = 0
+        for wd in range(len(starts)):
+            for i in range(length):
+                for j in range(i + 1, min(length, i + self.reach + 1)):
+                    if seg[starts[wd] + i] == seg[starts[wd] + j]:
+                        pairs += 1
+        if pairs == 0:
+            return 0.0
+        if want:
+            for i in range(rows * e):
+                self.go[i] = 0.0
+        var loss = 0.0
+        for wd in range(len(starts)):
+            var base = wd * length
+            for i in range(length):
+                for j in range(i + 1, min(length, i + self.reach + 1)):
+                    if seg[starts[wd] + i] != seg[starts[wd] + j]:
+                        continue
+                    var s = 1.0e-8
+                    for k in range(e):
+                        var x = self.o[(base + i) * e + k] - self.o[(base + j) * e + k]
+                        s += x * x
+                    var far = sqrt(s)
+                    var err = far - Float64(j - i)
+                    var weight = 1.0 - self.tau if err > 0.0 else self.tau
+                    loss += weight * err * err
+                    if want:
+                        var gd = 2.0 * weight * err / (Float64(pairs) * far)
+                        for k in range(e):
+                            var g = gd * (self.o[(base + i) * e + k] - self.o[(base + j) * e + k])
+                            self.go[(base + i) * e + k] += g
+                            self.go[(base + j) * e + k] -= g
+        if want:
+            self.backward(rows)
+        return loss / Float64(pairs)
+
+    def adam(mut self, rate: Float64):
+        self.steps += 1
+        var b1 = 0.9
+        var b2 = 0.999
+        var c1 = 1.0 - b1 ** self.steps
+        var c2 = 1.0 - b2 ** self.steps
+        for i in range(self.size):
+            var gi = self.grad[i]
+            self.m[i] = b1 * self.m[i] + (1.0 - b1) * gi
+            self.v[i] = b2 * self.v[i] + (1.0 - b2) * gi * gi
+            self.w[i] -= rate * (self.m[i] / c1) / (sqrt(self.v[i] / c2) + 1.0e-8)
+
+    def whitened(self, z: List[Float64], n: Int) -> List[Float64]:
+        var xs = List[Float64](length=n * self.d, fill=0.0)
+        for i in range(n):
+            self.whiten(z, i * self.d, xs, i * self.d)
+        return xs^
+
+    # `steps` batches of `windows` windows at random of one continuous
+    # sequence (a latent an action; an action with 8 in it begins an
+    # episode). The rate 0.001, halved after six tenths of the steps and
+    # a fifth of it for the last 15 in a hundred. The mean loss of the
+    # last tenth.
+    def learn(
+        mut self, z: List[Float64], a: List[Int], steps: Int, windows: Int, seed: UInt64
+    ) -> Float64:
+        var n = len(a)
+        var length = min(48, n // 2)
+        var xs = self.whitened(z, n)
+        var seg = List[Int](length=n, fill=0)
+        for i in range(1, n):
+            seg[i] = seg[i - 1] + (1 if (a[i] & 8) != 0 else 0)
+        var key = mix(seed ^ 0x57E9)
+        var starts = List[Int](length=windows, fill=0)
+        var tail = 0.0
+        var tail_n = 0
+        for st in range(steps):
+            var rate = 1.0e-3
+            if st * 10 > steps * 6:
+                rate *= 0.5
+            if st * 100 > steps * 85:
+                rate *= 0.4
+            for wd in range(windows):
+                starts[wd] = Int(unit(key, UInt64(st * windows + wd)) * Float64(n - length))
+            var loss = self.batch(xs, seg, starts, length, True)
+            self.adam(rate)
+            if st * 10 >= steps * 9:
+                tail += loss
+                tail_n += 1
+        return tail / Float64(max(tail_n, 1))
+
+    # The embedding of the latent at z[at ..], into out.
+    def embed(mut self, z: List[Float64], at: Int, mut out: List[Float64]):
+        self.room(1)
+        var d = self.d
+        for k in range(d):
+            var s = 0.0
+            for j in range(d):
+                s += self.white[k * d + j] * (z[at + j] - self.mean[j])
+            self.x[k] = s
+        self.forward(1)
+        for k in range(self.e):
+            out[k] = self.o[k]
+
+    # The weights' gradient against difference quotients on one batch (two
+    # windows, the sequence's first and last), `probes` weights at random
+    # of each layer in turn: the most any is apart, relative to the largest.
+    def check(mut self, z: List[Float64], a: List[Int], probes: Int, seed: UInt64) -> Float64:
+        var n = len(a)
+        var length = min(48, n // 2)
+        var xs = self.whitened(z, n)
+        var seg = List[Int](length=n, fill=0)
+        var starts: List[Int] = [0, n - length]
+        _ = self.batch(xs, seg, starts, length, True)
+        var analytic = self.grad.copy()
+        var key = mix(seed ^ 0xC4EC)
+        var step = 1.0e-6
+        var largest = 0.0
+        var apart = 0.0
+        for p in range(probes):
+            var k: Int
+            var which = p % 4
+            var r = mix(key ^ UInt64(p))
+            if which == 0:
+                k = self.o_w1 + Int(r % UInt64(self.h * self.d))
+            elif which == 1:
+                k = self.o_w2 + Int(r % UInt64(self.h * self.h))
+            elif which == 2:
+                k = self.o_w3 + Int(r % UInt64(self.e * self.h))
+            else:
+                k = self.o_b1 + Int(r % UInt64(self.h))
+            var keep = self.w[k]
+            self.w[k] = keep + step
+            var up = self.batch(xs, seg, starts, length, False)
+            self.w[k] = keep - step
+            var down = self.batch(xs, seg, starts, length, False)
+            self.w[k] = keep
+            var numeric = (up - down) / (2.0 * step)
+            largest = max(largest, abs(analytic[k]))
+            apart = max(apart, abs(numeric - analytic[k]))
+        if largest == 0.0:
+            return 0.0
+        return apart / largest
+
+
 struct Model(Movable):
     var d: Int  # latent dimensions
     var hid: Int  # the perceptron's hidden units
@@ -59,6 +462,9 @@ struct Model(Movable):
     var wall: Float64  # the weight of a blocked move's guess (an action + 4)
     var residual: Bool  # zhat = z_t + c * f, else zhat = f
     var stop: Bool  # no gradient through the target z_{t+1}
+    var head: Head  # the distance head, and whether the planner costs by it
+    var learnt: Bool
+    var barred: Int  # the first actions the planner leaves out, a bit each
     # The weights, one after another: W1 (hid x nin), b1, W2 (d x hid),
     # b2, E (ACTIONS x emb), c (d).
     var o_w1: Int
@@ -102,6 +508,9 @@ struct Model(Movable):
         self.wall = 1.0
         self.residual = True
         self.stop = False
+        self.head = Head()
+        self.learnt = False
+        self.barred = 0
         self.o_w1 = 0
         self.o_b1 = self.o_w1 + hid * self.nin
         self.o_w2 = self.o_b1 + hid
@@ -344,11 +753,18 @@ struct Model(Movable):
 
     # Every sequence of `horizon` actions from the window, as a tree (a
     # level's windows from the one before), each costed by the squared
-    # distance of its guesses to the goal, summed over its steps. The
-    # first action of the cheapest; ties to the lower number.
+    # distance of its guesses to the goal, summed over its steps; or,
+    # with the distance head (self.learnt), by the head's distance of
+    # each guess to the goal, summed likewise. The first action of the
+    # cheapest; ties to the lower number.
     def plan(mut self, window: List[Float64], goal: List[Float64], horizon: Int) -> Int:
         var d = self.d
         var span = self.hist * d
+        var by_head = self.learnt and self.head.ready
+        var goal_at = List[Float64](length=self.head.e, fill=0.0)
+        var next_at = List[Float64](length=self.head.e, fill=0.0)
+        if by_head:
+            self.head.embed(goal, 0, goal_at)
         var windows = window.copy()
         var costs: List[Float64] = [0.0]
         var firsts: List[Int] = [0]
@@ -370,16 +786,27 @@ struct Model(Movable):
                         wider[to + span - d + k] = next[k]
                         var e = next[k] - goal[k]
                         far += e * e
+                    if by_head:
+                        self.head.embed(next, 0, next_at)
+                        far = 1.0e-8
+                        for k in range(self.head.e):
+                            var e = next_at[k] - goal_at[k]
+                            far += e * e
+                        far = sqrt(far)
                     wider_costs[child] = costs[node] + far
                     wider_firsts[child] = act if level == 0 else firsts[node]
             windows = wider^
             costs = wider_costs^
             firsts = wider_firsts^
             nodes *= 4
-        var best = 0
+        var best = -1
         for node in range(nodes):
-            if costs[node] < costs[best]:
+            if ((self.barred >> firsts[node]) & 1) != 0:
+                continue
+            if best < 0 or costs[node] < costs[best]:
                 best = node
+        if best < 0:
+            best = 0
         self.parts[0] = costs[best]
         return firsts[best]
 
@@ -580,6 +1007,71 @@ def predictor_drift(
 @export("ent_predictor_predictor_wall")
 def predictor_wall(handle: Int64, weight: Float32) abi("C"):
     model_at(handle)[].wall = Float64(weight)
+
+
+# Whether the sequence fits the head: a latent an action, enough of them.
+def fits_head(model: MutPointer[Model, MutUntrackedOrigin], nz: Int32, na: Int32) -> Bool:
+    if Int(nz) != Int(na) * model[].d or Int(na) < 8:
+        print("predictor: the distance head needs a latent an action, 8 or more")
+        return False
+    return True
+
+
+@export("ent_predictor_predictor_distance")
+def predictor_distance(
+    handle: Int64, hidden: Int32, embed: Int32, reach: Int32, expectile: Float32,
+    steps: Int32,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    if not fits_head(model, nz, na) or hidden < 1 or embed < 1 or reach < 1:
+        return -1.0
+    var zs = latents(nz, z)
+    var acts = actions(na, a)
+    model[].head.make(model[].d, Int(hidden), Int(embed), model[].seed, zs, Int(na))
+    model[].head.reach = Int(reach)
+    model[].head.tau = Float64(expectile)
+    return model[].head.learn(zs, acts, Int(steps), 4, model[].seed)
+
+
+@export("ent_predictor_predictor_distance_check")
+def predictor_distance_check(
+    handle: Int64,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+    probes: Int32,
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    if not fits_head(model, nz, na) or not model[].head.ready:
+        return -1.0
+    return model[].head.check(latents(nz, z), actions(na, a), Int(probes), model[].seed)
+
+
+@export("ent_predictor_predictor_cost")
+def predictor_cost(handle: Int64, learnt: Int32) abi("C"):
+    model_at(handle)[].learnt = learnt != 0
+
+
+@export("ent_predictor_predictor_bar")
+def predictor_bar(handle: Int64, actions: Int32) abi("C"):
+    model_at(handle)[].barred = Int(actions) & 15
+
+
+@export("ent_predictor_predictor_far")
+def predictor_far(handle: Int64, nz: Int32, z: ImmPointer[Float32, _]) abi("C") -> Float64:
+    var model = model_at(handle)
+    var d = model[].d
+    if Int(nz) < 2 * d or not model[].head.ready:
+        return -1.0
+    var zs = latents(Int32(2 * d), z)
+    var e = model[].head.e
+    var one = List[Float64](length=e, fill=0.0)
+    var other = List[Float64](length=e, fill=0.0)
+    model[].head.embed(zs, 0, one)
+    model[].head.embed(zs, d, other)
+    var s = 1.0e-8
+    for k in range(e):
+        s += (one[k] - other[k]) * (one[k] - other[k])
+    return sqrt(s)
 
 
 @export("ent_predictor_predictor_ceiling")

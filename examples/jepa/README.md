@@ -279,6 +279,50 @@ action nearest only 0.4 to 0.5 of the time across at four steps. The
 predictor is what to better (trained on its own rollouts), not the
 search.
 
+### Not the same wall twice, and a learned distance
+
+Two things tried on that (2026-12-01; seed 1, 300 goals, horizon 4
+unless said):
+
+- `tried` (learn_map's 16th argument): an action that did not move him
+  is not planned first again until he has moved. What he sees says the
+  move failed, whatever the predictor guessed.
+- A distance head (`predictor_distance`; learn_map's 14th argument, its
+  batches): a perceptron (32 whitened, 256, 256, 16) on the held-out
+  frames' latents, the distance between two frames' embeddings to be
+  the steps between them in the walk, pairs up to 24 steps apart, by
+  the expectile 0.03 (towards the least of the times the walk took). No
+  positions; the encoder and the predictor are not changed. The planner
+  then costs a guess by it (`predictor_cost`).
+
+| walk (`wander`), wall | as it was | tried | tried, the head | tried, the head, horizon 1 |
+|---|---|---|---|---|
+| 5, 1 | 27 | 95 | 48 | 50 |
+| 30, 5 | 25 | 120 | 80 | 78 |
+| 100, 1 | | 107 | 20 | 19 |
+
+Actions at random with `tried`: 4. Without `tried` the head reaches 7 to 8
+(wander 5) and 14 to 18 (wander 30, wall 5): he stands at the wall as before.
+
+With the moves as the maze makes them, one step ahead, the head's
+distance reaches 753 and 730 of about 960 goals (two seeds of the
+head) where the latents' straight line reaches 271
+(the prototype, on latents.bin: numpy, the same recipe): the latent
+holds the way, and a distance can be learned from the walk alone. In
+the planner's loop it loses to the straight line: the head has seen
+only latents of frames, and the predictor's guesses are not those (a
+move guessed in the loop is 2.4 to 4.8 from the frame then seen, a step
+itself 3.4 to 5.5). With pellets on the same recipe reaches 281 of 1046
+against 137.
+
+What is left of a goal not reached with `tried`: of 40 steps 17 into a
+wall and 17 back the way he came. A walk of actions all at random
+(wander 100) does not better the predictor: a step on, the action taken
+guesses nearest of the four 0.57 of the time across and 0.51 up or
+down. A history of one frame (learn_map's 15th argument) neither (22 of
+300 without `tried`). The predictor telling the four actions apart is
+what to better next.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

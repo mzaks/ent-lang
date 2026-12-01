@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -18,7 +18,11 @@
 // warm 0 (1: his history at a goal's start the frames of a way into it,
 // not the start's again; 2: the goals both ways, cold first), wall 1 (how
 // many times a blocked move's guess counts in the prediction loss),
-// horizon 4 (how many steps ahead the planner looks). A line every
+// horizon 4 (how many steps ahead the planner looks), head 0 (so many
+// batches for a distance head on the held-out frames' latents, the
+// planner's cost then: predictor_distance), history 3 (the frames the
+// predictor guesses from), tried 0 (1: the planner does not take first
+// again an action that did not move him, until he has moved). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -60,7 +64,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -112,6 +116,9 @@ system configure() {
   if argument_count() > 10 { Train.warm = number(argument(10)) as i32 }
   if argument_count() > 11 { Train.wall = number(argument(11)) as i32 }
   if argument_count() > 12 { Train.horizon = number(argument(12)) as i32 }
+  if argument_count() > 13 { Train.head = number(argument(13)) as i32 }
+  if argument_count() > 15 { Train.tried = number(argument(15)) as i32 }
+  if argument_count() > 14 { Model.history = max(number(argument(14)) as i32, 1) }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -187,7 +194,7 @@ system held_out() {
   for r in Data.train..Data.records {
     Seq += { record: r }
     let at = 32 + r * Data.record_bytes
-    Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) }
+    Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) + 8 * (Bytes[at + 1].value as i32 & 1) }
     Places += { col: Bytes[at + 2].value, row: Bytes[at + 3].value, action: Bytes[at].value }
   }
   Frames.count = len(Seq)
@@ -262,6 +269,7 @@ system plan_setup() {
   Goals.total = Train.goals
   Goals.history = Model.history
   Goals.horizon = Train.horizon
+  Goals.tried = Train.tried != 0
   Goals.random = Train.random != 0
   Goals.warm = Train.warm == 1
   Goals.both = Train.warm == 2
@@ -279,7 +287,16 @@ system drift() {
   }
 }
 
+// The distance head, from the held-out frames' latents (one continuous
+// sequence): the planner then costs by it.
+system head() {
+  let loss = predictor_distance(Model.handle, 256, 16, 24, 0.03, Train.head, Latents, Actions)
+  predictor_cost(Model.handle, 1)
+  put("distance head: {Train.head} batches on {Frames.count} frames' latents, loss {loss}")
+}
+
 schedule probe_frames() { held_out() }
+schedule headed() run_if Train.head > 0 { head() }
 schedule drifted() run_if Train.goals > 0 { drift() }
 schedule planner() { plan_setup() }
 schedule written() { dump() }
@@ -311,6 +328,7 @@ main {
   } until Frame.at == Frames.count
   written()
   drifted()
+  headed()
   planner()
   loop {
     planning_up()

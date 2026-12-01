@@ -62,6 +62,35 @@ extern proc predictor_wall(model: i64, weight: f32)
 // its steps (predictor_part 0 then says what that came to).
 extern proc predictor_plan(model: i64, horizon: i32, latents: Latents) -> i32
 
+// A distance learned on the latents, for the planner's cost in place of
+// their straight line: a perceptron (two hidden layers of `hidden`,
+// ReLU) from a latent, whitened by the sequence's principal directions,
+// to an embedding of `embed` numbers; the distance between two frames'
+// embeddings is to be the steps between them. From one continuous
+// sequence (a latent an action; an action with 8 in it begins an
+// episode), `steps` batches of 4 windows of 48 frames at random, every
+// pair of a window's frames within `reach` of each other, by the
+// expectile `expectile` (0.03: of the times the walk took between two
+// places, towards the least). The mean loss of the last tenth of the
+// steps; with 0 steps the head is made and not taught. Nothing of the
+// encoder or the predictor changes.
+extern proc predictor_distance(model: i64, hidden: i32, embed: i32, reach: i32,
+                               expectile: f32, steps: i32,
+                               latents: Latents, actions: Actions) -> f64
+// The head's gradient against difference quotients on a batch of the
+// sequence, for `probes` of its weights: the most any is apart, relative
+// to the largest.
+extern proc predictor_distance_check(model: i64, latents: Latents,
+                                     actions: Actions, probes: i32) -> f64
+// 1: predictor_plan costs a guess by the head's distance to the goal
+// (once there is a head); 0, the first: by the latents' squared distance.
+extern proc predictor_cost(model: i64, learnt: i32)
+// The first actions predictor_plan leaves out, a bit each (1 right .. 8
+// up; 0, the first: none; all four: none left out).
+extern proc predictor_bar(model: i64, actions: i32)
+// The head's distance between the first two latents of `latents`.
+extern proc predictor_far(model: i64, latents: Latents) -> f64
+
 // The guess of the next latent from the last `history` (oldest first, at
 // the start of `latents`) and an action, into `into` (its D rows).
 extern proc predictor_guess(model: i64, action: i32, latents: Latents,
