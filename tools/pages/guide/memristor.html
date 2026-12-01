@@ -36,21 +36,64 @@
 <main>
 
 <h2>Where does a weight live?</h2>
-<p>In your computer a weight is a number in memory. To use it, the processor fetches it, multiplies, and stores a result. For a large network nearly all the time and energy goes into that fetching and storing, not into the arithmetic. The memory is in one place and the computing in another, and everything queues on the road between.</p>
-<p>The last chapter ended on the idea that structure does the computing. Taken literally: put the weight <em>where the signal passes</em>, and let the signal passing through it be the multiplication. Physics offers this for free. A voltage across a resistor gives a current:</p>
-<pre><code data-lang="wire">current = voltage × conductance</code></pre>
-<p>That is a multiplication, done by one part, at once. Wires joined together add their currents, so a sum costs nothing either. A weight could be a conductance, if only a resistor could be changed after it was made, and would keep the change without power.</p>
+<p>In your computer a weight is a number in memory. To use it, the processor fetches it, multiplies, and stores a result. For a large network a large share of the time and energy goes into that fetching and storing, not into the arithmetic. The memory is in one place and the computing in another, and everything queues on the road between.</p>
+<p>The last chapter ended on the idea that structure does the computing. Taken literally: put the weight <em>where the signal passes</em>, and let the signal passing through it be the multiplication. Electricity does this by itself. To see how, you need three words, and no electronics.</p>
+
+<h2>Electricity as water</h2>
+<p>Think of a tank of water with a pipe at the bottom.</p>
+<ul>
+  <li><strong>Voltage is the push.</strong> How full the tank is, and so how hard the water presses on the pipe. Measured in volts.</li>
+  <li><strong>Current is the flow.</strong> How much water comes through the pipe each second. Measured in amperes; the flows in this guide are millionths of one (µA).</li>
+  <li><strong>Conductance is how wide the pipe is.</strong> A wide pipe lets a lot through for the same push. Engineers more often quote the opposite, <strong>resistance</strong>, how narrow it is, in ohms (Ω). A big resistance is a thin pipe.</li>
+</ul>
+
+<div class="play" id="pipe">
+  <div class="stage"><canvas width="1296" height="420" aria-label="A tank of water emptying through a pipe with a narrow place into a gutter; the water moves faster the fuller the tank and the wider the narrow place"></canvas></div>
+  <div class="bar">
+    <label>push (voltage) <input type="range" name="push" min="0" max="100" value="60" aria-label="how full the tank is: the push, or voltage"></label>
+    <label>pipe width (conductance) <input type="range" name="width" min="5" max="100" value="50" aria-label="how wide the pipe is: the conductance"></label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Move either slider and the flow follows. Double the push and it doubles. Double the width and it doubles. The pipe is multiplying:</p>
+<pre><code data-lang="wire">flow    = push    × width
+current = voltage × conductance</code></pre>
+<p>Nobody computes that product. It is what water does, and what electricity does in a resistor. And when two pipes empty into one gutter, the gutter carries the sum of their flows. So multiplying and adding, the two operations a neural network is made of, come free with the plumbing.</p>
+<p>What is missing is the weight. In this picture the weight is the <em>width of the pipe</em>, and an ordinary resistor's width is fixed at the factory. A network needs pipes whose width can be changed later, and that then stay as they were left, with no power.</p>
 <p>Such a part exists. It is called a memristor, a resistor with memory. The idea is Leon Chua's, from 1971; the name became widely known in 2008, when a group at HP Labs showed that a thin film of metal oxide behaves as one. The kind used in this guide is called RRAM, resistive memory.</p>
 
-<h2>How it works</h2>
+<h2>A pipe that remembers</h2>
+<p>Before the real part, a picture of how it behaves. Imagine the pipe half blocked by a bar of sand.</p>
+<ul>
+  <li><strong>A gentle push moves no sand.</strong> A little water trickles past the bar, and how much tells you how big the bar is. You can look as often as you like without changing anything.</li>
+  <li><strong>A strong push one way breaks through.</strong> Once the water starts to carry sand off, the opening widens, more water comes, and it carries off more. The bar goes all at once.</li>
+  <li><strong>A strong push the other way builds it back,</strong> a little at a time, the more the harder you push.</li>
+  <li><strong>With no push, the sand lies where it is.</strong> The pipe remembers.</li>
+</ul>
+<p>Try it. The slider is the push: to the right one way, to the left the other. The arrow over the pipe shows it, and turns pink when the push is strong enough to move sand.</p>
+
+<div class="play" id="sand">
+  <div class="stage"><canvas width="1296" height="420" aria-label="A pipe seen from the side with a bar of sand in it; water moves through the opening above the bar, and strong pushes wash the bar away or build it up"></canvas></div>
+  <div class="bar">
+    <label>push <input type="range" name="volts" min="-150" max="150" value="0" aria-label="the push across the pipe, either way"></label>
+    <button type="button" name="rest">Let go</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>The sand is a costume. Underneath, this panel runs the equations of a real memristor, the same ones as the next panel: the slider is its voltage, the speed of the water its current, the height of the bar its state. So what you just felt is how the part behaves: a threshold below which nothing moves, a sudden opening, a gradual closing, and a state that stays.</p>
+
+<h2>How it really works</h2>
 <p>Two metal plates with six nanometres of hafnium oxide between them. The oxide is an insulator: almost no current passes.</p>
 <ul>
   <li><strong>Set.</strong> Put enough positive voltage across it and atoms in the oxide move. A thin conducting thread, a <em>filament</em>, grows from one plate towards the other. The gap that is left is so narrow that electrons get across. The part now conducts well.</li>
   <li><strong>Reset.</strong> A negative voltage drives the atoms back. The gap widens, and the part insulates again.</li>
   <li><strong>Read.</strong> A small voltage moves nothing. It only gives a current that tells how wide the gap is.</li>
 </ul>
+<p>(The geometry is the other way round from the sand: here something <em>grows</em> to let the flow through. What matters is the same, how easily the current gets across.)</p>
 <p>Take the voltage away and the atoms stay where they are. That is the memory: no charge to leak, no power to hold it.</p>
-<p>Below is one such cell. Drag the voltage and watch the gap and the current.</p>
+<p>Below is the same cell without the costume, as an engineer would look at it. On the left, the plates and the filament. On the right, a plot: for every voltage you apply, how much current flows. It is the sand panel's push and flow, drawn as a graph.</p>
 
 <div class="play" id="cell">
   <div class="stage"><canvas width="1296" height="560" aria-label="A memristor cell drawn with its filament and gap, beside a plot of its current against the voltage across it"></canvas></div>
@@ -65,7 +108,7 @@
 
 <p>Things to see, in this order:</p>
 <ol>
-  <li><strong>Reading is safe.</strong> Move the voltage between −0.3 and +0.3 V. A current flows, the gap does not move. The cell can be read as often as you like.</li>
+  <li><strong>Reading is safe.</strong> Move the voltage between −0.3 and +0.3 V: the gentle push. A current flows, the gap does not move. The cell can be read as often as you like.</li>
   <li><strong>The set is sudden.</strong> Raise the voltage slowly. Near 0.6 V the gap snaps shut and the current jumps about twentyfold. It feeds on itself: a narrower gap means more current and a stronger field, which narrows the gap.</li>
   <li><strong>It stays.</strong> Go back to zero. The gap stays closed. Read it at 0.2 V: about 12 kΩ, where it was about 240 kΩ before. (After a reset by a sweep it comes back to about 180.)</li>
   <li><strong>The reset is gradual.</strong> Go negative. From about −0.5 V the gap opens, a little at first, further the further you go. Stop at −0.8 V and return to zero: the cell is left in between.</li>
@@ -75,6 +118,7 @@
 
 <h2>More than one bit</h2>
 <p>You saw it in step 4: a reset that stops early leaves the cell part-way. And the "set limit" slider does the same from the other side. In a real cell a transistor in series limits the current of a set, and so how far the filament grows. In this model, three settings give three low resistances:</p>
+<p>(kΩ is a thousand ohms. Remember that resistance is narrowness: a smaller number is a wider pipe.)</p>
 <table>
   <tr><th>Set limit (gate voltage)</th><th>Resistance after a set, read at 0.2 V</th></tr>
   <tr><td class="num">1.0 V</td><td class="num">12.2 kΩ</td></tr>
@@ -85,12 +129,13 @@
 
 <h2>A grid of them multiplies a matrix</h2>
 <p>Lay wires in rows, lay wires in columns across them, and put a cell at every crossing. This is a <strong>crossbar</strong>. Put voltages on the rows. Each cell passes a current of its row's voltage times its own conductance, and each column wire collects the currents of its cells.</p>
+<p>In water: every row is a pipe under its own pressure. At every crossing a small pipe, wide or nearly blocked, lets water from the row drip into the column's gutter. At the foot of each gutter stands a bucket. What collects in a bucket is the sum, over the rows, of push times width.</p>
 <p>The column currents are a matrix multiplied by a vector: the layer of a neural network, in one step, by Ohm's law and a junction. Click cells to set or reset them, and rows to switch them on.</p>
 
 <div class="play" id="cross">
   <div class="stage"><canvas width="1296" height="600" aria-label="A four by four crossbar of memristor cells; rows carry voltages, columns collect the currents"></canvas></div>
   <div class="bar">
-    <span><b class="k-amber">Bright cell</b>: set, conducts. Dim: reset. <b class="k-teal">Bright row</b>: 0.2 V on it. Click either to change it.</span>
+    <span><b class="k-amber">Bright cell</b>: set, a wide pipe. Dim: reset, nearly blocked. <b class="k-teal">Bright row</b>: under pressure (0.2 V). Click either to change it. The bars at the foot are the buckets.</span>
   </div>
   <div class="say" aria-live="polite"></div>
 </div>
@@ -143,9 +188,9 @@ dz/dt = -v0 / gmax * exp(-Ea / (kB * T))
 <p>A maze, a neuron on every tile, two of these cells on every edge, and a game of <a href="pacman.html">Pac-Man</a> steered by nothing else.</p>
 
 <nav class="chapters" aria-label="Chapters">
-  <p>The guide, as planned. Chapters 2 to 9 are written.</p>
+  <p>The guide. All nine chapters are written.</p>
   <ol>
-    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
     <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
     <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
     <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
@@ -158,7 +203,7 @@ dz/dt = -v0 / gmax * exp(-Ea / (kB * T))
 </nav>
 </main>
 <footer>
-  <p>Chua, "Memristor: the missing circuit element" (1971). Strukov, Snider, Stewart and Williams, "The missing memristor found", Nature (2008). The cell: Al Beattie et al., IEEE Transactions on Nanotechnology 22 (2023).</p>
+  <p>Chua, "Memristor: the missing circuit element", IEEE Transactions on Circuit Theory 18 (1971). Strukov, Snider, Stewart and Williams, <a href="https://doi.org/10.1038/nature06932">"The missing memristor found"</a>, Nature 453 (2008). The cell: Al Beattie et al., IEEE Transactions on Nanotechnology 22 (2023).</p>
 </footer>
 
 <script src="guide.js"></script>
@@ -187,7 +232,92 @@ function step(z, u, ug, dt, n, cap) {
   return z;
 }
 
-// The first panel: one cell, a voltage by hand or swept.
+// Electricity as water: a tank, a pipe with a narrow place, the flow the
+// push times the width. Arithmetic only.
+(function () {
+  var root = document.getElementById("pipe"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var dots = [], last = 0;
+  for (var k = 0; k < 70; k++) dots.push([Math.random(), Math.random()]);
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var push = +root.querySelector("[name=push]").value / 100, wide = +root.querySelector("[name=width]").value / 100, flow = push * wide;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 420);
+    // The tank.
+    g.strokeStyle = "#8ea3bf"; g.lineWidth = 6; g.strokeRect(60, 40, 240, 330);
+    g.fillStyle = "#1f6f8b"; g.fillRect(63, 367 - 320 * push, 234, 320 * push);
+    // The pipe: wide, a narrow place, wide; into a gutter.
+    var y = 300, tall = 60, x0 = 300, x1 = 1040, t0 = 560, t1 = 780, half = 4 + 26 * wide;
+    function halfAt(x) { return x < t0 - 60 || x > t1 + 60 ? tall / 2 : x < t0 ? half + (tall / 2 - half) * (t0 - x) / 60 : x > t1 ? half + (tall / 2 - half) * (x - t1) / 60 : half; }
+    g.fillStyle = "#16263d"; g.beginPath(); g.moveTo(x0, y - tall / 2);
+    for (var x = x0; x <= x1; x += 10) g.lineTo(x, y - halfAt(x));
+    for (x = x1; x >= x0; x -= 10) g.lineTo(x, y + halfAt(x));
+    g.closePath(); g.fill(); g.strokeStyle = "#8ea3bf"; g.lineWidth = 4; g.stroke();
+    dots.forEach(function (d) {
+      d[0] += dt * flow * 0.55; if (d[0] > 1) { d[0] -= 1; d[1] = Math.random(); }
+      var px = x0 + d[0] * (x1 - x0);
+      g.fillStyle = "#6fd3ea"; g.beginPath(); g.arc(px, y + (d[1] - 0.5) * 2 * (halfAt(px) - 6), 5, 0, 7); g.fill();
+    });
+    // The flow, as a bar.
+    g.strokeStyle = "#8ea3bf"; g.lineWidth = 4; g.strokeRect(1110, 60, 90, 310);
+    g.fillStyle = "#F2A541"; g.fillRect(1113, 367 - 304 * flow, 84, 304 * flow);
+    g.font = "500 26px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#9fb0c6";
+    g.fillText("push", 180, 396); g.fillText("width", (t0 + t1) / 2, 396); g.fillText("flow", 1155, 396);
+    var text = "Push " + push.toFixed(2) + " × width " + wide.toFixed(2) + " = flow " + flow.toFixed(2) + ".";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// A pipe that remembers: the cell's model in a costume. The slider is its
+// voltage, the water's speed its current (by its logarithm, or the trickle
+// could not be seen beside the flood), the bar's height its state.
+(function () {
+  var root = document.getElementById("sand"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var slider = root.querySelector("[name=volts]"), z = 1, dots = [], last = 0, lo = zmin(1), was = 1, moved = "";
+  root.querySelector("[name=rest]").addEventListener("click", function () { slider.value = 0; });
+  for (var k = 0; k < 60; k++) dots.push([Math.random(), Math.random()]);
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var u = +slider.value / 100;
+    z = step(z, u, 1, dt, 300, 0.002);
+    var i = current(z, u), open = (1 - z) / (1 - lo);
+    if (z < was - 1e-4) moved = "out"; else if (z > was + 1e-4) moved = "in"; else if (Math.abs(u) < 0.31) moved = ""; was = z;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 420);
+    var top = 110, bottom = 330, x0 = 40, x1 = 1256, mid = 648;
+    g.fillStyle = "#143a52"; g.fillRect(x0, top, x1 - x0, bottom - top);
+    g.fillStyle = "#8ea3bf"; g.fillRect(x0, top - 12, x1 - x0, 12); g.fillRect(x0, bottom, x1 - x0, 12);
+    // (The push, as an arrow over the pipe: its length how hard, its colour whether it can move sand.)
+    if (u != 0) {
+      var len = 420 * Math.abs(u) / 1.5, way = u > 0 ? 1 : -1, ax = mid - way * len / 2, bx = mid + way * len / 2;
+      g.strokeStyle = g.fillStyle = Math.abs(u) < 0.31 ? "#6fd3ea" : "#ff8fb1"; g.lineWidth = 12; g.lineCap = "round";
+      g.beginPath(); g.moveTo(ax, 56); g.lineTo(bx - way * 14, 56); g.stroke(); g.lineCap = "butt";
+      g.beginPath(); g.moveTo(bx + way * 14, 56); g.lineTo(bx - way * 22, 34); g.lineTo(bx - way * 22, 78); g.closePath(); g.fill();
+    }
+    var gap = 10 + 120 * open, peak = bottom - (bottom - top - gap);
+    function sandAt(x) { var d = Math.abs(x - mid) / 230; return d >= 1 ? bottom : bottom - (bottom - peak) * (0.5 + 0.5 * Math.cos(Math.PI * d)); }
+    g.fillStyle = "#d9a441"; g.beginPath(); g.moveTo(mid - 230, bottom);
+    for (var x = mid - 230; x <= mid + 230; x += 10) g.lineTo(x, sandAt(x));
+    g.lineTo(mid + 230, bottom); g.closePath(); g.fill();
+    var speed = (i > 0 ? 1 : i < 0 ? -1 : 0) * Math.log10(1 + Math.abs(i) / 1e-6) * 0.16;
+    dots.forEach(function (d) {
+      d[0] += dt * speed; if (d[0] > 1) { d[0] -= 1; d[1] = Math.random(); } if (d[0] < 0) { d[0] += 1; d[1] = Math.random(); }
+      var px = x0 + d[0] * (x1 - x0), room = sandAt(px) - top;
+      g.fillStyle = "#6fd3ea"; g.beginPath(); g.arc(px, top + 6 + d[1] * Math.max(1, room - 12), 5, 0, 7); g.fill();
+    });
+    var text = Math.abs(u) < 0.31 ? (u == 0 ? "No push. The sand lies where it is: the pipe is " + (open > 0.6 ? "open." : open > 0.08 ? "partly open." : "nearly blocked.") : "A gentle push: water gets past, no sand moves.") :
+      moved == "out" ? "A strong push: the bar is washing out." : moved == "in" ? "A strong push the other way: sand is piling back up." :
+      u > 0 ? (open > 0.9 ? "Washed out as far as it goes." : "Pushing, and the bar holds. Push harder, or wait.") : (open < 0.12 ? "Built up as far as this push takes it." : "The bar has grown as far as this push takes it. Push harder for more.");
+    text += " Opening " + Math.round(open * 100) + "%.";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The cell itself: a voltage by hand or swept.
 (function () {
   var root = document.getElementById("cell"), say = root.querySelector(".say");
   var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
@@ -282,9 +412,13 @@ function step(z, u, ug, dt, n, cap) {
     }
     for (c = 0; c < N; c++) {
       g.fillStyle = "#e9eef4"; g.textAlign = "center";
+      var full = sums[c] / (N * current(low, 0.2));
+      g.strokeStyle = "#8ea3bf"; g.lineWidth = 3; g.strokeRect(x0 + c * sx + 34 + 70, y0 + (N - 1) * sy + 96, 22, 54);
+      g.fillStyle = "#F2A541"; g.fillRect(x0 + c * sx + 34 + 72, y0 + (N - 1) * sy + 148 - 50 * full, 18, 50 * full);
+      g.fillStyle = "#e9eef4";
       g.fillText((sums[c] * 1e6).toFixed(1) + " µA", x0 + c * sx + 34, y0 + (N - 1) * sy + 122);
     }
-    g.fillStyle = "#9fb0c6"; g.fillText("the currents the columns collect", x0 + 1.5 * sx + 34, y0 + (N - 1) * sy + 166);
+    g.fillStyle = "#9fb0c6"; g.fillText("the currents the columns collect", x0 + 1.5 * sx + 34, y0 + (N - 1) * sy + 182);
     var counts = [0, 0, 0, 0];
     for (r = 0; r < N; r++) for (c = 0; c < N; c++) counts[c] += on[r][c] && live[r] ? 1 : 0;
     say.textContent = "Column currents: " + sums.map(function (v) { return (v * 1e6).toFixed(1); }).join(", ") + " µA. Set cells on live rows, by column: " + counts.join(", ") + ". One set cell at 0.2 V passes " + (current(low, 0.2) * 1e6).toFixed(1) + " µA, one reset cell " + (current(1, 0.2) * 1e6).toFixed(1) + ".";
@@ -295,10 +429,22 @@ function step(z, u, ug, dt, n, cap) {
     var r = Math.round((y - y0) / sy), c = Math.round((x - x0 - 17) / sx);
     if (r < 0 || r >= N) return;
     if (x < x0 - 60) live[r] = 1 - live[r]; else if (c >= 0 && c < N) on[r][c] = 1 - on[r][c];
-    draw();
   });
-  draw();
+  // (Drops down the columns from the wide pipes under pressure, and the
+  // buckets at the foot: the columns' currents as bars.)
+  var drops = [], lastDrop = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - lastDrop) / 1000); lastDrop = now;
+    draw();
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (on[r][c] && live[r] && Math.random() < dt * 5) drops.push([c, y0 + r * sy + 30]);
+    var foot = y0 + (N - 1) * sy + 88;
+    drops = drops.filter(function (d) { d[1] += dt * 260; return d[1] < foot; });
+    drops.forEach(function (d) { g.fillStyle = "#6fd3ea"; g.beginPath(); g.arc(x0 + d[0] * sx + 34, d[1], 6, 0, 7); g.fill(); });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { lastDrop = now; frame(now); });
 })();
+
 
 // How far down the page: the entity on the strand at the side.
 (function () {

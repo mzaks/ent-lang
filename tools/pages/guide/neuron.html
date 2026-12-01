@@ -118,7 +118,7 @@
 <h2>Which neuron where</h2>
 <table>
   <tr><th>In this guide</th><th>Neuron</th><th>Why that one</th></tr>
-  <tr><td>Pong (chapter 4)</td><td>Leaky integrate-and-fire, with extras</td><td>A thousand of them stand in for a dish of living cells. Cheap enough to run a thousand at once.</td></tr>
+  <tr><td><a href="pong.html">Pong</a></td><td>Leaky integrate-and-fire, with extras</td><td>A thousand of them stand in for a dish of living cells. Cheap enough to run a thousand at once.</td></tr>
   <tr><td><a href="pacman.html">Pac-Man</a> and <a href="doom.html">Doom</a></td><td>Morris-Lecar, as a circuit</td><td>It is a circuit that could be built, and its spike is a real voltage that can write a memristor.</td></tr>
 </table>
 
@@ -149,9 +149,9 @@ I(x) &lt;+ ddt(V(x)) - fk * cosh((u - uk1) / (2 * uk2)) *
 <p>One neuron is a clock at best. <a href="synapse.html">The next chapter</a> connects two with a synapse, lets the timing of their spikes change the connection, and arrives at the oldest idea in learning: cells that fire together wire together.</p>
 
 <nav class="chapters" aria-label="Chapters">
-  <p>The guide, as planned. Chapters 2 to 9 are written.</p>
+  <p>The guide. All nine chapters are written.</p>
   <ol>
-    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
     <li class="here"><span>2</span>A neuron that spikes</li>
     <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
     <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
@@ -164,7 +164,7 @@ I(x) &lt;+ ddt(V(x)) - fk * cosh((u - uk1) / (2 * uk2)) *
 </nav>
 </main>
 <footer>
-  <p>The circuit neuron follows Jenderny, Ochs and Xue, "A memristive circuit for self-organized network topology formation based on guided axon growth", Scientific Reports 14:16643 (2024), after Morris and Lecar (1981).</p>
+  <p>The circuit neuron follows Jenderny, Ochs and Xue, <a href="https://doi.org/10.1038/s41598-024-67400-3">"A memristive circuit for self-organized network topology formation based on guided axon growth"</a>, Scientific Reports 14:16643 (2024), after Morris and Lecar, <a href="https://doi.org/10.1016/S0006-3495(81)84782-0">"Voltage oscillations in the barnacle giant muscle fiber"</a>, Biophysical Journal 35 (1981). Their fibre's fast current was of calcium; the circuit's paper names its fast branch sodium, as a neuron's is, and so does this chapter.</p>
 </footer>
 
 <script src="guide.js"></script>

@@ -36,7 +36,7 @@
 <main>
 
 <h2>What the mazes were given</h2>
-<p>The circuit of chapters 6 and 7 found its way brilliantly, and <a href="ledger.html">the last chapter</a> said why: it was built in the shape of the maze. A neuron per tile, a wire per step. Somebody handed it the map.</p>
+<p>The circuit of chapters <a href="pacman.html">6</a> and <a href="doom.html">7</a> found its way brilliantly, and <a href="ledger.html">the last chapter</a> said why: it was built in the shape of the maze. A neuron per tile, a wire per step. Somebody handed it the map.</p>
 <p>An animal is handed no map. It has eyes, legs, and time. From what it sees and what it does, it works out how the world hangs together, well enough to imagine a route before walking it. That inner stand-in for the world is called a <strong>world model</strong>, and the question of this chapter is whether spiking neurons can learn one.</p>
 
 <h2>Where am I?</h2>
@@ -77,13 +77,13 @@
 
 <h2>Our version</h2>
 <ul>
-  <li><strong>The encoder is a spiking network</strong>: 256 neurons of the kind from chapter 2, connected to each other, shown each view for a number of time steps.</li>
+  <li><strong>The encoder is a spiking network</strong>: 256 neurons of the kind from <a href="neuron.html">chapter 2</a>, connected to each other, shown each view for a number of time steps.</li>
   <li><strong>The predictor is an ordinary small neural network.</strong></li>
   <li><strong>The data is a random walk</strong>: 100,000 steps of Pac-Man wandering the empty maze, with no dots and no ghosts.</li>
   <li><strong>The training is backpropagation</strong>, through the spikes and through time.</li>
 </ul>
 <div class="note">
-  <p><strong>That last point undoes a promise.</strong> Chapter 3 said that a synapse knows only its two neurons, and that learning rules for neuromorphic hardware must be local. This training is not. It computes exact blame for every synapse by running the whole network backwards, on an ordinary processor. Spiking networks can be trained this way, and the result could then be loaded into a chip. But the learning itself would not run on one. Whether a local rule can learn a world model is an open question, and not one answered here.</p>
+  <p><strong>That last point undoes a promise.</strong> <a href="synapse.html">Chapter 3</a> said that a synapse knows only its two neurons, and that learning rules for neuromorphic hardware must be local. This training is not. It computes exact blame for every synapse by running the whole network backwards, on an ordinary processor. Spiking networks can be trained this way, and the result could then be loaded into a chip. But the learning itself would not run on one. Whether a local rule can learn a world model is an open question, and not one answered here.</p>
 </div>
 
 <h2>What came out: half a map</h2>
@@ -127,7 +127,7 @@
 <details class="built">
   <summary>How this was built</summary>
   <div>
-    <p>The spiking encoder and its training are an ent-lang program, the same network as in the project's speech-recognition example. The predictor and its losses are written in Mojo and called from ent-lang. The method follows Ren, Wang, Hoang, Kuang and LeCun (2026), whose encoder is a conventional vision network; their maps are better than ours (0.6 to 0.9 on a measure where ours reaches 0.44).</p>
+    <p>The spiking encoder and its training are an ent-lang program. The predictor and its losses are written in Mojo and called from ent-lang. The method follows Ren, Wang, Hoang, Kuang and LeCun (2026), whose encoder is a conventional vision network; their maps are better than ours (0.6 to 0.9 on a measure where ours reaches 0.44).</p>
     <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>.</p>
   </div>
 </details>
@@ -141,12 +141,12 @@
 </ol>
 
 <h2>The end, for now</h2>
-<p>That is the guide: a neuron, a synapse, a culture that learned less than hoped, a resistor that remembers, two games steered by waves, an honest ledger, and a beginning. If one thing stays, let it be the habit of chapter 4 and chapter 8: when something works, find out why, and say what did the work.</p>
+<p>That is the guide: a neuron, a synapse, a culture that learned less than hoped, a resistor that remembers, two games steered by waves, an honest ledger, and a beginning. If one thing stays, let it be the habit of <a href="pong.html">chapter 4</a> and <a href="ledger.html">chapter 8</a>: when something works, find out why, and say what did the work.</p>
 
 <nav class="chapters" aria-label="Chapters">
-  <p>The guide, as planned. Chapters 2 to 9 are written.</p>
+  <p>The guide. All nine chapters are written.</p>
   <ol>
-    <li><span>1</span>Why a different kind of computer</li>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
     <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
     <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
     <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
@@ -159,7 +159,7 @@
 </nav>
 </main>
 <footer>
-  <p>LeCun, "A path towards autonomous machine intelligence" (2022), for the architecture. Ren, Wang, Hoang, Kuang and LeCun (2026) for the training method followed here.</p>
+  <p>LeCun, "A path towards autonomous machine intelligence" (2022), for the architecture. Ren, Wang, Hoang, Kuang and LeCun, <a href="https://arxiv.org/abs/2611.35007">"The content-geometry tradeoff in world models: when JEPA learns latent maps"</a> (2026), for the training method followed here.</p>
 </footer>
 
 <script src="guide.js"></script>
