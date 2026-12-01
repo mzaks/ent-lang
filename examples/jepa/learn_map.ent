@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -22,7 +22,11 @@
 // batches for a distance head on the held-out frames' latents, the
 // planner's cost then: predictor_distance), history 3 (the frames the
 // predictor guesses from), tried 0 (1: the planner does not take first
-// again an action that did not move him, until he has moved). A line every
+// again an action that did not move him, until he has moved), per 0 (1:
+// the predictor's output layer one for each action), tune 0 (so many
+// batches for the predictor alone, after the encoder, on the latents of
+// the last 24000 frames learned from), hidden 256 (the predictor's), gpu
+// 0 (the tuning on the GPU, in batches of so many frames). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -56,15 +60,15 @@ capacity Synapse 131072
 capacity Out 16384
 capacity Tape 4096
 capacity ReadTape 1024
-capacity Seq 8192
-capacity Actions 8192
+capacity Seq 32768
+capacity Actions 32768
 
 // The predictor's size and learning; held: the records held out.
 unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -100,6 +104,7 @@ world {
   Train.held = 5000
   Train.wall = 1
   Train.horizon = 4
+  Train.tuned = 24000
 }
 
 system configure() {
@@ -117,6 +122,10 @@ system configure() {
   if argument_count() > 11 { Train.wall = number(argument(11)) as i32 }
   if argument_count() > 12 { Train.horizon = number(argument(12)) as i32 }
   if argument_count() > 13 { Train.head = number(argument(13)) as i32 }
+  if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
+  if argument_count() > 18 { Model.hidden = max(number(argument(18)) as i32, 1) }
+  if argument_count() > 17 { Train.tune = number(argument(17)) as i32 }
+  if argument_count() > 16 { Train.per = number(argument(16)) as i32 }
   if argument_count() > 15 { Train.tried = number(argument(15)) as i32 }
   if argument_count() > 14 { Model.history = max(number(argument(14)) as i32, 1) }
   if Train.batches == 0 {
@@ -137,6 +146,7 @@ system open_model() {
   predictor_mode(Model.handle, Model.residual, Model.stop)
   predictor_ceiling(Model.handle, Model.ceiling)
   predictor_wall(Model.handle, Train.wall as f32)
+  predictor_layers(Model.handle, Train.per)
   put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}, ceiling {Model.ceiling}, wall {Train.wall}")
 }
 
@@ -183,6 +193,34 @@ system report() {
     Log.slow = 0.0
     Log.batches = 0
     Log.frames = 0
+  }
+}
+
+// The last `Train.tuned` records learned from as one batch of frames, for
+// the predictor to be taught on alone (one frame, if it is not to be).
+system tune_frames() {
+  Seq = []
+  Actions = []
+  let n = if Train.tune > 0 { min(Train.tuned, Data.train) } else { 1 }
+  for r in Data.train - n..Data.train {
+    Seq += { record: r }
+    let at = 32 + r * Data.record_bytes
+    Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) }
+  }
+  Frames.count = len(Seq)
+  Latents = [{ z: 0.0 }; Frames.count * Run.classes]
+  Frame.at = 0
+}
+
+system tune() {
+  var loss: f64 = -1.0
+  if Train.gpu > 0 {
+    loss = predictor_tune_gpu(Model.handle, Train.gpu, Train.tune, Latents, Actions)
+    if loss >= 0.0 { put("the predictor alone on the GPU, {Train.tune} batches of {Train.gpu} frames of {Frames.count}: prediction {loss}") }
+  }
+  if loss < 0.0 {
+    loss = predictor_tune(Model.handle, Frames.length, Frames.batch, Train.tune, Latents, Actions)
+    put("the predictor alone, {Train.tune} batches on {Frames.count} frames' latents: prediction {loss}")
   }
 }
 
@@ -295,11 +333,34 @@ system head() {
   put("distance head: {Train.head} batches on {Frames.count} frames' latents, loss {loss}")
 }
 
+schedule tuning_frames() { tune_frames() }
+schedule tuned() run_if Train.tune > 0 { tune() }
 schedule probe_frames() { held_out() }
 schedule headed() run_if Train.head > 0 { head() }
 schedule drifted() run_if Train.goals > 0 { drift() }
 schedule planner() { plan_setup() }
+// guesses.bin, for a look at the guesses of the actions not taken: "PACG",
+// the dimensions, the frames; then four latents a frame (right, down,
+// left, up), f32.
+system dump_guesses() {
+  Grads = [{ g: 0.0 }; Frames.count * 4 * Run.classes]
+  predictor_guesses(Model.handle, Latents, Grads)
+  Bytes = []
+  Bytes += { value: 'P' as u8 }
+  Bytes += { value: 'A' as u8 }
+  Bytes += { value: 'C' as u8 }
+  Bytes += { value: 'G' as u8 }
+  for k in 0..4 { Bytes += { value: ((Run.classes >> (8 * k)) & 255) as u8 } }
+  for k in 0..4 { Bytes += { value: ((Frames.count >> (8 * k)) & 255) as u8 } }
+  for i in 0..len(Grads) {
+    let b = bits_of(Grads[i].g)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("guesses.bin", Bytes) { put("guesses.bin: four guesses a frame") }
+}
+
 schedule written() { dump() }
+schedule guesses_written() run_if Train.goals > 0 { dump_guesses() }
 
 main {
   start()
@@ -320,6 +381,13 @@ main {
     } until Frame.at == Frames.count
     batch_end()
   } until Train.batch == Train.batches
+  tuning_frames()
+  loop {
+    frame_start()
+    loop { look() } until Clock.step == Run.steps
+    frame_end()
+  } until Frame.at == Frames.count
+  tuned()
   probe_frames()
   loop {
     frame_start()
@@ -327,6 +395,7 @@ main {
     frame_end()
   } until Frame.at == Frames.count
   written()
+  guesses_written()
   drifted()
   headed()
   planner()

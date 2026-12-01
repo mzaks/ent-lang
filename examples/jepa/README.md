@@ -323,6 +323,48 @@ down. A history of one frame (learn_map's 15th argument) neither (22 of
 300 without `tried`). The predictor telling the four actions apart is
 what to better next.
 
+### The predictor taught on alone
+
+What the guesses were worth, each of the four actions from each held-out
+frame against the latent of the tile the maze would put him on
+(`guesses.bin`, written when goals are asked for): the model of the
+first walk guessed a move well (0.25 to 0.55 from the tile, a step
+itself 2.5) and a blocked move as a move (2.1 from standing); the one
+of wander 30 and wall 5 a blocked move well (0.15) and a move half way
+(0.48 to 0.62 of a step of 1.05, nearest the right tile of his and its
+neighbours 0.16 to 0.32 of the time). The predictor learns for 4000
+batches while the encoder moves under it; so, after the encoder:
+
+- `predictor_tune` (learn_map's 18th argument, its batches): the
+  predictor alone on the latents of the last 24000 frames learned from,
+  the encoder as it is. On the GPU with a 20th argument, the batch
+  there (`predictor_tune_gpu`: Float32, a batch of 4096 frames 25 ms
+  on an RTX 4050, a batch of 48 on one core 30 ms; its gradient is
+  checked against the CPU's, 2 millionths apart).
+- an output layer for each action (`predictor_layers`, the 17th
+  argument), and the hidden layer's width (the 19th).
+
+Goals of 300 with `tried`, horizon 4, seed 1 (walk, wall; the last
+column with the distance head as the cost):
+
+| predictor | 5, 1 | 30, 5 | 30, 5, the head |
+|---|---|---|---|
+| as it was | 95 | 120 | 80 |
+| tuned, 20000 batches | 112 | 129 | |
+| a layer an action | 96 | 128 | |
+| both | | 144 | 120 |
+| both, 1024 hidden | 139 | 158 | |
+| both, 1024 hidden, 60000 batches | | 178 | 197 |
+| both, 1024 hidden, 8000 batches of 4096 on the GPU | 142 | 171 | 193 |
+
+With the last a move is guessed nearest the right tile 0.85 to 0.99 of
+the time (0.93 to 1.00 on the first walk, where a blocked move is still
+guessed 0.8 to 1.1 from standing). The head's distance now betters the
+straight line (the flat map's planner with the maze's own moves reaches
+185 of 300 at this horizon). What is left: of the 40 steps of a goal
+not reached 22 to 24 go back the way he came, 11 into a wall, on 5
+tiles; and across he reaches 66 of 150 where up or down 127.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

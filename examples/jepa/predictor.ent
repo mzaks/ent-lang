@@ -85,6 +85,33 @@ extern proc predictor_distance_check(model: i64, latents: Latents,
 // 1: predictor_plan costs a guess by the head's distance to the goal
 // (once there is a head); 0, the first: by the latents' squared distance.
 extern proc predictor_cost(model: i64, learnt: i32)
+// The predictor alone taught on, on latents as they are (the encoder
+// done): `steps` batches of `batch` runs of `length` frames from anywhere
+// in one continuous sequence (a latent an action), the prediction loss
+// only, a step of Adam each. Its mean over the last tenth of the steps.
+extern proc predictor_tune(model: i64, length: i32, batch: i32, steps: i32,
+                           latents: Latents, actions: Actions) -> f64
+// The same on the GPU, in f32: `steps` batches of `batch` frames drawn
+// anywhere in the sequence, the weights there and back; the mean
+// prediction loss of the last 20 batches, or -1 where there is no GPU
+// (nothing changed then). Not the same numbers as predictor_tune's, nor
+// from one kind of GPU to another.
+extern proc predictor_tune_gpu(model: i64, batch: i32, steps: i32,
+                               latents: Latents, actions: Actions) -> f64
+// The GPU's gradient of a batch against the CPU's of the same frames: the
+// most any weight's is apart, relative to the largest (f32 against f64);
+// -1 where there is no GPU.
+extern proc predictor_gpu_check(model: i64, batch: i32, latents: Latents,
+                                actions: Actions) -> f64
+// 1: the perceptron's output layer is one for each action (the hidden
+// layer shared), so that what an action does may depend on where he is
+// by more than a shift of the hidden units; 0, the first: one for all.
+// To be set before anything is learned.
+extern proc predictor_layers(model: i64, per: i32)
+// For every frame of one continuous sequence the guess of the next for
+// each of the four actions, from the frames before it (nought for the
+// first history - 1): into `into`, four latents a frame.
+extern proc predictor_guesses(model: i64, latents: Latents, into: mut Grads)
 // The first actions predictor_plan leaves out, a bit each (1 right .. 8
 // up; 0, the first: none; all four: none left out).
 extern proc predictor_bar(model: i64, actions: i32)

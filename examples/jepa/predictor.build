@@ -1,1 +1,1 @@
-sh ../mojo/build.sh predictor
+sh ../mojo/build.sh predictor gpu

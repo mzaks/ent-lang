@@ -67,6 +67,19 @@ system open_model() {
 system own() {
   let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
   put("predictor's weights: {64} probed, differ from difference quotients by {apart * 1000000.0} millionths of the largest")
+  predictor_layers(Model.handle, 1)
+  let per = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
+  put("with an output layer an action: weights differ by {per * 1000000.0} millionths")
+  let gpu_per = predictor_gpu_check(Model.handle, 64, Latents, Actions)
+  predictor_layers(Model.handle, 0)
+  predictor_wall(Model.handle, 5.0)
+  let gpu = predictor_gpu_check(Model.handle, 64, Latents, Actions)
+  predictor_wall(Model.handle, 1.0)
+  if gpu >= 0.0 {
+    put("on the GPU: a batch's gradient differs from the CPU's by {gpu * 1000000.0} millionths of the largest, with a layer an action {gpu_per * 1000000.0}")
+  } else {
+    put("no GPU: its gradient not checked")
+  }
   predictor_mode(Model.handle, 0, 0)
   let plain = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
   put("plain predictor's weights: {64} probed, differ by {plain * 1000000.0} millionths")
