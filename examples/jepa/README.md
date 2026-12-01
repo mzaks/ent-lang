@@ -270,6 +270,15 @@ four steps looks nearer than standing, as with the flat map; and the
 moves in the planner's loop are guessed worse (2.5 and 3.3 from the
 frame, no change 3.8 and 4.1).
 
+Looking further ahead does not help: at horizon 6 (learn_map's 13th
+argument) the same models reach 7 and 18 of 150 (wall 1) and 6 and 20
+(wall 5), against 6 and 18, 5 and 20 at 4; still 37 of 40 steps at a
+wall. The oracle gained with the horizon because its moves were the
+maze's; the predictor's, guessed from its own guesses, take the right
+action nearest only 0.4 to 0.5 of the time across at four steps. The
+predictor is what to better (trained on its own rollouts), not the
+search.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

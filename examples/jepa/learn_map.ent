@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -17,7 +17,8 @@
 // down), random 0 (1: the control, actions at random instead of planned),
 // warm 0 (1: his history at a goal's start the frames of a way into it,
 // not the start's again; 2: the goals both ways, cold first), wall 1 (how
-// many times a blocked move's guess counts in the prediction loss). A line every
+// many times a blocked move's guess counts in the prediction loss),
+// horizon 4 (how many steps ahead the planner looks). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -59,7 +60,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -94,6 +95,7 @@ world {
   Train.every = 50
   Train.held = 5000
   Train.wall = 1
+  Train.horizon = 4
 }
 
 system configure() {
@@ -109,6 +111,7 @@ system configure() {
   if argument_count() > 9 { Train.random = number(argument(9)) as i32 }
   if argument_count() > 10 { Train.warm = number(argument(10)) as i32 }
   if argument_count() > 11 { Train.wall = number(argument(11)) as i32 }
+  if argument_count() > 12 { Train.horizon = number(argument(12)) as i32 }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -258,6 +261,7 @@ schedule batch_end() {
 system plan_setup() {
   Goals.total = Train.goals
   Goals.history = Model.history
+  Goals.horizon = Train.horizon
   Goals.random = Train.random != 0
   Goals.warm = Train.warm == 1
   Goals.both = Train.warm == 2
