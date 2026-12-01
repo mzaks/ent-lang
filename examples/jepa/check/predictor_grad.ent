@@ -80,12 +80,14 @@ system residual_again() {
   predictor_mode(Model.handle, 1, 0)
 }
 
-// The ceiling at 1.5, low enough that some directions pass it, then none.
+// The ceiling at 1.5, low enough that some directions pass it, and the
+// blocked moves' guesses counted 5 times; then neither.
 system ceiling_on() {
   predictor_ceiling(Model.handle, 1.5)
+  predictor_wall(Model.handle, 5.0)
   let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 64)
   Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
-  put("with a ceiling: weights differ by {apart * 1000000.0} millionths; SVReg {predictor_part(Model.handle, 1)}")
+  put("with a ceiling and walls weighed: weights differ by {apart * 1000000.0} millionths; SVReg {predictor_part(Model.handle, 1)}")
   Probe.n = 0
   Probe.most = 0.0
   Probe.apart = 0.0
@@ -93,6 +95,7 @@ system ceiling_on() {
 
 system ceiling_off() {
   predictor_ceiling(Model.handle, 0.0)
+  predictor_wall(Model.handle, 1.0)
 }
 
 system latent_grads() {

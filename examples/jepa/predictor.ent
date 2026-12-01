@@ -50,6 +50,11 @@ extern proc predictor_mode(model: i64, residual: i32, stop: i32)
 // spread meets the floor for all the others, the latent a curve.
 extern proc predictor_ceiling(model: i64, ceiling: f32)
 
+// An action of 4 or more is one that was blocked (the action + 4): its
+// guess's squared distance counts `weight` times in the prediction loss
+// (1 at first), as the data has few of them and the planner needs them.
+extern proc predictor_wall(model: i64, weight: f32)
+
 // Planning: from the latents of the last `history` frames (oldest first)
 // and a goal's after them (in `latents`), every sequence of `horizon`
 // actions guessed forward; the first action (0 right .. 3 up) of the one
