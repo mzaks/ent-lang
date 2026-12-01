@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a different kind of computer</title>
+<meta name="description" content="What neuromorphic computing is and why anyone wants it, for programmers: the clock, the road between memory and processor, and a machine that works only when something happens. The first chapter of a guide built on three games.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>1</b> Chapter one</p>
+    <h1>Why a different kind of <em>computer</em></h1>
+    <p class="lead">The machine you program does one small thing after another, very fast, whether or not anything is happening. A brain does almost nothing most of the time, everywhere at once. This guide is about building computers the second way, and about being honest on how far that gets.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>The computer you know</h2>
+<p>Every program you have written runs on the same plan, laid down in the 1940s. There is a memory, there is a processor, and there is a clock. On each tick the processor fetches something from memory, does a little arithmetic, and puts something back.</p>
+<p>That plan has been astonishingly good. It also has two habits that cost more every year.</p>
+<ul>
+  <li><strong>The road.</strong> Memory is in one place and the processor in another. For a large neural network, a large share of the time and energy goes into moving numbers along the road between them, not into the arithmetic.</li>
+  <li><strong>The clock.</strong> The machine works on every tick, whether or not there is anything to do. A camera pointed at an empty room sends thirty identical pictures a second, and the processor dutifully examines each.</li>
+</ul>
+
+<h2>The other design</h2>
+<p>You carry a computer built on another plan. A human brain runs on about 20 watts, less than a laptop's charger delivers. It has no clock, and no memory apart from its processor. It is made of some 86 billion cells that are, by a chip designer's standards, slow, noisy and unreliable.</p>
+<p>Three things about it stand out to an engineer.</p>
+<ul>
+  <li><strong>It works only when something happens.</strong> A neuron sends a signal, a <span class="fires">spike</span>, when its input has changed enough to matter, and is otherwise quiet. Most neurons are quiet most of the time.</li>
+  <li><strong>The memory is where the computing is.</strong> What a brain has learned is in the strength of its connections, and the connections are also what computes. There is no road.</li>
+  <li><strong>It all happens at once.</strong> No part waits for a turn.</li>
+</ul>
+<p><strong>Neuromorphic computing</strong> is the attempt to build machines on those three principles: in silicon, in new kinds of electronic parts, and lately even in living cells on a chip. The word is Carver Mead's, from the late 1980s.</p>
+
+<h2>Working only when something happens</h2>
+<p>The first principle is the easiest to feel. Below, one signal is watched by two machines. The upper one has a clock: it looks at the signal on every tick. The lower one is driven by events: it does something only when the signal changes. Make the world busier or quieter and watch what each has to do.</p>
+
+<div class="play" id="events">
+  <div class="stage"><canvas width="1296" height="470" aria-label="A signal over time, with the moments a clocked machine works marked on one row and the moments an event-driven machine works on another"></canvas></div>
+  <div class="bar">
+    <span>White line: the signal. <b class="k-amber">Amber marks</b>: the clocked machine works. <b class="k-teal">Teal marks</b>: the event machine works.</span>
+    <label>how much happens <input type="range" name="busy" min="0" max="100" value="12" aria-label="how often the signal changes"></label>
+    <button type="button" name="poke">Something happens</button>
+    <button type="button" name="zero">Count from nought</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<ul>
+  <li><strong>In a quiet world the event machine is nearly idle.</strong> The clocked one does the same work as ever.</li>
+  <li><strong>Its reaction is immediate.</strong> The clocked machine notices a change at its next tick. The event machine's work <em>is</em> the change.</li>
+  <li><strong>In a busy world the advantage is gone.</strong> Push the slider up. When everything changes all the time, events cost as much as ticks, or more. This design is for worlds that are mostly quiet, which many are.</li>
+</ul>
+<p>The panel counts steps of work, not energy. It is a picture of the principle and nothing more. Hold on to that distinction; this guide will keep making it.</p>
+
+<h2>What this guide is, and is not</h2>
+<p>Most introductions to this field describe chips you cannot buy and results you cannot check. This one is built on three small experiments that you can watch, run in your browser, and read the source of. In each, something neuron-like plays a game.</p>
+
+<div class="loop three" role="img" aria-label="The three games of this guide: Pong, Pac-Man, Doom">
+  <div class="box game"><b>Pong</b><span>A simulated culture of a thousand neurons, a paddle and a reward. Does it learn? <a href="pong.html">Chapter 4</a></span></div>
+  <div class="arrows"><span>→</span></div>
+  <div class="box"><b>Pac-Man</b><span>A circuit of neurons and memristors in the shape of the maze finds the food by a wave. <a href="pacman.html">Chapter 6</a></span></div>
+  <div class="arrows"><span>→</span></div>
+  <div class="box sim"><b>Doom</b><span>The same circuit explores a level it has never seen, and remembers it. <a href="doom.html">Chapter 7</a></span></div>
+</div>
+
+<p>Before each game comes the part it is built from: <a href="neuron.html">a neuron that spikes</a>, <a href="synapse.html">a synapse that learns from timing</a>, <a href="memristor.html">a resistor that remembers</a>. Nearly every panel in those chapters is a real simulation that you can push around, and where one is only a drawing it says so.</p>
+<p>Then two chapters step back. <a href="ledger.html">One</a> takes the three games apart and asks, job by job, what the circuit did and what an ordinary program did around it. <a href="worldmodel.html">The last</a> is a report on work that has just begun.</p>
+
+<div class="note">
+  <p><strong>Three things to know before you start.</strong></p>
+  <ul>
+    <li><strong>Nothing here ran on a neuromorphic chip.</strong> Everything is simulated on a laptop, and simulating such a machine is far slower than running an ordinary program. The claims about speed and energy belong to hardware we did not build.</li>
+    <li><strong>Some of it did not work.</strong> The culture learned much less than we hoped, and the chapter says why. The last chapter ends without a win. These are in the guide on purpose.</li>
+    <li><strong>You need no background.</strong> If you can read a short Python function, you can read all of it. There is no calculus, and the few equations are optional.</li>
+  </ul>
+</div>
+
+<h2>A word on the code</h2>
+<p>The simulators behind this guide are written in <a href="../">ent-lang</a>, a programming language in which a program is tables of data and systems that run over them. It compiles to native code and to WebAssembly, which is how the simulations run in your browser. You do not need to know it. Each chapter ends with a folded section, "How this was built", for readers who want the implementation, and a link to the source.</p>
+
+<h2>How to read it</h2>
+<ul>
+  <li><strong>In order</strong>, if you are new to all of it. Each chapter takes about fifteen minutes with the panels.</li>
+  <li><strong>Games first</strong>, if you are impatient: <a href="pacman.html">Pac-Man</a> stands by itself and is the most fun to watch. Come back for the parts.</li>
+  <li><strong>Chapter 8 first</strong>, if you are a sceptic. It has the costs and the list of what a program did.</li>
+</ul>
+<p>Every chapter ends with a few things to try. They are not exercises with answers at the back. They are the experiments we would run next in your place.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All nine chapters are written.</p>
+  <ol>
+    <li class="here"><span>1</span>Why a different kind of computer</li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">Next: a world model</a></li>
+  </ol>
+</nav>
+</main>
+
+<script src="guide.js"></script>
+<script>
+// One signal, two machines: a clocked one that works on every tick, and
+// one that works when the signal changes. Counts of steps, nothing more.
+(function () {
+  var root = document.getElementById("events"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var KEEP = 432, TICK = 6, level = 0.5, cols = [], ticks = 0, events = 0, n = 0, poke = 0, last = 0, owed = 0;
+  root.querySelector("[name=poke]").addEventListener("click", function () { poke = 1; });
+  root.querySelector("[name=zero]").addEventListener("click", function () { ticks = 0; events = 0; });
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now; owed += dt * 60;
+    var busy = +root.querySelector("[name=busy]").value / 100;
+    while (owed >= 1) {
+      owed -= 1; n++;
+      var change = poke || Math.random() < busy * busy * 0.5;
+      if (change) { level = Math.max(0.08, Math.min(0.92, level + (Math.random() < 0.5 ? -1 : 1) * (0.12 + 0.2 * Math.random()))); if (level <= 0.08 || level >= 0.92) level = 0.3 + 0.4 * Math.random(); events++; poke = 0; }
+      var tick = n % TICK == 0; if (tick) ticks++;
+      cols.push([level, tick, change]); if (cols.length > KEEP) cols.shift();
+    }
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 470);
+    var dx = 1296 / KEEP, x0 = 1296 - cols.length * dx;
+    g.strokeStyle = "#e9eef4"; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath();
+    cols.forEach(function (c, k) { var x = x0 + k * dx, y = 40 + (1 - c[0]) * 170; if (k) { g.lineTo(x, y); } else g.moveTo(x, y); g.lineTo(x + dx, y); });
+    g.stroke();
+    g.strokeStyle = "#22395a"; g.lineWidth = 2; [300, 400].forEach(function (y) { g.beginPath(); g.moveTo(0, y); g.lineTo(1296, y); g.stroke(); });
+    cols.forEach(function (c, k) {
+      var x = x0 + k * dx;
+      if (c[1]) { g.fillStyle = "#F2A541"; g.fillRect(x, 268, 5, 32); }
+      if (c[2]) { g.fillStyle = "#3FC1C9"; g.fillRect(x, 368, 5, 32); }
+    });
+    var text = "Steps of work so far: with a clock " + ticks + ", by events " + events + ".";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

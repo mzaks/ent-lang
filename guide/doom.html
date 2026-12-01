@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doom: a map you build as you go</title>
+<meta name="description" content="The wave-and-memristor circuit from the Pac-Man chapter, put into Doom: exploring a level nobody told it about, fighting, remembering the level after dying, and learning to turn. A chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>7</b> Chapter seven</p>
+    <h1>Doom: a map you <em>build as you go</em></h1>
+    <p class="lead">Pac-Man knew his maze. Here the same circuit is dropped into a level nobody told it about, with doors, keys, and things that shoot back. It finds the exit, and the second time it remembers the way.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-5s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-2s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-13s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-9s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-20s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>What is harder than Pac-Man</h2>
+<p>In <a href="pacman.html">the last chapter</a> a wave of spikes ran from the dots through a maze of neurons, and two memristors on every edge kept which way it had come from. Pac-Man read the pair under his feet. That was the whole trick, and it had three things going for it that Doom takes away.</p>
+<ul>
+  <li><strong>The map was known.</strong> In Doom he starts in a room and sees what a player sees. The rest of the level is not there for him yet.</li>
+  <li><strong>The goal was in sight.</strong> Dots everywhere. In Doom there is one exit, behind doors, some of them locked, with the keys somewhere else.</li>
+  <li><strong>He was a point on a grid.</strong> Doom's marine has a body that faces a way and must turn before it walks.</li>
+</ul>
+<p>And the monsters shoot. This chapter takes these one at a time. The circuit stays the same kind of thing throughout: a neuron per place, a pair of cells per edge, a wave.</p>
+
+<h2>A level as tiles</h2>
+<p>First the level has to become something a wave can run through. The floor is cut into squares 64 map units on a side, about the width of a door. Every square where he could ever stand becomes a tile: a neuron. Two tiles he can walk between get an edge: two synapses and two memristor cells. Walls are not tiles that are blocked. They are simply not there.</p>
+<table>
+  <tr><th>Level</th><th class="num">Tiles</th><th>What is in the way</th></tr>
+  <tr><td>E1M1, Hangar</td><td class="num">882</td><td>nothing much: one door before the exit</td></tr>
+  <tr><td>E1M2, Nuclear Plant</td><td class="num">1970</td><td>a red key, locked doors, switches, 41 monsters</td></tr>
+</table>
+<p>The circuit holds every tile of the level from the start, but all of them are <em>switched off</em>: their edges are cut, as the ghosts' tiles were in Pac-Man. A tile is switched on the moment he first sees it. So the chip is as large as the level, and what he knows is the part of it that is live.</p>
+
+<h2>Where do you send a wave from, with no goal?</h2>
+<p>Pac-Man's wave started at the dots. Here there is nothing to start it from: he has not seen the exit. The answer is an old one from robotics. Feed the tiles at <span class="dot">the edge of what he has seen</span>, the ones with a neighbour he has not seen yet. The wave then writes into the cells the way to the nearest place where his map ends. He walks there, sees more, and the edge moves on. Where he has already been, nothing fires, so nothing calls him back.</p>
+<p>When he first sees the tile in front of the exit switch, that tile alone is fed, and from then on every pair leads there.</p>
+<p>Try it. He sees a few tiles around him, not through walls. Pink tiles are fed. Watch the first life, then what happens when he is put back at the start with the cells as they were.</p>
+
+<div class="play" id="explore">
+  <div class="stage"><canvas width="1296" height="720" aria-label="A maze under fog which a small figure explores by walking to the nearest edge of what it has seen, and then walks again from memory"></canvas></div>
+  <div class="bar">
+    <label>pace <input type="range" name="pace" min="1" max="10" value="5" aria-label="how fast he goes"></label>
+    <button type="button" name="life">New life, cells kept</button>
+    <button type="button" name="forget">Forget everything</button>
+    <button type="button" name="maze">Another level</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Two things in that panel carry the rest of the chapter.</p>
+<ul>
+  <li><strong>A wave runs only when the map has changed.</strong> While he walks down a corridor he has already seen the end of, the cells still say the right thing, so he just reads them. In the real run on E1M1 there were 71 waves in 185 readings. Reading a memristor costs almost nothing. Writing thousands of them by a wave is the expensive part, so it is done only when there is news.</li>
+  <li><strong>The second life needs almost none.</strong> The cells are still as the first life left them. More on that below.</li>
+</ul>
+<div class="note">
+  <p><strong>This panel is a drawing again.</strong> It works out each wave with a breadth-first search over the tiles he has seen. The recorded runs below come from the circuit simulation.</p>
+</div>
+
+<h2>Three programs and two pipes</h2>
+<p>In Pac-Man the game was a module inside the circuit simulator. Doom is a large program with its own loop, so here the wiring is different, and closer to how you would attach a real chip: separate processes that talk in lines of text.</p>
+
+<div class="loop three" role="img" aria-label="Three programs in a row: the Doom port, the host, the circuit simulator, with lines of text passing between neighbours">
+  <div class="box game"><b>Doom</b><span>A port of the game with no window. Plays one tic when told, and says where he is and what he sees.</span></div>
+  <div class="arrows"><span>a tic's command →</span><span>← position, tiles seen, monsters in sight</span></div>
+  <div class="box"><b>Host</b><span>A Python script. Keeps the list of tiles seen. Turns "go to that tile" into walking.</span></div>
+  <div class="arrows"><span>tiles on, tiles fed, his tile →</span><span>← the way each tile's cells say</span></div>
+  <div class="box sim"><b>Circuit</b><span>The simulator from the last chapter. Knows nothing of Doom.</span></div>
+</div>
+
+<p>One round, about four times a second of game time:</p>
+<ol>
+  <li><strong>The host tells the circuit what changed.</strong> One line a change. An exchange in the real protocol (the tile numbers are made up):
+<pre><code data-lang="wire">held 412 0        tile 412 was just seen: switch its edges on
+dot 412 1         it is at the edge of his map: feed it pulses
+dot 388 0         388 is no edge any more: stop feeding it
+at 377 300        he stands on 377; stop the wave 300 µs after it gets there
+go                run one period</code></pre></li>
+  <li><strong>The circuit runs one wave</strong> and answers with every tile whose pair now says something else than before:
+<pre><code data-lang="wire">says 377 378      from tile 377, go to 378
+says 378 402
+wave 0.06</code></pre></li>
+  <li><strong>The host walks him.</strong> It looks up his own tile, turns him towards the middle of the tile it names, and sends Doom eight tics of commands, each in the form Doom's own demo files use: forward, sideways, turn, buttons.
+<pre><code data-lang="wire">25 0 -3 0         forward 25, no strafe, turn a little right, no buttons</code></pre></li>
+  <li><strong>Doom plays the tics</strong> and reports: where he is, his health and keys, which of the tiles' places he can now see for the first time, and any monster nothing hides from him.</li>
+</ol>
+<p>If nothing changed in step 4, step 1 and 2 are skipped and he goes on by what the cells already hold.</p>
+<p>A few details a developer may ask about:</p>
+<ul>
+  <li><strong>"The wave need go no further than to him."</strong> The line <code>at 377 300</code> is an optimisation with a physical meaning: 300 microseconds after his own tile has fired, everything still at rest is held until the period ends. A wave that would have run through 1,900 tiles stops after the few dozen between him and its source.</li>
+  <li><strong>Sight is the game's.</strong> Whether he sees a tile is asked of Doom's own line-of-sight routine, the one monsters use to see the player, within a view of 90 degrees.</li>
+  <li><strong>The run is an ordinary Doom demo.</strong> Every command sent is also written into a <code>.lmp</code> file in the format of Doom 1.9, so a run can be watched in any Doom. Each run on this page was checked tic for tic against a reference engine's trace.</li>
+  <li><strong>Without the circuit, the same host runs in seconds.</strong> A switch replaces the circuit with a breadth-first search, to test the host and the game. With the circuit, the run through E1M2 with monsters, five minutes of game, took 64 minutes to simulate.</li>
+</ul>
+
+<h2>Doors, keys and switches</h2>
+<p>A locked door is an edge that is cut, the same switch that made Pac-Man's ghosts into walls. When he picks up the key, the host switches that edge on. Before that, the wave cannot go through it, so the cells never lead him to a door he cannot open.</p>
+<p>A key or a door switch that he has seen is fed like the edge of the map. He needs no rule saying "red key before red door". The wave reaches him from whatever is nearest and reachable, and the locked half of the level is unreachable until the key makes it reachable.</p>
+<p>On E1M2 that is enough to fetch the red key, open the red door, press the switches in his way and reach the exit: 176 seconds, against the level's par time of 75. He explores every corner on the way.</p>
+
+<h2>The level remembered</h2>
+<p>Now the part no search program gives you for free.</p>
+<p>When he reaches the exit, one last whole wave is run from it, so that every tile he has ever seen holds the way to the exit. Then the game is started anew: he is back at the start, without keys, all doors shut. The circuit is not reset. Memristors keep their state without power, so this is what a chip would do if you simply left it alone.</p>
+<table>
+  <tr><th>E1M2, no monsters</th><th class="num">Time</th><th class="num">Waves</th><th class="num">Readings</th></tr>
+  <tr><td>First life: exploring</td><td class="num">176 s</td><td class="num">224</td><td class="num">771</td></tr>
+  <tr><td>Second life: from the cells</td><td class="num">70 s</td><td class="num">22</td><td class="num">306</td></tr>
+</table>
+<p>The second life is under par, and nine tenths of the waves are gone. The 22 that remain are where the circuit itself had to change: the red door is locked again, so its edge is cut, and the cells have to be written for the way by the key.</p>
+<p>The last chapter asked what Pac-Man should do about a stale map. This is the same question with a happier answer. A map in the cells is a memory for as long as the world has not changed, and one wave repairs it where it has.</p>
+
+<h2>Monsters: the second layer</h2>
+<p>The fear layer from Pac-Man comes back unchanged: a second copy of the circuit in which the tiles of <span class="ghost">monsters he has seen</span> are fed. He keeps a monster in mind for three seconds after losing sight of it. How late that layer's wave reaches his tile says how near the nearest one is.</p>
+<p>What he does when the wave comes early is different, because Doom's marine has a gun. Within ten tiles he is "frightened": if a monster is in sight he turns to it and shoots, and if none is, he goes slowly the way the second layer says. In the first layer a monster's tile is cut, so his way to the exit goes round it.</p>
+<table>
+  <tr><th>With monsters</th><th class="num">Time</th><th class="num">Killed</th><th class="num">Health at exit</th></tr>
+  <tr><td>E1M1</td><td class="num">55 s</td><td class="num">6 of 6</td><td class="num">101</td></tr>
+  <tr><td>E1M2</td><td class="num">298 s</td><td class="num">39 of 41</td><td class="num">91</td></tr>
+</table>
+<p>He is not a good shot: 956 bullets for 39 monsters on E1M2. Which brings up the list of things the circuit does <em>not</em> do here. Aiming is the host's arithmetic. So is stepping aside from a fireball. The circuit says <em>where to go</em> and <em>how near the danger is</em>, and ordinary code does the rest.</p>
+
+<h2>A body that turns</h2>
+<p>One piece of ordinary code was left that looked small enough to hand over: turning. The cells say "go to that tile". Something has to turn his body until he faces it.</p>
+<p>The first try was the simulated neuron culture from the Pong chapter, with the angle between his heading and his way fed in as stimulation and two regions' firing read out as left and right. It works: he reaches E1M1's exit in 57 seconds. But a control experiment showed that the culture's wiring did the turning and its learning added little.</p>
+<p>The second try used memristors, and they do learn. Take eight ranges of the angle, from "my way is far to the left" to "far to the right". Give each range eight pairs of cells. To decide, read all eight pairs of the range he is in: the side with more current wins, and he turns that way. Then:</p>
+<ul>
+  <li>if the move brought his heading <em>nearer</em> his way, flip one pair that voted against it;</li>
+  <li>if it took him <em>further</em>, flip one pair that voted for it.</li>
+</ul>
+<p>They start at random. Watch how long it takes.</p>
+
+<div class="play" id="steer">
+  <div class="stage"><canvas width="1296" height="560" aria-label="A dial with a heading and a wanted way, and beside it eight rows of eight pairs of cells that settle into saying left or right"></canvas></div>
+  <div class="bar">
+    <span>Dial: <b class="k-teal">his way</b>, <b class="k-amber">his heading</b>. Rows: where his way is. Dots: a pair saying <b class="k-teal">turn left</b> or <b class="k-amber">turn right</b>.</span>
+    <button type="button" name="scramble">Scramble the cells</button>
+    <label><input type="checkbox" name="learn" checked> learning on</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Why eight pairs a range, and not one? Because this memristor does not change a little. In the simulated cell one pulse takes it all the way from one state to the other, and a second identical pulse does nothing more. A cell is a bit. So "a little more to the left" has to be counted in <em>how many</em> cells say left.</p>
+<p>There is a second reason, found the hard way. With one pair a range, every move that looked wrong flipped the answer, and many moves only look wrong: his way jumps to the next tile as he walks. One pair a range got through E1M1 with 170 flips and did not finish E1M2. Eight pairs vote, and one bad move is one vote.</p>
+<p>These 128 cells are a second small circuit in the same simulator, and here the decision is read as a chip would read it: each cell of the range gets 0.2 volts, and the currents of the two sides are added up and compared. (One shortcut is left: <em>which</em> pair to flip is picked from the states the simulator reports.) To flip a pair, one cell gets a pulse of 1.2 volts and the other one of −1.3. With them he reaches E1M1's exit in 59 seconds, having flipped pairs 359 times on the way.</p>
+
+<h2>Watch it</h2>
+<p>These are recordings. Left, a port of Doom plays back what he did, with the shareware levels. Right, the circuit's tiles: grey once seen, green when fed, red for monsters in mind, and a line for the way the cells at his tile say.</p>
+
+<div class="play wide watch">
+  <div class="live doom" id="live">
+    <button type="button" class="poster"><img src="../shots/rram-doom.webp" alt="Doom's first level seen through the player's eyes, and beside it a map of the tiles he has seen so far"><span>Load the recorded runs (6 MB)</span></button>
+  </div>
+  <div class="bar">
+    <span>Click a run in its list, or <kbd>1</kbd>–<kbd>7</kbd>. <kbd>Space</kbd> stops, <kbd>Up</kbd>/<kbd>Down</kbd> change the pace.</span>
+    <a href="../rram-doom/">Open it on a page of its own</a>
+  </div>
+</div>
+
+<p>A tour:</p>
+<ol>
+  <li><strong>Run 1.</strong> E1M1, no monsters. Watch the green tiles: always at the edge of the grey, until the exit is seen and it alone is green.</li>
+  <li><strong>Run 4, then run 5.</strong> E1M2's two lives. In run 4 he wanders, finds the key, comes back. In run 5 the map is grey from the first moment and he walks a line.</li>
+  <li><strong>Run 2.</strong> E1M1 with monsters. Red tiles appear when he sees one, and FRIGHTENED when the second layer's wave reaches him early.</li>
+  <li><strong>Run 7.</strong> The steering cells. The bars under the map are the eight ranges: how many of each range's pairs say left. They start level and sort themselves in the first seconds.</li>
+  <li><strong>Run 3</strong>, if you have five minutes: everything at once on E1M2.</li>
+</ol>
+
+<h2>How good is it?</h2>
+<ul>
+  <li><strong>Against a search.</strong> On E1M1, at each reading the host also ran a breadth-first search over the tiles he had seen. The cells at his tile agreed with it 171 times of 178. On E1M2 with monsters: a step nearer a fed tile 840 times, another way 31.</li>
+  <li><strong>Against the par times.</strong> E1M1 in 42 seconds (par 30) while exploring. E1M2 in 176 seconds exploring and 70 from memory (par 75).</li>
+  <li><strong>Against the monsters.</strong> He survives both levels at the middle one of Doom's five skill levels ("Hurt me plenty"), with health to spare.</li>
+</ul>
+
+<h2>What is honest to claim</h2>
+<div class="note">
+  <ul>
+    <li><strong>Still no chip.</strong> All of it is a circuit simulation. Five minutes of Doom cost an hour of processor time.</li>
+    <li><strong>The circuit decides where to go, and remembers.</strong> Both layers, the keys and doors, the memory between lives, and with the steering cells, which way to turn.</li>
+    <li><strong>A program does the rest:</strong> keeping track of which tiles he has seen, walking towards a tile, opening doors, aiming and shooting, stepping aside from fireballs. That is a lot. A fair summary is "memristors navigate Doom", not "memristors play Doom".</li>
+    <li><strong>The level's tiles are laid out beforehand</strong> from the level's geometry, and switched on as he sees them. A machine that met a truly unknown place would have to grow its tiles too.</li>
+    <li><strong>The steering cells learn one easy thing.</strong> Feedback comes at once and the right answer is the same every time. The culture model, given the same job, did it by its wiring.</li>
+  </ul>
+</div>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The circuit simulator's side of the pipe is a module of about 400 lines in ent-lang. Being "hosted" is one more scheduled system: after each period it writes its lines, then reads lines until one says <code>go</code>.</p>
+<pre><code data-lang="ent">game_played() run_if Game.on &amp;&amp; Multi.low &gt;= Game.next
+game_host()   run_if Game.ask</code></pre>
+    <p>The steering cells are a netlist that a few lines of Python write: a pulsed voltage source and a cell, 128 times. <code>rram_rs</code> is the memristor's model; <code>w0</code> is the random state it starts in.</p>
+<pre><code data-lang="wire">V0 n0 0 PULSE(0 0 20u 1u 1u 100u 500u)
+X0 n0 0 rram_rs ug=0.8 rs=500 w0=0.71
+V1 n1 0 PULSE(0 0 20u 1u 1u 100u 500u)
+X1 n1 0 rram_rs ug=0.8 rs=500 w0=0.88
+...</code></pre>
+    <p>And the host's side of a reading, in Python, a little shortened. <code>period</code> writes one line per cell with its voltage, then <code>go</code>, and collects the currents the simulator answers with.</p>
+<pre><code data-lang="python">READ, SET, RESET = 200, 1200, -1300        # millivolts
+
+# One pair turned round: that side's cell set, the other reset.
+self.period({base + right_side: SET, base + 1 - right_side: RESET})
+
+# The row's cells read at once: a side's currents add up.
+currents = self.period({base + k: READ for k in range(2 * self.n)})
+left = sum(abs(currents[base + 2 * j]) for j in range(self.n))
+right = sum(abs(currents[base + 2 * j + 1]) for j in range(self.n))
+side = 0 if left &gt; right else 1</code></pre>
+    <p>Source: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/analog">examples/analog</a>: <code>check/doom.py</code> is the host, <code>check/steer.py</code> the steering, <code>hosted.ent</code> and <code>game.ent</code> the simulator's side; the port is <a href="https://github.com/mzaks/ent-lang/tree/main/examples/doom">examples/doom</a>.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the first panel, watch the count of waves against the count of steps in the first life, then let the second life run. How many waves did it need? Press "Another level" a few times: when does a second life need a wave at all?</li>
+  <li>In the same panel press "New life, cells kept" in the middle of the first life, before he has seen the exit. Where does he go, and why is that sensible?</li>
+  <li>In the turning panel, switch learning off just after scrambling. He turns the wrong way for some ranges for ever. Switch it on and count the seconds until he holds his way.</li>
+  <li>In the recorded runs, play run 5 and press <kbd>Space</kbd> early. The whole map is already grey. Find the one place where a green tile appears anyway, and say what was locked.</li>
+</ol>
+
+<h2>What comes next</h2>
+<p><a href="ledger.html">The next chapter</a> adds it up across Pong, Pac-Man and Doom: what the circuits did, what programs did, and what a real chip would change about the costs.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All nine chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li class="here"><span>7</span>Doom: a map you build as you go</li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">Next: a world model</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Doom is id Software's; the levels shown are those of its shareware release. The circuit follows the neuron and synapse of Jenderny, Ochs and Xue (2024); the memristor is IHP's RRAM cell model.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// The first panel: exploring a level he does not know, by waves from the
+// edge of what he has seen; then again with what the cells kept. A
+// drawing: each wave is worked out by a breadth-first search.
+(function () {
+  var W = 27, H = 15, S = 48;
+  var root = document.getElementById("explore");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var say = root.querySelector(".say");
+  var wall = [], seen = [], way = [], when = [], flash = [], fed = [], fired = [];
+  var seed = 241, level = 241, he, start, exit, life, steps, waves, changed, wave, far;
+  var lives = [], wait = 0, found, ending;
+
+  function dice(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 8) % n; }
+  function at(x, y) { return y * W + x; }
+  function make() {
+    var x, y, k;
+    seed = level;
+    for (k = 0; k < W * H; k++) wall[k] = true;
+    var stack = [[1, 1]]; wall[at(1, 1)] = false;
+    while (stack.length) {
+      var c = stack[stack.length - 1], ways = [];
+      [[2, 0], [-2, 0], [0, 2], [0, -2]].forEach(function (d) {
+        var nx = c[0] + d[0], ny = c[1] + d[1];
+        if (nx > 0 && ny > 0 && nx < W - 1 && ny < H - 1 && wall[at(nx, ny)]) ways.push(d);
+      });
+      if (!ways.length) { stack.pop(); continue; }
+      var d = ways[dice(ways.length)];
+      wall[at(c[0] + d[0] / 2, c[1] + d[1] / 2)] = false;
+      wall[at(c[0] + d[0], c[1] + d[1])] = false;
+      stack.push([c[0] + d[0], c[1] + d[1]]);
+    }
+    // (Some walls out, so that there is more than one way round.)
+    for (var n = 0; n < 16; n++) {
+      x = 1 + dice(W - 2); y = 1 + dice(H - 2);
+      if ((x + y) % 2 == 1 && wall[at(x, y)] &&
+          ((!wall[at(x - 1, y)] && !wall[at(x + 1, y)]) || (!wall[at(x, y - 1)] && !wall[at(x, y + 1)]))) {
+        wall[at(x, y)] = false;
+      }
+    }
+    start = at(1, 1); exit = at(W - 2, H - 2);
+    forget();
+  }
+  function forget() {
+    for (var k = 0; k < W * H; k++) { seen[k] = false; way[k] = -1; flash[k] = 0; fed[k] = false; }
+    lives = []; life = 0; begin();
+  }
+  function begin() {
+    life++; he = start; steps = 0; waves = 0; wave = -1; found = seen[exit];
+    ending = false; changed = life == 1 || !found; look();
+  }
+  function near(k) {
+    var x = k % W, y = (k - x) / W;
+    return [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)].filter(function (n) { return !wall[n]; });
+  }
+  // What he sees from where he stands: near tiles with no wall between.
+  function look() {
+    var hx = he % W, hy = (he - hx) / W;
+    for (var y = hy - 4; y <= hy + 4; y++) for (var x = hx - 4; x <= hx + 4; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      var dx = x - hx, dy = y - hy, n = Math.max(Math.abs(dx), Math.abs(dy)) * 2, clear = true;
+      if (dx * dx + dy * dy > 18) continue;
+      for (var i = 1; i < n && clear; i++) {
+        var px = Math.round(hx + dx * i / n), py = Math.round(hy + dy * i / n);
+        if ((px != x || py != y) && wall[at(px, py)]) clear = false;
+      }
+      if (clear && !seen[at(x, y)]) {
+        seen[at(x, y)] = true;
+        if (!wall[at(x, y)]) changed = true;
+      }
+    }
+    if (seen[exit] && !found) { found = true; changed = true; }
+  }
+  // The tiles fed now: the exit once seen, else the edge of what he has seen.
+  function feed() {
+    for (var k = 0; k < W * H; k++) {
+      fed[k] = false;
+      if (wall[k] || !seen[k]) continue;
+      if (found) fed[k] = k == exit;
+      else fed[k] = near(k).some(function (n) { return !seen[n]; });
+    }
+  }
+  function run() {
+    var queue = [], k;
+    feed(); far = 0;
+    for (k = 0; k < W * H; k++) { when[k] = -1; fired[k] = false; if (fed[k]) { when[k] = 0; queue.push(k); } }
+    for (var i = 0; i < queue.length; i++) {
+      near(queue[i]).forEach(function (n) {
+        if (seen[n] && when[n] < 0) { when[n] = when[queue[i]] + 1; far = when[n]; queue.push(n); }
+      });
+    }
+    wave = 0; waves++; changed = false;
+  }
+  function fire(k) {
+    flash[k] = 1; way[k] = -1;
+    near(k).forEach(function (n) { if (way[k] < 0 && when[n] == when[k] - 1) way[k] = n; });
+    fired[k] = true;
+  }
+  var last = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var pace = +root.querySelector("[name=pace]").value;
+    if (wave >= 0) {
+      wave += dt * pace * 22;
+      for (var k = 0; k < W * H; k++) if (when[k] >= 0 && !fired[k] && when[k] <= wave) fire(k);
+      if (wave > far + 1) {
+        wave = -1;
+        if (ending) { lives.push([steps, waves - 1]); wait = 1.2; ending = false; life = -life; }
+      }
+    } else if (life < 0) {
+      wait -= dt;
+      if (wait <= 0 && lives.length < 2) { life = -life; begin(); }
+    } else {
+      wait -= dt * pace;
+      if (wait <= 0) {
+        wait = 0.45;
+        if (changed || way[he] < 0) run();
+        else {
+          he = way[he]; steps++; look();
+          if (he == exit) { found = true; ending = true; run(); }
+        }
+      }
+    }
+    for (var j = 0; j < W * H; j++) flash[j] = Math.max(0, flash[j] - dt * 4);
+    draw(); tell();
+    requestAnimationFrame(frame);
+  }
+  function tell() {
+    var text = lives.map(function (l, i) {
+      return "Life " + (i + 1) + ": " + l[0] + " steps, " + l[1] + (l[1] == 1 ? " wave" : " waves") + ".";
+    }).slice(-3).join(" ");
+    var now = Math.abs(life);
+    if (life > 0) text += " Life " + now + ": " + steps + " steps, " + waves + (waves == 1 ? " wave" : " waves") + " so far" +
+      (found ? "; the exit is seen, it alone is fed." : "; the edge of his map is fed.");
+    else if (wave >= 0 || lives.length < 2) text += " At the exit: one whole wave from it, so that every tile he has seen keeps the way there.";
+    else text += " Press \"New life, cells kept\" to send him again, or \"Forget everything\".";
+    if (say.textContent != text) say.textContent = text;
+  }
+  function rr(x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function draw() {
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, canvas.width, canvas.height);
+    feed();
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var k = at(x, y), px = x * S, py = y * S;
+      if (!seen[k]) { g.fillStyle = "#132238"; rr(px + 3, py + 3, S - 6, S - 6, 8); g.fill(); continue; }
+      if (wall[k]) { g.fillStyle = "#2c4d7c"; rr(px + 2, py + 2, S - 4, S - 4, 8); g.fill(); continue; }
+      g.fillStyle = fed[k] ? "#7a2f4a" : "#0a1420"; rr(px + 2, py + 2, S - 4, S - 4, 8); g.fill();
+      if (flash[k] > 0) {
+        g.fillStyle = "rgba(242, 165, 65, " + (0.95 * flash[k]) + ")";
+        rr(px + 2, py + 2, S - 4, S - 4, 8); g.fill();
+      }
+      if (way[k] >= 0) {
+        var dx = way[k] % W - x, dy = Math.floor(way[k] / W) - y, cx = px + S / 2, cy = py + S / 2;
+        g.strokeStyle = "#3FC1C9"; g.fillStyle = "#3FC1C9"; g.lineWidth = 4; g.lineCap = "round";
+        g.beginPath(); g.moveTo(cx - dx * 10, cy - dy * 10); g.lineTo(cx + dx * 8, cy + dy * 8); g.stroke();
+        g.beginPath(); g.moveTo(cx + dx * 17, cy + dy * 17);
+        g.lineTo(cx + dx * 7 - dy * 7, cy + dy * 7 + dx * 7);
+        g.lineTo(cx + dx * 7 + dy * 7, cy + dy * 7 - dx * 7); g.closePath(); g.fill();
+      }
+      if (k == exit) {
+        g.fillStyle = "#ff8fb1"; g.font = "800 17px system-ui, sans-serif";
+        g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("EXIT", px + S / 2, py + S / 2);
+      }
+    }
+    var qx = (he % W) * S + S / 2, qy = Math.floor(he / W) * S + S / 2;
+    g.fillStyle = "#ffe066"; g.strokeStyle = "#0F1C2E"; g.lineWidth = 4;
+    g.beginPath(); g.arc(qx, qy, 16, 0, 7); g.fill(); g.stroke();
+  }
+  root.querySelector("[name=life]").addEventListener("click", function () {
+    if (life > 0) lives.push([steps, waves]);
+    life = Math.abs(life); begin();
+  });
+  root.querySelector("[name=forget]").addEventListener("click", forget);
+  root.querySelector("[name=maze]").addEventListener("click", function () { level += 13; make(); });
+  make();
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// The second panel: pairs of cells learn which way to turn. Eight ranges
+// of the angle between his heading and his way, eight pairs each; the
+// side most pairs say is turned to, and a move nearer flips one pair
+// that said the other side, a move further one that said this side.
+(function () {
+  var root = document.getElementById("steer");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var say = root.querySelector(".say");
+  var pairs = [], heading = 0, wanted = 60, flips = 0, held = [], row = 0, since = 0, clock = 0, hold = 0;
+  function scramble() {
+    for (var r = 0; r < 8; r++) { pairs[r] = []; for (var k = 0; k < 8; k++) pairs[r][k] = Math.random() < 0.5; }
+    flips = 0; held = []; since = clock;
+  }
+  function wrap(a) { while (a > 180) a -= 360; while (a < -180) a += 360; return a; }
+  function tick() {
+    var off = wrap(wanted - heading);
+    row = Math.max(0, Math.min(7, Math.floor((off + 90) / 22.5)));
+    var right = pairs[row].filter(Boolean).length;
+    var side = right > 4 ? 1 : right < 4 ? -1 : (Math.random() < 0.5 ? 1 : -1);
+    heading = wrap(heading + side * 6);
+    var after = wrap(wanted - heading);
+    if (root.querySelector("[name=learn]").checked && (off > 0) == (after > 0)) {
+      var nearer = Math.abs(after) < Math.abs(off);
+      // (true: the pair says right.)
+      var from = nearer ? side < 0 : side > 0, some = [];
+      pairs[row].forEach(function (p, k) { if (p == from) some.push(k); });
+      if (some.length) { pairs[row][some[Math.floor(Math.random() * some.length)]] = !from; flips++; }
+    }
+    held.push(Math.abs(after) < 15 ? 1 : 0); if (held.length > 150) held.shift();
+    hold -= 1;
+    if (hold <= 0) { wanted = wrap(heading + (Math.random() * 170 - 85)); hold = 22 + Math.floor(Math.random() * 20); }
+  }
+  var last = 0, owed = 0;
+  function frame(now) {
+    var dt = Math.min(0.1, (now - last) / 1000); last = now; owed += dt; clock += dt;
+    while (owed > 0.07) { owed -= 0.07; tick(); }
+    draw();
+    var part = held.length ? Math.round(100 * held.reduce(function (a, b) { return a + b; }, 0) / held.length) : 0;
+    var text = flips + " pairs flipped in " + Math.round(clock - since) + " s since the cells were scrambled. Of the last moments he was within 15 degrees of his way " + part + "% of the time.";
+    if (say.textContent != text) say.textContent = text;
+    requestAnimationFrame(frame);
+  }
+  function spoke(cx, cy, r, deg, colour, width) {
+    var a = (deg - 90) * Math.PI / 180;
+    g.strokeStyle = colour; g.lineWidth = width; g.lineCap = "round";
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); g.stroke();
+  }
+  function draw() {
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, canvas.width, canvas.height);
+    var cx = 290, cy = 280, r = 190;
+    g.strokeStyle = "#2c4d7c"; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+    spoke(cx, cy, r - 4, wanted, "#3FC1C9", 10);
+    spoke(cx, cy, r - 40, heading, "#F2A541", 16);
+    g.fillStyle = "#ffe066"; g.beginPath(); g.arc(cx, cy, 20, 0, 7); g.fill();
+    g.textBaseline = "middle";
+    var names = ["far left", "", "", "left", "right", "", "", "far right"];
+    g.font = "500 30px system-ui, sans-serif";
+    for (var y = 0; y < 8; y++) {
+      var top = 30 + y * 64;
+      if (y == row) { g.fillStyle = "#1a2f4b"; g.fillRect(560, top - 8, 720, 56); }
+      g.fillStyle = "#9fb0c6"; g.textAlign = "right"; g.fillText(names[y], 740, top + 20);
+      for (var k = 0; k < 8; k++) {
+        g.fillStyle = pairs[y][k] ? "#F2A541" : "#3FC1C9";
+        g.beginPath(); g.arc(790 + k * 58, top + 20, 19, 0, 7); g.fill();
+      }
+    }
+  }
+  root.querySelector("[name=scramble]").addEventListener("click", scramble);
+  scramble();
+  requestAnimationFrame(function (now) { last = now; frame(now); });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+
+// The recorded runs load when asked for.
+document.querySelector("#live .poster").addEventListener("click", function () {
+  var frame = document.createElement("iframe");
+  frame.src = "../rram-doom/";
+  frame.title = "Recorded runs of Doom steered by the simulated circuit";
+  frame.allow = "fullscreen; autoplay";
+  var live = document.getElementById("live");
+  live.innerHTML = ""; live.appendChild(frame);
+  frame.addEventListener("load", function () { frame.contentWindow.focus(); });
+});
+</script>
+</body>
+</html>

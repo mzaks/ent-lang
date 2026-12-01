@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next: a world model</title>
+<meta name="description" content="From reacting to predicting: a spiking network that learns a map of Pac-Man's maze from what he sees and does, without being told where he is. Work that has only begun. The last chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>9</b> Chapter nine</p>
+    <h1>Next: a <em>world model</em></h1>
+    <p class="lead">Everything so far reacted to what was in front of it. This last chapter is about work that has only begun: a spiking network that learns to predict what it will see next, and so, perhaps, to plan. It is a report from the middle, and it ends without a win.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>What the mazes were given</h2>
+<p>The circuit of chapters <a href="pacman.html">6</a> and <a href="doom.html">7</a> found its way brilliantly, and <a href="ledger.html">the last chapter</a> said why: it was built in the shape of the maze. A neuron per tile, a wire per step. Somebody handed it the map.</p>
+<p>An animal is handed no map. It has eyes, legs, and time. From what it sees and what it does, it works out how the world hangs together, well enough to imagine a route before walking it. That inner stand-in for the world is called a <strong>world model</strong>, and the question of this chapter is whether spiking neurons can learn one.</p>
+
+<h2>Where am I?</h2>
+<p>Here is the problem from the inside. You are Pac-Man. You see the walls within three tiles of you and nothing else. (The network sees dots and ghosts in that square too, but at this stage there are none.) Nobody tells you where you are. Walk about, and try to say where in the maze you stand before you look.</p>
+
+<div class="play" id="lost">
+  <div class="stage"><canvas width="1296" height="600" aria-label="Left: the square of tiles Pac-Man sees around him. Right: the whole maze, hidden until asked for"></canvas></div>
+  <div class="bar">
+    <span class="pad"><button type="button" name="left" aria-label="left">←</button><button type="button" name="up" aria-label="up">↑</button><button type="button" name="down" aria-label="down">↓</button><button type="button" name="right" aria-label="right">→</button></span>
+    <button type="button" name="drop">Drop me somewhere</button>
+    <button type="button" name="show">Show the maze</button>
+    <label><input type="checkbox" name="far"> see five tiles, not three</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>(The arrow keys work too, after a click on the panel.)</p>
+<p>Two things to notice.</p>
+<ul>
+  <li><strong>One look is often not enough.</strong> The line under the panel says how many other tiles look exactly like yours. In the long corridors there are several, and the maze is a mirror image of itself, so left and right halves confuse easily.</li>
+  <li><strong>Moving settles it.</strong> A few steps, and what you saw in order leaves one place only. You did that by holding a picture of the maze in your head and updating it with every step. That picture is the world model.</li>
+</ul>
+
+<h2>Predict, but not the pixels</h2>
+<p>How would a network learn such a picture with no teacher? The oldest idea is prediction: guess what you will see next, look, and learn from the miss. The world itself supplies the right answers, for free.</p>
+<p>Predicting the view itself, bit for bit, turns out to be the wrong target. Most of a view is detail that does not matter, and a model that must get every bit right spends itself on that. So the method used here, a <em>joint-embedding predictive architecture</em> or JEPA, proposed by Yann LeCun, predicts in a space of the network's own making.</p>
+
+<div class="loop three" role="img" aria-label="Three parts in a row: the encoder, the predictor, the loss">
+  <div class="box game"><b>Encoder</b><span>Turns one view into a few numbers, the <em>latent</em>. Here: 147 bits in, 32 numbers out.</span></div>
+  <div class="arrows"><span>latents →</span></div>
+  <div class="box"><b>Predictor</b><span>From the last few latents and the action taken, guesses the next latent.</span></div>
+  <div class="arrows"><span>a guess →</span></div>
+  <div class="box sim"><b>The loss</b><span>How far the guess was from the latent of what he then saw. Both parts learn from it.</span></div>
+</div>
+
+<p>There is an obvious way to cheat. If the encoder gives the same latent for every view, the predictor is always right. This is called collapse, and every method of this family is at heart a way to prevent it. The one used here adds a floor: the latents must keep varying, in every direction. Within that, they are free to become whatever makes the next one easy to predict.</p>
+<p>And what makes the next latent easy to predict, when the only thing that changes is where you are? A latent that <em>is</em> where you are. If the method works, a map should form inside the network without anyone asking for one.</p>
+
+<h2>Our version</h2>
+<ul>
+  <li><strong>The encoder is a spiking network</strong>: 256 neurons of the kind from <a href="neuron.html">chapter 2</a>, connected to each other, shown each view for a number of time steps.</li>
+  <li><strong>The predictor is an ordinary small neural network.</strong></li>
+  <li><strong>The data is a random walk</strong>: 100,000 steps of Pac-Man wandering the empty maze, with no dots and no ghosts.</li>
+  <li><strong>The training is backpropagation</strong>, through the spikes and through time.</li>
+</ul>
+<div class="note">
+  <p><strong>That last point undoes a promise.</strong> <a href="synapse.html">Chapter 3</a> said that a synapse knows only its two neurons, and that learning rules for neuromorphic hardware must be local. This training is not. It computes exact blame for every synapse by running the whole network backwards, on an ordinary processor. Spiking networks can be trained this way, and the result could then be loaded into a chip. But the learning itself would not run on one. Whether a local rule can learn a world model is an open question, and not one answered here.</p>
+</div>
+
+<h2>What came out: half a map</h2>
+<p>After training, the network was shown 5,000 views it had never trained on, and its latents were examined. Can his position be read from them by the simplest possible readout, a straight-line fit?</p>
+
+<div class="bars" role="img" aria-label="How much of his position a linear readout gets from the latent: untrained 0.28, trained 0.74">
+  <div><span>Untrained network</span><i class="dim" style="--v:0.28;--max:1"></i><b>0.28</b></div>
+  <div><span>Trained, never told where he is</span><i style="--v:0.74;--max:1"></i><b>0.74</b></div>
+  <p>Share of his position explained by a linear readout of the latent (1 would be all of it). Three training runs gave 0.73 to 0.74.</p>
+</div>
+
+<p>So a map forms, from watching and predicting alone. Remove the floor against collapse and use the more common trick instead, and position can still be read, but the latents no longer lie in the order of the maze: nearby places are not nearby in the latent. The paper this follows found the same.</p>
+<p>Now the catch. The map is of the <em>rows</em>. In the two strongest directions of the latent, his row can be read almost perfectly (0.92). His column, not at all. A step up or down moves the latent several times as far as a step sideways. The network has laid the maze out as one long curve ordered by height.</p>
+<p>The panel above shows why, if you walk a long corridor sideways: at three tiles of sight, each step changes very little of what you see. Tick "see five tiles" and it changes more. The network trained with five tiles of sight does hold the column, but still only faintly.</p>
+
+<h2>Planning with it: mostly not yet</h2>
+<p>A world model is for imagining before acting. So: show him a goal tile, put him 8 to 16 steps away, and at every step let the predictor imagine all 256 sequences of four moves. He takes the first move of the sequence that stays nearest the goal, in the latent. (This was done with five tiles of sight, the better map.)</p>
+
+<div class="bars" role="img" aria-label="Goals reached of 300: random moves 4, untrained network 2, trained world model 29">
+  <div><span>Moves at random</span><i class="dim" style="--v:4;--max:300"></i><b>4</b></div>
+  <div><span>Untrained network</span><i class="dim" style="--v:2;--max:300"></i><b>2</b></div>
+  <div><span>Trained world model</span><i style="--v:29;--max:300"></i><b>29</b></div>
+  <p>Goals reached, of 300, within 40 steps.</p>
+</div>
+
+<p>Better than chance, and a failure: nine goals in ten are not reached. Where he fails, he spends 38 of his 40 steps walking into a wall.</p>
+<p>The reason was found, and it is instructive. The random walk he learned from almost never bumped into walls: only 2% of its moves were blocked. So the predictor never learned what a wall does. It imagines that a step into a wall carries him through, the plan looks good, and he pushes. A model knows only the world it was shown.</p>
+<p>A second reason is the half map. With a column that barely registers, "nearer the goal" means little for goals to the side. He comes 2.4 steps nearer to goals above or below, and 0.7 to goals across.</p>
+
+<h2>Where this stands</h2>
+<div class="note">
+  <ul>
+    <li><strong>A spiking encoder learns a partial map of the maze</strong> from views and actions alone. That is the one positive result.</li>
+    <li><strong>The map is lopsided and the planning mostly fails.</strong> Both causes are understood; neither is fixed.</li>
+    <li><strong>It is trained by backpropagation on a processor,</strong> not by a local rule and not on neuromorphic hardware.</li>
+    <li><strong>This is the first of four planned stages.</strong> Still to come: dots, which should stay in mind after they are eaten from view; ghosts, which move by themselves; and learning while playing.</li>
+  </ul>
+</div>
+<p>Why end a guide on an unfinished experiment? Because it is where the three threads of this guide could meet. The culture of chapter 4 learned little because its rule could only nudge. The circuits of chapters 6 and 7 did much because they were handed the map. A network that learns its own map, and a circuit that then searches it by a wave, would need neither the hand-drawn tiles nor the patient experimenter. Nobody has that yet, as far as we know. We certainly do not.</p>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The spiking encoder and its training are an ent-lang program. The predictor and its losses are written in Mojo and called from ent-lang. The method follows Ren, Wang, Hoang, Kuang and LeCun (2026), whose encoder is a conventional vision network; their maps are better than ours (0.6 to 0.9 on a measure where ours reaches 0.44).</p>
+    <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the panel, press "Drop me somewhere" and find out where you are in as few steps as you can. What did you keep in your head between steps? That is what the predictor's "last few latents" are for.</li>
+  <li>Find a tile with the most look-alikes. Then tick "see five tiles". How many are left? The price of seeing further is a larger input: 147 bits become 363.</li>
+  <li>The predictor never learned about walls because the walk it learned from avoided them. What would you change about the walk? (We tried the obvious thing. It did not help by itself; the write-up says why.)</li>
+  <li>Why might a network lay a maze out by rows first? Look at the maze with the panel's "Show the maze" and count the long corridors in each direction.</li>
+</ol>
+
+<h2>The end, for now</h2>
+<p>That is the guide: a neuron, a synapse, a culture that learned less than hoped, a resistor that remembers, two games steered by waves, an honest ledger, and a beginning. If one thing stays, let it be the habit of <a href="pong.html">chapter 4</a> and <a href="ledger.html">chapter 8</a>: when something works, find out why, and say what did the work.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All nine chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li class="here"><span>9</span>Next: a world model</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>LeCun, "A path towards autonomous machine intelligence" (2022), for the architecture. Ren, Wang, Hoang, Kuang and LeCun, <a href="https://arxiv.org/abs/2611.35007">"The content-geometry tradeoff in world models: when JEPA learns latent maps"</a> (2026), for the training method followed here.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// Where am I? The walls within a square of sight, and the maze hidden
+// until asked for. The maze is the game's (examples/pacman.ent); the sight
+// is the experiment's (walls only here; rows beyond the maze are wall, the
+// tunnel wraps).
+(function () {
+  var MAZE = ["############################", "#............##............#", "#.####.#####.##.#####.####.#", "#o####.#####.##.#####.####o#", "#.####.#####.##.#####.####.#", "#..........................#", "#.####.##.########.##.####.#", "#.####.##.########.##.####.#", "#......##....##....##......#", "######.##### ## #####.######", "     #.##### ## #####.#     ", "     #.##          ##.#     ", "     #.## ###--### ##.#     ", "######.## #      # ##.######", "      .   #      #   .      ", "######.## #      # ##.######", "     #.## ######## ##.#     ", "     #.##          ##.#     ", "     #.## ######## ##.#     ", "######.## ######## ##.######", "#............##............#", "#.####.#####.##.#####.####.#", "#.####.#####.##.#####.####.#", "#o..##.......  .......##..o#", "###.##.##.########.##.##.###", "###.##.##.########.##.##.###", "#......##....##....##......#", "#.##########.##.##########.#", "#.##########.##.##########.#", "#..........................#", "############################"];
+  var W = 28, H = MAZE.length;
+  function wall(c, r) { if (r < 0 || r >= H) return 1; var t = MAZE[r][((c % W) + W) % W]; return t == "#" || t == "-" ? 1 : 0; }
+  var open = [], seen = {}, queue = [[13, 23]]; seen["13,23"] = 1;
+  while (queue.length) {
+    var at = queue.pop(); open.push(at);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var c = ((at[0] + d[0]) % W + W) % W, r = at[1] + d[1];
+      if (r < 0 || r >= H || wall(c, r) || seen[c + "," + r]) return;
+      seen[c + "," + r] = 1; queue.push([c, r]);
+    });
+  }
+  function view(c, r, R) { var v = ""; for (var y = -R; y <= R; y++) for (var x = -R; x <= R; x++) v += wall(c + x, r + y); return v; }
+  var root = document.getElementById("lost"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  var far = root.querySelector("[name=far]"), showButton = root.querySelector("[name=show]");
+  var pac = [13, 23], shown = false, steps = 0;
+  function twins() { var R = far.checked ? 5 : 3, mine = view(pac[0], pac[1], R); return open.filter(function (o) { return (o[0] != pac[0] || o[1] != pac[1]) && view(o[0], o[1], R) == mine; }); }
+  function draw() {
+    var R = far.checked ? 5 : 3, side = 2 * R + 1, like = twins();
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 600);
+    var s = 500 / side, x0 = 70, y0 = 50;
+    for (var y = 0; y < side; y++) for (var x = 0; x < side; x++) {
+      g.fillStyle = wall(pac[0] + x - R, pac[1] + y - R) ? "#2c4d7c" : "#16263d";
+      g.fillRect(x0 + x * s + 2, y0 + y * s + 2, s - 4, s - 4);
+    }
+    g.fillStyle = "#ffe066"; g.beginPath(); g.arc(x0 + (R + 0.5) * s, y0 + (R + 0.5) * s, s * 0.34, 0, 7); g.fill();
+    var t = 17, mx = 740, my = (600 - H * t) / 2;
+    if (shown) {
+      for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) { g.fillStyle = wall(c, r) ? "#2c4d7c" : "#16263d"; g.fillRect(mx + c * t, my + r * t, t - 1, t - 1); }
+      like.forEach(function (o) { g.fillStyle = "#ff8fb1"; g.fillRect(mx + o[0] * t + 3, my + o[1] * t + 3, t - 7, t - 7); });
+      g.strokeStyle = "#3FC1C9"; g.lineWidth = 3; g.strokeRect(mx + (pac[0] - R) * t, my + (pac[1] - R) * t, side * t, side * t);
+      g.fillStyle = "#ffe066"; g.beginPath(); g.arc(mx + (pac[0] + 0.5) * t, my + (pac[1] + 0.5) * t, t * 0.42, 0, 7); g.fill();
+    } else {
+      g.fillStyle = "#16263d"; g.fillRect(mx, my, W * t, H * t);
+      g.fillStyle = "#5a6f8c"; g.font = "600 150px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", mx + W * t / 2, my + H * t / 2);
+    }
+    say.textContent = (like.length ? like.length + (like.length == 1 ? " other tile looks" : " other tiles look") + " exactly like this one" : "No other tile looks like this one") +
+      ", of 300 he can stand on." + (shown && like.length ? " They are marked pink." : "") + " Steps since the drop: " + steps + ".";
+  }
+  function move(dc, dr) { var c = ((pac[0] + dc) % W + W) % W, r = pac[1] + dr; if (!wall(c, r)) { pac = [c, r]; steps++; } draw(); }
+  [["left", -1, 0], ["right", 1, 0], ["up", 0, -1], ["down", 0, 1]].forEach(function (b) { root.querySelector("[name=" + b[0] + "]").addEventListener("click", function () { move(b[1], b[2]); }); });
+  root.querySelector("[name=drop]").addEventListener("click", function () { pac = open[Math.floor(Math.random() * open.length)]; steps = 0; shown = false; showButton.textContent = "Show the maze"; draw(); });
+  showButton.addEventListener("click", function () { shown = !shown; showButton.textContent = shown ? "Hide the maze" : "Show the maze"; draw(); });
+  far.addEventListener("change", draw);
+  root.tabIndex = 0;
+  root.addEventListener("keydown", function (e) {
+    var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (d) { e.preventDefault(); move(d[0], d[1]); }
+  });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

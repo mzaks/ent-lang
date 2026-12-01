@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pong on 64 electrodes</title>
+<meta name="description" content="A simulated culture of a thousand spiking neurons plays Pong through 64 electrodes. What it learned, what was only wiring, and the controls that tell the two apart. A chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>4</b> Chapter four</p>
+    <h1>Pong on <em>64 electrodes</em></h1>
+    <p class="lead">A thousand spiking neurons, a game, and a reward. It played well in the first minute, which was the first sign that something was wrong. A chapter about learning, and mostly about how to check that it happened.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>Neurons in a dish</h2>
+<p>In 2022 a group in Melbourne reported that living neurons, grown on a chip, had learned to play Pong. The work is known as DishBrain, and the company behind it, Cortical Labs, has since 2025 sold a machine with such a culture inside and a programming interface on the outside.</p>
+<p>The chip is a grid of electrodes under the cells. Each electrode can do two things: <em>listen</em>, picking up the spikes of the neurons near it, and <em>stimulate</em>, giving those neurons a small jolt. That is the whole interface to a brain in a dish: 64 places to listen and poke.</p>
+<p>We have no dish. This chapter uses a model of one: 1,024 leaky neurons of the kind from <a href="neuron.html">chapter 2</a>, scattered on a square, each wired to others nearby, with the learning rules of <a href="synapse.html">chapter 3</a>. Three things make it more than a toy:</p>
+<ul>
+  <li><strong>It is fitted to real cultures.</strong> Its sixteen free constants were tuned until its spontaneous activity matched published recordings of living cultures. Of twelve statistics, such as how often the whole dish bursts and for how long, ten land in the range the real cultures cover.</li>
+  <li><strong>It sits behind the real interface.</strong> The game talks to it through Cortical Labs' own programming interface, in the same calls that would drive the real machine.</li>
+  <li><strong>Every dish is different.</strong> A "seed" grows a different random wiring, as every culture is different. Results below are averages over many seeds, with their spread.</li>
+</ul>
+<div class="note">
+  <p><strong>A model, not a culture.</strong> Matching the statistics of spontaneous activity does not make the model right about learning. Nothing in this chapter is a finding about living neurons. It is a finding about what the textbook rules do when you put them in a loop with a game.</p>
+</div>
+
+<h2>How do you play Pong through 64 electrodes?</h2>
+<p>You need a code in and a code out, and you have to make them up.</p>
+<ul>
+  <li><strong>In: where the ball is.</strong> Eight electrodes in the middle are "sensory". Which one is stimulated says how high the ball is. How often says how near: 4 times a second at the far wall, 40 at the paddle.</li>
+  <li><strong>Out: where the paddle goes.</strong> The electrodes above are one "motor" region, those below another. The paddle moves up if the upper region is firing more, down if the lower.</li>
+</ul>
+
+<div class="play watch" id="code">
+  <div class="stage"><canvas width="1296" height="560" aria-label="A Pong court beside an eight by eight grid of electrodes: the ball's electrodes in the middle, the paddle-up region in the rows above, paddle-down in the rows below"></canvas></div>
+  <div class="bar">
+    <span><b class="k-pink">Pink</b>: the ball's electrodes, the one stimulated now flashing. <b class="k-teal">Teal</b>: spikes heard here move the paddle up. <b class="k-amber">Amber</b>: down. The ring: about how far a stimulation fires neurons directly.</span>
+  </div>
+  <div class="say">Wiring 1, the first tried. A drawing of the code: no neurons are simulated in these panels, and the paddle moves by itself.</div>
+</div>
+
+<p>Between "in" and "out" sits the dish, and nothing says what it should do with the stimulation. That is the experiment.</p>
+
+<h2>It plays!</h2>
+<p>The first run was a success. Over ten dishes and twenty minutes each, the model returned the ball 1.29 times a rally. A paddle that does not move manages 0.39.</p>
+<p>Three times chance, from a random network that was told nothing. It is the kind of result one wants to announce. A programmer's instinct should be the opposite: something that works at the first try, before anything could have been learned, needs explaining. So, the same experiment with one thing changed at a time:</p>
+
+<div class="bars" role="img" aria-label="Hits a rally: the dish 1.29, with learning switched off 1.28, with the ball's code upside down 0.11, the dish with no input 0.43, a still paddle 0.39">
+  <div><span>Wiring 1, as first run</span><i style="--v:1.29"></i><b>1.29</b></div>
+  <div><span>Learning switched off</span><i style="--v:1.28"></i><b>1.28</b></div>
+  <div><span>The ball's code upside down</span><i class="low" style="--v:0.11"></i><b>0.11</b></div>
+  <div><span>No input at all</span><i class="dim" style="--v:0.43"></i><b>0.43</b></div>
+  <div><span>A paddle that stays still</span><i class="dim" style="--v:0.39"></i><b>0.39</b></div>
+  <p>Hits a rally, mean of 10 dishes, minutes 5 to 20.</p>
+</div>
+
+<ul>
+  <li><strong>With learning switched off it plays as well.</strong> So nothing was learned.</li>
+  <li><strong>It does not get better over twenty minutes.</strong> The same.</li>
+  <li><strong>Turn the code upside down and it plays far worse than chance.</strong> So it really is following the ball, by something fixed.</li>
+</ul>
+<p>The fixed thing turned out to be geometry. A stimulus fires the neurons whose fibres pass the electrode, and those fibres reach about two electrodes away. The upper sensory electrodes sat next to the upper motor region. Stimulate them, and the upper region fires, directly, through no synapse at all. With every synapse in the dish set to zero the answer was the same to the decimal.</p>
+<p>Look at the panel above again, and at the ring. Whenever the ball is in the upper half, the ring covers electrodes of the upper region, and in the lower half those of the lower.</p>
+<p>The "player" was a wire. The layout of the electrodes had built a reflex, and the game had been solved by whoever chose the layout.</p>
+
+<h2>Making room for learning</h2>
+<p>To see learning, the reflex had to go. Two changes: the motor regions were moved to the sides, away from the sensory electrodes, and the fibres' direct reach was shortened (which costs the model some of its fit to real cultures; it is a setting, not the default). Now an untrained dish plays at chance, and there is something to learn.</p>
+
+<div class="play watch" id="code2">
+  <div class="stage"><canvas width="1296" height="560" aria-label="The second wiring: the ball's electrodes in the two middle columns, one for each eighth of the court's height, the paddle-up region in the two columns at the left, paddle-down in the two at the right"></canvas></div>
+  <div class="bar">
+    <span><b class="k-pink">Pink</b>: the ball's electrodes, the one stimulated now flashing. <b class="k-teal">Teal</b>: spikes heard here move the paddle up. <b class="k-amber">Amber</b>: down. The ring: about how far a stimulation fires neurons directly. White rings: the two electrodes that carry reward and punishment.</span>
+  </div>
+  <div class="say">Wiring 2, room for learning: the motor regions at the sides, the ring short. Nothing connects the ball to the paddle but synapses, which can change.</div>
+</div>
+<p>Then the reward, by the three-factor rule of the last chapter: every synapse keeps a fading mark of what it just did, and a broadcast signal turns marks into changes.</p>
+<p>The obvious reward is the game's own: good when the ball is hit, bad when it is missed. It barely works. The last chapter's exercise says why. The verdict comes once every few seconds, long after the moves that earned it, when their marks have faded. The synapses still marked are the ones that fired last, and they are not the ones responsible.</p>
+<p>What works is a reward that is prompt. Ten times a second the paddle's last move is judged: towards the ball, or away. The dish hears a verdict while the marks are fresh.</p>
+<p>Here it is, live. Two dishes are grown from the same seed. One gets no reward, the other a reward for each move. The curves are their hits a rally over twenty minutes of their time.</p>
+
+<div class="play wide watch">
+  <div class="live tall" id="live">
+    <button type="button" class="poster"><img src="../shots/dish-pong.webp" alt="Two Pong courts beside two grids of electrodes, and a curve of hits a rally over twenty minutes"><span>Load the two dishes (runs in your browser)</span></button>
+  </div>
+  <div class="bar">
+    <span>Type any text as the seed and press Start. Both dishes, 2,048 neurons in all, are simulated here. Set "Speed" to "as fast as it goes" to see the twenty minutes sooner.</span>
+    <a href="../dish-pong/">Open it on a page of its own</a>
+  </div>
+</div>
+
+<p>This one is not a recording. The model is compiled to WebAssembly and both dishes are simulated in your browser as you watch, so your seed grows a dish nobody has seen before.</p>
+<p>And a control for the reward itself: give the same number of rewards and punishments, but by the toss of a coin. That dish learns nothing. So the dish is using what the reward <em>says</em>, not the mere fact of being stimulated.</p>
+
+<h2>The ceiling</h2>
+<p>Wiring 2 learned, but unevenly, and two more changes to the code came out of finding out why.</p>
+<ul>
+  <li><strong>Tell the ball's place relative to the paddle.</strong> With the ball's height on the court as the code, the right move for a ball in the middle depends on where the paddle is, which the dish is not told. It was rewarded for up and for down on the same electrode, and learned neither. So the electrodes now say "the ball is this far above you" or "below you".</li>
+  <li><strong>Put each electrode on the side it should drive.</strong> In wiring 2 the ball's electrodes alternate between the two middle columns, so by the luck of the layout some sat nearer the wrong motor region, and those were the rows that stayed wrong. Now the four "above you" electrodes are in the column nearer the up region, and the four "below you" in the column nearer the down region.</li>
+</ul>
+
+<div class="play watch" id="code3">
+  <div class="stage"><canvas width="1296" height="560" aria-label="The third wiring: four electrodes for a ball above the paddle in the left middle column, four for a ball below it in the right middle column; the motor regions in the outer columns as before"></canvas></div>
+  <div class="bar">
+    <span><b class="k-pink">Pink</b>: the ball's electrodes, the one stimulated now flashing. <b class="k-teal">Teal</b>: spikes heard here move the paddle up. <b class="k-amber">Amber</b>: down. The ring: about how far a stimulation fires neurons directly. White rings: reward and punishment.</span>
+  </div>
+  <div class="say">Wiring 3, the best that learns. The electrode now follows where the ball is against the paddle, not on the court: watch it change as the paddle moves.</div>
+</div>
+
+<p>(A third change is not in the wiring: the paddle reads each motor region against its own average of the last two seconds, not the raw count of spikes.)</p>
+<p>With this, the rewarded dish returns 71 of 100 balls. An unrewarded one returns 49. That is real learning, and it has two odd properties.</p>
+<ul>
+  <li><strong>It is all there after five minutes.</strong> From minute 5 to minute 60 nothing more is gained.</li>
+  <li><strong>Nothing raised it.</strong> Longer sessions. A dish sixteen times as large. Less noise. Slower learning towards the end. Other reward timings. Each was a hope, and then a flat line.</li>
+</ul>
+<p>Two measurements finally said where the limit is.</p>
+<p><strong>The information is enough.</strong> A perfect player, a few lines of code given exactly what the dish is given, returns every ball. So the ball's code is not the problem.</p>
+<p><strong>The reward cannot overrule the wiring.</strong> On a simpler task, one stimulus and one right answer, the reward moves a dish's answer a certain way from where its random wiring put it, and no further. A dish wired by chance towards the right answer gets it right 64% of the time after training. One wired against it stays at 17%. In Pong each of the eight ball heights is such a task, and a dish is wired for some and against others.</p>
+<p>So the dish learns the way a person gets a little better at something they have no talent for. The rule adjusts. It does not rebuild.</p>
+
+<h2>Wiring beats learning</h2>
+<p>Then the experiment that puts the chapter in order. Go back to the beginning and build the reflex on purpose: put each motor region right beside the sensory electrodes that should drive it.</p>
+
+<div class="play watch" id="code4">
+  <div class="stage"><canvas width="1296" height="560" aria-label="The fourth wiring: the same ball electrodes, with the paddle-up region moved to the column right beside the above-you electrodes and paddle-down beside the below-you ones"></canvas></div>
+  <div class="bar">
+    <span><b class="k-pink">Pink</b>: the ball's electrodes, the one stimulated now flashing. <b class="k-teal">Teal</b>: spikes heard here move the paddle up. <b class="k-amber">Amber</b>: down. The ring: about how far a stimulation fires neurons directly.</span>
+  </div>
+  <div class="say">Wiring 4, wired on purpose: wiring 3 with each motor region moved next to the electrodes that should drive it. The ring reaches it again.</div>
+</div>
+
+<div class="bars" role="img" aria-label="Share of balls returned: learning setup without reward 0.49, learning setup with reward 0.71, wired setup without reward 0.89, wired setup with reward 0.93">
+  <div><span>Wiring 3, no reward</span><i class="dim" style="--v:0.49;--max:1"></i><b>49%</b></div>
+  <div><span>Wiring 3, rewarded for each move</span><i style="--v:0.71;--max:1"></i><b>71%</b></div>
+  <div><span>Wiring 4, no reward</span><i class="teal" style="--v:0.89;--max:1"></i><b>89%</b></div>
+  <div><span>Wiring 4, rewarded</span><i class="teal" style="--v:0.93;--max:1"></i><b>93%</b></div>
+  <p>Balls returned, of all balls served.</p>
+</div>
+
+<p>The best Pong player of this whole study is a dish that learned almost nothing. Choosing where the electrodes go was worth 40 points. Twenty minutes of reward was worth 22 on top of a bad layout, and 4 on top of a good one.</p>
+<p>You can <a href="../dish-pong/?motor=3">watch the wired dishes</a> too: both play well from the first second.</p>
+<p>This is the result to remember when reading about neuromorphic systems, living or silicon. <em>Structure</em> does a great deal of the computing: which neuron is next to which, what is connected to what. Learning trims. The maze chapters that follow take that seriously: their circuit is all structure, a neuron per place and a wire per step, and what it "learns" is one bit per edge.</p>
+
+<h2>And the original claim?</h2>
+<p>DishBrain did not use a reward. Its idea was subtler: after a hit the culture got a brief, regular, <em>predictable</em> stimulation, and after a miss a stretch of random noise. The claim is that neurons act so as to make their world predictable, and so come to prefer hitting.</p>
+<p>We built that feedback too, in their geometry, with 32 pairs of dishes. Predictable-or-noise against no feedback at all: a gain of 0.017 in the share of balls returned, give or take 0.011. Nothing.</p>
+<p>That is not evidence against DishBrain. This model has no mechanism by which predictability could matter, so it could not have shown the effect. In their published data the cultures return about 47 balls in 100, against 43 for their controls: a small effect, like ours with the game's own reward. What the model does say is that the textbook rules of <a href="synapse.html">chapter 3</a> do not produce it, so if it is real, something else in living neurons does.</p>
+<p>We also tried to hand the model that something: a signal computed from how surprising the dish's own activity was, used as the reward. It taught the dish to miss. After a miss the game pauses, and a pause is the most predictable thing there is. This failure has a name in the literature, the dark room problem: a creature that only wants no surprises should sit in the dark.</p>
+
+<h2>How to tell learning from wiring</h2>
+<p>This is the part to take away, whatever the system. Every one of these was needed here at least once.</p>
+<table>
+  <tr><th>Control</th><th>The question it answers</th></tr>
+  <tr><td>Learning switched off</td><td>Did it already do this before it learned anything?</td></tr>
+  <tr><td>The code scrambled or flipped</td><td>Is it using the input, or would any stimulation do?</td></tr>
+  <tr><td>Reward by coin toss</td><td>Is it using what the reward says, or just being stimulated more?</td></tr>
+  <tr><td>Another dish's inputs replayed</td><td>Does acting matter, or only the stream of inputs?</td></tr>
+  <tr><td>Frozen, on new serves</td><td>Is the score the dish's, or the luck of these balls?</td></tr>
+  <tr><td>Many seeds, paired</td><td>Is it this dish, or dishes?</td></tr>
+  <tr><td>A perfect player on the same code</td><td>Is the limit in the information, or in the learner?</td></tr>
+</table>
+
+<h2>What is honest to claim</h2>
+<div class="note">
+  <ul>
+    <li><strong>The model learns Pong a little, quickly, and then stops.</strong> From 49 to 71 balls in 100, within five minutes of its time, given a prompt reward.</li>
+    <li><strong>The game's own reward, hit or miss, was not enough.</strong> On the best setup it scored the same as no reward at all.</li>
+    <li><strong>Layout matters more than learning,</strong> and a result that appears at once is probably layout.</li>
+    <li><strong>None of it is about living neurons.</strong> A real culture could settle what the model cannot. The model's use is to show what the textbook rules do, and what controls an experiment needs.</li>
+  </ul>
+</div>
+
+<details class="built">
+  <summary>How this was built (some code)</summary>
+  <div>
+    <p>The dish is an ent-lang program compiled to a shared library, and a small Python class makes it look like Cortical Labs' simulator. The game's loop is then written against their interface, and is the loop one would run on the real machine: spikes in, stimulation out, 200 times a second.</p>
+<pre><code data-lang="python">with cl.open() as neurons:
+    for tick in neurons.loop(200):
+        for spike in tick.analysis.spikes:           # what the electrodes heard
+            if spike.channel in UP: up += 1
+            if spike.channel in DOWN: down += 1
+        paddle.move(up, down)
+        if ball.due_for_a_stim():
+            neurons.stim(SENSORY[ball.height()], 1)   # one pulse, 1 µA</code></pre>
+    <p>(Shortened.) For the page above the same dish is compiled to WebAssembly, and the game is rewritten in C so that the browser and the native program play the same game frame for frame. Source: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/cl_bridge">examples/cl_bridge</a>; its README has every experiment of this chapter with its numbers.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>Load the two dishes with your name as the seed and let them run to the end. Then try three more seeds. How different are dishes? How many would you want before believing a difference of 0.1?</li>
+  <li>On the live page set "Reward for" to "hits and misses" and run the same seed again. Compare the two curves with the per-move reward's.</li>
+  <li>Open the <a href="../dish-pong/?motor=3">wired dishes</a>. The untrained one plays at once. Before reading on in the page, say which of the controls in the table above would have told you it was not learning.</li>
+  <li>Think of a system you have trained. Which of the seven controls did you run? Which would have been cheap?</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>If structure does the computing, the question becomes what structure, made of what. <a href="memristor.html">The next chapter</a> introduces the part the rest of the guide is built from: a resistor that remembers.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All nine chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li class="here"><span>4</span>Pong on 64 electrodes</li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">Next: a world model</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>DishBrain: Kagan et al., <a href="https://doi.org/10.1016/j.neuron.2022.09.001">"In vitro neurons learn and exhibit sentience when embodied in a simulated game-world"</a>, Neuron 110:3952 (2022). The cultures the model is fitted to: Wagenaar, Pine and Potter, <a href="https://doi.org/10.1186/1471-2202-7-11">"An extremely rich repertoire of bursting patterns during the development of cortical cultures"</a>, BMC Neuroscience 7:11 (2006). Reward-modulated STDP: Izhikevich (2007), Florian (2007).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// The wirings the chapter goes through, drawn: a ball in a court, the
+// electrode that says where it is (stimulated 4 to 40 times a second by
+// how near the paddle it is), the motor regions, and about how far a
+// stimulation fires neurons directly. Electrodes are [row, column]; the
+// numbers are game.c's and pong.py's. No dish here.
+(function () {
+  var wirings = {
+    code: { sense: [[3, 2], [3, 3], [3, 4], [3, 5], [4, 5], [4, 4], [4, 3], [4, 2]], rows: true, reach: 2, relative: false, marks: [] },
+    code2: { sense: [[0, 3], [1, 4], [2, 4], [3, 3], [4, 3], [5, 4], [6, 4], [7, 3]], up: [0, 1], down: [6, 7], reach: 0.8, relative: false, marks: [[3, 4], [4, 4]] },
+    code3: { sense: [[0, 3], [1, 3], [2, 3], [3, 3], [4, 4], [5, 4], [6, 4], [7, 4]], up: [0, 1], down: [6, 7], reach: 0.8, relative: true, marks: [[3, 4], [4, 3]] },
+    code4: { sense: [[0, 3], [1, 3], [2, 3], [3, 3], [4, 4], [5, 4], [6, 4], [7, 4]], up: [2, 2], down: [5, 5], reach: 0.8, relative: true, marks: [] }
+  };
+  Object.keys(wirings).forEach(function (id, nth) {
+    var w = wirings[id], root = document.getElementById(id);
+    var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+    var x = 0.2 + 0.13 * nth, y = 0.3, vx = 0.42, vy = 0.31, owed = 0, flash = 0, lit = 0, last = 0, clock = nth;
+    function role(r, c) {
+      if (w.rows) return r < 3 ? 1 : r > 4 ? 2 : 0;
+      return c >= w.up[0] && c <= w.up[1] ? 1 : c >= w.down[0] && c <= w.down[1] ? 2 : 0;
+    }
+    function frame(now) {
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var box = canvas.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) { requestAnimationFrame(frame); return; }
+      clock += dt; x += vx * dt; y += vy * dt;
+      if (y < 0.03) { y = 0.03; vy = -vy; } if (y > 0.97) { y = 0.97; vy = -vy; }
+      if (x < 0.03) { x = 0.03; vx = -vx; } if (x > 0.93) { x = 0.93; vx = -vx; }
+      var paddle = 0.5 + 0.33 * Math.sin(clock * 0.9);
+      var place = w.relative ? Math.max(0, Math.min(7, Math.floor((y - paddle + 1) * 4))) : Math.min(7, Math.floor(y * 8));
+      var rate = 4 + 36 * x; owed += rate * dt * 0.5;
+      if (owed >= 1) { owed -= 1; flash = 1; lit = place; }
+      flash = Math.max(0, flash - dt * 9);
+      g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 560);
+      // The court.
+      var cx = 60, cy = 50, cs = 460;
+      g.strokeStyle = "#2c4d7c"; g.lineWidth = 4; g.strokeRect(cx, cy, cs, cs);
+      if (!w.relative) for (var k = 1; k < 8; k++) { g.strokeStyle = "#182b45"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy + k * cs / 8); g.lineTo(cx + cs, cy + k * cs / 8); g.stroke(); }
+      g.fillStyle = "#e9eef4"; g.fillRect(cx + cs - 16, cy + cs * (paddle - 0.15), 10, cs * 0.3);
+      if (w.relative) { g.strokeStyle = "#3a5a86"; g.lineWidth = 2; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(cx, cy + cs * paddle); g.lineTo(cx + cs - 20, cy + cs * paddle); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = "#ffe066"; g.beginPath(); g.arc(cx + x * cs, cy + y * cs, 13, 0, 7); g.fill();
+      g.font = "500 28px system-ui, sans-serif"; g.fillStyle = "#9fb0c6"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(Math.round(rate) + " stimulations a second", cx + cs / 2, cy + cs + 28);
+      // The electrodes.
+      var ex = 640, ey = 50, es = 460 / 8, o = w.sense[lit], now0 = w.sense[place];
+      for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+        var px = ex + c * es + es / 2, py = ey + r * es + es / 2, sense = -1, kind = role(r, c);
+        w.sense.forEach(function (e, i) { if (e[0] == r && e[1] == c) sense = i; });
+        g.fillStyle = sense >= 0 ? "#5c2638" : kind == 1 ? "#1d5b63" : kind == 2 ? "#6d4a1b" : "#182b45";
+        if (sense == lit && flash > 0) g.fillStyle = "rgba(255, 143, 177, " + (0.45 + 0.55 * flash) + ")";
+        g.beginPath(); g.arc(px, py, es * 0.36 + (sense == lit ? 6 * flash : 0), 0, 7); g.fill();
+      }
+      w.marks.forEach(function (m) { g.strokeStyle = "#e9eef4"; g.lineWidth = 3; g.beginPath(); g.arc(ex + m[1] * es + es / 2, ey + m[0] * es + es / 2, es * 0.36, 0, 7); g.stroke(); });
+      g.strokeStyle = "rgba(255, 143, 177, " + (0.35 + 0.5 * flash) + ")"; g.lineWidth = 3;
+      g.beginPath(); g.arc(ex + o[1] * es + es / 2, ey + o[0] * es + es / 2, w.reach * es, 0, 7); g.stroke();
+      g.textAlign = "left"; g.font = "500 26px system-ui, sans-serif";
+      g.fillStyle = "#3FC1C9"; g.fillText("up", ex + 8 * es + 16, ey + 1.5 * es);
+      g.fillStyle = "#ff8fb1"; g.fillText("ball", ex + 8 * es + 16, ey + 4 * es);
+      g.fillStyle = "#F2A541"; g.fillText("down", ex + 8 * es + 16, ey + 6.5 * es);
+      g.strokeStyle = "rgba(255, 143, 177, 0.5)"; g.lineWidth = 3; g.setLineDash([8, 8]);
+      g.beginPath(); g.moveTo(cx + x * cs + 16, cy + y * cs); g.lineTo(ex + now0[1] * es + es / 2 - 24, ey + now0[0] * es + es / 2); g.stroke(); g.setLineDash([]);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(function (now) { last = now; frame(now); });
+  });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+
+// The two dishes load when asked for.
+document.querySelector("#live .poster").addEventListener("click", function () {
+  var frame = document.createElement("iframe");
+  frame.src = "../dish-pong/";
+  frame.title = "Two simulated dishes playing Pong, one rewarded and one not";
+  var live = document.getElementById("live");
+  live.innerHTML = ""; live.appendChild(frame);
+});
+</script>
+</body>
+</html>

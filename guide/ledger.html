@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What was circuit, what was program</title>
+<meta name="description" content="Three games steered by neurons and memristors, taken apart: which jobs the circuit did, which an ordinary program did, what it cost, and the questions to ask of any neuromorphic demo. A chapter of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>8</b> Chapter eight</p>
+    <h1>What was circuit, what was <em>program</em></h1>
+    <p class="lead">Three games were played by spikes and memristors. Around each of them stood an ordinary program, doing more than a headline would admit. This chapter takes the three apart, job by job.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>Guess first</h2>
+<p>"Neurons play Pong." "Memristors play Doom." Sentences like these hide a division of labour. Before reading on, test your own picture of it. For each job below, say who did it: the <span class="k-teal">circuit</span> (neurons, synapses, memristor cells) or the <span class="k-amber">program</span> around it.</p>
+
+<div class="play" id="quiz">
+  <div class="quiz"></div>
+  <div class="say" aria-live="polite">Fifteen jobs. Nothing is counted until you answer.</div>
+</div>
+
+<h2>The ledger</h2>
+<p>Here is the whole division, for reference.</p>
+<table class="ledger">
+  <tr><th></th><th>The circuit did</th><th>A program did</th></tr>
+  <tr><td><a href="pong.html">Pong</a><br>a model of a culture</td>
+    <td>Turned stimulation into more spikes on one side than the other. Changed its synapses when rewarded.</td>
+    <td>Chose which electrode means what. Counted spikes and moved the paddle. Judged each move and gave the reward. Ran the game.</td></tr>
+  <tr><td><a href="pacman.html">Pac-Man</a><br>300 neurons, 640 cells</td>
+    <td>Found the ways to the food, from every tile at once. Kept them. Timed how near the nearest ghost is.</td>
+    <td>Fed the tiles that have dots. Cut the edges at ghosts. Compared the cell pairs at his tile. Applied "if the ghosts are near, go where their wave came later". Ran the game.</td></tr>
+  <tr><td><a href="doom.html">Doom</a><br>up to 1,970 tiles</td>
+    <td>Decided where to go, in both layers. Remembered the level between lives. With the steering cells, kept which way to turn.</td>
+    <td>Laid out the tiles from the level's geometry. Tracked which he has seen. Walked towards a tile. Opened doors. Aimed, shot, sidestepped. Chose which steering pair to flip.</td></tr>
+</table>
+
+<h2>The pattern</h2>
+<p>Read down the middle column and the same three verbs come back.</p>
+<ul>
+  <li><strong>Spread.</strong> A wave through a maze, activity through a culture. Everything happens everywhere at once, and nobody schedules it.</li>
+  <li><strong>Race.</strong> Which spike came first, which region fired more, how late the wave arrived. The answer is a comparison in time, not a number computed.</li>
+  <li><strong>Remember in place.</strong> The cell on the edge, the weight in the synapse. The memory is where it is used.</li>
+</ul>
+<p>And down the right column:</p>
+<ul>
+  <li><strong>Bookkeeping.</strong> Which tiles were seen, which dots are left, whose turn it is.</li>
+  <li><strong>Sequences.</strong> First open the door, then walk through. Do this, then that.</li>
+  <li><strong>Exact arithmetic.</strong> The angle to aim at. The sum that decides a reward.</li>
+  <li><strong>Translation.</strong> Turning a game's state into pulses and spikes back into moves. Every demo had this layer, and in every demo it was written by a person who understood the game.</li>
+</ul>
+<p>That is not a failure of these demos. It is what the two kinds of machine are each shaped for. A neuromorphic system is not a slower, stranger processor that will one day run your code. It is a different part, good at a few things that processors do badly, and it wants a processor beside it.</p>
+
+<h2>The translation layer is where the cleverness hides</h2>
+<p>Of the four program jobs, the last deserves suspicion. <a href="pong.html">Chapter 4</a> showed why: move the motor electrodes next to the sensory ones, and a dish that has learned nothing returns 89 balls in 100. Whoever chose the layout solved the game.</p>
+<p>The maze chapters have the same property, and say so less loudly. The circuit finds shortest ways because someone built it in the shape of the maze: a neuron per tile, a wire per step. The search is in the shape. In Doom the tiles are laid out from the level's geometry before he takes a step.</p>
+<p>This is the honest core of the whole field. Structure computes, and somebody has to supply the structure. When a demo impresses you, ask where its structure came from.</p>
+
+<h2>What it cost</h2>
+<p>Nothing here ran on a neuromorphic chip. All of it was simulated on a laptop, and simulating a circuit at the level of voltages is very slow.</p>
+<table>
+  <tr><th>Demo</th><th>What ran</th><th>What it cost</th></tr>
+  <tr><td>Pong</td><td>1,024 neurons, simplified</td><td>Real time, in a browser</td></tr>
+  <tr><td>Pac-Man</td><td>A circuit, solved in sub-microsecond steps</td><td>10 to 20 minutes and 1.5 GB for one game</td></tr>
+  <tr><td>Doom, E1M2 with monsters</td><td>The same, up to 1,970 tiles</td><td>64 minutes for 5 minutes of play</td></tr>
+  <tr><td>The search it replaces</td><td>Breadth-first search</td><td>Microseconds</td></tr>
+</table>
+<p>So as software, the circuit loses to ten lines of code by a factor of millions. Nobody should simulate memristors to find a path.</p>
+<p>The argument for the hardware is different, and it is not ours to prove. On a chip the wave is not computed. It happens, in the time the spikes take, using energy only where something fires, and its result stays in the cells with the power off. Whether that beats a small processor running the search depends on numbers we did not measure: energy per spike, per write, and for the reading circuits around them. Chips that others have built and measured, such as Intel's Loihi, IBM's TrueNorth and Manchester's SpiNNaker, are where such numbers come from.</p>
+
+<h2>Five questions for any neuromorphic demo</h2>
+<p>We learned each of these by getting it wrong first.</p>
+<ol>
+  <li><strong>Who chose the encoding?</strong> How does the problem get in and the answer get out, and how much of the solution is already in that choice?</li>
+  <li><strong>What does it score with the learning off?</strong> Or with the parts scrambled, or the reward by coin toss. <a href="pong.html">Chapter 4's</a> table of controls.</li>
+  <li><strong>What would a short program score?</strong> A breadth-first search was our referee in the mazes, a perfect paddle in Pong. A demo without a baseline is a picture.</li>
+  <li><strong>Was it measured or simulated?</strong> On a chip, in a simulation of a circuit, or in a simulation of an idea? Each step down is a step away from the claims about energy.</li>
+  <li><strong>What does the program around it do?</strong> Ask for the ledger.</li>
+</ol>
+
+<h2>Where this kind of machine might fit</h2>
+<p>Put the two columns together and a job description appears. The input arrives as events, and mostly nothing arrives. The answer is needed at once, and it is a choice, not a figure. Power is scarce. Parts may be imperfect. And a precise processor is nearby for the bookkeeping.</p>
+<p>That describes a sensor that must always listen, a small robot's reflexes, an implant. It does not describe a spreadsheet, a compiler or a language model. The games in this guide were chosen because they are fun to watch, and navigating a maze turned out to sit closer to that job description than playing Pong.</p>
+
+<h2>What is still open here</h2>
+<div class="note">
+  <ul>
+    <li><strong>The tiles are given.</strong> A machine in an unknown place would have to grow its own map, not switch on tiles laid out for it.</li>
+    <li><strong>One shortcut is left in the steering.</strong> Which pair of steering cells to flip is chosen from state the simulator reports, not from a current that a chip could read.</li>
+    <li><strong>The neurons are stronger than a chip's.</strong> A set cell joins its two tiles so well that a real pair of neurons would fire as one; a chip would need a transistor between.</li>
+    <li><strong>The culture learned little.</strong> Its ceiling was the learning rule, and no rule we tried lifted it.</li>
+    <li><strong>No energy was measured,</strong> because there was no hardware to measure.</li>
+  </ul>
+</div>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>Take the ledger's right-hand column for Pac-Man. Which of those jobs could move into the circuit with a few more parts? The Doom chapter moved one of them. Which?</li>
+  <li>Pick a neuromorphic result from the news and put the five questions to it. How many can you answer from the article? From the paper?</li>
+  <li>Think of a job in your own work where the input is mostly silence and the answer is a choice. What would the "tiles" be?</li>
+</ol>
+
+<h2>What comes next</h2>
+<p>Everything so far reacted: to a ball, to a wave, to what was in sight. <a href="worldmodel.html">The last chapter</a> is about work that has only begun here, a network that learns to predict what it will see next, and what that could add.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All nine chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li class="here"><span>8</span>What was circuit, what was program</li>
+    <li><span>9</span><a href="worldmodel.html">Next: a world model</a></li>
+  </ol>
+</nav>
+</main>
+
+<script src="guide.js"></script>
+<script>
+// The quiz: a job, two buttons, and what was so.
+(function () {
+  var jobs = [
+    ["Pong", "Deciding which electrode means \"the ball is high\"", 1, "A person chose the code, and chapter 4 showed how much rides on it."],
+    ["Pong", "Turning a stimulation into more spikes on one side", 0, "That is the dish: its wiring, and after training its changed synapses."],
+    ["Pong", "Judging whether a move was towards the ball", 1, "The game's code judged every move and sent the reward."],
+    ["Pong", "Changing synapses when the reward arrives", 0, "The three-factor rule runs in every synapse of the model."],
+    ["Pac-Man", "Finding the way to the nearest dot", 0, "The wave does it, from every tile at once."],
+    ["Pac-Man", "Remembering the way after the wave has passed", 0, "Two cells on every edge keep which end fired last."],
+    ["Pac-Man", "Knowing which tiles still have a dot", 1, "The game keeps the list and switches the sources at eaten dots off."],
+    ["Pac-Man", "Measuring how near the nearest ghost is", 0, "The delay of the second layer's wave at his tile is the distance."],
+    ["Pac-Man", "Deciding to flee when the ghosts are near", 1, "A rule in the game's code: if that wave came early, go where it came later."],
+    ["Doom", "Choosing where to go next in a level never seen", 0, "A wave from the edge of what he has seen, then from the exit."],
+    ["Doom", "Keeping track of which tiles he has seen", 1, "The host program does the seeing and switches tiles on."],
+    ["Doom", "Knowing the level on the second life", 0, "The cells kept it: 70 seconds and 22 waves where the first life took 176 and 224."],
+    ["Doom", "Aiming at a monster and shooting", 1, "The host's arithmetic. The circuit only says a monster is near."],
+    ["Doom", "Remembering which way to turn for \"go left\"", 0, "128 steering cells, set and reset by the outcome of each turn."],
+    ["Doom", "Choosing which steering cells to rewrite", 1, "The one shortcut left: chosen from the simulator's state, not from a current."]
+  ];
+  var root = document.querySelector("#quiz .quiz"), say = document.querySelector("#quiz .say"), right = 0, done = 0;
+  jobs.forEach(function (job) {
+    var row = document.createElement("div"); row.className = "job";
+    row.innerHTML = "<p><b>" + job[0] + "</b> " + job[1] + "</p><span><button type=\"button\">circuit</button><button type=\"button\">program</button></span><em></em>";
+    var buttons = row.querySelectorAll("button");
+    buttons.forEach(function (button, which) {
+      button.addEventListener("click", function () {
+        if (row.classList.contains("told")) return;
+        row.classList.add("told"); row.classList.add(which == job[2] ? "right" : "wrong");
+        buttons[job[2]].classList.add("was");
+        row.querySelector("em").textContent = (which == job[2] ? "Yes. " : "No, the " + (job[2] ? "program" : "circuit") + ". ") + job[3];
+        done++; if (which == job[2]) right++;
+        say.textContent = right + " of " + done + " right" + (done == jobs.length ? ". Eight were the circuit's, seven the program's." : ", " + (jobs.length - done) + " to go.");
+      });
+    });
+    root.appendChild(row);
+  });
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>
