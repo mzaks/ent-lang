@@ -442,11 +442,27 @@ search's cheapest sequence's cost 0.4, the same action.
 | a batch (96 frames; 1024 hidden in the predictor) | 240 ms, 88 in a hundred of it the encoder | 4.3 ms (47 with the predictor's step here) |
 | the 4000 batches | 16 min | 17 s |
 | a pass of 300 goals (horizon 4, the head, the charge) | 13 min and more | 35 s |
-| the run of the last table's best row, start to end | 35 min and more | 5 min 10 s |
+| the run of the last table's best row, start to end | 35 min and more | 5 min 10 s, 2 min 16 s with the tuning's layers as products (below) |
 
 Of the 5 minutes 200 s are the tuning's 8000 batches of 4096 and 80 s
 the head, the guesses' measures and the goals (the game and the encoder
 a frame at a time here, the search there).
+
+The tuning's layers as products of matrices (2026-12-02): MAX's kernel
+library for Mojo (`linalg`, in the same install) has the product, and
+with it a batch of 4096 frames is 5.5 ms where 25: the hidden layer, all
+four actions' output layers, the way back and the two large gradients
+are five products, what is between them still a thread a number
+(`t_*_kernel`). The losses are the same to the six digits printed, the
+gradient 2 millionths from the CPU's as before. Two things met: the
+library's own `_matmul_gpu` multiplies in TF32 on this GPU (10 bits of
+mantissa: the gradient a thousandth off), so the product is asked of its
+cuBLAS entry (`linalg.matmul.vendor.blas`, whole f32; it needs
+libcublas at run time); and one thread going through a whole batch a
+thousand times over (the embeddings' gradient) was what the first try
+spent its time in, slower than before, until the sums over the batch
+were given a thread each. MAX's graph compiler is not used: it is asked
+from Python and has no gradients, and the networks here are small.
 
 The search there on the model learned here chooses as here: the sweep's
 six passes reach 190, 220, 221, 226, 210 and 219 goals, the same. The
