@@ -3,7 +3,8 @@ itself, without the maze: every step that follows from the one before
 moved him by its action, or not at all where his sight showed a wall that
 way; the middle of his sight is never a wall; what he sees of pellets and
 ghosts is what the record says is there; a pellet he steps on is gone
-after; an episode starts after a catch or a cleared maze and nowhere else.
+after; an episode starts after a catch, a cleared maze or a cut (the
+limit) and nowhere else.
 
     python3 examples/jepa/check/pacdata.py pacman.bin [show]
 
@@ -75,9 +76,9 @@ def main():
         if n + 1 == len(recs):
             break
         nxt = recs[n + 1]
-        ended = rec["flags"] & (16 | 32)
+        ended = rec["flags"] & (16 | 32 | 64)
         if bool(nxt["flags"] & 1) != bool(ended):
-            fail(n + 1, "starts an episode %s a catch or a clear" %
+            fail(n + 1, "starts an episode %s a catch, a clear or a cut" %
                  ("without" if not ended else "only after"))
         if ended:
             continue

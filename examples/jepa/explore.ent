@@ -2,10 +2,12 @@
 // on: what he saw, what he did, what came of it, step by step, written to
 // pacman.bin where the program was started.
 //
-//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander]]]]]]
+//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander [limit]]]]]]]
 //
 // steps 100000, seed 1, ghosts 1, pellets 1 (0 leaves them out), radius 3,
-// wander 5 (in a hundred steps, how many take any of the four ways).
+// wander 5 (in a hundred steps, how many take any of the four ways),
+// limit 0 (an episode is cut after so many steps, so that the pellets of
+// a long walk are not mostly eaten).
 //
 // He drives smoothly at random, as the first-person mazes of the
 // content-geometry paper were driven: on along the way he faces while it
@@ -26,7 +28,8 @@
 //   1   bit 0 start: the observation begins an episode (it does not
 //       follow from the record before); what the action came to: bit 1
 //       blocked, bit 2 a pellet eaten, bit 3 a power pellet, bit 4
-//       caught, bit 5 the maze cleared (4 or 5: the next record starts)
+//       caught, bit 5 the maze cleared, bit 6 cut at the limit (4, 5 or
+//       6: the next record starts)
 //   2   his column, 3 his row (the observation's, before the action)
 //   4   the ghosts' columns and rows, red, pink, cyan, orange (255 255
 //       for one in its house, or where there are none)
@@ -65,6 +68,7 @@ system configure() {
   if argument_count() > 3 { Env.pellets = number(argument(3)) != 0 }
   if argument_count() > 4 { Env.radius = number(argument(4)) as i32 }
   if argument_count() > 5 { Run.wander = number(argument(5)) as f64 / 100.0 }
+  if argument_count() > 6 { Env.limit = number(argument(6)) as i32 }
   let side = 2 * Env.radius + 1
   Run.sight_bytes = (side * side * 3 + 7) / 8
   Run.record_bytes = 12 + Run.sight_bytes + 109
@@ -207,6 +211,7 @@ system outcome() {
     flags = flags | 32
     Counts.cleared += 1
   }
+  if Step.cut { flags = flags | 64 }
   Bytes[Run.flags_at].value = flags as u8
 }
 

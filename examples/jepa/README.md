@@ -23,9 +23,10 @@ the training and the probes.
 | `check/predictor_grad.ent` | whether its gradients are its loss's |
 | `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
 | `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
+| `check/pellets.py` | what the latents hold of the pellets in sight, and the place at the latent's scale and whitened |
 
 ```
-tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius]]]]]
+tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius [wander [limit]]]]]]]
 python3 examples/jepa/check/pacdata.py pacman.bin show
 ```
 
@@ -633,6 +634,57 @@ made. What the head learned from hung on what else had been allocated;
 until then it had been the frames. The lists so handed over (the
 head's, the tuning's, the search's weights) are now held until the copy
 is made (`held`).
+
+### With pellets (stage 2, begun)
+
+Pellets in, no ghosts: an episode ends only with the maze cleared, so
+of a walk of 100000 steps the median frame has 18 of 244 pellets left.
+`explore.ent`'s 7th argument, `limit`, cuts an episode after so many
+steps (pacenv's `Env.limit`, the record's bit 6): at 1000 the median is
+141 left, a pellet in sight in 85 of a hundred frames.
+
+    explore.ent -- 100000 1 0 1 5 30 1000
+    learn_map 4000 1 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 8000 1024 4096
+    python3 examples/jepa/check/pellets.py .
+
+Seed 1, the goals as before (300, in the maze without pellets, which
+the cut walk seldom shows: the held-out frames' numbers are the fair
+ones). `check/pellets.py`: fit on the first half of the held-out frames,
+scored on the second, where 0.90 of the frames are on a tile the first
+half has; whitened is every direction of the latent scaled to the same
+variance.
+
+| walk, and what is changed | goals of 300 | nearest frame of his tile | whitened | his column from five nearest | whitened | pellets' count R² | a tile with a pellet said so |
+|---|---|---|---|---|---|---|---|
+| no pellets | 281 | 0.90 | 0.90 | 0.90 | 0.91 | | |
+| pellets, till cleared | 197 | 0.81 | 0.87 | 0.69 | 0.81 | | 0.00 |
+| pellets, cut at 1000 | 77 | 0.63 | 0.87 | 0.13 | 0.76 | 0.65 | 0.13 |
+| no apart term | 37 | | | −0.10 | | | |
+| apart 10 | 96 | | | 0.16 | | | |
+| apart 10, margin 3 | 88 | 0.77 | 0.90 | 0.30 | 0.80 | | |
+| lambda 30 | 85 | 0.49 | 0.85 | 0.17 | 0.73 | | |
+| lambda 100 | 99 | 0.49 | 0.87 | 0.41 | 0.78 | | |
+| 64 dimensions | 19 | 0.36 | 0.77 | −0.20 | 0.40 | 0.91 | 0.16 |
+| 64 dimensions, apart 10 | 22 | | | −0.15 | | | |
+
+The pellets are not kept, and the map is hurt. Of the latent's variance
+(32 dimensions, the cut walk) the tile he stands on explains 0.97, the
+pellets in sight 0.007 more, the slow eighth no other; the count read
+from the latent is mostly the place's (where less was eaten). Three
+directions have 0.99 of the variance, his row two of them. His place is
+still there: whitened, the nearest frame is of his tile nearly as often
+as without pellets (0.87 where 0.90), but at the latent's own scale,
+which a distance has, 0.63, a frame with a pellet in sight 0.60 where
+one without 0.81. Neither a wider latent (which goes to the pellets and
+loses the place whitened as well; its loss 2.8 at the end where 1.3, so
+not as far trained), nor the apart term stronger, nor SVReg's weight
+mends it. A pellet coming into sight at the edge is there or not by
+what he ate long before, which a frame's encoder and a predictor of
+three frames cannot know: to the loss it is noise, and what is not kept
+out is as large as a step across.
+
+(encoder.ent's Latents and Grads hold twice as many rows: 64 dimensions
+of the tuning's 24000 frames did not fit.)
 
 ## Stages
 

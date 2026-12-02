@@ -60,8 +60,8 @@ buffer Seq { record: i32 } capacity 4096
 // The action taken at each frame of the batch (0 right .. 3 up): what
 // leads from it to the next.
 buffer Actions { a: i32 } capacity 4096
-buffer Latents { z: f32 } capacity 1048576
-buffer Grads { g: f32 } capacity 1048576
+buffer Latents { z: f32 } capacity 2097152
+buffer Grads { g: f32 } capacity 2097152
 
 world {
   Frames.length = 4

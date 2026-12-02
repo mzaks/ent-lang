@@ -43,8 +43,9 @@ enum Way { Right, Down, Left, Up }
 enum Kind { Red, Pink, Cyan, Orange }
 
 // seed: for what is random (the exploring in explore.ent); radius: of
-// what he sees; pellets, ghosts: whether there are any.
-unique Env { seed: i64, radius: i32, pellets: bool, ghosts: bool }
+// what he sees; pellets, ghosts: whether there are any; limit: an episode
+// is cut after so many steps (0: never).
+unique Env { seed: i64, radius: i32, pellets: bool, ghosts: bool, limit: i32 }
 
 // col, row now; pcol, prow before the step (for passing a ghost).
 unique Pac { col: i32, row: i32, pcol: i32, prow: i32, face: Way }
@@ -52,11 +53,11 @@ unique Pac { col: i32, row: i32, pcol: i32, prow: i32, face: Way }
 // t: steps since the beginning; episode: how many have started; since:
 // steps into this one. The step's action, and what came of it: blocked
 // (he stayed, at a wall), ate (10 a pellet, 50 a power pellet, else 0),
-// caught, cleared, over (one of those two). start: the episode began
+// caught, cleared, cut (Env.limit), over (one of those three). start: the episode began
 // with this observation, it does not follow from the step before.
 unique Step {
   t: i64, episode: i32, since: i32, action: Way,
-  blocked: bool, ate: i32, caught: bool, cleared: bool, over: bool,
+  blocked: bool, ate: i32, caught: bool, cleared: bool, cut: bool, over: bool,
   start: bool
 }
 unique Score: i32
@@ -320,7 +321,8 @@ system ghosts() {
 
 system judge() {
   Step.cleared = Env.pellets && Left == 0
-  Step.over = Step.caught || Step.cleared
+  Step.cut = !Step.caught && !Step.cleared && Env.limit > 0 && Step.since + 1 >= Env.limit
+  Step.over = Step.caught || Step.cleared || Step.cut
 }
 
 // The ghosts put on their tiles, then what he sees.
