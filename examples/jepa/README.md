@@ -402,8 +402,7 @@ The model of seed 2 (near 0.065 where a step 1.36), the same rows: 171
 goals without the charge; near 4 times 214 and 204, 9 times 226 and
 222, 16 times 234 (97 across, 137 up or down; 12.7 of 40 steps back the
 way he came, on 14.7 tiles). So the charge holds on another model, and
-which near is best does not: 9 and 1 step are learn_map's when the
-charge is asked for.
+which near is best does not; eight seeds below say 16 to 25 times.
 
 The head taught on the GPU as well (`predictor_distance_gpu`, with a
 20th argument: batches of a 48th as many windows as the tuning's
@@ -471,6 +470,46 @@ spike is a threshold): seed 1 with the charge (near 9 times, 1 step)
 reaches 226 of 300 goals learned here, 235 with the encoder's batches
 there and the predictor's step here, 217 with both there. So some 10
 goals either way are what one seed tells apart, no more.
+
+### Eight seeds
+
+A run being two minutes now, the charge's sweep on eight seeds (the
+model's first weights and its batches; the walk and the 300 goals the
+same; all on the GPU, wander 30, wall 5, tried, the head's distance):
+
+| near, times | charge | goals of 300, the eight | mean | deviation | across of 150 | back the way he came |
+|---|---|---|---|---|---|---|
+| | 0 | 180 150 177 161 172 174 187 137 | 167 | 17 | 53 | 21.4 |
+| 4 | 1 | 214 207 229 194 208 220 214 183 | 209 | 15 | 76 | 20.3 |
+| 4 | 3 | 213 217 231 201 213 220 212 161 | 209 | 21 | 79 | 21.2 |
+| 9 | 1 | 217 225 233 202 228 226 214 193 | 217 | 14 | 80 | 17.1 |
+| 9 | 3 | 210 229 237 198 227 224 207 189 | 215 | 17 | 81 | 16.2 |
+| 16 | 2 | 221 236 238 208 234 227 224 213 | 225 | 11 | 87 | 14.0 |
+
+The charge betters every seed, by 27 to 86 goals (58 on average at 16
+times, where each of the eight has its most or all but its most: 8 more
+than 9 times and a step on average, the least 1 and the most 20). A
+model differs from another by 17 goals without the charge and 11 with
+it. Between 1 step and 3 there is nothing to tell (2 goals, 4 either
+way).
+
+Wider still, the same eight:
+
+| near, times | charge | goals of 300, the eight | mean | deviation | across of 150 | back the way he came | tiles stood on |
+|---|---|---|---|---|---|---|---|
+| 16 | 1 | 224 228 243 211 230 234 219 217 | 226 | 10 | 86 | 15.3 | 10.1 |
+| 16 | 2 | 221 236 238 208 234 227 224 213 | 225 | 11 | 87 | 14.0 | 12.3 |
+| 25 | 1 | 230 232 243 209 232 230 230 214 | 228 | 11 | 88 | 14.3 | 10.8 |
+| 25 | 2 | 226 220 236 207 231 226 217 219 | 223 | 9 | 86 | 12.7 | 13.9 |
+| 36 | 2 | 216 227 235 210 218 229 211 221 | 221 | 9 | 84 | 11.7 | 15.2 |
+| 64 | 2 | 216 204 224 212 216 219 205 215 | 214 | 7 | 77 | 11.4 | 17.2 |
+
+From 16 to 25 times it is level (226 to 228 with a step's charge, which
+no eight seeds tell apart), and wider it falls: he goes back less and
+stands on more tiles, but they are no longer the goal's, places he has
+not been at being charged as well. learn_map's near is 16 by default.
+The first sweep's 16 times and 2 steps came out the same again, seed
+for seed.
 
 ## Stages
 

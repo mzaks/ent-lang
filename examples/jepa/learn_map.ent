@@ -32,7 +32,7 @@
 // planner's search, predictor_plan_gpu. In f32 there: not the numbers
 // of gpu 0, nor those of another kind of GPU), avoid 0 (so many
 // steps the planner charges a guess at a place he has been at since the
-// goal was set, for each time he was: predictor_avoid), near 9 (a guess
+// goal was set, for each time he was: predictor_avoid), near 16 (a guess
 // is at such a place within so many times predictor_steps' squared
 // distance), sweep 0 (1: the goals planned to six times by the one
 // model, the head's distance the cost, avoid and near changed each
@@ -116,7 +116,7 @@ world {
   Train.wall = 1
   Train.horizon = 4
   Train.tuned = 24000
-  Train.wider = 9.0
+  Train.wider = 16.0
 }
 
 system configure() {
@@ -427,8 +427,8 @@ system sweep_set() {
   if Train.sweep > 0 {
     let p = Train.pass
     let head = true
-    let avoid = if p == 0 { 0.0 } else if p == 1 || p == 3 { 1.0 } else if p == 5 { 2.0 } else { 3.0 }
-    let wider = if p == 0 { 1.0 } else if p < 3 { 4.0 } else if p < 5 { 9.0 } else { 16.0 }
+    let avoid = if p == 0 || p == 2 { 1.0 } else { 2.0 }
+    let wider = if p < 2 { 16.0 } else if p < 4 { 25.0 } else if p == 4 { 36.0 } else { 64.0 }
     predictor_cost(Model.handle, if head { 1 } else { 0 })
     predictor_avoid(Model.handle, avoid)
     predictor_near(Model.handle, Train.near * wider)
