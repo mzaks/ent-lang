@@ -189,6 +189,11 @@ extern proc predictor_check(model: i64, length: i32, draw: i64,
 // The squared distance in the latent within which a guess is at a place
 // been at (predictor_steps sets it; this, another).
 extern proc predictor_near(model: i64, within: f32)
+// A first step the model guesses to end within `within` (squared, in
+// the latent) of where he is, a wall as it says, is not planned first,
+// unless all four are so (0: any is). predictor_part 6: how many were
+// left out for it.
+extern proc predictor_still(model: i64, within: f32)
 
 // The encoder on the GPU (predictor.mojo; encoder_gpu.ent uses these):
 // the network of encoder.ent, a batch's frames at once, in f32. `open`

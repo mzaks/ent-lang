@@ -476,6 +476,8 @@ struct Model(Movable):
     var seen: List[Float64]  # the latents of the places been at
     var step2: Float64  # the mean squared distance of a step in the latent
     var near2: Float64  # nearer than this (squared) is the same place
+    var still2: Float64  # a first step guessed nearer than this to where he is: not taken
+    var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
     var gpu: Int  # the planner's search on the GPU (a GpuPlan's address), 0 none
     # The weights, one after another: W1 (hid x nin), b1, W2 (an action
@@ -529,6 +531,8 @@ struct Model(Movable):
         self.seen = List[Float64]()
         self.step2 = 1.0
         self.near2 = 0.0
+        self.still2 = 0.0
+        self.stills = 0
         self.hits = 0
         self.gpu = 0
         self.o_w1 = 0
@@ -3655,6 +3659,25 @@ def predictor_plan(
         window[i] = Float64(z[unsafe_offset=i])
     for k in range(d):
         goal[k] = Float64(z[unsafe_offset=span + k])
+    # A first step guessed to leave him where he is (a wall, the model
+    # says) is not planned first, unless all four are so.
+    var asked = model[].barred
+    if model[].still2 > 0.0:
+        var next = List[Float64](length=d, fill=0.0)
+        var bars = asked
+        for act in range(ACTIONS):
+            model[].guess(window, 0, act, next)
+            var far = 0.0
+            for k in range(d):
+                var x = next[k] - window[span - d + k]
+                far += x * x
+            if far < model[].still2:
+                bars |= 1 << act
+        if bars != 15:
+            for act in range(ACTIONS):
+                if ((bars >> act) & 1) != 0 and ((asked >> act) & 1) == 0:
+                    model[].stills += 1
+            model[].barred = bars
     comptime if has_accelerator():
         if model[].gpu != 0 and len(model[].seen) <= PLACES * d:
             var search = MutPointer[GpuPlan, MutUntrackedOrigin](
@@ -3662,11 +3685,15 @@ def predictor_plan(
             )
             if search[].horizon == Int(horizon):
                 try:
-                    return Int32(search[].plan(model[], window, goal))
+                    var way = search[].plan(model[], window, goal)
+                    model[].barred = asked
+                    return Int32(way)
                 except e:
                     print("predictor: no plan on the GPU:", String(e))
                     model[].gpu = 0
-    return Int32(model[].plan(window, goal, Int(horizon)))
+    var way = model[].plan(window, goal, Int(horizon))
+    model[].barred = asked
+    return Int32(way)
 
 
 # 1: predictor_plan searches on the GPU from now, in f32, for plans of
@@ -4102,6 +4129,13 @@ def predictor_train(
     return gradients(handle, length, draw, nz, z, na, a, nout, capacity, out_, True)
 
 
+# A first step the model guesses to end within `within` (squared) of
+# where he is, is not planned first (0: any is).
+@export("ent_predictor_predictor_still")
+def predictor_still(handle: Int64, within: Float32) abi("C"):
+    model_at(handle)[].still2 = Float64(within)
+
+
 @export("ent_predictor_predictor_near")
 def predictor_near(handle: Int64, within: Float32) abi("C"):
     model_at(handle)[].near2 = Float64(within)
@@ -4114,6 +4148,8 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return Float64(model[].hits)
     if part == 5:
         return model[].near2
+    if part == 6:
+        return Float64(model[].stills)
     if part < 0 or part > 3:
         return 0.0
     return model[].parts[Int(part)]

@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -36,7 +36,10 @@
 // is at such a place within so many times predictor_steps' squared
 // distance), sweep 0 (1: the goals planned to six times by the one
 // model, the head's distance the cost, avoid and near changed each
-// time: sweep_set). A line every
+// time: sweep_set; 2: the charge at 25 times and a step, `still` 0,
+// 1, 2, 4, 8, 16), still 0 (a first step the model guesses to end
+// within so many times predictor_steps' squared distance of where he
+// is, is not planned first: predictor_still). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -79,7 +82,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -135,6 +138,7 @@ system configure() {
   if argument_count() > 12 { Train.horizon = number(argument(12)) as i32 }
   if argument_count() > 13 { Train.head = number(argument(13)) as i32 }
   if argument_count() > 22 { Train.sweep = number(argument(22)) as i32 }
+  if argument_count() > 23 { Train.still = number(argument(23)) as f32 }
   if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
   if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
   if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
@@ -412,6 +416,7 @@ system steps() {
   Train.near = predictor_part(Model.handle, 5) as f32
   predictor_near(Model.handle, Train.near * Train.wider)
   predictor_avoid(Model.handle, Train.avoid)
+  predictor_still(Model.handle, Train.near * Train.still)
   put("a step in the latent: {step} squared on average; the same place within {Train.near * Train.wider}, a guess there charged {Train.avoid} steps")
   if Train.gpu > 0 && predictor_plan_gpu(Model.handle, 1, Train.horizon) == 1 {
     put("the planner's search on the GPU")
@@ -427,12 +432,15 @@ system sweep_set() {
   if Train.sweep > 0 {
     let p = Train.pass
     let head = true
-    let avoid = if p == 0 { 0.0 } else { 1.0 }
-    let wider = if p < 2 { 4.0 } else if p == 2 { 9.0 } else if p == 3 { 16.0 } else if p == 4 { 25.0 } else { 36.0 }
+    let two = Train.sweep == 2
+    let avoid = if p == 0 && !two { 0.0 } else { 1.0 }
+    let wider = if two { 25.0 } else if p < 2 { 4.0 } else if p == 2 { 9.0 } else if p == 3 { 16.0 } else if p == 4 { 25.0 } else { 36.0 }
+    let still = if !two { Train.still } else if p == 0 { 0.0 } else if p == 1 { 1.0 } else if p == 2 { 2.0 } else if p == 3 { 4.0 } else if p == 4 { 8.0 } else { 16.0 }
+    predictor_still(Model.handle, Train.near * still)
     predictor_cost(Model.handle, if head { 1 } else { 0 })
     predictor_avoid(Model.handle, avoid)
     predictor_near(Model.handle, Train.near * wider)
-    put("pass {p}: the head's distance {head}, places been at cost {avoid}, the same place within {wider} times the squared distance (so costed until now: {predictor_part(Model.handle, 4)})")
+    put("pass {p}: the head's distance {head}, places been at cost {avoid}, the same place within {wider} times the squared distance (so costed until now: {predictor_part(Model.handle, 4)}); a first step guessed within {still} times it not taken ({predictor_part(Model.handle, 6)} until now)")
   }
 }
 

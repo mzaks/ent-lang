@@ -558,6 +558,32 @@ either). Two things:
   He ends most often in the upright corridors (columns 6 and 18), where
   an across goal first wants a move up or down.
 
+### Not into a wall he knows of
+
+Half the steps into a wall are ones the predictor guessed right (the
+guess within 0.1 of the frame he stood in). So: a first step guessed to
+end within so much of where he is, is not planned first
+(`predictor_still`; learn_map's 24th argument, in times the same-place
+distance; its sweep 2 tries 0, 1, 2, 4, 8, 16 with the charge at 25
+times). Eight seeds:
+
+| still, times | goals of 300 | across of 150 | into a wall, of a missed goal's 40 steps |
+|---|---|---|---|
+| 0 | 240 | 100 | 11.5 |
+| 1 | 235 | 98 | 7.7 |
+| 2 | 219 | 90 | 5.4 |
+| 4 | 188 | 72 | 4.0 |
+| 8 | 139 | 47 | 2.9 |
+| 16 | 92 | 33 | 2.2 |
+
+Fewer walls and fewer goals: the walls are not the cause. A step across
+hardly moves the latent: 0.59 squared the median and a quarter of them
+under 0.3, where up or down 2.0 and one in a hundred under 0.3; a guess
+is 0.2 off on average, and the same place at 16 times is within 0.3. A
+move across in four cannot be told from standing, by the planner or by
+the charge. (No two tiles are within 0.02 of each other: the encoder
+tells every place apart, faintly along a row.)
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
