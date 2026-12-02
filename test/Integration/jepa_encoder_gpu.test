@@ -3,7 +3,9 @@
 // encoder's latents and its weights' gradient (backpropagation through
 // time), the weights brought back after a step of Adam there, and the
 // predictor's step there (its loss, its weights' gradient, dL/dz), all
-// within some millionths (f32 there, other sums' order).
+// within some millionths (f32 there, other sums' order); and the step
+// with the apart term, which is there only, against the term's own form
+// here, that against differences of it.
 // Needs Mojo with MAX (examples/mojo/setup.sh) and a GPU.
 // REQUIRES: mojo, gpu
 // RUN: rm -rf %t && mkdir -p %t && cd %t
@@ -16,4 +18,5 @@
 // CHECK: readouts' gradient: the GPU's differs by {{[0-9]}}.{{[0-9]+}} millionths of the largest
 // CHECK: after a step of Adam there, the weights brought back: latents here differ from the GPU's by {{[0-9]}}.{{[0-9]+}} millionths
 // CHECK: the predictor's step there: its weights' gradient differs from the one here by {{[0-9]}}.{{[0-9]+}} millionths of the largest, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}
+// CHECK: with frames moved between apart (9.0 pairs short of the margin): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}; the term's gradient here from differences of it by {{[0-9]}}.{{[0-9]+}}
 // CHECK: 50 steps of both there on the batch: the loss falls true

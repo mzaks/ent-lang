@@ -42,7 +42,8 @@
 // within so many times predictor_steps' squared distance of where he
 // is, is not planned first: predictor_still), apart 0 and margin 1
 // (with gpu: the weight of a loss that has two frames he moved between
-// at least margin, squared, apart in the latent: predictor_apart). A
+// at least margin, squared, apart in the latent: predictor_apart; an
+// error without gpu). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -88,7 +89,7 @@ unique Model {
 }
 unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32 }
 // Summed since the last line.
-unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
+unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
 buffer Places { col: u8, row: u8, action: u8 } capacity 8192
 
@@ -154,6 +155,10 @@ system configure() {
   if argument_count() > 16 { Train.per = number(argument(16)) as i32 }
   if argument_count() > 15 { Train.tried = number(argument(15)) as i32 }
   if argument_count() > 14 { Model.history = max(number(argument(14)) as i32, 1) }
+  if Train.apart > 0.0 && Train.gpu == 0 {
+    put_error("apart is in the GPU's batches only: give gpu (the 20th argument) too")
+    exit_status(1)
+  }
   if Train.batches == 0 {
     Train.batches = 1
     Net.rate = 0.0
@@ -200,6 +205,7 @@ system predict() {
   Log.pred += predictor_part(Model.handle, 0)
   Log.sv += predictor_part(Model.handle, 1)
   Log.slow += predictor_part(Model.handle, 2)
+  Log.apart += predictor_part(Model.handle, 7)
   Log.batches += 1
   Log.frames += Frames.count
 }
@@ -247,12 +253,13 @@ system report() {
     for r: Rate where r.spikes == 0.0 { Log.silent += 1 }
     let n = Log.batches as f64
     let rate = Log.spikes / (Run.hidden * Run.steps * Log.frames) as f32
-    put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent")
+    put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent; apart {Log.apart / n}")
     for r: mut Rate { r.spikes = 0.0 }
     Log.loss = 0.0
     Log.pred = 0.0
     Log.sv = 0.0
     Log.slow = 0.0
+    Log.apart = 0.0
     Log.batches = 0
     Log.frames = 0
   }

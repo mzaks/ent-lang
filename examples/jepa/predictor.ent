@@ -192,8 +192,11 @@ extern proc predictor_near(model: i64, within: f32)
 // With a weight above 0 the batches on the GPU (encoder_gpu_step) push
 // two frames he moved between (the action not blocked) at least
 // `margin`, squared, apart in the latent: weight * max(0, margin - the
-// squared distance), the mean over a batch's pairs. Not in the loss
-// returned, nor in the CPU's batches.
+// squared distance), the mean over a batch's pairs; in the loss
+// returned (predictor_part 7: the term before its weight). Not in the
+// CPU's batches (predictor_train). encoder_gpu_check has it too: after
+// it predictor_part 2 is how far the term's gradient here is from
+// differences of the term, 3 how many pairs were short of the margin.
 extern proc predictor_apart(model: i64, weight: f32, margin: f32)
 // A first step the model guesses to end within `within` (squared, in
 // the latent) of where he is, a wall as it says, is not planned first,

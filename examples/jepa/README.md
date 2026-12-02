@@ -591,8 +591,12 @@ moved between (the action not blocked: his own sight says so, no
 places) at least `margin`, squared, apart in the latent,
 weight × max(0, margin − the squared distance), the mean over a batch's
 pairs (`predictor_apart`; learn_map's 25th and 26th arguments, weight
-and margin; in the GPU's batches only as yet, and not in the loss
-printed). Seed 1, weight 1 and margin 1: a step across 1.61 squared at
+and margin; in the GPU's batches only, an error without `gpu`; the
+batch's line says it last). Its check is not the CPU's batches but its
+own form in f64 (`apart_here`), and that against differences of it: at
+a margin 9 of the batch's 18 pairs are short of, the GPU's dL/dz 0.4
+millionths from it, the loss 0.06, it from the differences 0.0007
+(check/encoder_fast.ent). Seed 1, weight 1 and margin 1: a step across 1.61 squared at
 the median where 0.59 (a tenth of them under 0.87 where 0.11), up or
 down 1.97 as before; a guess a step on 0.033 from the frame where
 0.053. A small step being larger, the charge's near in times of it is
@@ -616,6 +620,15 @@ across 86 in a hundred where 67, up or down 99 where 93, and a seed
 from another by 5 goals where 12.
 
     learn_map 4000 1 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 8000 1024 4096 1 9 0 0 3 1
+
+Adding that check gave the distance head a loss of 3.26 where 1.78, and
+135 goals where 281, with the term's weight 0 as well: head_gpu handed
+its frames to the GPU by a pointer and did not use the list again, and
+a list is given back after its last use, here before the copy was
+made. What the head learned from hung on what else had been allocated;
+until then it had been the frames. The lists so handed over (the
+head's, the tuning's, the search's weights) are now held until the copy
+is made (`held`).
 
 ## Stages
 

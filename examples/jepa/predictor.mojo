@@ -478,6 +478,7 @@ struct Model(Movable):
     var near2: Float64  # nearer than this (squared) is the same place
     var apart: Float64  # the weight of: frames he moved between at least `margin` apart
     var margin: Float64  # (squared, in the latent)
+    var apart_loss: Float64  # that loss of the last batch, before its weight
     var still2: Float64  # a first step guessed nearer than this to where he is: not taken
     var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
@@ -536,6 +537,7 @@ struct Model(Movable):
         self.still2 = 0.0
         self.apart = 0.0
         self.margin = 1.0
+        self.apart_loss = 0.0
         self.stills = 0
         self.hits = 0
         self.gpu = 0
@@ -1547,6 +1549,9 @@ def tune_gpu(
     ctx.enqueue_copy(dst_buf=bw1, src_ptr=w1f.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=bw2, src_ptr=w2f.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=bwr, src_ptr=rf.unsafe_ptr())
+    ctx.synchronize()
+    held(zf)
+    held_whole(af)
     bm1.enqueue_fill(0.0)
     bv1.enqueue_fill(0.0)
     bm2.enqueue_fill(0.0)
@@ -1997,6 +2002,8 @@ def head_gpu(
     ctx.enqueue_copy(dst_buf=bx, src_ptr=xf.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=bseg, src_ptr=seg.unsafe_ptr())
     ctx.enqueue_copy(dst_buf=bw, src_ptr=wf.unsafe_ptr())
+    ctx.synchronize()
+    held(xf)
     bm.enqueue_fill(0.0)
     bv.enqueue_fill(0.0)
 
@@ -2104,6 +2111,19 @@ def head_gpu(
     for i in range(size):
         head.w[i] = Float64(wf[i])
     return total / Float64(max(counted, 1))
+
+
+# A list handed to the GPU by its pointer lives until this: a list is
+# given back after its last use, and taking its pointer for a copy that
+# has not been made yet is not one the copy waits for. (head_gpu's
+# frames were so given back before their copy: what the head then
+# learned from hung on what else had been allocated.)
+def held(x: List[Float32]):
+    pass
+
+
+def held_whole(x: List[Int32]):
+    pass
 
 
 # The planner's search on the GPU (predictor_plan_gpu): Model.plan's tree
@@ -2341,6 +2361,10 @@ struct GpuPlan(Movable):
         self.ctx.enqueue_copy(dst_buf=self.bw, src_ptr=wf.unsafe_ptr())
         self.ctx.enqueue_copy(dst_buf=self.bhw, src_ptr=hf.unsafe_ptr())
         self.ctx.enqueue_copy(dst_buf=self.bwhite, src_ptr=white.unsafe_ptr())
+        self.ctx.synchronize()
+        held(wf)
+        held(hf)
+        held(white)
         self.ctx.synchronize()
 
     def plan(
@@ -3244,6 +3268,66 @@ def joint_gz_kernel[
     gz[tid] = rebind[gz.ElementType](g)
 
 
+# The apart term of a frame and the next: max(0, margin - their squared
+# distance) where he moved between them, else nought.
+def joint_apart_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    short: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, length32: Int32, n32: Int32, margin: Float32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var f = global_idx.x
+    if f >= Int(n32):
+        return
+    var by: Float32 = 0.0
+    if f % Int(length32) < Int(length32) - 1:
+        var act = Int(rebind[Int32](a[f]))
+        var nxt = Int(rebind[Int32](a[f + 1]))
+        if (act & 4) == 0 and (nxt & 8) == 0:
+            var far: Float32 = 0.0
+            for q in range(d):
+                var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
+                far += x * x
+            if far < margin:
+                by = margin - far
+    short[f] = rebind[short.ElementType](by)
+
+
+# The same here, in f64, for the check: the term's mean over the pairs
+# (before its weight), its gradient times `weight` added to `gz`, and how
+# many pairs were short of the margin.
+def apart_here(
+    d: Int, length: Int, margin: Float64, weight: Float64,
+    z: List[Float64], a: List[Int], mut gz: List[Float64], mut short: Int,
+) -> Float64:
+    var frames = len(a)
+    var pairs = Float64((frames // length) * (length - 1))
+    var total = 0.0
+    short = 0
+    for f in range(frames):
+        if f % length == length - 1:
+            continue
+        if (a[f] & 4) != 0 or (a[f + 1] & 8) != 0:
+            continue
+        var far = 0.0
+        for q in range(d):
+            var x = z[(f + 1) * d + q] - z[f * d + q]
+            far += x * x
+        if far < margin:
+            short += 1
+            total += margin - far
+            for q in range(d):
+                var x = z[(f + 1) * d + q] - z[f * d + q]
+                if len(gz) > 0:
+                    gz[(f + 1) * d + q] -= weight * 2.0 * x / pairs
+                    gz[f * d + q] += weight * 2.0 * x / pairs
+    return total / pairs
+
+
 struct GpuJoint(Movable):
     var size: Int
     var room: Int
@@ -3261,6 +3345,8 @@ struct GpuJoint(Movable):
     var bf: DeviceBuffer[DType.float32]
     var bdz: DeviceBuffer[DType.float32]
     var bloss: DeviceBuffer[DType.float32]
+    var bshort: DeviceBuffer[DType.float32]
+    var short: List[Float32]
     var bdx: DeviceBuffer[DType.float32]
     var bu: DeviceBuffer[DType.float32]
     var bsv: DeviceBuffer[DType.float32]
@@ -3292,6 +3378,8 @@ struct GpuJoint(Movable):
         self.bf = ctx.enqueue_create_buffer[.float32](room * d)
         self.bdz = ctx.enqueue_create_buffer[.float32](room * d)
         self.bloss = ctx.enqueue_create_buffer[.float32](room * d)
+        self.bshort = ctx.enqueue_create_buffer[.float32](room)
+        self.short = List[Float32](length=room, fill=0.0)
         self.bdx = ctx.enqueue_create_buffer[.float32](room * model.emb)
         self.bu = ctx.enqueue_create_buffer[.float32](model.dirs * d)
         self.bsv = ctx.enqueue_create_buffer[.float32](model.dirs * 3)
@@ -3461,6 +3549,15 @@ def joint_step(
             Int32(size), Float32(model.rate), c1, c2,
             grid_dim=ceildiv(size, GBLOCK), block_dim=GBLOCK,
         )
+    if model.apart > 0.0:
+        comptime apartk = joint_apart_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[apartk](
+            TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.ba, lb).as_imm(),
+            TileTensor(joint.bshort, lb), d32, Int32(length), Int32(frames),
+            Float32(model.margin),
+            grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
+        )
+        enc.ctx.enqueue_copy(dst_ptr=joint.short.unsafe_ptr(), src_buf=joint.bshort)
     enc.ctx.enqueue_copy(dst_ptr=joint.loss.unsafe_ptr(), src_buf=joint.bloss)
     enc.ctx.enqueue_copy(dst_ptr=joint.sv.unsafe_ptr(), src_buf=joint.bsv)
     enc.ctx.enqueue_copy(dst_ptr=joint.slow.unsafe_ptr(), src_buf=joint.bslow)
@@ -3484,7 +3581,12 @@ def joint_step(
     model.parts[1] = sv
     model.parts[2] = sl
     model.parts[3] = Float64(joint.slow[3 * d])
-    return lp + model.lam * sv + model.beta * sl
+    model.apart_loss = 0.0
+    if model.apart > 0.0:
+        for f in range(frames):
+            model.apart_loss += Float64(joint.short[f])
+        model.apart_loss /= Float64((frames // length) * (length - 1))
+    return lp + model.lam * sv + model.beta * sl + model.apart * model.apart_loss
 
 
 def joint_at(enc: MutPointer[GpuEncoder, MutUntrackedOrigin]) -> MutPointer[GpuJoint, MutUntrackedOrigin]:
@@ -3580,9 +3682,37 @@ def encoder_gpu_check(
             print("encoder on the GPU:", String(e))
             return -1.0
         var gz = List[Float64](length=Int(nz), fill=0.0)
-        var here = model[].evaluate(
-            Int(length), UInt64(draw), latents(nz, z), actions(na, a), True, gz
-        )
+        var zs = latents(nz, z)
+        var acts = actions(na, a)
+        var here = model[].evaluate(Int(length), UInt64(draw), zs, acts, True, gz)
+        # The apart term is not in the model's loss here: its own, and
+        # that against differences of it (parts[2]; the pairs short of
+        # the margin in parts[3]).
+        model[].parts[2] = 0.0
+        model[].parts[3] = 0.0
+        if model[].apart > 0.0:
+            var d = model[].d
+            var short = 0
+            var none = List[Float64]()
+            var own = List[Float64](length=Int(nz), fill=0.0)
+            var term = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, own, short)
+            here += model[].apart * term
+            var most = 0.0
+            var off = 0.0
+            for i in range(Int(nz)):
+                gz[i] += model[].apart * own[i]
+                most = max(most, abs(own[i]))
+            var count = 0
+            for i in range(0, Int(nz), 3):
+                var kept = zs[i]
+                zs[i] = kept + 1.0e-6
+                var up = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, none, count)
+                zs[i] = kept - 1.0e-6
+                var down = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, none, count)
+                zs[i] = kept
+                off = max(off, abs((up - down) / 2.0e-6 - own[i]))
+            model[].parts[2] = off / max(most, 1.0e-30)
+            model[].parts[3] = Float64(short)
         var largest = 0.0
         var apart = 0.0
         for i in range(model[].size):
@@ -4165,7 +4295,8 @@ def predictor_train(
 
 # With a weight above 0, the batches on the GPU (encoder_gpu_step) push
 # two frames he moved between at least `margin` (squared) apart in the
-# latent. Not in the loss returned, nor in the CPU's batches.
+# latent; in the loss returned (predictor_part 7: the term before its
+# weight). Not in the CPU's batches.
 @export("ent_predictor_predictor_apart")
 def predictor_apart(handle: Int64, weight: Float32, margin: Float32) abi("C"):
     model_at(handle)[].apart = Float64(weight)
@@ -4193,6 +4324,8 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return model[].near2
     if part == 6:
         return Float64(model[].stills)
+    if part == 7:
+        return model[].apart_loss
     if part < 0 or part > 3:
         return 0.0
     return model[].parts[Int(part)]

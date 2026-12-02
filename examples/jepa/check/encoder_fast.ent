@@ -2,7 +2,9 @@
 // batch: the latents, and for a loss L = sum c . z with c at random the
 // weights' gradient (backpropagation through time, the recurrent term
 // in); then the weights brought back after a step of Adam there encode
-// the batch here as there.
+// the batch here as there. Then the predictor's step there against the
+// one here, and with the apart term (predictor_apart), at a margin that
+// half the batch's pairs are short of.
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/encoder_fast.ent
@@ -28,7 +30,7 @@ capacity Out 1024
 capacity Tape 1024
 capacity ReadTape 256
 
-unique Compare { most: f32, diff: f32, there: bool }
+unique Compare { most: f32, diff: f32, there: bool, margin: f32 }
 buffer Here { z: f32 } capacity 65536
 
 world {
@@ -49,6 +51,7 @@ world {
   Frames.batch = 6
   Backward.through = 1.0
   Fast.room = 64
+  Compare.margin = 25.0
 }
 
 system costs() {
@@ -164,6 +167,18 @@ system joined() {
   if encoder_gpu_join(Fast.handle, model) != 1 { exit_status(1) }
   let apart = encoder_gpu_check(Fast.handle, model, Frames.length, 7, Seq, Actions, Latents)
   put("the predictor's step there: its weights' gradient differs from the one here by {apart * 1000000.0} millionths of the largest, dL/dz by {predictor_part(model, 1) * 1000000.0}, the loss by {predictor_part(model, 0) * 1000000.0}")
+  // With the apart term (in the GPU's batches only: against its own
+  // form here, and that against differences of it).
+  let other = predictor_open(Run.classes, 48, 3, Run.classes / 8, 10, Run.seed)
+  predictor_set(other, 10.0, 1.0, 0.0005, 64)
+  predictor_mode(other, 1, 0)
+  predictor_wall(other, 5.0)
+  predictor_layers(other, 1)
+  predictor_apart(other, 3.0, Compare.margin)
+  if encoder_gpu_join(Fast.handle, other) != 1 { exit_status(1) }
+  let with = encoder_gpu_check(Fast.handle, other, Frames.length, 7, Seq, Actions, Latents)
+  put("with frames moved between apart ({predictor_part(other, 3)} pairs short of the margin): the weights' gradient differs by {with * 1000000.0} millionths, dL/dz by {predictor_part(other, 1) * 1000000.0}, the loss by {predictor_part(other, 0) * 1000000.0}; the term's gradient here from differences of it by {predictor_part(other, 2) * 1000000.0}")
+  if encoder_gpu_join(Fast.handle, model) != 1 { exit_status(1) }
   let before = encoder_gpu_step(Fast.handle, model, Frames.length, 7, Net.rate, 0, Seq, Actions)
   var loss = before
   for k in 0..50 { loss = encoder_gpu_step(Fast.handle, model, Frames.length, 7, Net.rate, 1, Seq, Actions) }
