@@ -511,6 +511,53 @@ not been at being charged as well. learn_map's near is 16 by default.
 The first sweep's 16 times and 2 steps came out the same again, seed
 for seed.
 
+### Goals where he can be
+
+Every step of every goal traced (eight seeds, the charge at 16 times):
+one across goal in eight began in the maze's closed pockets beside the
+tunnel, open tiles that no episode comes to and no walk was ever in (5
+of 155 reached; a guessed move there 35 from the frame then seen, where
+0.2 on the tiles walked: what made the loop's guesses look a hundred
+times worse than the held-out frames'). plan.ent now draws starts and
+goals only where he can come to from where an episode begins
+(check/plan_oracle.py always did). All the numbers above this are with
+the pockets in, some 19 goals of 300 that could not be reached. The
+eight seeds again, a step's charge:
+
+| near, times | goals of 300, the eight | mean | deviation | across of 150 | up or down of 150 | back the way he came | tiles stood on |
+|---|---|---|---|---|---|---|---|
+| no charge | 191 160 187 169 175 181 198 142 | 175 | 18 | 61 | 114 | 21.9 | 4.8 |
+| 4 | 226 217 242 205 216 232 225 194 | 220 | 15 | 87 | 133 | 20.4 | 7.9 |
+| 9 | 231 236 245 212 239 239 225 203 | 229 | 15 | 92 | 137 | 16.5 | 10.4 |
+| 16 | 238 239 255 221 238 248 230 228 | 237 | 11 | 97 | 140 | 14.0 | 11.8 |
+| 25 | 245 244 256 218 243 245 243 227 | 240 | 12 | 100 | 140 | 12.9 | 12.6 |
+| 36 | 243 241 244 223 238 252 234 243 | 240 | 9 | 98 | 142 | 12.3 | 13.3 |
+
+The same shape: every seed bettered (by 32 to 86 at 16 times), level
+from 16 to 36. Four goals in five reached, up or down 93 in a hundred,
+across 65.
+
+What is left across is not the way round a wall (a goal with a
+straight way is missed as often as one without, 62 in a hundred reached
+either). Two things:
+
+- The distance. A head of the same recipe on the held-out latents
+  (numpy), the moves the maze's, one step ahead with a charge for a
+  tile stood on: 89 to 90 in a hundred across, 98 up or down (three
+  seeds). A third of the gap is the distance's own.
+- The predictor in the loop. How often he takes the move the maze has
+  for best:
+
+  | goal | the best move | taken | into a wall | back | another way |
+  |---|---|---|---|---|---|
+  | across | across | 0.60 | 0.18 | 0.11 | 0.11 |
+  | across | up or down | 0.49 | 0.27 | 0.10 | 0.14 |
+  | up or down | across | 0.72 | 0.15 | 0.07 | 0.05 |
+  | up or down | up or down | 0.88 | 0.07 | 0.03 | 0.02 |
+
+  He ends most often in the upright corridors (columns 6 and 18), where
+  an across goal first wants a move up or down.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

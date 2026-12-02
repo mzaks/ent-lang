@@ -11,7 +11,8 @@
 // distance, or a learned one (predictor_distance, predictor_cost).
 //
 // The goals: from a tile at random, one at random of those 8 to 16 steps
-// away through the maze, by turns mostly across (at least twice as many
+// away through the maze (both where he can come to from where an
+// episode begins), by turns mostly across (at least twice as many
 // columns as rows away) and mostly up or down (the other way round), as
 // the latent moves less for a step across than for one up or down. What
 // is said at the end: how many of each kind were reached, and in how
@@ -143,13 +144,17 @@ system choose() {
           }
         }
       }
+      // Only where he can come to from where an episode puts him: the
+      // maze's closed pockets beside the tunnel are open tiles too, and
+      // no walk was ever in them.
+      let home = Way_[23 * 28 + 13].d >= 0
       for i in 0..len(Queue_) {
         let at = Queue_[i].at
         let d = Way_[at].d
         let dc = iabs(at % 28 - start % 28)
         let dr = iabs(at / 28 - start / 28)
         let kind = if Goals.across { dc >= 2 * dr } else { dr >= 2 * dc }
-        if d >= 8 && d <= 16 && kind { Pick += { at: at } }
+        if d >= 8 && d <= 16 && kind && home { Pick += { at: at } }
       }
       if len(Pick) > 0 {
         let at = Pick[wyrand_below(key, tries + 1000, len(Pick) as u64) as i32].at

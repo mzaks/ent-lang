@@ -427,8 +427,8 @@ system sweep_set() {
   if Train.sweep > 0 {
     let p = Train.pass
     let head = true
-    let avoid = if p == 0 || p == 2 { 1.0 } else { 2.0 }
-    let wider = if p < 2 { 16.0 } else if p < 4 { 25.0 } else if p == 4 { 36.0 } else { 64.0 }
+    let avoid = if p == 0 { 0.0 } else { 1.0 }
+    let wider = if p < 2 { 4.0 } else if p == 2 { 9.0 } else if p == 3 { 16.0 } else if p == 4 { 25.0 } else { 36.0 }
     predictor_cost(Model.handle, if head { 1 } else { 0 })
     predictor_avoid(Model.handle, avoid)
     predictor_near(Model.handle, Train.near * wider)
