@@ -82,6 +82,18 @@ extern proc predictor_distance(model: i64, hidden: i32, embed: i32, reach: i32,
 // to the largest.
 extern proc predictor_distance_check(model: i64, latents: Latents,
                                      actions: Actions, probes: i32) -> f64
+// predictor_distance on the GPU, in f32: batches of `windows` windows of
+// 48 frames; the mean loss of the last 20, or -1 where there is no GPU
+// (the head then made and not taught). Not the same numbers as
+// predictor_distance's.
+extern proc predictor_distance_gpu(model: i64, hidden: i32, embed: i32, reach: i32,
+                                   expectile: f32, steps: i32, windows: i32,
+                                   latents: Latents, actions: Actions) -> f64
+// The GPU's gradient of the head's first batch of `windows` windows
+// against the CPU's of the same: the most any weight's is apart, relative
+// to the largest; -1 where there is no GPU.
+extern proc predictor_distance_gpu_check(model: i64, windows: i32, latents: Latents,
+                                         actions: Actions) -> f64
 // 1: predictor_plan costs a guess by the head's distance to the goal
 // (once there is a head); 0, the first: by the latents' squared distance.
 extern proc predictor_cost(model: i64, learnt: i32)
@@ -112,6 +124,20 @@ extern proc predictor_layers(model: i64, per: i32)
 // each of the four actions, from the frames before it (nought for the
 // first history - 1): into `into`, four latents a frame.
 extern proc predictor_guesses(model: i64, latents: Latents, into: mut Grads)
+// Places been at, for the planner to keep from: predictor_visit
+// remembers the latent in row `row` of `latents` (row -1 forgets them
+// all), and with predictor_avoid's cost above 0 a guess near a place
+// been at costs so many steps more for each time he was there (steps of
+// the head's distance, or of the latent's squared, as the cost is).
+// predictor_steps says from one continuous sequence what a step is (its
+// mean squared size, returned) and what near: within 0.6 of a small
+// step (the tenth in a hundred); without it nothing is near. That is
+// about what a guess is off by, and too near: predictor_near sets
+// another (learn_map: 9 times it, squared).
+// predictor_part 4: the guesses so costed since the model was opened.
+extern proc predictor_steps(model: i64, latents: Latents) -> f64
+extern proc predictor_avoid(model: i64, cost: f32)
+extern proc predictor_visit(model: i64, row: i32, latents: Latents)
 // The first actions predictor_plan leaves out, a bit each (1 right .. 8
 // up; 0, the first: none; all four: none left out).
 extern proc predictor_bar(model: i64, actions: i32)
@@ -153,3 +179,6 @@ extern proc predictor_part(model: i64, part: i32) -> f64
 extern proc predictor_check(model: i64, length: i32, draw: i64,
                             latents: Latents, actions: Actions,
                             probes: i32) -> f64
+// The squared distance in the latent within which a guess is at a place
+// been at (predictor_steps sets it; this, another).
+extern proc predictor_near(model: i64, within: f32)

@@ -90,6 +90,12 @@ system head() {
   let made = predictor_distance(Model.handle, 24, 8, 4, 0.1, 0, Latents, Actions)
   let apart = predictor_distance_check(Model.handle, Latents, Actions, 64)
   put("distance head's weights: {64} probed, differ by {apart * 1000000.0} millionths; the first two frames {predictor_far(Model.handle, Latents)} apart")
+  let gpu = predictor_distance_gpu_check(Model.handle, 2, Latents, Actions)
+  if gpu >= 0.0 {
+    put("on the GPU: the head's gradient differs from the CPU's by {gpu * 1000000.0} millionths of the largest")
+  } else {
+    put("no GPU: the head's gradient not checked")
+  }
   let loss = predictor_distance(Model.handle, 24, 8, 4, 0.1, 300, Latents, Actions)
   put("distance head after 300 batches: loss {loss}")
 }

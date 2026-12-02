@@ -471,6 +471,11 @@ struct Model(Movable):
     var learnt: Bool
     var barred: Int  # the first actions the planner leaves out, a bit each
     var per: Bool  # an output layer (W2, b2) for each action, else the first for all
+    var avoid: Float64  # what a guess near a place been at costs the planner, 0 nothing
+    var seen: List[Float64]  # the latents of the places been at
+    var step2: Float64  # the mean squared distance of a step in the latent
+    var near2: Float64  # nearer than this (squared) is the same place
+    var hits: Int  # guesses costed for a place been at
     # The weights, one after another: W1 (hid x nin), b1, W2 (an action
     # each: d x hid), b2 (an action each: d), E (ACTIONS x emb), c (d).
     var o_w1: Int
@@ -518,6 +523,11 @@ struct Model(Movable):
         self.learnt = False
         self.barred = 0
         self.per = False
+        self.avoid = 0.0
+        self.seen = List[Float64]()
+        self.step2 = 1.0
+        self.near2 = 0.0
+        self.hits = 0
         self.o_w1 = 0
         self.o_b1 = self.o_w1 + hid * self.nin
         self.o_w2 = self.o_b1 + hid
@@ -770,6 +780,7 @@ struct Model(Movable):
         var d = self.d
         var span = self.hist * d
         var by_head = self.learnt and self.head.ready
+        var avoiding = self.avoid > 0.0 and self.near2 > 0.0 and len(self.seen) > 0
         var goal_at = List[Float64](length=self.head.e, fill=0.0)
         var next_at = List[Float64](length=self.head.e, fill=0.0)
         if by_head:
@@ -802,6 +813,21 @@ struct Model(Movable):
                             var e = next_at[k] - goal_at[k]
                             far += e * e
                         far = sqrt(far)
+                    if avoiding:
+                        # Each time he was at a place the guess is near
+                        # costs `avoid` steps (of the head's, or of the
+                        # latent's squared).
+                        var times = 0
+                        for p in range(len(self.seen) // d):
+                            var s = 0.0
+                            for k in range(d):
+                                var e = next[k] - self.seen[p * d + k]
+                                s += e * e
+                            if s < self.near2:
+                                times += 1
+                        self.hits += times
+                        var unit_ = 1.0 if by_head else self.step2
+                        far += self.avoid * unit_ * Float64(times)
                     wider_costs[child] = costs[node] + far
                     wider_firsts[child] = act if level == 0 else firsts[node]
             windows = wider^
@@ -1368,6 +1394,418 @@ def tune_gpu(
     return total / Float64(max(counted, 1))
 
 
+# The distance head on the GPU (predictor_distance_gpu): Head.batch's
+# loss and gradient in Float32, a thread a number, the windows drawn at
+# each step by head_start. The weights lie as in Head.w.
+def head_start(key: UInt64, step: Int, window: Int, span: Int) -> Int:
+    return Int(mix(key ^ mix(UInt64(step) * 0x1000000 + UInt64(window))) % UInt64(span))
+
+
+def head_draw_kernel[
+    LT: TensorLayout
+](
+    start: MutTileTensor[.int32, LT, MutUntrackedOrigin],
+    key: UInt64, step: Int32, span: Int32, windows: Int32,
+):
+    comptime assert start.flat_rank == 1, "rows"
+    var wd = global_idx.x
+    if wd >= Int(windows):
+        return
+    start[wd] = rebind[start.ElementType](Int32(head_start(key, Int(step), wd, Int(span))))
+
+
+# The first hidden layer, a frame of a window a row.
+def head_first_kernel[
+    LT: TensorLayout
+](
+    x: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    start: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    a1: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, length32: Int32, rows: Int32,
+):
+    comptime assert x.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var h = Int(h32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * h:
+        return
+    var r = tid // h
+    var u = tid % h
+    var frame = Int(rebind[Int32](start[r // Int(length32)])) + r % Int(length32)
+    var s = rebind[Float32](w[h * d + u])
+    for j in range(d):
+        s += rebind[Float32](w[u * d + j]) * rebind[Float32](x[frame * d + j])
+    a1[tid] = rebind[a1.ElementType](max(s, 0.0))
+
+
+def head_second_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a1: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a2: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, rows: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var h = Int(h32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * h:
+        return
+    var r = tid // h
+    var u = tid % h
+    var o_w2 = h * Int(d32) + h
+    var s = rebind[Float32](w[o_w2 + h * h + u])
+    for j in range(h):
+        s += rebind[Float32](w[o_w2 + u * h + j]) * rebind[Float32](a1[r * h + j])
+    a2[tid] = rebind[a2.ElementType](max(s, 0.0))
+
+
+def head_out_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a2: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    o: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, e32: Int32, rows: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var h = Int(h32)
+    var e = Int(e32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * e:
+        return
+    var r = tid // e
+    var k = tid % e
+    var o_w3 = h * Int(d32) + h + h * h + h
+    var s = rebind[Float32](w[o_w3 + e * h + k])
+    for j in range(h):
+        s += rebind[Float32](w[o_w3 + k * h + j]) * rebind[Float32](a2[r * h + j])
+    o[tid] = rebind[o.ElementType](s)
+
+
+# dL/d(embedding) of a row, from its pairs both ways, and the loss of
+# those with the later frame.
+def head_pair_kernel[
+    LT: TensorLayout
+](
+    o: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    seg: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    start: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    go: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    loss: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    e32: Int32, length32: Int32, reach32: Int32, rows: Int32,
+    tau: Float32, pairs: Float32,
+):
+    comptime assert o.flat_rank == 1, "rows"
+    var e = Int(e32)
+    var length = Int(length32)
+    var reach = Int(reach32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * e:
+        return
+    var r = tid // e
+    var k = tid % e
+    var wd = r // length
+    var i = r % length
+    var base = wd * length
+    var s0 = Int(rebind[Int32](start[wd]))
+    var mine = rebind[Int32](seg[s0 + i])
+    var g: Float32 = 0.0
+    var l: Float32 = 0.0
+    for j in range(max(0, i - reach), min(length, i + reach + 1)):
+        if j == i or rebind[Int32](seg[s0 + j]) != mine:
+            continue
+        var s: Float32 = 1.0e-8
+        for q in range(e):
+            var x = rebind[Float32](o[(base + i) * e + q]) - rebind[Float32](
+                o[(base + j) * e + q]
+            )
+            s += x * x
+        var far = sqrt(s)
+        var err = far - Float32(abs(j - i))
+        var weight = 1.0 - tau if err > 0.0 else tau
+        g += 2.0 * weight * err / (pairs * far) * (
+            rebind[Float32](o[(base + i) * e + k]) - rebind[Float32](o[(base + j) * e + k])
+        )
+        if j > i:
+            l += weight * err * err
+    go[tid] = rebind[go.ElementType](g)
+    if k == 0:
+        loss[r] = rebind[loss.ElementType](l)
+
+
+def head_back2_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a2: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    go: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d2: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, e32: Int32, rows: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var h = Int(h32)
+    var e = Int(e32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * h:
+        return
+    var r = tid // h
+    var u = tid % h
+    var o_w3 = h * Int(d32) + h + h * h + h
+    var s: Float32 = 0.0
+    if rebind[Float32](a2[tid]) > 0.0:
+        for k in range(e):
+            s += rebind[Float32](w[o_w3 + k * h + u]) * rebind[Float32](go[r * e + k])
+    d2[tid] = rebind[d2.ElementType](s)
+
+
+def head_back1_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a1: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d2: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d1: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, rows: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var h = Int(h32)
+    var tid = global_idx.x
+    if tid >= Int(rows) * h:
+        return
+    var r = tid // h
+    var j = tid % h
+    var o_w2 = h * Int(d32) + h
+    var s: Float32 = 0.0
+    if rebind[Float32](a1[tid]) > 0.0:
+        for u in range(h):
+            s += rebind[Float32](w[o_w2 + u * h + j]) * rebind[Float32](d2[r * h + u])
+    d1[tid] = rebind[d1.ElementType](s)
+
+
+# A weight's gradient, summed over the rows.
+def head_grad_kernel[
+    LT: TensorLayout
+](
+    x: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    start: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    a1: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a2: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    go: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d1: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d2: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    grad: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, h32: Int32, e32: Int32, length32: Int32, rows32: Int32,
+):
+    comptime assert x.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var h = Int(h32)
+    var e = Int(e32)
+    var length = Int(length32)
+    var rows = Int(rows32)
+    var o_b1 = h * d
+    var o_w2 = o_b1 + h
+    var o_b2 = o_w2 + h * h
+    var o_w3 = o_b2 + h
+    var o_b3 = o_w3 + e * h
+    var i = global_idx.x
+    if i >= o_b3 + e:
+        return
+    var g: Float32 = 0.0
+    if i < o_b1:
+        var u = i // d
+        var j = i % d
+        for r in range(rows):
+            var frame = Int(rebind[Int32](start[r // length])) + r % length
+            g += rebind[Float32](d1[r * h + u]) * rebind[Float32](x[frame * d + j])
+    elif i < o_w2:
+        var u = i - o_b1
+        for r in range(rows):
+            g += rebind[Float32](d1[r * h + u])
+    elif i < o_b2:
+        var u = (i - o_w2) // h
+        var j = (i - o_w2) % h
+        for r in range(rows):
+            g += rebind[Float32](d2[r * h + u]) * rebind[Float32](a1[r * h + j])
+    elif i < o_w3:
+        var u = i - o_b2
+        for r in range(rows):
+            g += rebind[Float32](d2[r * h + u])
+    elif i < o_b3:
+        var k = (i - o_w3) // h
+        var u = (i - o_w3) % h
+        for r in range(rows):
+            g += rebind[Float32](go[r * e + k]) * rebind[Float32](a2[r * h + u])
+    else:
+        var k = i - o_b3
+        for r in range(rows):
+            g += rebind[Float32](go[r * e + k])
+    grad[i] = rebind[grad.ElementType](g)
+
+
+# Head.learn on the GPU: `steps` batches of `windows` windows. The rate
+# as there (`rate` times it: 0 for the check); Adam's moments begin anew.
+# The mean loss of the last 20 batches.
+def head_gpu(
+    mut head: Head, z: List[Float64], a: List[Int], steps: Int, windows: Int,
+    seed: UInt64, rate: Float64, mut keep: List[Float32],
+) raises -> Float64:
+    var d = head.d
+    var h = head.h
+    var e = head.e
+    var size = head.size
+    var n = len(a)
+    var length = min(48, n // 2)
+    var rows = windows * length
+    var span = n - length
+    var xs = head.whitened(z, n)
+    var xf = List[Float32](length=n * d, fill=0.0)
+    for i in range(n * d):
+        xf[i] = Float32(xs[i])
+    var seg = List[Int32](length=n, fill=0)
+    for i in range(1, n):
+        seg[i] = seg[i - 1] + Int32(1 if (a[i] & 8) != 0 else 0)
+    var wf = List[Float32](length=size, fill=0.0)
+    for i in range(size):
+        wf[i] = Float32(head.w[i])
+    var lf = List[Float32](length=rows, fill=0.0)
+    var key = mix(seed ^ 0x57E9)
+
+    var ctx = DeviceContext()
+    var lx = row_major(n * d)
+    var ls = row_major(n)
+    var lw = row_major(size)
+    var lwd = row_major(windows)
+    var lr = row_major(rows)
+    var lh = row_major(rows * h)
+    var lo = row_major(rows * e)
+    var bx = ctx.enqueue_create_buffer[.float32](n * d)
+    var bseg = ctx.enqueue_create_buffer[.int32](n)
+    var bw = ctx.enqueue_create_buffer[.float32](size)
+    var bg = ctx.enqueue_create_buffer[.float32](size)
+    var bm = ctx.enqueue_create_buffer[.float32](size)
+    var bv = ctx.enqueue_create_buffer[.float32](size)
+    var bstart = ctx.enqueue_create_buffer[.int32](windows)
+    var ba1 = ctx.enqueue_create_buffer[.float32](rows * h)
+    var ba2 = ctx.enqueue_create_buffer[.float32](rows * h)
+    var bd1 = ctx.enqueue_create_buffer[.float32](rows * h)
+    var bd2 = ctx.enqueue_create_buffer[.float32](rows * h)
+    var bo = ctx.enqueue_create_buffer[.float32](rows * e)
+    var bgo = ctx.enqueue_create_buffer[.float32](rows * e)
+    var bloss = ctx.enqueue_create_buffer[.float32](rows)
+    ctx.enqueue_copy(dst_buf=bx, src_ptr=xf.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=bseg, src_ptr=seg.unsafe_ptr())
+    ctx.enqueue_copy(dst_buf=bw, src_ptr=wf.unsafe_ptr())
+    bm.enqueue_fill(0.0)
+    bv.enqueue_fill(0.0)
+
+    comptime draw = head_draw_kernel[type_of(lwd)]
+    comptime first = head_first_kernel[type_of(lx)]
+    comptime second = head_second_kernel[type_of(lw)]
+    comptime out = head_out_kernel[type_of(lw)]
+    comptime pair = head_pair_kernel[type_of(lo)]
+    comptime back2 = head_back2_kernel[type_of(lw)]
+    comptime back1 = head_back1_kernel[type_of(lw)]
+    comptime grads = head_grad_kernel[type_of(lx)]
+    comptime adam = adam_kernel[type_of(lw)]
+    var d32 = Int32(d)
+    var h32 = Int32(h)
+    var e32 = Int32(e)
+    var l32 = Int32(length)
+    var r32 = Int32(rows)
+    var total = 0.0
+    var counted = 0
+    for st in range(steps):
+        # (the pairs this batch has, for the mean: none spans two episodes)
+        var pairs = 0
+        for wd in range(windows):
+            var s0 = head_start(key, st, wd, span)
+            for i in range(length):
+                for j in range(i + 1, min(length, i + head.reach + 1)):
+                    if seg[s0 + i] == seg[s0 + j]:
+                        pairs += 1
+        if pairs == 0:
+            continue
+        ctx.enqueue_function[draw](
+            TileTensor(bstart, lwd), key, Int32(st), Int32(span), Int32(windows),
+            grid_dim=ceildiv(windows, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[first](
+            TileTensor(bx, lx).as_imm(), TileTensor(bw, lw).as_imm(),
+            TileTensor(bstart, lwd).as_imm(), TileTensor(ba1, lh),
+            d32, h32, l32, r32,
+            grid_dim=ceildiv(rows * h, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[second](
+            TileTensor(bw, lw).as_imm(), TileTensor(ba1, lh).as_imm(),
+            TileTensor(ba2, lh), d32, h32, r32,
+            grid_dim=ceildiv(rows * h, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[out](
+            TileTensor(bw, lw).as_imm(), TileTensor(ba2, lh).as_imm(),
+            TileTensor(bo, lo), d32, h32, e32, r32,
+            grid_dim=ceildiv(rows * e, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[pair](
+            TileTensor(bo, lo).as_imm(), TileTensor(bseg, ls).as_imm(),
+            TileTensor(bstart, lwd).as_imm(), TileTensor(bgo, lo),
+            TileTensor(bloss, lr),
+            e32, l32, Int32(head.reach), r32, Float32(head.tau), Float32(pairs),
+            grid_dim=ceildiv(rows * e, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[back2](
+            TileTensor(bw, lw).as_imm(), TileTensor(ba2, lh).as_imm(),
+            TileTensor(bgo, lo).as_imm(), TileTensor(bd2, lh),
+            d32, h32, e32, r32,
+            grid_dim=ceildiv(rows * h, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[back1](
+            TileTensor(bw, lw).as_imm(), TileTensor(ba1, lh).as_imm(),
+            TileTensor(bd2, lh).as_imm(), TileTensor(bd1, lh),
+            d32, h32, r32,
+            grid_dim=ceildiv(rows * h, GBLOCK), block_dim=GBLOCK,
+        )
+        ctx.enqueue_function[grads](
+            TileTensor(bx, lx).as_imm(), TileTensor(bstart, lwd).as_imm(),
+            TileTensor(ba1, lh).as_imm(), TileTensor(ba2, lh).as_imm(),
+            TileTensor(bgo, lo).as_imm(), TileTensor(bd1, lh).as_imm(),
+            TileTensor(bd2, lh).as_imm(), TileTensor(bg, lw),
+            d32, h32, e32, l32, r32,
+            grid_dim=ceildiv(size, GBLOCK), block_dim=GBLOCK,
+        )
+        var step_rate = 1.0e-3 * rate
+        if st * 10 > steps * 6:
+            step_rate *= 0.5
+        if st * 100 > steps * 85:
+            step_rate *= 0.4
+        var c1 = Float32(1.0 - 0.9 ** (st + 1))
+        var c2 = Float32(1.0 - 0.999 ** (st + 1))
+        ctx.enqueue_function[adam](
+            TileTensor(bg, lw).as_imm(), TileTensor(bw, lw),
+            TileTensor(bm, lw), TileTensor(bv, lw),
+            Int32(size), Float32(step_rate), c1, c2,
+            grid_dim=ceildiv(size, GBLOCK), block_dim=GBLOCK,
+        )
+        if st >= steps - 20:
+            ctx.enqueue_copy(dst_ptr=lf.unsafe_ptr(), src_buf=bloss)
+            ctx.synchronize()
+            var sum = 0.0
+            for i in range(rows):
+                sum += Float64(lf[i])
+            total += sum / Float64(pairs)
+            counted += 1
+        elif st % 64 == 63:
+            ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=wf.unsafe_ptr(), src_buf=bw)
+    if len(keep) == size:
+        ctx.enqueue_copy(dst_ptr=keep.unsafe_ptr(), src_buf=bg)
+    ctx.synchronize()
+    for i in range(size):
+        head.w[i] = Float64(wf[i])
+    return total / Float64(max(counted, 1))
+
+
 def model_at(handle: Int64) -> MutPointer[Model, MutUntrackedOrigin]:
     return MutPointer[Model, MutUntrackedOrigin](unsafe_from_address=Int(handle))
 
@@ -1525,6 +1963,83 @@ def predictor_distance_check(
     return model[].head.check(latents(nz, z), actions(na, a), Int(probes), model[].seed)
 
 
+# predictor_distance on the GPU, in f32: batches of `windows` windows;
+# -1 where there is no GPU (the head then made and not taught).
+@export("ent_predictor_predictor_distance_gpu")
+def predictor_distance_gpu(
+    handle: Int64, hidden: Int32, embed: Int32, reach: Int32, expectile: Float32,
+    steps: Int32, windows: Int32,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    if (not fits_head(model, nz, na) or hidden < 1 or embed < 1 or reach < 1
+            or windows < 1):
+        return -1.0
+    var zs = latents(nz, z)
+    var acts = actions(na, a)
+    model[].head.make(model[].d, Int(hidden), Int(embed), model[].seed, zs, Int(na))
+    model[].head.reach = Int(reach)
+    model[].head.tau = Float64(expectile)
+    comptime if not has_accelerator():
+        return -1.0
+    else:
+        try:
+            var none = List[Float32]()
+            return head_gpu(
+                model[].head, zs, acts, Int(steps), Int(windows), model[].seed, 1.0, none
+            )
+        except e:
+            print("predictor: no distance head on the GPU:", String(e))
+            return -1.0
+
+
+# The GPU's gradient of the head's first batch of `windows` windows
+# against Head.batch's of the same: the most any weight's is apart,
+# relative to the largest; -1 where there is no GPU or no head.
+@export("ent_predictor_predictor_distance_gpu_check")
+def predictor_distance_gpu_check(
+    handle: Int64, windows: Int32,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    if not fits_head(model, nz, na) or not model[].head.ready or windows < 1:
+        return -1.0
+    comptime if not has_accelerator():
+        return -1.0
+    else:
+        var zs = latents(nz, z)
+        var acts = actions(na, a)
+        var n = Int(na)
+        var size = model[].head.size
+        var keep = List[Float32](length=size, fill=0.0)
+        var before = model[].head.w.copy()
+        try:
+            _ = head_gpu(model[].head, zs, acts, 1, Int(windows), model[].seed, 0.0, keep)
+        except e:
+            print("predictor: no check of the head on the GPU:", String(e))
+            return -1.0
+        for i in range(size):
+            model[].head.w[i] = before[i]
+        var length = min(48, n // 2)
+        var xs = model[].head.whitened(zs, n)
+        var seg = List[Int](length=n, fill=0)
+        for i in range(1, n):
+            seg[i] = seg[i - 1] + (1 if (acts[i] & 8) != 0 else 0)
+        var key = mix(model[].seed ^ 0x57E9)
+        var starts = List[Int](length=Int(windows), fill=0)
+        for wd in range(Int(windows)):
+            starts[wd] = head_start(key, 0, wd, n - length)
+        _ = model[].head.batch(xs, seg, starts, length, True)
+        var largest = 0.0
+        var apart = 0.0
+        for i in range(size):
+            largest = max(largest, abs(model[].head.grad[i]))
+            apart = max(apart, abs(model[].head.grad[i] - Float64(keep[i])))
+        if largest == 0.0:
+            return 0.0
+        return apart / largest
+
+
 @export("ent_predictor_predictor_cost")
 def predictor_cost(handle: Int64, learnt: Int32) abi("C"):
     model_at(handle)[].learnt = learnt != 0
@@ -1652,6 +2167,53 @@ def predictor_guesses(
     nout[] = Int32(n * ACTIONS * d)
 
 
+@export("ent_predictor_predictor_avoid")
+def predictor_avoid(handle: Int64, cost: Float32) abi("C"):
+    model_at(handle)[].avoid = Float64(cost)
+
+
+@export("ent_predictor_predictor_visit")
+def predictor_visit(
+    handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
+) abi("C"):
+    var model = model_at(handle)
+    var d = model[].d
+    if row < 0:
+        model[].seen = List[Float64]()
+        return
+    if (Int(row) + 1) * d > Int(nz):
+        return
+    for k in range(d):
+        model[].seen.append(Float64(z[unsafe_offset=Int(row) * d + k]))
+
+
+# From one continuous sequence, a step's size in the latent: the mean of
+# the squared distances between frames that differ (the unit of
+# predictor_avoid's cost when the cost is the latent's), and what counts
+# as the same place: within 0.6 of the tenth smallest in a hundred.
+@export("ent_predictor_predictor_steps")
+def predictor_steps(handle: Int64, nz: Int32, z: ImmPointer[Float32, _]) abi("C") -> Float64:
+    var model = model_at(handle)
+    var d = model[].d
+    var n = Int(nz) // d
+    var sizes = List[Float64]()
+    var moved = 0.0
+    for i in range(n - 1):
+        var s = 0.0
+        for k in range(d):
+            var e = Float64(z[unsafe_offset=(i + 1) * d + k]) - Float64(z[unsafe_offset=i * d + k])
+            s += e * e
+        if s > 1.0e-9:
+            moved += s
+            sizes.append(s)
+    if len(sizes) == 0:
+        return 0.0
+    sort(sizes)
+    model[].step2 = moved / Float64(len(sizes))
+    model[].near2 = 0.36 * sizes[len(sizes) // 10]
+    return model[].step2
+
+
 @export("ent_predictor_predictor_bar")
 def predictor_bar(handle: Int64, actions: Int32) abi("C"):
     model_at(handle)[].barred = Int(actions) & 15
@@ -1734,9 +2296,18 @@ def predictor_train(
     return gradients(handle, length, draw, nz, z, na, a, nout, capacity, out_, True)
 
 
+@export("ent_predictor_predictor_near")
+def predictor_near(handle: Int64, within: Float32) abi("C"):
+    model_at(handle)[].near2 = Float64(within)
+
+
 @export("ent_predictor_predictor_part")
 def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
     var model = model_at(handle)
+    if part == 4:
+        return Float64(model[].hits)
+    if part == 5:
+        return model[].near2
     if part < 0 or part > 3:
         return 0.0
     return model[].parts[Int(part)]

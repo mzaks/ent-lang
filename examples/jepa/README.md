@@ -365,6 +365,52 @@ straight line (the flat map's planner with the maze's own moves reaches
 not reached 22 to 24 go back the way he came, 11 into a wall, on 5
 tiles; and across he reaches 66 of 150 where up or down 127.
 
+### Not the same place again
+
+Against the going back and forth the planner is told where he has been
+since the goal was set (`predictor_visit`, the latent of each frame he
+moved into), and a guess near one of them costs so many steps more for
+each time he was there (`predictor_avoid`, learn_map's 21st argument).
+Near is a squared distance in the latent: `predictor_steps` takes 0.36
+of a small step's (the tenth in a hundred of the held-out frames'
+steps), 0.043 where a step is 1.32, and the 22nd argument so many times
+that. The same model each row (wander 30, wall 5, tried, 1024 hidden,
+the GPU's tuning, the head's distance the cost; seed 1, 300 goals):
+
+| near, times | charge, steps | goals | across of 150 | up or down of 150 | back the way he came, of 40 | tiles stood on |
+|---|---|---|---|---|---|---|
+| | 0 | 190 | 62 | 128 | 22.2 | 5.6 |
+| 1 | 1 | 199 | 69 | 130 | 24.0 | 5.5 |
+| 1 | 4 | 196 | 68 | 128 | 24.4 | 5.4 |
+| 4 | 1 | 220 | 80 | 140 | 22.7 | 6.8 |
+| 4 | 3 | 221 | 83 | 138 | 23.6 | 7.1 |
+| 9 | 1 | 226 | 84 | 142 | 21.3 | 7.6 |
+| 9 | 3 | 210 | 77 | 133 | 21.3 | 9.7 |
+| 16 | 2 | 219 | 80 | 139 | 17.2 | 11.5 |
+
+(The rows of near 1 are of a model with the head taught on the CPU,
+193 without the charge.) At the first near, which is about what a
+guess a step on is off by (0.053), 4 in a hundred of the guesses looked
+at are charged and nothing changes; wider, he gets to more tiles and to
+more goals, and widest to the most tiles but not the most goals: places
+he has not been at are then charged too. Judged by the head's
+embeddings instead of the latent (nearer than half a step) it charged
+next to nothing. The straight line's cost with the charge at near 1:
+172 where 171.
+
+The model of seed 2 (near 0.065 where a step 1.36), the same rows: 171
+goals without the charge; near 4 times 214 and 204, 9 times 226 and
+222, 16 times 234 (97 across, 137 up or down; 12.7 of 40 steps back the
+way he came, on 14.7 tiles). So the charge holds on another model, and
+which near is best does not: 9 and 1 step are learn_map's when the
+charge is asked for.
+
+The head taught on the GPU as well (`predictor_distance_gpu`, with a
+20th argument: batches of a 48th as many windows as the tuning's
+frames, 85 where the CPU's 4; its gradient against the CPU's 0.4
+millionths apart): loss 1.78 where 1.82, 190 goals where 193. More
+windows a batch do not better it.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -26,7 +26,14 @@
 // the predictor's output layer one for each action), tune 0 (so many
 // batches for the predictor alone, after the encoder, on the latents of
 // the last 24000 frames learned from), hidden 256 (the predictor's), gpu
-// 0 (the tuning on the GPU, in batches of so many frames). A line every
+// 0 (the tuning on the GPU, in batches of so many frames, and the
+// distance head's in batches of a 48th as many windows), avoid 0 (so many
+// steps the planner charges a guess at a place he has been at since the
+// goal was set, for each time he was: predictor_avoid), near 9 (a guess
+// is at such a place within so many times predictor_steps' squared
+// distance), sweep 0 (1: the goals planned to six times by the one
+// model, the head's distance the cost, avoid and near changed each
+// time: sweep_set). A line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -68,7 +75,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -105,6 +112,7 @@ world {
   Train.wall = 1
   Train.horizon = 4
   Train.tuned = 24000
+  Train.wider = 9.0
 }
 
 system configure() {
@@ -122,6 +130,9 @@ system configure() {
   if argument_count() > 11 { Train.wall = number(argument(11)) as i32 }
   if argument_count() > 12 { Train.horizon = number(argument(12)) as i32 }
   if argument_count() > 13 { Train.head = number(argument(13)) as i32 }
+  if argument_count() > 22 { Train.sweep = number(argument(22)) as i32 }
+  if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
+  if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
   if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
   if argument_count() > 18 { Model.hidden = max(number(argument(18)) as i32, 1) }
   if argument_count() > 17 { Train.tune = number(argument(17)) as i32 }
@@ -328,17 +339,58 @@ system drift() {
 // The distance head, from the held-out frames' latents (one continuous
 // sequence): the planner then costs by it.
 system head() {
-  let loss = predictor_distance(Model.handle, 256, 16, 24, 0.03, Train.head, Latents, Actions)
+  var loss: f64 = -1.0
+  if Train.gpu > 0 {
+    let windows = max(Train.gpu / 48, 4)
+    loss = predictor_distance_gpu(Model.handle, 256, 16, 24, 0.03, Train.head, windows, Latents, Actions)
+    if loss >= 0.0 { put("distance head on the GPU: {Train.head} batches of {windows} windows on {Frames.count} frames' latents, loss {loss}") }
+  }
+  if loss < 0.0 {
+    loss = predictor_distance(Model.handle, 256, 16, 24, 0.03, Train.head, Latents, Actions)
+    put("distance head: {Train.head} batches on {Frames.count} frames' latents, loss {loss}")
+  }
   predictor_cost(Model.handle, 1)
-  put("distance head: {Train.head} batches on {Frames.count} frames' latents, loss {loss}")
 }
 
 schedule tuning_frames() { tune_frames() }
 schedule tuned() run_if Train.tune > 0 { tune() }
 schedule probe_frames() { held_out() }
+system steps() {
+  let step = predictor_steps(Model.handle, Latents)
+  Train.near = predictor_part(Model.handle, 5) as f32
+  predictor_near(Model.handle, Train.near * Train.wider)
+  predictor_avoid(Model.handle, Train.avoid)
+  put("a step in the latent: {step} squared on average; the same place within {Train.near * Train.wider}, a guess there charged {Train.avoid} steps")
+}
+
 schedule headed() run_if Train.head > 0 { head() }
+schedule stepped() run_if Train.goals > 0 { steps() }
 schedule drifted() run_if Train.goals > 0 { drift() }
+// With `sweep`, the goals planned to again and again by the same model,
+// the planner's cost and what it keeps from changed each time.
+system sweep_set() {
+  if Train.sweep > 0 {
+    let p = Train.pass
+    let head = true
+    let avoid = if p == 0 { 0.0 } else if p == 1 || p == 3 { 1.0 } else if p == 5 { 2.0 } else { 3.0 }
+    let wider = if p == 0 { 1.0 } else if p < 3 { 4.0 } else if p < 5 { 9.0 } else { 16.0 }
+    predictor_cost(Model.handle, if head { 1 } else { 0 })
+    predictor_avoid(Model.handle, avoid)
+    predictor_near(Model.handle, Train.near * wider)
+    put("pass {p}: the head's distance {head}, places been at cost {avoid}, the same place within {wider} times the squared distance (so costed until now: {predictor_part(Model.handle, 4)})")
+  }
+}
+
+system sweep_next() {
+  if Train.sweep > 0 && Train.pass < 5 {
+    Train.pass += 1
+    Goals.passed = false
+  }
+}
+
 schedule planner() { plan_setup() }
+schedule sweep_start() { sweep_set() }
+schedule sweep_on() run_if Train.goals > 0 { sweep_next() }
 // guesses.bin, for a look at the guesses of the actions not taken: "PACG",
 // the dimensions, the frames; then four latents a frame (right, down,
 // left, up), f32.
@@ -398,8 +450,10 @@ main {
   guesses_written()
   drifted()
   headed()
+  stepped()
   planner()
   loop {
+    sweep_start()
     planning_up()
     loop {
       goal_up()
@@ -424,5 +478,6 @@ main {
       } until Goals.done
     } until Goals.n >= Goals.total
     plans_said()
+    sweep_on()
   } until Goals.passed
 }
