@@ -1,0 +1,105 @@
+// The encoder's batches on the GPU (predictor.mojo's encoder_gpu procs):
+// the weights go there once (`fast_up`), a batch is encoded and learned
+// from there (`fast_encode` after draw and batch_up, `fast_learn` once
+// Grads has dL/dz), and they come back into the synapses when asked
+// (`fast_down`), after which the network here goes on as it was left
+// there. While `Fast.on` encoder.ent's schedules over a batch's frames
+// do nothing. In f32 and other sums' order: not the same numbers as
+// here, nor from one kind of GPU to another; what Adam had gathered here
+// stays here.
+import console
+import files
+import network
+import learn
+import train
+import bptt
+import encoder
+import predictor
+
+unique Slots { n: i32 }
+
+// Every hidden neuron's row, and the weights and mask laid out.
+system fast_lay() {
+  Slots.n = 0
+  for e with Neuron {
+    let at = Slots.n += 1
+    e.add(Slot { i: at })
+  }
+}
+
+system fast_weights() {
+  let stride = Run.inputs + Run.hidden
+  let outs = Run.hidden * stride
+  let biases = outs + Run.classes * Run.hidden
+  Weights = [{ w: 0.0 }; biases + Run.classes]
+  Mask = [{ on: 0.0 }; biases + Run.classes]
+  for e, sl: Slot in turn by sl.i {
+    for (pre)-[s: Synapse]->(e) {
+      if let c = Input(pre).channel {
+        Weights[sl.i * stride + c].w = s.weight
+        Mask[sl.i * stride + c].on = 1.0
+      }
+      if let p = Slot(pre).i {
+        Weights[sl.i * stride + Run.inputs + p].w = s.weight
+        Mask[sl.i * stride + Run.inputs + p].on = 1.0
+      }
+    }
+  }
+  for e, r: Readout in turn by r.class {
+    Weights[biases + r.class].w = r.bias
+    for (pre)-[o: Out]->(e) {
+      if let p = Slot(pre).i { Weights[outs + r.class * Run.hidden + p].w = o.weight }
+    }
+  }
+}
+
+// `room`: the most frames a batch will have.
+system fast_open() {
+  Fast.handle = encoder_gpu_open(Run.inputs, Run.hidden, Run.classes, Run.steps,
+                                 Fast.room, Data.record_bytes, Net.alpha, Net.kappa,
+                                 Net.thr, Net.gamma, Backward.through, Bytes, Weights, Mask)
+  Fast.on = Fast.handle != 0
+}
+
+system fast_encode() {
+  if Fast.on {
+    if encoder_gpu_encode(Fast.handle, Seq, Latents) != 1 { exit_status(1) }
+  }
+}
+
+system fast_learn() {
+  if Fast.on {
+    if encoder_gpu_learn(Fast.handle, Net.rate, Grads) != 1 { exit_status(1) }
+  }
+}
+
+// The weights from there into the synapses, and the batches here again.
+system fast_back() {
+  if Fast.on {
+    let stride = Run.inputs + Run.hidden
+    let outs = Run.hidden * stride
+    let biases = outs + Run.classes * Run.hidden
+    if encoder_gpu_read(Fast.handle, 0, Weights) != 1 { exit_status(1) }
+    for e, sl: Slot {
+      for (pre)-[mut s: Synapse]->(e) {
+        if let c = Input(pre).channel { s.weight = Weights[sl.i * stride + c].w }
+        if let p = Slot(pre).i { s.weight = Weights[sl.i * stride + Run.inputs + p].w }
+      }
+    }
+    for e, r: mut Readout {
+      r.bias = Weights[biases + r.class].w
+      for (pre)-[mut o: Out]->(e) {
+        if let p = Slot(pre).i { o.weight = Weights[outs + r.class * Run.hidden + p].w }
+      }
+    }
+    Fast.on = false
+  }
+}
+
+schedule fast_up() {
+  fast_lay()
+  fast_weights()
+  fast_open()
+}
+
+schedule fast_down() { fast_back() }

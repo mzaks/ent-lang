@@ -1,0 +1,19 @@
+// The world model's batches on the GPU (examples/jepa/encoder_gpu.ent,
+// kernels in predictor.mojo) against the ones here, on one batch: the
+// encoder's latents and its weights' gradient (backpropagation through
+// time), the weights brought back after a step of Adam there, and the
+// predictor's step there (its loss, its weights' gradient, dL/dz), all
+// within some millionths (f32 there, other sums' order).
+// Needs Mojo with MAX (examples/mojo/setup.sh) and a GPU.
+// REQUIRES: mojo, gpu
+// RUN: rm -rf %t && mkdir -p %t && cd %t
+// RUN: %ent run %S/../../examples/jepa/explore.ent -- 20000 1 0 0 > /dev/null
+// RUN: %ent run -I %S/../../examples/snn_train -I %S/../../examples/jepa \
+// RUN:   %S/../../examples/jepa/check/encoder_fast.ent | FileCheck %s
+
+// CHECK: latents: the GPU's differ from those here by {{[0-9]}}.{{[0-9]+}} millionths of the largest
+// CHECK: synapses' gradient: the GPU's differs by {{[0-9]}}.{{[0-9]+}} millionths of the largest
+// CHECK: readouts' gradient: the GPU's differs by {{[0-9]}}.{{[0-9]+}} millionths of the largest
+// CHECK: after a step of Adam there, the weights brought back: latents here differ from the GPU's by {{[0-9]}}.{{[0-9]+}} millionths
+// CHECK: the predictor's step there: its weights' gradient differs from the one here by {{[0-9]}}.{{[0-9]+}} millionths of the largest, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}
+// CHECK: 50 steps of both there on the batch: the loss falls true

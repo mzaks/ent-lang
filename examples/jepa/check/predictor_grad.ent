@@ -98,6 +98,39 @@ system head() {
   }
   let loss = predictor_distance(Model.handle, 24, 8, 4, 0.1, 300, Latents, Actions)
   put("distance head after 300 batches: loss {loss}")
+  // The planner's search both ways: the head's distance the cost, the
+  // first frames places been at.
+  predictor_cost(Model.handle, 1)
+  let step = predictor_steps(Model.handle, Latents)
+  predictor_near(Model.handle, step as f32)
+  predictor_avoid(Model.handle, 1.0)
+  predictor_visit(Model.handle, 1, Latents)
+  predictor_visit(Model.handle, 2, Latents)
+  var same = 0
+  var apart: f64 = 0.0
+  var searched = predictor_plan_gpu(Model.handle, 0, 3)
+  for cost in 0..2 {
+    predictor_cost(Model.handle, cost)
+    searched = predictor_plan_gpu(Model.handle, 0, 3)
+    let way = predictor_plan(Model.handle, 3, Latents)
+    let far = predictor_part(Model.handle, 0)
+    searched = predictor_plan_gpu(Model.handle, 1, 3)
+    let way_gpu = predictor_plan(Model.handle, 3, Latents)
+    let far_gpu = predictor_part(Model.handle, 0)
+    if way == way_gpu { same += 1 }
+    var off = (far - far_gpu) / far
+    if off < 0.0 { off = -off }
+    if off > apart { apart = off }
+  }
+  if searched == 1 {
+    put("the planner's search on the GPU: the CPU's action {same} times of 2, the cheapest sequence's cost {apart * 1000000.0} millionths apart at most")
+  } else {
+    put("no GPU: the planner's search not checked")
+  }
+  searched = predictor_plan_gpu(Model.handle, 0, 3)
+  predictor_cost(Model.handle, 0)
+  predictor_avoid(Model.handle, 0.0)
+  predictor_visit(Model.handle, -1, Latents)
 }
 
 system plain_latents() {

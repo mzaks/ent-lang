@@ -44,6 +44,17 @@ unique Frame { at: i32, base: i32 }
 // Rows written in turn, one per readout, in the readouts' order.
 unique Writing { n: i32 }
 unique Draws { n: i64 }
+// on: the batches are encoded and learned from on the GPU
+// (encoder_gpu.ent), and the schedules that go through a batch's frames
+// here do nothing: a program's loops then end with `|| Fast.on`.
+unique Fast { on: bool, handle: i64, room: i32 }
+// The weights as the GPU has them: a hidden neuron a row (its Slot), the
+// inputs' by channel then the hidden neurons' by slot; then the
+// readouts', a readout a row by class; then their biases. Mask: 1 where
+// there is a synapse.
+component Slot { i: i32 }
+buffer Weights { w: f32 } capacity 1048576
+buffer Mask { on: f32 } capacity 1048576
 
 buffer Seq { record: i32 } capacity 4096
 // The action taken at each frame of the batch (0 right .. 3 up): what
@@ -180,12 +191,12 @@ system batch_up() {
 //   } until Frame.at == Frames.count
 //   apply()   (with Batch.due)
 
-schedule frame_start() {
+schedule frame_start() run_if !Fast.on {
   frame_begin()
   rest()
 }
 
-schedule look() {
+schedule look() run_if !Fast.on {
   encode()
   propagate()
   traces()
@@ -195,12 +206,12 @@ schedule look() {
   tick()
 }
 
-schedule frame_end() {
+schedule frame_end() run_if !Fast.on {
   store()
   next_frame()
 }
 
-schedule look_taped() {
+schedule look_taped() run_if !Fast.on {
   encode()
   propagate()
   traces()
@@ -211,11 +222,11 @@ schedule look_taped() {
   tick()
 }
 
-schedule unwinding() {
+schedule unwinding() run_if !Fast.on {
   unwind()
 }
 
-schedule look_back() {
+schedule look_back() run_if !Fast.on {
   untick()
   restore()
   encode()
@@ -225,7 +236,7 @@ schedule look_back() {
   back_grad()
 }
 
-schedule frame_done() {
+schedule frame_done() run_if !Fast.on {
   next_frame()
 }
 

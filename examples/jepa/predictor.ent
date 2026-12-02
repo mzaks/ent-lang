@@ -30,6 +30,7 @@
 // All in f64 within; the same model, draw and batch give the same loss
 // and gradients, so the procs that only measure (loss, grads) may be
 // called around one that learns (train) as a check needs.
+import files
 import encoder
 
 // A model: its dimensions, and the seed of its first weights and of the
@@ -94,6 +95,12 @@ extern proc predictor_distance_gpu(model: i64, hidden: i32, embed: i32, reach: i
 // to the largest; -1 where there is no GPU.
 extern proc predictor_distance_gpu_check(model: i64, windows: i32, latents: Latents,
                                          actions: Actions) -> f64
+// 1: predictor_plan searches on the GPU from now, in f32, for plans of
+// `horizon` steps: the weights and the head as they are now go there, so
+// after learning, and again when they change. 0: on the CPU again.
+// Whether it does (0 where there is no GPU). The costs differ from the
+// CPU's in the last digits, and so may a choice between two near alike.
+extern proc predictor_plan_gpu(model: i64, on: i32, horizon: i32) -> i32
 // 1: predictor_plan costs a guess by the head's distance to the goal
 // (once there is a head); 0, the first: by the latents' squared distance.
 extern proc predictor_cost(model: i64, learnt: i32)
@@ -182,3 +189,36 @@ extern proc predictor_check(model: i64, length: i32, draw: i64,
 // The squared distance in the latent within which a guess is at a place
 // been at (predictor_steps sets it; this, another).
 extern proc predictor_near(model: i64, within: f32)
+
+// The encoder on the GPU (predictor.mojo; encoder_gpu.ent uses these):
+// the network of encoder.ent, a batch's frames at once, in f32. `open`
+// is given pacman.bin's bytes, the weights and which of them are
+// synapses (encoder_gpu.ent's layout), and the most frames a batch has:
+// a handle, 0 where there is no GPU. `encode`: the latents of the frames
+// of `seq`'s records. `learn`: from dL/dz of the batch encoded last the
+// weights' gradient, and a step of Adam at `rate`. `read`: 0 the weights,
+// 1 that gradient, 2 each hidden neuron's spikes since read last. Each 1
+// if done.
+extern proc encoder_gpu_open(inputs: i32, hidden: i32, classes: i32, steps: i32,
+                             room: i32, record_bytes: i32, alpha: f32, kappa: f32,
+                             thr: f32, gamma: f32, through: f32, bytes: Bytes,
+                             weights: Weights, mask: Mask) -> i64
+extern proc encoder_gpu_encode(encoder: i64, seq: Seq, latents: mut Latents) -> i32
+extern proc encoder_gpu_learn(encoder: i64, rate: f32, grads: Grads) -> i32
+extern proc encoder_gpu_read(encoder: i64, what: i32, into: mut Weights) -> i32
+// The predictor's step there as well, the latents and dL/dz not leaving
+// the GPU: `join` puts the model's weights and Adam's moments there;
+// `step` encodes the frames of `seq` (runs of `length`, `actions`
+// theirs), takes predictor_train's loss of them (its parts by
+// predictor_part) and, with `learn` 1, a step of Adam for the encoder
+// (at `rate`) and for the predictor: the loss, -1 if not done; `home`
+// brings the predictor's weights back into the model. `check`: a step
+// without learning against predictor_grads' on the latents given (the
+// same frames encoded here): how far the predictor's gradient is apart,
+// relative to its largest; then predictor_part 0 the loss's, 1 dL/dz's.
+extern proc encoder_gpu_join(encoder: i64, model: i64) -> i32
+extern proc encoder_gpu_step(encoder: i64, model: i64, length: i32, draw: i64,
+                             rate: f32, learn: i32, seq: Seq, actions: Actions) -> f64
+extern proc encoder_gpu_home(encoder: i64, model: i64) -> i32
+extern proc encoder_gpu_check(encoder: i64, model: i64, length: i32, draw: i64,
+                              seq: Seq, actions: Actions, latents: Latents) -> f64

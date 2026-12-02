@@ -1,0 +1,201 @@
+// The encoder on the GPU (encoder_gpu.ent) against the one here, on one
+// batch: the latents, and for a loss L = sum c . z with c at random the
+// weights' gradient (backpropagation through time, the recurrent term
+// in); then the weights brought back after a step of Adam there encode
+// the batch here as there.
+//
+//   cd <a folder with pacman.bin>
+//   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/encoder_fast.ent
+import console
+import files
+import math
+import wyhash
+import network
+import learn
+import train
+import bptt
+import encoder
+import predictor
+import encoder_gpu
+
+capacity Bytes 100000000
+capacity Unit 512
+capacity Neuron 64
+capacity Readout 16
+capacity Input 512
+capacity Synapse 65536
+capacity Out 1024
+capacity Tape 1024
+capacity ReadTape 256
+
+unique Compare { most: f32, diff: f32, there: bool }
+buffer Here { z: f32 } capacity 65536
+
+world {
+  Net.alpha = 0.9
+  Net.kappa = 0.9
+  Net.thr = 1.0
+  Net.gamma = 0.3
+  Net.rate = 0.001
+  Run.seed = 1
+  Run.hidden = 64
+  Run.classes = 16
+  Run.steps = 8
+  Run.window = 8
+  Run.w_in = 3.0
+  Run.w_rec = 0.5
+  Run.density = 0.2
+  Frames.length = 4
+  Frames.batch = 6
+  Backward.through = 1.0
+  Fast.room = 64
+}
+
+system costs() {
+  let key = wyhash64(0xc057, 1)
+  for i in 0..len(Grads) { Grads[i].g = (wyrand_unit(key, i as i64) as f32) * 2.0 - 1.0 }
+}
+
+// The latents made here kept, those of the GPU against them.
+system keep() {
+  Here = []
+  for i in 0..len(Latents) { Here += { z: Latents[i].z } }
+}
+
+system latents() {
+  Compare.most = 0.0
+  Compare.diff = 0.0
+  for i in 0..len(Latents) {
+    Compare.most max= abs(Here[i].z)
+    Compare.diff max= abs(Latents[i].z - Here[i].z)
+  }
+}
+
+system said_latents() {
+  put("latents: the GPU's differ from those here by {Compare.diff / Compare.most * 1000000.0} millionths of the largest")
+}
+
+system said_again() {
+  put("after a step of Adam there, the weights brought back: latents here differ from the GPU's by {Compare.diff / Compare.most * 1000000.0} millionths")
+}
+
+// The GPU's gradient (rate nought: no step) against the synapses' here.
+system gradient() {
+  let stride = Run.inputs + Run.hidden
+  let outs = Run.hidden * stride
+  let biases = outs + Run.classes * Run.hidden
+  if encoder_gpu_learn(Fast.handle, 0.0, Grads) != 1 { exit_status(1) }
+  if encoder_gpu_read(Fast.handle, 1, Weights) != 1 { exit_status(1) }
+  Compare.most = 0.0
+  Compare.diff = 0.0
+  for e, sl: Slot {
+    for (pre)-[s: Synapse]->(e) {
+      if let c = Input(pre).channel {
+        Compare.most max= abs(s.grad)
+        Compare.diff max= abs(s.grad - Weights[sl.i * stride + c].w)
+      }
+      if let p = Slot(pre).i {
+        Compare.most max= abs(s.grad)
+        Compare.diff max= abs(s.grad - Weights[sl.i * stride + Run.inputs + p].w)
+      }
+    }
+  }
+  put("synapses' gradient: the GPU's differs by {Compare.diff / Compare.most * 1000000.0} millionths of the largest")
+  Compare.most = 0.0
+  Compare.diff = 0.0
+  for e, r: Readout {
+    Compare.most max= abs(r.grad)
+    Compare.diff max= abs(r.grad - Weights[biases + r.class].w)
+    for (pre)-[o: Out]->(e) {
+      if let p = Slot(pre).i {
+        Compare.most max= abs(o.grad)
+        Compare.diff max= abs(o.grad - Weights[outs + r.class * Run.hidden + p].w)
+      }
+    }
+  }
+  put("readouts' gradient: the GPU's differs by {Compare.diff / Compare.most * 1000000.0} millionths of the largest")
+}
+
+system there() { Fast.on = Fast.handle != 0 }
+system here() { Fast.on = false }
+system step_there() {
+  if encoder_gpu_learn(Fast.handle, Net.rate, Grads) != 1 { exit_status(1) }
+}
+
+schedule start() {
+  load()
+  setup()
+  tape_up()
+  draw()
+  batch_up()
+  fast_up()
+  here()
+}
+
+schedule kept() {
+  keep()
+  there()
+  fast_encode()
+  latents()
+  said_latents()
+  here()
+  costs()
+  rewind()
+}
+
+schedule graded() {
+  gradient()
+  step_there()
+  there()
+  fast_encode()
+  keep()
+  fast_back()
+  rewind()
+}
+
+// The predictor's step there against the one here, on the batch as the
+// network here now encodes it.
+system joined() {
+  let model = predictor_open(Run.classes, 48, 3, Run.classes / 8, 10, Run.seed)
+  predictor_set(model, 10.0, 1.0, 0.0005, 64)
+  predictor_mode(model, 1, 0)
+  predictor_wall(model, 5.0)
+  predictor_layers(model, 1)
+  if encoder_gpu_join(Fast.handle, model) != 1 { exit_status(1) }
+  let apart = encoder_gpu_check(Fast.handle, model, Frames.length, 7, Seq, Actions, Latents)
+  put("the predictor's step there: its weights' gradient differs from the one here by {apart * 1000000.0} millionths of the largest, dL/dz by {predictor_part(model, 1) * 1000000.0}, the loss by {predictor_part(model, 0) * 1000000.0}")
+  let before = encoder_gpu_step(Fast.handle, model, Frames.length, 7, Net.rate, 0, Seq, Actions)
+  var loss = before
+  for k in 0..50 { loss = encoder_gpu_step(Fast.handle, model, Frames.length, 7, Net.rate, 1, Seq, Actions) }
+  put("50 steps of both there on the batch: the loss falls {loss < before}")
+}
+
+schedule again() {
+  latents()
+  said_again()
+  joined()
+}
+
+main {
+  start()
+  loop {
+    frame_start()
+    loop { look() } until Clock.step == Run.steps
+    frame_end()
+  } until Frame.at == Frames.count
+  kept()
+  loop {
+    frame_start()
+    loop { look_taped() } until Clock.step == Run.steps
+    unwinding()
+    loop { look_back() } until Clock.step == 0
+    frame_done()
+  } until Frame.at == Frames.count
+  graded()
+  loop {
+    frame_start()
+    loop { look() } until Clock.step == Run.steps
+    frame_end()
+  } until Frame.at == Frames.count
+  again()
+}

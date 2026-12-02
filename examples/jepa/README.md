@@ -411,6 +411,51 @@ frames, 85 where the CPU's 4; its gradient against the CPU's 0.4
 millionths apart): loss 1.78 where 1.82, 190 goals where 193. More
 windows a batch do not better it.
 
+### All of it on the GPU
+
+With learn_map's 20th argument above 0 (2026-12-02, an RTX 4050; Mojo
+kernels in `predictor.mojo`, Float32, a thread a number) everything that
+learns or searches is there:
+
+- the batches (`encoder_gpu.ent`): the spiking encoder forward over a
+  frame's steps and backwards through them, a batch's frames at once,
+  the sight read from pacman.bin's bytes there; the predictor's step on
+  the latents where the encoder left them (prediction, SVReg, slowness),
+  dL/dz put where the encoder's way back reads it; Adam for both. One
+  wait a batch. The weights come back into the synapses here and into
+  the model when the batches are done, and the network here goes on with
+  them (the frames for the tuning and the held-out ones are encoded
+  here, as is every frame while planning);
+- the predictor's tuning and the distance head, as above;
+- the planner's search (`predictor_plan_gpu`): the tree a level at a
+  time, then every guess costed at once (the head, the places been at),
+  the costs summed along the sequences and the cheapest chosen here.
+
+Each against what is here, on one batch (`check/encoder_fast.ent`,
+`check/predictor_grad.ent`; millionths of the largest): the encoder's
+latents 0.1, its synapses' gradient 0.6, its readouts' 0.4; the
+predictor's step's loss 0.01, its weights' gradient 2, dL/dz 0.4; the
+search's cheapest sequence's cost 0.4, the same action.
+
+| | here, one core | on the GPU |
+|---|---|---|
+| a batch (96 frames; 1024 hidden in the predictor) | 240 ms, 88 in a hundred of it the encoder | 4.3 ms (47 with the predictor's step here) |
+| the 4000 batches | 16 min | 17 s |
+| a pass of 300 goals (horizon 4, the head, the charge) | 13 min and more | 35 s |
+| the run of the last table's best row, start to end | 35 min and more | 5 min 10 s |
+
+Of the 5 minutes 200 s are the tuning's 8000 batches of 4096 and 80 s
+the head, the guesses' measures and the goals (the game and the encoder
+a frame at a time here, the search there).
+
+The search there on the model learned here chooses as here: the sweep's
+six passes reach 190, 220, 221, 226, 210 and 219 goals, the same. The
+batches there do not give the same model (f32, other sums' order, and a
+spike is a threshold): seed 1 with the charge (near 9 times, 1 step)
+reaches 226 of 300 goals learned here, 235 with the encoder's batches
+there and the predictor's step here, 217 with both there. So some 10
+goals either way are what one seed tells apart, no more.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

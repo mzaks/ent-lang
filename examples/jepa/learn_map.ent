@@ -26,8 +26,11 @@
 // the predictor's output layer one for each action), tune 0 (so many
 // batches for the predictor alone, after the encoder, on the latents of
 // the last 24000 frames learned from), hidden 256 (the predictor's), gpu
-// 0 (the tuning on the GPU, in batches of so many frames, and the
-// distance head's in batches of a 48th as many windows), avoid 0 (so many
+// 0 (above 0 on the GPU: the batches, encoder_gpu.ent, the encoder's and
+// the predictor's step; the tuning, in batches of so many frames; the
+// distance head's, in batches of a 48th as many windows; and the
+// planner's search, predictor_plan_gpu. In f32 there: not the numbers
+// of gpu 0, nor those of another kind of GPU), avoid 0 (so many
 // steps the planner charges a guess at a place he has been at since the
 // goal was set, for each time he was: predictor_avoid), near 9 (a guess
 // is at such a place within so many times predictor_steps' squared
@@ -55,6 +58,7 @@ import train
 import bptt
 import encoder
 import predictor
+import encoder_gpu
 import pacenv
 import plan
 
@@ -170,8 +174,17 @@ system count() {
 }
 
 system predict() {
-  let loss = predictor_train(Model.handle, Frames.length, Train.batch as i64,
-                             Latents, Actions, Grads)
+  // (with the batches on the GPU the predictor's step there too, the
+  // latents and dL/dz not coming here)
+  var loss: f64 = 0.0
+  if Fast.on {
+    loss = encoder_gpu_step(Fast.handle, Model.handle, Frames.length, Train.batch as i64,
+                            Net.rate, 1, Seq, Actions)
+    if loss < 0.0 { exit_status(1) }
+  } else {
+    loss = predictor_train(Model.handle, Frames.length, Train.batch as i64,
+                           Latents, Actions, Grads)
+  }
   Log.loss += loss
   Log.pred += predictor_part(Model.handle, 0)
   Log.sv += predictor_part(Model.handle, 1)
@@ -181,7 +194,33 @@ system predict() {
 }
 
 system adam_due() {
-  Batch.due = true
+  Batch.due = !Fast.on
+}
+
+// With `gpu` the encoder's batches there too (encoder_gpu.ent).
+system fast_room() {
+  Fast.room = Frames.batch * Frames.length
+}
+
+system fast_said() {
+  if Fast.on {
+    if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
+    put("the batches on the GPU: the encoder's and the predictor's step")
+  }
+}
+
+system fast_home() {
+  if Fast.on {
+    if encoder_gpu_home(Fast.handle, Model.handle) != 1 { exit_status(1) }
+  }
+}
+
+// The hidden neurons' spikes since the last line, from there.
+system fast_rates() {
+  if Fast.on && (Train.batch % Train.every == 0 || Train.batch == Train.batches) {
+    if encoder_gpu_read(Fast.handle, 2, Weights) != 1 { exit_status(1) }
+    for r: mut Rate, sl: Slot { r.spikes = Weights[sl.i].w }
+  }
 }
 
 system batch_done() {
@@ -286,12 +325,20 @@ schedule start() {
   open_model()
 }
 
+schedule fast_start() run_if Train.gpu > 0 {
+  fast_room()
+  fast_lay()
+  fast_weights()
+  fast_open()
+  fast_said()
+}
+
 schedule batch_start() {
   draw()
   batch_up()
 }
 
-schedule look_counted() {
+schedule look_counted() run_if !Fast.on {
   encode()
   propagate()
   traces()
@@ -311,6 +358,7 @@ schedule batch_end() {
   adam_due()
   apply()
   batch_done()
+  fast_rates()
   report()
 }
 
@@ -352,7 +400,11 @@ system head() {
   predictor_cost(Model.handle, 1)
 }
 
-schedule tuning_frames() { tune_frames() }
+schedule tuning_frames() {
+  fast_home()
+  fast_back()
+  tune_frames()
+}
 schedule tuned() run_if Train.tune > 0 { tune() }
 schedule probe_frames() { held_out() }
 system steps() {
@@ -361,6 +413,9 @@ system steps() {
   predictor_near(Model.handle, Train.near * Train.wider)
   predictor_avoid(Model.handle, Train.avoid)
   put("a step in the latent: {step} squared on average; the same place within {Train.near * Train.wider}, a guess there charged {Train.avoid} steps")
+  if Train.gpu > 0 && predictor_plan_gpu(Model.handle, 1, Train.horizon) == 1 {
+    put("the planner's search on the GPU")
+  }
 }
 
 schedule headed() run_if Train.head > 0 { head() }
@@ -416,21 +471,22 @@ schedule guesses_written() run_if Train.goals > 0 { dump_guesses() }
 
 main {
   start()
+  fast_start()
   loop {
     batch_start()
     loop {
       frame_start()
-      loop { look_counted() } until Clock.step == Run.steps
+      loop { look_counted() } until Clock.step == Run.steps || Fast.on
       frame_end()
-    } until Frame.at == Frames.count
+    } until Frame.at == Frames.count || Fast.on
     predicted()
     loop {
       frame_start()
-      loop { look_taped() } until Clock.step == Run.steps
+      loop { look_taped() } until Clock.step == Run.steps || Fast.on
       unwinding()
-      loop { look_back() } until Clock.step == 0
+      loop { look_back() } until Clock.step == 0 || Fast.on
       frame_done()
-    } until Frame.at == Frames.count
+    } until Frame.at == Frames.count || Fast.on
     batch_end()
   } until Train.batch == Train.batches
   tuning_frames()
