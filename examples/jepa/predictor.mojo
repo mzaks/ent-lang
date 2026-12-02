@@ -476,6 +476,8 @@ struct Model(Movable):
     var seen: List[Float64]  # the latents of the places been at
     var step2: Float64  # the mean squared distance of a step in the latent
     var near2: Float64  # nearer than this (squared) is the same place
+    var apart: Float64  # the weight of: frames he moved between at least `margin` apart
+    var margin: Float64  # (squared, in the latent)
     var still2: Float64  # a first step guessed nearer than this to where he is: not taken
     var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
@@ -532,6 +534,8 @@ struct Model(Movable):
         self.step2 = 1.0
         self.near2 = 0.0
         self.still2 = 0.0
+        self.apart = 0.0
+        self.margin = 1.0
         self.stills = 0
         self.hits = 0
         self.gpu = 0
@@ -3151,9 +3155,10 @@ def joint_gz_kernel[
     sv: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     slow: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     gz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     d32: Int32, hist32: Int32, emb32: Int32, hid32: Int32, length32: Int32,
     n32: Int32, dirs32: Int32, slow32: Int32, residual: Int32, stop: Int32,
-    beta: Float32,
+    beta: Float32, apart: Float32, margin: Float32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3209,6 +3214,33 @@ def joint_gz_kernel[
         if t > 0:
             g += da * 2.0 * (here - rebind[Float32](z[(f - 1) * d + j])) / pairs
         g += dv * 2.0 * (here - rebind[Float32](slow[j * 3])) / Float32(n)
+    # Apart: two frames he moved between (the action not blocked, the next
+    # frame not an episode's first) nearer than `margin`, squared, are
+    # pushed apart: apart * max(0, margin - |z' - z|^2), the mean over a
+    # batch's pairs.
+    if apart > 0.0:
+        var per_pair = apart / Float32((n // length) * (length - 1))
+        var here = rebind[Float32](z[f * d + j])
+        if t < length - 1:
+            var act = Int(rebind[Int32](a[f]))
+            var nxt = Int(rebind[Int32](a[f + 1]))
+            if (act & 4) == 0 and (nxt & 8) == 0:
+                var far: Float32 = 0.0
+                for q in range(d):
+                    var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
+                    far += x * x
+                if far < margin:
+                    g += per_pair * 2.0 * (rebind[Float32](z[(f + 1) * d + j]) - here)
+        if t > 0:
+            var act = Int(rebind[Int32](a[f - 1]))
+            var nxt = Int(rebind[Int32](a[f]))
+            if (act & 4) == 0 and (nxt & 8) == 0:
+                var far: Float32 = 0.0
+                for q in range(d):
+                    var x = rebind[Float32](z[f * d + q]) - rebind[Float32](z[(f - 1) * d + q])
+                    far += x * x
+                if far < margin:
+                    g -= per_pair * 2.0 * (here - rebind[Float32](z[(f - 1) * d + j]))
     gz[tid] = rebind[gz.ElementType](g)
 
 
@@ -3412,8 +3444,10 @@ def joint_step(
         TileTensor(joint.bdz, lo).as_imm(), TileTensor(joint.bdh, lh).as_imm(),
         TileTensor(joint.bu, lu).as_imm(), TileTensor(joint.bsv, lsv).as_imm(),
         TileTensor(joint.bslow, lsl).as_imm(), TileTensor(enc.bgz, lz),
+        TileTensor(joint.ba, lb).as_imm(),
         d32, h32, e32, hid32, Int32(length), Int32(frames), Int32(model.dirs),
         Int32(model.slow), residual, Int32(1 if model.stop else 0), Float32(model.beta),
+        Float32(model.apart), Float32(model.margin),
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
     )
     enc.backward(rate if learn else Float32(0.0))
@@ -4127,6 +4161,15 @@ def predictor_train(
     nout: MutPointer[Int32, _], capacity: Int32, out_: MutPointer[Float32, _],
 ) abi("C") -> Float64:
     return gradients(handle, length, draw, nz, z, na, a, nout, capacity, out_, True)
+
+
+# With a weight above 0, the batches on the GPU (encoder_gpu_step) push
+# two frames he moved between at least `margin` (squared) apart in the
+# latent. Not in the loss returned, nor in the CPU's batches.
+@export("ent_predictor_predictor_apart")
+def predictor_apart(handle: Int64, weight: Float32, margin: Float32) abi("C"):
+    model_at(handle)[].apart = Float64(weight)
+    model_at(handle)[].margin = Float64(margin)
 
 
 # A first step the model guesses to end within `within` (squared) of

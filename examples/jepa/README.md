@@ -584,6 +584,39 @@ move across in four cannot be told from standing, by the planner or by
 the charge. (No two tiles are within 0.02 of each other: the encoder
 tells every place apart, faintly along a row.)
 
+### Frames he moved between, apart
+
+So the encoder is taught it: a term in the loss that has two frames he
+moved between (the action not blocked: his own sight says so, no
+places) at least `margin`, squared, apart in the latent,
+weight × max(0, margin − the squared distance), the mean over a batch's
+pairs (`predictor_apart`; learn_map's 25th and 26th arguments, weight
+and margin; in the GPU's batches only as yet, and not in the loss
+printed). Seed 1, weight 1 and margin 1: a step across 1.61 squared at
+the median where 0.59 (a tenth of them under 0.87 where 0.11), up or
+down 1.97 as before; a guess a step on 0.033 from the frame where
+0.053. A small step being larger, the charge's near in times of it is
+less (sweep 3: 0.5, 1, 2, 4, 9, 16 times). Seed 1, each at its best
+near: weight 1, 273 of 300; 3, 281; 10, 277; 10 and margin 2, 275;
+without the term 245.
+
+Eight seeds, weight 3 and margin 1, the charge a step:
+
+| near, times | goals of 300, the eight | mean | deviation | across of 150 | up or down of 150 | back the way he came |
+|---|---|---|---|---|---|---|
+| 0.5 | 256 250 238 228 239 239 244 217 | 239 | 12 | 101 | 138 | 18.1 |
+| 1 | 264 259 252 246 258 254 249 236 | 252 | 9 | 110 | 142 | 15.1 |
+| 2 | 273 268 272 261 274 266 262 255 | 266 | 7 | 120 | 146 | 11.4 |
+| 4 | 275 281 285 267 280 264 269 266 | 273 | 8 | 126 | 148 | 8.5 |
+| 9 | 281 280 287 274 276 276 274 272 | 278 | 5 | 129 | 149 | 6.4 |
+| 16 | 265 273 268 267 263 272 255 258 | 265 | 6 | 119 | 146 | 6.9 |
+
+278 of 300 where 240 without the term (each seed 31 to 56 more):
+across 86 in a hundred where 67, up or down 99 where 93, and a seed
+from another by 5 goals where 12.
+
+    learn_map 4000 1 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 8000 1024 4096 1 9 0 0 3 1
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

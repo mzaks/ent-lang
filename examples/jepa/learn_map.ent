@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still]]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin]]]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -37,9 +37,13 @@
 // distance), sweep 0 (1: the goals planned to six times by the one
 // model, the head's distance the cost, avoid and near changed each
 // time: sweep_set; 2: the charge at 25 times and a step, `still` 0,
-// 1, 2, 4, 8, 16), still 0 (a first step the model guesses to end
+// 1, 2, 4, 8, 16; 3: the charge a step at 0.5, 1, 2, 4, 9, 16 times),
+// still 0 (a first step the model guesses to end
 // within so many times predictor_steps' squared distance of where he
-// is, is not planned first: predictor_still). A line every
+// is, is not planned first: predictor_still), apart 0 and margin 1
+// (with gpu: the weight of a loss that has two frames he moved between
+// at least margin, squared, apart in the latent: predictor_apart). A
+// line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
 // hidden neurons' spikes a step and how many never fired since.
@@ -82,7 +86,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -120,6 +124,7 @@ world {
   Train.horizon = 4
   Train.tuned = 24000
   Train.wider = 16.0
+  Train.margin = 1.0
 }
 
 system configure() {
@@ -139,6 +144,8 @@ system configure() {
   if argument_count() > 13 { Train.head = number(argument(13)) as i32 }
   if argument_count() > 22 { Train.sweep = number(argument(22)) as i32 }
   if argument_count() > 23 { Train.still = number(argument(23)) as f32 }
+  if argument_count() > 24 { Train.apart = number(argument(24)) as f32 }
+  if argument_count() > 25 { Train.margin = number(argument(25)) as f32 }
   if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
   if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
   if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
@@ -209,7 +216,8 @@ system fast_room() {
 system fast_said() {
   if Fast.on {
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
-    put("the batches on the GPU: the encoder's and the predictor's step")
+    predictor_apart(Model.handle, Train.apart, Train.margin)
+    put("the batches on the GPU: the encoder's and the predictor's step; moved frames apart {Train.apart}, margin {Train.margin}")
   }
 }
 
@@ -433,8 +441,9 @@ system sweep_set() {
     let p = Train.pass
     let head = true
     let two = Train.sweep == 2
-    let avoid = if p == 0 && !two { 0.0 } else { 1.0 }
-    let wider = if two { 25.0 } else if p < 2 { 4.0 } else if p == 2 { 9.0 } else if p == 3 { 16.0 } else if p == 4 { 25.0 } else { 36.0 }
+    let avoid = if p == 0 && Train.sweep == 1 { 0.0 } else { 1.0 }
+    let three = Train.sweep == 3
+    let wider = if two { 25.0 } else if three { if p == 0 { 0.5 } else if p == 1 { 1.0 } else if p == 2 { 2.0 } else if p == 3 { 4.0 } else if p == 4 { 9.0 } else { 16.0 } } else if p < 2 { 4.0 } else if p == 2 { 9.0 } else if p == 3 { 16.0 } else if p == 4 { 25.0 } else { 36.0 }
     let still = if !two { Train.still } else if p == 0 { 0.0 } else if p == 1 { 1.0 } else if p == 2 { 2.0 } else if p == 3 { 4.0 } else if p == 4 { 8.0 } else { 16.0 }
     predictor_still(Model.handle, Train.near * still)
     predictor_cost(Model.handle, if head { 1 } else { 0 })
