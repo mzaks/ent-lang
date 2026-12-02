@@ -507,7 +507,7 @@ Wider still, the same eight:
 From 16 to 25 times it is level (226 to 228 with a step's charge, which
 no eight seeds tell apart), and wider it falls: he goes back less and
 stands on more tiles, but they are no longer the goal's, places he has
-not been at being charged as well. learn_map's near is 16 by default.
+not been at being charged as well. learn_map's near is 16 by default (9 with `gpu`, see the apart term below).
 The first sweep's 16 times and 2 steps came out the same again, seed
 for seed.
 
@@ -619,7 +619,11 @@ Eight seeds, weight 3 and margin 1, the charge a step:
 across 86 in a hundred where 67, up or down 99 where 93, and a seed
 from another by 5 goals where 12.
 
-    learn_map 4000 1 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 8000 1024 4096 1 9 0 0 3 1
+    learn_map 4000 1 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 8000 1024 4096
+
+These are what `gpu` given alone has: the charge a step, near 9 times,
+the term's weight 3 and margin 1 (without `gpu` no charge, near 16, no
+term; each is what is given when it is given, 0 for none).
 
 Adding that check gave the distance head a loss of 3.26 where 1.78, and
 135 goals where 281, with the term's weight 0 as well: head_gpu handed

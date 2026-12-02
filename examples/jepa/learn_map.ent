@@ -30,17 +30,17 @@
 // the predictor's step; the tuning, in batches of so many frames; the
 // distance head's, in batches of a 48th as many windows; and the
 // planner's search, predictor_plan_gpu. In f32 there: not the numbers
-// of gpu 0, nor those of another kind of GPU), avoid 0 (so many
-// steps the planner charges a guess at a place he has been at since the
-// goal was set, for each time he was: predictor_avoid), near 16 (a guess
-// is at such a place within so many times predictor_steps' squared
-// distance), sweep 0 (1: the goals planned to six times by the one
+// of gpu 0, nor those of another kind of GPU), avoid 0, with gpu 1 (so
+// many steps the planner charges a guess at a place he has been at since
+// the goal was set, for each time he was: predictor_avoid), near 16,
+// with gpu 9, a small step being larger with apart (a guess is at such a
+// place within so many times predictor_steps' squared distance), sweep 0 (1: the goals planned to six times by the one
 // model, the head's distance the cost, avoid and near changed each
 // time: sweep_set; 2: the charge at 25 times and a step, `still` 0,
 // 1, 2, 4, 8, 16; 3: the charge a step at 0.5, 1, 2, 4, 9, 16 times),
 // still 0 (a first step the model guesses to end
 // within so many times predictor_steps' squared distance of where he
-// is, is not planned first: predictor_still), apart 0 and margin 1
+// is, is not planned first: predictor_still), apart 0, with gpu 3, and margin 1
 // (with gpu: the weight of a loss that has two frames he moved between
 // at least margin, squared, apart in the latent: predictor_apart; an
 // error without gpu). A
@@ -155,6 +155,11 @@ system configure() {
   if argument_count() > 16 { Train.per = number(argument(16)) as i32 }
   if argument_count() > 15 { Train.tried = number(argument(15)) as i32 }
   if argument_count() > 14 { Model.history = max(number(argument(14)) as i32, 1) }
+  if Train.gpu > 0 {
+    if argument_count() <= 20 { Train.avoid = 1.0 }
+    if argument_count() <= 21 { Train.wider = 9.0 }
+    if argument_count() <= 24 { Train.apart = 3.0 }
+  }
   if Train.apart > 0.0 && Train.gpu == 0 {
     put_error("apart is in the GPU's batches only: give gpu (the 20th argument) too")
     exit_status(1)
