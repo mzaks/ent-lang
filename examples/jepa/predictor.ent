@@ -213,6 +213,12 @@ extern proc predictor_eat(model: i64, weight: f32)
 // the one here, 19 dL/dz here from differences of it.
 extern proc predictor_see(model: i64, weight: f32, channel: i32)
 
+// Above 0 (and under the latent's dimensions): the first `place`
+// dimensions are the place's and the rest what is on it. The apart term
+// measures and moves the first only, the see term reads from the rest
+// only; the prediction, SVReg and the slowness are of all as before.
+extern proc predictor_split(model: i64, place: i32)
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64

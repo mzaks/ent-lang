@@ -494,6 +494,7 @@ struct Model(Movable):
     var see_off: Float64  # encoder_gpu_check: its weights' gradient from the one here
     var see_diff: Float64  # the one here from differences of the term
     var see_share: Float64  # the share of that batch's tiles with the bit
+    var place: Int  # above 0: the first so many dimensions are the place's (the apart term's), the rest what the see term reads
     var still2: Float64  # a first step guessed nearer than this to where he is: not taken
     var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
@@ -589,6 +590,7 @@ struct Model(Movable):
         self.see_off = 0.0
         self.see_diff = 0.0
         self.see_share = 0.0
+        self.place = 0
         self.stills = 0
         self.hits = 0
         self.gpu = 0
@@ -3586,6 +3588,7 @@ def joint_gz_kernel[
     d32: Int32, hist32: Int32, emb32: Int32, hid32: Int32, length32: Int32,
     n32: Int32, dirs32: Int32, slow32: Int32, residual: Int32, stop: Int32,
     beta: Float32, apart: Float32, margin: Float32, eat: Float32, s32: Int32,
+    place32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3658,7 +3661,8 @@ def joint_gz_kernel[
     # frame not an episode's first) nearer than `margin`, squared, are
     # pushed apart: apart * max(0, margin - |z' - z|^2), the mean over a
     # batch's pairs.
-    if apart > 0.0:
+    var pd = Int(place32) if place32 > 0 else d
+    if apart > 0.0 and j < pd:
         var per_pair = apart / Float32((n // length) * (length - 1))
         var here = rebind[Float32](z[f * d + j])
         if t < length - 1:
@@ -3666,7 +3670,7 @@ def joint_gz_kernel[
             var nxt = Int(rebind[Int32](a[f + 1]))
             if (act & 4) == 0 and (nxt & 8) == 0:
                 var far: Float32 = 0.0
-                for q in range(d):
+                for q in range(pd):
                     var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
                     far += x * x
                 if far < margin:
@@ -3676,7 +3680,7 @@ def joint_gz_kernel[
             var nxt = Int(rebind[Int32](a[f]))
             if (act & 4) == 0 and (nxt & 8) == 0:
                 var far: Float32 = 0.0
-                for q in range(d):
+                for q in range(pd):
                     var x = rebind[Float32](z[f * d + q]) - rebind[Float32](z[(f - 1) * d + q])
                     far += x * x
                 if far < margin:
@@ -3707,6 +3711,7 @@ def joint_see_kernel[
     sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     sres: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
+    place32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3718,7 +3723,7 @@ def joint_see_kernel[
     var t = tid % tiles
     var base = t * (d + 1)
     var logit = rebind[Float32](sw[base + d])
-    for q in range(d):
+    for q in range(Int(place32), d):
         logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
     var y = sight_bit(bytes, Int(rebind[Int32](seq[f])), t * 3 + Int(channel), Int(record_bytes))
     sres[tid] = rebind[sres.ElementType](Float32(1.0) / (1.0 + exp(-logit)) - y)
@@ -3733,7 +3738,7 @@ def joint_see_gz_kernel[
     sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     sres: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     gz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, n32: Int32, tiles32: Int32, see: Float32,
+    d32: Int32, n32: Int32, tiles32: Int32, see: Float32, place32: Int32,
 ):
     comptime assert gz.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3744,6 +3749,8 @@ def joint_see_gz_kernel[
         return
     var f = tid // d
     var j = tid % d
+    if j < Int(place32):
+        return
     var by: Float32 = 0.0
     for t in range(tiles):
         by += rebind[Float32](sres[f * tiles + t]) * rebind[Float32](sw[t * (d + 1) + j])
@@ -3762,6 +3769,7 @@ def joint_see_told_kernel[
     sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
+    place32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3777,7 +3785,7 @@ def joint_see_told_kernel[
     for t in range(tiles):
         var base = t * (d + 1)
         var logit = rebind[Float32](sw[base + d])
-        for q in range(d):
+        for q in range(Int(place32), d):
             logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
         var y = sight_bit(bytes, record, t * 3 + Int(channel), Int(record_bytes))
         var size = logit if logit > 0.0 else -logit
@@ -3802,7 +3810,7 @@ def joint_see_grad_kernel[
     z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     sres: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     sg: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, n32: Int32, tiles32: Int32, see: Float32,
+    d32: Int32, n32: Int32, tiles32: Int32, see: Float32, place32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3814,7 +3822,7 @@ def joint_see_grad_kernel[
     var t = p // (d + 1)
     var j = p % (d + 1)
     var g: Float32 = 0.0
-    for f in range(n):
+    for f in range(n if j >= Int(place32) else 0):
         var x: Float32 = rebind[Float32](z[f * d + j]) if j < d else 1.0
         g += rebind[Float32](sres[f * tiles + t]) * x
     sg[p] = rebind[sg.ElementType](see * g / Float32(n * tiles))
@@ -3825,7 +3833,7 @@ def joint_see_grad_kernel[
 # to `gz` and, by the weights `w` (a row of d and a bias a tile), into
 # `gw`; `y` what is on each frame's tiles.
 def see_here(
-    d: Int, tiles: Int, weight: Float64, w: List[Float64], z: List[Float64],
+    d: Int, tiles: Int, place: Int, weight: Float64, w: List[Float64], z: List[Float64],
     y: List[Float64], mut gz: List[Float64], mut gw: List[Float64],
 ) -> Float64:
     var frames = len(y) // tiles
@@ -3835,16 +3843,16 @@ def see_here(
         for t in range(tiles):
             var base = t * (d + 1)
             var logit = w[base + d]
-            for q in range(d):
+            for q in range(place, d):
                 logit += w[base + q] * z[f * d + q]
             var there = y[f * tiles + t]
             total += log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - there * logit
             var said = 1.0 / (1.0 + exp(-logit))
             if len(gz) > 0:
-                for q in range(d):
+                for q in range(place, d):
                     gz[f * d + q] += per * (said - there) * w[base + q]
             if len(gw) > 0:
-                for q in range(d):
+                for q in range(place, d):
                     gw[base + q] += per * (said - there) * z[f * d + q]
                 gw[base + d] += per * (said - there)
     return total / Float64(frames * tiles)
@@ -3950,7 +3958,7 @@ def joint_apart_kernel[
     z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     short: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, length32: Int32, n32: Int32, margin: Float32,
+    d32: Int32, length32: Int32, n32: Int32, margin: Float32, place32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3963,7 +3971,7 @@ def joint_apart_kernel[
         var nxt = Int(rebind[Int32](a[f + 1]))
         if (act & 4) == 0 and (nxt & 8) == 0:
             var far: Float32 = 0.0
-            for q in range(d):
+            for q in range(Int(place32) if place32 > 0 else d):
                 var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
                 far += x * x
             if far < margin:
@@ -3975,26 +3983,27 @@ def joint_apart_kernel[
 # (before its weight), its gradient times `weight` added to `gz`, and how
 # many pairs were short of the margin.
 def apart_here(
-    d: Int, length: Int, margin: Float64, weight: Float64,
+    d: Int, length: Int, place: Int, margin: Float64, weight: Float64,
     z: List[Float64], a: List[Int], mut gz: List[Float64], mut short: Int,
 ) -> Float64:
     var frames = len(a)
     var pairs = Float64((frames // length) * (length - 1))
     var total = 0.0
     short = 0
+    var pd = place if place > 0 else d
     for f in range(frames):
         if f % length == length - 1:
             continue
         if (a[f] & 4) != 0 or (a[f + 1] & 8) != 0:
             continue
         var far = 0.0
-        for q in range(d):
+        for q in range(pd):
             var x = z[(f + 1) * d + q] - z[f * d + q]
             far += x * x
         if far < margin:
             short += 1
             total += margin - far
-            for q in range(d):
+            for q in range(pd):
                 var x = z[(f + 1) * d + q] - z[f * d + q]
                 if len(gz) > 0:
                     gz[(f + 1) * d + q] -= weight * 2.0 * x / pairs
@@ -4639,7 +4648,7 @@ def joint_step(
             TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
             TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bsres, lsres),
             d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
-            Int32(enc.record_bytes),
+            Int32(enc.record_bytes), Int32(model.place),
             grid_dim=ceildiv(frames * tiles, GBLOCK), block_dim=GBLOCK,
         )
     enc.ctx.enqueue_function[gzk](
@@ -4652,6 +4661,7 @@ def joint_step(
         d32, h32, e32, hid32, Int32(length), Int32(frames), Int32(model.dirs),
         Int32(model.slow), residual, Int32(1 if model.stop else 0), Float32(model.beta),
         Float32(model.apart), Float32(model.margin), Float32(model.eat), s32,
+        Int32(model.place),
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
     )
     if model.see > 0.0:
@@ -4659,6 +4669,7 @@ def joint_step(
         enc.ctx.enqueue_function[seez](
             TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bsres, lsres).as_imm(),
             TileTensor(enc.bgz, lz), d32, Int32(frames), Int32(tiles), Float32(model.see),
+            Int32(model.place),
             grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
         )
         comptime seet = joint_see_told_kernel[type_of(lz)]
@@ -4669,13 +4680,13 @@ def joint_step(
             TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
             TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bseen, lseen),
             d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
-            Int32(enc.record_bytes),
+            Int32(enc.record_bytes), Int32(model.place),
             grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_function[seeg](
             TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.bsres, lsres).as_imm(),
             TileTensor(joint.bsg, lsw), d32, Int32(frames), Int32(tiles),
-            Float32(model.see),
+            Float32(model.see), Int32(model.place),
             grid_dim=ceildiv(tiles * (d + 1), GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_copy(dst_ptr=joint.seen.unsafe_ptr(), src_buf=joint.bseen)
@@ -4741,7 +4752,7 @@ def joint_step(
         enc.ctx.enqueue_function[apartk](
             TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.ba, lb).as_imm(),
             TileTensor(joint.bshort, lb), d32, Int32(length), Int32(frames),
-            Float32(model.margin),
+            Float32(model.margin), Int32(model.place),
             grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_copy(dst_ptr=joint.short.unsafe_ptr(), src_buf=joint.bshort)
@@ -4927,7 +4938,7 @@ def encoder_gpu_check(
             var short = 0
             var none = List[Float64]()
             var own = List[Float64](length=Int(nz), fill=0.0)
-            var term = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, own, short)
+            var term = apart_here(d, Int(length), model[].place, model[].margin, 1.0, zs, acts, own, short)
             here += model[].apart * term
             var most = 0.0
             var off = 0.0
@@ -4938,9 +4949,9 @@ def encoder_gpu_check(
             for i in range(0, Int(nz), 3):
                 var kept = zs[i]
                 zs[i] = kept + 1.0e-6
-                var up = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, none, count)
+                var up = apart_here(d, Int(length), model[].place, model[].margin, 1.0, zs, acts, none, count)
                 zs[i] = kept - 1.0e-6
-                var down = apart_here(d, Int(length), model[].margin, 1.0, zs, acts, none, count)
+                var down = apart_here(d, Int(length), model[].place, model[].margin, 1.0, zs, acts, none, count)
                 zs[i] = kept
                 off = max(off, abs((up - down) / 2.0e-6 - own[i]))
             model[].parts[2] = off / max(most, 1.0e-30)
@@ -5018,7 +5029,7 @@ def encoder_gpu_check(
             var nor = List[Float64]()
             var own = List[Float64](length=Int(nz), fill=0.0)
             var gw = List[Float64](length=rows, fill=0.0)
-            var term = see_here(d, tiles, 1.0, sw, zs, ys, own, gw)
+            var term = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, own, gw)
             here += model[].see * term
             var most = 0.0
             for i in range(Int(nz)):
@@ -5033,9 +5044,9 @@ def encoder_gpu_check(
             for i in range(0, Int(nz), 3):
                 var kept = zs[i]
                 zs[i] = kept + 1.0e-6
-                var up = see_here(d, tiles, 1.0, sw, zs, ys, none, nor)
+                var up = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, none, nor)
                 zs[i] = kept - 1.0e-6
-                var down = see_here(d, tiles, 1.0, sw, zs, ys, none, nor)
+                var down = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, none, nor)
                 zs[i] = kept
                 off = max(off, abs((up - down) / 2.0e-6 - own[i]))
             model[].see_off = off_w / max(most_w, 1.0e-30)
@@ -5726,6 +5737,15 @@ def predictor_eat(handle: Int64, weight: Float32) abi("C"):
 def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
     model_at(handle)[].see = Float64(weight)
     model_at(handle)[].see_channel = Int(channel)
+
+
+# Above 0: the latent's first `place` dimensions are the place's and the
+# rest what is on it: the apart term measures and moves the first only,
+# the see term reads from the rest only.
+@export("ent_predictor_predictor_split")
+def predictor_split(handle: Int64, place: Int32) abi("C"):
+    var model = model_at(handle)
+    model[].place = Int(place) if place > 0 and Int(place) < model[].d else 0
 
 
 # A first step the model guesses to end within `within` (squared) of

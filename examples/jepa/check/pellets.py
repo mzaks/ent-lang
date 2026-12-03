@@ -103,5 +103,26 @@ def main():
     print("the nearest frame is of his tile: %.2f, whitened %.2f (%.2f of them on a tile of the first half); "
           "his column from five: %.2f, whitened %.2f" % (out[0], out[2], seen, out[1], out[3]))
 
+    # With a split given: the place's dimensions and the others, each
+    # alone.
+    if len(sys.argv) > 2 and 0 < int(sys.argv[2]) < dim:
+        place = int(sys.argv[2])
+        for name, x in (("the first %d dimensions" % place, zc[:, :place]),
+                        ("the other %d" % (dim - place), zc[:, place:])):
+            d = ((x[te][:, None, :] - x[tr][None, :, :]) ** 2).sum(2)
+            five = np.argpartition(d, 5, 1)[:, :5]
+            guess = col[tr][five].mean(1)
+            c = col[te]
+            near = (tile[tr][d.argmin(1)] == tile[te]).mean()
+            column = 1 - ((c - guess) ** 2).sum() / ((c - c.mean()) ** 2).sum()
+            line = "%s alone: the nearest frame is of his tile %.2f, his column from five %.2f" % (name, near, column)
+            if count.max() > 0:
+                said = ridge(x, pel) > 0.5
+                open_ = (wall == 0)[te]
+                there = pel[te][open_] > 0.5
+                line += "; a tile with a pellet said so %.3f, one without %.3f" % (
+                    said[te][open_][there].mean(), (~said[te][open_][~there]).mean())
+            print(line)
+
 
 main()

@@ -889,6 +889,36 @@ So the pellets can be had or the map, not both in one latent by these
 means; and a memory that would make the pellets a thing guessed rather
 than a surprise is not what this state became.
 
+### The latent in two parts
+
+Whether they hold apart when given dimensions of their own
+(`predictor_split`, learn_map's 34th argument): the latent's first so
+many are the place's, which the apart term measures and moves alone,
+and the see head reads from the rest alone; the prediction, SVReg and
+the slowness are of all as before, and so is the planner's distance.
+`check/encoder_fast.ent` has both terms so against the forms here;
+`check/pellets.py <folder> <place>` says of each part alone what it
+holds. Seed 1, 16 runs of 64, a state of 256 but where said:
+
+| see | place + rest | the place's alone: nearest frame of his tile | a tile with a pellet said so | the rest alone: said so | nearest frame of his tile | goals of 300 | in the maze with pellets |
+|---|---|---|---|---|---|---|---|
+| 10 | 32, no split | 0.61 | 0.38 | | | 100 | 95 |
+| 10 | 16 + 16 | 0.77 | 0.15 | 0.20 | 0.48 | 79 | 72 |
+| 30 | 16 + 16 | 0.71 | 0.22 | 0.37 | 0.47 | 33 | 51 |
+| 100 | 32, no split | 0.57 | 0.73 | | | 10 | 49 |
+| 100 | 16 + 16 | 0.65 | 0.24 | 0.49 | 0.48 | 14 | 40 |
+| 100 | 24 + 8 | 0.68 | 0.36 | 0.27 | 0.39 | 6 | 39 |
+| 100 | 32 + 32, no state | 0.65 | 0.42 | 0.65 | 0.54 | 9 | 33 |
+| 100 | 32 + 32 | 0.65 | 0.43 | 0.66 | 0.56 | 11 | 19 |
+
+The place's part is more of the place than the whole latent was (0.77
+where 0.61 at 10, 0.65 where 0.57 at 100) and far from the 0.90 of no
+head; the pellets are in it too, and the place in the rest: what joins
+the two parts, the prediction and SVReg, is of all dimensions, and one
+encoder makes both. The more the pellets are asked for, the less place
+is left in either part. One seed, and the planner not told of the
+parts; nothing here says more seeds would turn it.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
