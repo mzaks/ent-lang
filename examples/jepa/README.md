@@ -919,6 +919,58 @@ encoder makes both. The more the pellets are asked for, the less place
 is left in either part. One seed, and the planner not told of the
 parts; nothing here says more seeds would turn it.
 
+### Two encoders in one
+
+What does hold them apart: the encoder itself in two parts
+(`encoder_gpu.ent`'s `Parts`, learn_map's 35th argument the neurons of
+the first). The first 128 hidden neurons see the walls alone (a tile's
+first channel) and one another, and the place's dimensions are read
+from them alone; the other 128 see all of the frame and all neurons,
+and the other dimensions are read from them alone. It is a mask: a
+weight not allowed is nought and is not learned (the readouts' too
+now, enc_grad_kernel). So the place's dimensions are of the walls
+around him and of nothing else, whatever the losses ask. The predictor,
+its state and the losses are of the whole latent as before; the
+planner's distances are of the place's dimensions alone (the distance
+head's whitening has the others as if they never changed, and the
+places been at are compared in the first): `predictor_split` says so.
+
+```
+learn_map 4000 <seed> 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 <tune> 1024 4096 1 9 0 0 3 1 0 <state> 64 2 8 16 <see> 16 128
+python3 examples/jepa/check/pellets.py . 16
+```
+
+The cut walk, 16 runs of 64, seeds 1 to 3, the mean (and the least and
+most); 16 + 16 dimensions:
+
+| | the place's alone: nearest frame of his tile | a tile with a pellet said so | the rest alone: said so | the whole latent: said so | a tile coming into sight, from the guess | a step guessed | goals of 300 | in the maze with pellets |
+|---|---|---|---|---|---|---|---|---|
+| one encoder, no head, state (above) | 0.90 (whole) | | | 0.09 | 0.53 | 0.030 | 160 (151 to 175) | 160 (138 to 171) |
+| one encoder, see 100, state (above) | 0.56 (whole) | | | 0.72 | 0.77 | 0.023 | 10 | 52 |
+| two, no head, state | 0.91 | 0.05 | 0.02 | 0.09 | 0.53 | 0.023 | 271 (257 to 285) | 270 (258 to 286) |
+| two, see 100, no state | 0.91 | 0.04 | 0.48 | 0.57 | 0.71 | 0.041 | 171 (149 to 206) | 175 (159 to 201) |
+| two, see 100, state | 0.91 | 0.04 | 0.50 | 0.58 | 0.73 | 0.022 | 181 (143 to 220) | 185 (150 to 220) |
+| two, see 100, state, 32 + 32 (seed 1) | 0.91 | 0.05 | 0.65 | 0.71 | 0.78 | 0.019 | 196 | 201 |
+
+- **The place and the pellets are both there.** The place's part is
+  the map as well as it has been on this walk (0.91, his column from
+  five 0.69 to 0.82) with no pellets in it (0.04), and the rest has
+  them (0.50; 0.65 with 32 dimensions).
+- **And he plans by it**: 181 goals of 300 with the pellets kept, where
+  one encoder had 10, and as many in the maze with pellets.
+- **Without the head it is the best on this walk**: 271 goals where one
+  encoder had 160, the walls' neurons having nothing else to say. With
+  the planner on the whole latent (seed 1) the head's runs had 49 and
+  67 goals where 181 and 149: the pellets in the distance was the rest
+  of the harm.
+- **Keeping the pellets still costs goals** (181 where 271), by the
+  predictor: four steps guessed at 0.067 of no change where 0.014, the
+  place's dimensions guessed in one perceptron with the pellets'.
+- **The state as before**: a step guessed at half the error, a tile
+  coming into sight 0.73 where 0.71, the goals within what seeds differ
+  by; a pellet out of sight read from it at 0.66, under the count of
+  the steps.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -929,7 +981,7 @@ parts; nothing here says more seeds would turn it.
    only when touched, as its resting cube). Begun: they are not, with a
    memory in the predictor either; a head that asks for those beside
    him gets those, one that asks for all in sight gets them and loses
-   the map.
+   the map, unless the walls have neurons and dimensions of their own.
 3. With ghosts: what moves by itself (MotionJEPA saw LeWM lose Pong's
    ball), and planning around them.
 4. Learning online; frightened ghosts.

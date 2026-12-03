@@ -18,6 +18,15 @@ import predictor
 
 unique Slots { n: i32 }
 
+// Two encoders in one (both above 0): the first `hidden` neurons see the
+// walls alone (a tile's first channel) and one another, and the latent's
+// first `place` dimensions are read from them alone; the other neurons
+// see all of the frame and all neurons, and the other dimensions are
+// read from them alone. So the first dimensions are of the maze's walls
+// around him and of nothing else. What is not allowed is a weight of
+// nought that is not learned (the mask).
+unique Parts { place: i32, hidden: i32 }
+
 // Every hidden neuron's row, and the weights and mask laid out.
 system fast_lay() {
   Slots.n = 0
@@ -33,22 +42,33 @@ system fast_weights() {
   let biases = outs + Run.classes * Run.hidden
   Weights = [{ w: 0.0 }; biases + Run.classes]
   Mask = [{ on: 0.0 }; biases + Run.classes]
+  let two = Parts.place > 0 && Parts.hidden > 0
   for e, sl: Slot in turn by sl.i {
+    let first = two && sl.i < Parts.hidden
     for (pre)-[s: Synapse]->(e) {
       if let c = Input(pre).channel {
-        Weights[sl.i * stride + c].w = s.weight
-        Mask[sl.i * stride + c].on = 1.0
+        if !first || c % Data.channels == 0 {
+          Weights[sl.i * stride + c].w = s.weight
+          Mask[sl.i * stride + c].on = 1.0
+        }
       }
       if let p = Slot(pre).i {
-        Weights[sl.i * stride + Run.inputs + p].w = s.weight
-        Mask[sl.i * stride + Run.inputs + p].on = 1.0
+        if !first || p < Parts.hidden {
+          Weights[sl.i * stride + Run.inputs + p].w = s.weight
+          Mask[sl.i * stride + Run.inputs + p].on = 1.0
+        }
       }
     }
   }
   for e, r: Readout in turn by r.class {
     Weights[biases + r.class].w = r.bias
     for (pre)-[o: Out]->(e) {
-      if let p = Slot(pre).i { Weights[outs + r.class * Run.hidden + p].w = o.weight }
+      if let p = Slot(pre).i {
+        if !two || (r.class < Parts.place) == (p < Parts.hidden) {
+          Weights[outs + r.class * Run.hidden + p].w = o.weight
+          Mask[outs + r.class * Run.hidden + p].on = 1.0
+        }
+      }
     }
   }
 }

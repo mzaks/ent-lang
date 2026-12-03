@@ -62,6 +62,7 @@ struct Head(Movable):
     var ready: Bool
     var reach: Int
     var tau: Float64
+    var place: Int  # above 0: the head is of the latent's first so many dimensions alone
     var mean: List[Float64]
     # d x d: row k the k-th principal direction over its deviation.
     var white: List[Float64]
@@ -95,6 +96,7 @@ struct Head(Movable):
         self.ready = False
         self.reach = 24
         self.tau = 0.03
+        self.place = 0
         self.mean = List[Float64]()
         self.white = List[Float64]()
         self.o_w1 = 0
@@ -160,6 +162,9 @@ struct Head(Movable):
         for i in range(n):
             for j in range(d):
                 row[j] = z[i * d + j] - self.mean[j]
+            # (the other dimensions as if they never changed)
+            for j in range(self.place if self.place > 0 else d, d):
+                row[j] = 0.0
             for j in range(d):
                 for k in range(j, d):
                     c[j * d + k] += row[j] * row[k]
@@ -212,6 +217,10 @@ struct Head(Movable):
             var sd = max(sqrt(max(c[k * d + k], 0.0)), floor)
             for j in range(d):
                 self.white[k * d + j] = vec[j * d + k] / sd
+        if self.place > 0:
+            for k in range(d):
+                for j in range(self.place, d):
+                    self.white[k * d + j] = 0.0
         self.ready = True
 
     def room(mut self, rows: Int):
@@ -1093,7 +1102,7 @@ struct Model(Movable):
                         var times = 0
                         for p in range(len(self.seen) // d):
                             var s = 0.0
-                            for k in range(d):
+                            for k in range(self.place if self.place > 0 else d):
                                 var e = next[k] - self.seen[p * d + k]
                                 s += e * e
                             if s < self.near2:
@@ -2619,7 +2628,7 @@ def plan_cost_kernel[
     seen: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     local: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, e32: Int32, rows: Int32, by_head: Int32, places: Int32,
-    near2: Float32, charge: Float32,
+    near2: Float32, charge: Float32, place32: Int32,
 ):
     comptime assert lat.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -2641,7 +2650,7 @@ def plan_cost_kernel[
     var times: Float32 = 0.0
     for p in range(Int(places)):
         var s: Float32 = 0.0
-        for k in range(d):
+        for k in range(Int(place32) if place32 > 0 else d):
             var x = rebind[Float32](lat[n * d + k]) - rebind[Float32](seen[p * d + k])
             s += x * x
         if s < near2:
@@ -2853,7 +2862,7 @@ struct GpuPlan(Movable):
             TileTensor(self.bgoal, lgoal).as_imm(), TileTensor(self.bseen, lseen).as_imm(),
             TileTensor(self.blocal, llocal),
             d32, Int32(e), Int32(nodes), Int32(1 if by_head else 0), Int32(places),
-            Float32(model.near2), Float32(model.avoid * unit_),
+            Float32(model.near2), Float32(model.avoid * unit_), Int32(model.place),
             grid_dim=ceildiv(nodes, GBLOCK), block_dim=GBLOCK,
         )
         self.ctx.enqueue_copy(dst_ptr=self.local.unsafe_ptr(), src_buf=self.blocal)
@@ -3091,7 +3100,7 @@ def enc_grad_kernel[
     elif i < o_bias:
         var k = (i - o_out) // hid
         var j = (i - o_out) % hid
-        for f in range(frames):
+        for f in range(frames if rebind[Float32](mask[i]) != 0.0 else 0):
             var err = rebind[Float32](gz[f * classes + k]) / Float32(steps)
             for t in range(steps):
                 g += err * after_sum(kappa, steps, t) * rebind[Float32](
@@ -5350,6 +5359,7 @@ def predictor_distance(
         return -1.0
     var zs = latents(nz, z)
     var acts = actions(na, a)
+    model[].head.place = model[].place
     model[].head.make(model[].d, Int(hidden), Int(embed), model[].seed, zs, Int(na))
     model[].head.reach = Int(reach)
     model[].head.tau = Float64(expectile)
@@ -5382,6 +5392,7 @@ def predictor_distance_gpu(
         return -1.0
     var zs = latents(nz, z)
     var acts = actions(na, a)
+    model[].head.place = model[].place
     model[].head.make(model[].d, Int(hidden), Int(embed), model[].seed, zs, Int(na))
     model[].head.reach = Int(reach)
     model[].head.tau = Float64(expectile)
@@ -5609,7 +5620,7 @@ def predictor_steps(handle: Int64, nz: Int32, z: ImmPointer[Float32, _]) abi("C"
     var moved = 0.0
     for i in range(n - 1):
         var s = 0.0
-        for k in range(d):
+        for k in range(model[].place if model[].place > 0 else d):
             var e = Float64(z[unsafe_offset=(i + 1) * d + k]) - Float64(z[unsafe_offset=i * d + k])
             s += e * e
         if s > 1.0e-9:
@@ -5741,7 +5752,9 @@ def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
 
 # Above 0: the latent's first `place` dimensions are the place's and the
 # rest what is on it: the apart term measures and moves the first only,
-# the see term reads from the rest only.
+# the see term reads from the rest only, and the planner's distances
+# (the head's, made after this, and the places been at) are of the first
+# only.
 @export("ent_predictor_predictor_split")
 def predictor_split(handle: Int64, place: Int32) abi("C"):
     var model = model_at(handle)

@@ -217,6 +217,8 @@ extern proc predictor_see(model: i64, weight: f32, channel: i32)
 // dimensions are the place's and the rest what is on it. The apart term
 // measures and moves the first only, the see term reads from the rest
 // only; the prediction, SVReg and the slowness are of all as before.
+// The planner's distances are of the first only: the distance head
+// (made after this is said) and the places been at.
 extern proc predictor_split(model: i64, place: i32)
 
 // The loss of a batch, nothing changed.

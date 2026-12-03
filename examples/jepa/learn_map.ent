@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place [parts]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -61,7 +61,9 @@
 // frame's latent whether a pellet is on each tile in his sight:
 // predictor_see), place 0 (the latent's first so many dimensions are the
 // place's, which the apart term is of, and the rest what the see term
-// reads from: predictor_split). A
+// reads from: predictor_split), parts 0 (with place: two encoders in
+// one, the first so many hidden neurons seeing the walls alone and the
+// place's dimensions read from them alone, encoder_gpu.ent's Parts). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -175,6 +177,10 @@ system configure() {
   if argument_count() > 31 { Frames.batch = max(number(argument(31)) as i32, 1) }
   if argument_count() > 32 { Train.see = number(argument(32)) as f32 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
+  if argument_count() > 34 && Train.place > 0 {
+    Parts.place = Train.place
+    Parts.hidden = number(argument(34)) as i32
+  }
   if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
   if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
   if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
