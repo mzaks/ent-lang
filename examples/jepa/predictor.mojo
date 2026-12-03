@@ -486,6 +486,14 @@ struct Model(Movable):
     var eat_off: Float64  # encoder_gpu_check: its weights' gradient from the one here
     var eat_diff: Float64  # the one here from differences of the term
     var eat_frames: Int  # the frames of that batch whose step ate
+    var see: Float64  # the weight of: what is on each tile in sight, read from the frame's latent
+    var see_channel: Int  # which of a tile's three bits (1: a pellet)
+    var see_loss: Float64  # that loss of the last batch, before its weight
+    var see_on: Float64  # what it said, on average, of the tiles with the bit
+    var see_none: Float64  # and of those without
+    var see_off: Float64  # encoder_gpu_check: its weights' gradient from the one here
+    var see_diff: Float64  # the one here from differences of the term
+    var see_share: Float64  # the share of that batch's tiles with the bit
     var still2: Float64  # a first step guessed nearer than this to where he is: not taken
     var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
@@ -573,6 +581,14 @@ struct Model(Movable):
         self.eat_off = 0.0
         self.eat_diff = 0.0
         self.eat_frames = 0
+        self.see = 0.0
+        self.see_channel = 1
+        self.see_loss = 0.0
+        self.see_on = 0.0
+        self.see_none = 0.0
+        self.see_off = 0.0
+        self.see_diff = 0.0
+        self.see_share = 0.0
         self.stills = 0
         self.hits = 0
         self.gpu = 0
@@ -3680,6 +3696,160 @@ def joint_gz_kernel[
     gz[tid] = rebind[gz.ElementType](g)
 
 
+# The see term: of a frame's tile, what was said of it less what is
+# there (the tile's bit `channel` of the record's sight).
+def joint_see_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    bytes: ImmTileTensor[.uint8, LT, ImmUntrackedOrigin],
+    seq: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    sres: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var tiles = Int(tiles32)
+    var tid = global_idx.x
+    if tid >= Int(n32) * tiles:
+        return
+    var f = tid // tiles
+    var t = tid % tiles
+    var base = t * (d + 1)
+    var logit = rebind[Float32](sw[base + d])
+    for q in range(d):
+        logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
+    var y = sight_bit(bytes, Int(rebind[Int32](seq[f])), t * 3 + Int(channel), Int(record_bytes))
+    sres[tid] = rebind[sres.ElementType](Float32(1.0) / (1.0 + exp(-logit)) - y)
+
+
+# Its dL/dz, added to the others' (a kernel of its own: with these
+# arguments more joint_gz_kernel would have 33, and past 32 they did
+# not arrive as sent).
+def joint_see_gz_kernel[
+    LT: TensorLayout
+](
+    sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    sres: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    gz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, n32: Int32, tiles32: Int32, see: Float32,
+):
+    comptime assert gz.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var n = Int(n32)
+    var tiles = Int(tiles32)
+    var tid = global_idx.x
+    if tid >= n * d:
+        return
+    var f = tid // d
+    var j = tid % d
+    var by: Float32 = 0.0
+    for t in range(tiles):
+        by += rebind[Float32](sres[f * tiles + t]) * rebind[Float32](sw[t * (d + 1) + j])
+    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + see * by / Float32(n * tiles))
+
+
+# A frame's: its cross-entropy summed over the tiles, what was said
+# summed over the tiles with the bit, how many those are, and what was
+# said summed over the others.
+def joint_see_told_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    bytes: ImmTileTensor[.uint8, LT, ImmUntrackedOrigin],
+    seq: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var tiles = Int(tiles32)
+    var f = global_idx.x
+    if f >= Int(n32):
+        return
+    var record = Int(rebind[Int32](seq[f]))
+    var loss: Float32 = 0.0
+    var on: Float32 = 0.0
+    var count: Float32 = 0.0
+    var others: Float32 = 0.0
+    for t in range(tiles):
+        var base = t * (d + 1)
+        var logit = rebind[Float32](sw[base + d])
+        for q in range(d):
+            logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
+        var y = sight_bit(bytes, record, t * 3 + Int(channel), Int(record_bytes))
+        var size = logit if logit > 0.0 else -logit
+        loss += log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0)) - y * logit
+        var said: Float32 = 1.0 / (1.0 + exp(-logit))
+        if y > 0.5:
+            on += said
+            count += 1.0
+        else:
+            others += said
+    told[4 * f] = rebind[told.ElementType](loss)
+    told[4 * f + 1] = rebind[told.ElementType](on)
+    told[4 * f + 2] = rebind[told.ElementType](count)
+    told[4 * f + 3] = rebind[told.ElementType](others)
+
+
+# Its weights' gradient (a thread a weight, over the batch's frames),
+# times `see`.
+def joint_see_grad_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    sres: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    sg: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, n32: Int32, tiles32: Int32, see: Float32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var n = Int(n32)
+    var tiles = Int(tiles32)
+    var p = global_idx.x
+    if p >= tiles * (d + 1):
+        return
+    var t = p // (d + 1)
+    var j = p % (d + 1)
+    var g: Float32 = 0.0
+    for f in range(n):
+        var x: Float32 = rebind[Float32](z[f * d + j]) if j < d else 1.0
+        g += rebind[Float32](sres[f * tiles + t]) * x
+    sg[p] = rebind[sg.ElementType](see * g / Float32(n * tiles))
+
+
+# The same here, in f64, for the check: the term's mean over the frames
+# and the tiles (before its weight), its gradient times `weight` added
+# to `gz` and, by the weights `w` (a row of d and a bias a tile), into
+# `gw`; `y` what is on each frame's tiles.
+def see_here(
+    d: Int, tiles: Int, weight: Float64, w: List[Float64], z: List[Float64],
+    y: List[Float64], mut gz: List[Float64], mut gw: List[Float64],
+) -> Float64:
+    var frames = len(y) // tiles
+    var total = 0.0
+    var per = weight / Float64(frames * tiles)
+    for f in range(frames):
+        for t in range(tiles):
+            var base = t * (d + 1)
+            var logit = w[base + d]
+            for q in range(d):
+                logit += w[base + q] * z[f * d + q]
+            var there = y[f * tiles + t]
+            total += log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - there * logit
+            var said = 1.0 / (1.0 + exp(-logit))
+            if len(gz) > 0:
+                for q in range(d):
+                    gz[f * d + q] += per * (said - there) * w[base + q]
+            if len(gw) > 0:
+                for q in range(d):
+                    gw[base + q] += per * (said - there) * z[f * d + q]
+                gw[base + d] += per * (said - there)
+    return total / Float64(frames * tiles)
+
+
 # The eat term of a frame: its cross-entropy and what was said.
 def joint_eat_kernel[
     LT: TensorLayout
@@ -4114,6 +4284,15 @@ struct GpuJoint(Movable):
     var beat: DeviceBuffer[DType.float32]  # a frame's loss and what was said
     var ew: List[Float32]
     var eaten: List[Float32]
+    var tiles: Int  # the see term's: the tiles in sight, its weights, gradient, Adam's
+    var bsw: DeviceBuffer[DType.float32]
+    var bsg: DeviceBuffer[DType.float32]
+    var bsm: DeviceBuffer[DType.float32]
+    var bsv2: DeviceBuffer[DType.float32]
+    var bsres: DeviceBuffer[DType.float32]  # a frame's tile: said less there
+    var bseen: DeviceBuffer[DType.float32]  # a frame's four sums
+    var sw: List[Float32]
+    var seen: List[Float32]
     var bdx: DeviceBuffer[DType.float32]
     var bu: DeviceBuffer[DType.float32]
     var bsv: DeviceBuffer[DType.float32]
@@ -4140,7 +4319,7 @@ struct GpuJoint(Movable):
     var hc: List[Float32]
 
     # The model's weights and what its Adam has gathered, there.
-    def __init__(out self, ctx: DeviceContext, model: Model, room: Int) raises:
+    def __init__(out self, ctx: DeviceContext, model: Model, room: Int, tiles: Int) raises:
         var d = model.d
         var size = model.size
         self.size = size
@@ -4177,6 +4356,25 @@ struct GpuJoint(Movable):
         ctx.enqueue_copy(dst_buf=self.bew, src_ptr=self.ew.unsafe_ptr())
         ctx.synchronize()
         held(self.ew)
+        self.tiles = tiles
+        var srows = tiles * (d + 1)
+        self.bsw = ctx.enqueue_create_buffer[.float32](srows)
+        self.bsg = ctx.enqueue_create_buffer[.float32](srows)
+        self.bsm = ctx.enqueue_create_buffer[.float32](srows)
+        self.bsv2 = ctx.enqueue_create_buffer[.float32](srows)
+        self.bsm.enqueue_fill(0.0)
+        self.bsv2.enqueue_fill(0.0)
+        self.bsres = ctx.enqueue_create_buffer[.float32](room * tiles)
+        self.bsres.enqueue_fill(0.0)
+        self.bseen = ctx.enqueue_create_buffer[.float32](4 * room)
+        self.seen = List[Float32](length=4 * room, fill=0.0)
+        self.sw = List[Float32](length=srows, fill=0.0)
+        var skey = mix(model.seed ^ 0x5EE)
+        for i in range(srows):
+            self.sw[i] = Float32(0.1 * normal(skey, UInt64(i)))
+        ctx.enqueue_copy(dst_buf=self.bsw, src_ptr=self.sw.unsafe_ptr())
+        ctx.synchronize()
+        held(self.sw)
         self.bdx = ctx.enqueue_create_buffer[.float32](room * model.emb)
         self.bu = ctx.enqueue_create_buffer[.float32](model.dirs * d)
         self.bsv = ctx.enqueue_create_buffer[.float32](model.dirs * 3)
@@ -4297,6 +4495,10 @@ def joint_step(
     var lsl = row_major(3 * d + 1)
     var lew = row_major(4 * (d + 1))
     var lea = row_major(2 * room)
+    var tiles = joint.tiles
+    var lsw = row_major(tiles * (d + 1))
+    var lsres = row_major(room * tiles)
+    var lseen = row_major(4 * room)
     var S = model.st
     var runs = frames // length
     var lrw = row_major(max(model.rsize, 1))
@@ -4429,6 +4631,17 @@ def joint_step(
         Int32(model.o_c),
         grid_dim=ceildiv(d + 1, GBLOCK), block_dim=GBLOCK,
     )
+    if model.see > 0.0:
+        comptime seek = joint_see_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[seek](
+            TileTensor(enc.blat, lz).as_imm(),
+            TileTensor(enc.bbytes, row_major(enc.nbytes)).as_imm(),
+            TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
+            TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bsres, lsres),
+            d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
+            Int32(enc.record_bytes),
+            grid_dim=ceildiv(frames * tiles, GBLOCK), block_dim=GBLOCK,
+        )
     enc.ctx.enqueue_function[gzk](
         TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.bw, lw).as_imm(),
         TileTensor(joint.bdz, lo).as_imm(), TileTensor(joint.bdh, lh).as_imm(),
@@ -4441,6 +4654,31 @@ def joint_step(
         Float32(model.apart), Float32(model.margin), Float32(model.eat), s32,
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
     )
+    if model.see > 0.0:
+        comptime seez = joint_see_gz_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[seez](
+            TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bsres, lsres).as_imm(),
+            TileTensor(enc.bgz, lz), d32, Int32(frames), Int32(tiles), Float32(model.see),
+            grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
+        )
+        comptime seet = joint_see_told_kernel[type_of(lz)]
+        comptime seeg = joint_see_grad_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[seet](
+            TileTensor(enc.blat, lz).as_imm(),
+            TileTensor(enc.bbytes, row_major(enc.nbytes)).as_imm(),
+            TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
+            TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bseen, lseen),
+            d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
+            Int32(enc.record_bytes),
+            grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
+        )
+        enc.ctx.enqueue_function[seeg](
+            TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.bsres, lsres).as_imm(),
+            TileTensor(joint.bsg, lsw), d32, Int32(frames), Int32(tiles),
+            Float32(model.see),
+            grid_dim=ceildiv(tiles * (d + 1), GBLOCK), block_dim=GBLOCK,
+        )
+        enc.ctx.enqueue_copy(dst_ptr=joint.seen.unsafe_ptr(), src_buf=joint.bseen)
     if model.eat > 0.0:
         comptime eatk = joint_eat_kernel[type_of(lz)]
         comptime eatg = joint_eat_grad_kernel[type_of(lz)]
@@ -4490,6 +4728,13 @@ def joint_step(
                 TileTensor(joint.bem, lew), TileTensor(joint.bev, lew),
                 Int32(4 * (d + 1)), Float32(model.rate), c1, c2,
                 grid_dim=ceildiv(4 * (d + 1), GBLOCK), block_dim=GBLOCK,
+            )
+        if model.see > 0.0:
+            enc.ctx.enqueue_function[adam](
+                TileTensor(joint.bsg, lsw).as_imm(), TileTensor(joint.bsw, lsw),
+                TileTensor(joint.bsm, lsw), TileTensor(joint.bsv2, lsw),
+                Int32(tiles * (d + 1)), Float32(model.rate), c1, c2,
+                grid_dim=ceildiv(tiles * (d + 1), GBLOCK), block_dim=GBLOCK,
             )
     if model.apart > 0.0:
         comptime apartk = joint_apart_kernel[type_of(lz)]
@@ -4543,8 +4788,24 @@ def joint_step(
         model.eat_loss /= Float64(frames)
         model.eat_said /= Float64(max(ate, 1))
         model.eat_none /= Float64(max(frames - ate, 1))
+    model.see_loss = 0.0
+    model.see_on = 0.0
+    model.see_none = 0.0
+    model.see_share = 0.0
+    if model.see > 0.0:
+        var count = 0.0
+        for f in range(frames):
+            model.see_loss += Float64(joint.seen[4 * f])
+            model.see_on += Float64(joint.seen[4 * f + 1])
+            count += Float64(joint.seen[4 * f + 2])
+            model.see_none += Float64(joint.seen[4 * f + 3])
+        var all = Float64(frames * tiles)
+        model.see_loss /= all
+        model.see_on /= max(count, 1.0)
+        model.see_none /= max(all - count, 1.0)
+        model.see_share = count / all
     return (lp + model.lam * sv + model.beta * sl + model.apart * model.apart_loss
-            + model.eat * model.eat_loss)
+            + model.eat * model.eat_loss + model.see * model.see_loss)
 
 
 def joint_at(enc: MutPointer[GpuEncoder, MutUntrackedOrigin]) -> MutPointer[GpuJoint, MutUntrackedOrigin]:
@@ -4564,7 +4825,7 @@ def encoder_gpu_join(handle: Int64, model_handle: Int64) abi("C") -> Int32:
         try:
             var memory = alloc(Layout[GpuJoint](count=1))
             var joint = memory^.unsafe_leak()
-            joint.unsafe_write(GpuJoint(enc[].ctx, model[], enc[].room))
+            joint.unsafe_write(GpuJoint(enc[].ctx, model[], enc[].room, max(enc[].inputs // 3, 1)))
             enc[].joint = Int(joint)
             return 1
         except e:
@@ -4725,6 +4986,60 @@ def encoder_gpu_check(
             model[].eat_off = off_w / max(most_w, 1.0e-30)
             model[].eat_diff = off / max(most, 1.0e-30)
             model[].eat_frames = ate
+        # And the see term: what is on the tiles from the records as
+        # they are there, brought back.
+        model[].see_off = 0.0
+        model[].see_diff = 0.0
+        if model[].see > 0.0:
+            var d = model[].d
+            var tiles = joint[].tiles
+            var rows = tiles * (d + 1)
+            var bytes = List[UInt8](length=enc[].nbytes, fill=0)
+            var sgf = List[Float32](length=rows, fill=0.0)
+            try:
+                enc[].ctx.enqueue_copy(dst_ptr=bytes.unsafe_ptr(), src_buf=enc[].bbytes)
+                enc[].ctx.enqueue_copy(dst_ptr=joint[].sw.unsafe_ptr(), src_buf=joint[].bsw)
+                enc[].ctx.enqueue_copy(dst_ptr=sgf.unsafe_ptr(), src_buf=joint[].bsg)
+                enc[].ctx.synchronize()
+            except e:
+                print("encoder on the GPU:", String(e))
+                return -1.0
+            var sw = List[Float64](length=rows, fill=0.0)
+            for i in range(rows):
+                sw[i] = Float64(joint[].sw[i])
+            var ys = List[Float64](length=frames * tiles, fill=0.0)
+            for f in range(frames):
+                var record = Int(enc[].seq[f])
+                for t in range(tiles):
+                    var c = t * 3 + model[].see_channel
+                    var byte = Int(bytes[32 + record * enc[].record_bytes + 12 + (c >> 3)])
+                    ys[f * tiles + t] = Float64((byte >> (c & 7)) & 1)
+            var none = List[Float64]()
+            var nor = List[Float64]()
+            var own = List[Float64](length=Int(nz), fill=0.0)
+            var gw = List[Float64](length=rows, fill=0.0)
+            var term = see_here(d, tiles, 1.0, sw, zs, ys, own, gw)
+            here += model[].see * term
+            var most = 0.0
+            for i in range(Int(nz)):
+                gz[i] += model[].see * own[i]
+                most = max(most, abs(own[i]))
+            var most_w = 0.0
+            var off_w = 0.0
+            for i in range(rows):
+                most_w = max(most_w, abs(model[].see * gw[i]))
+                off_w = max(off_w, abs(model[].see * gw[i] - Float64(sgf[i])))
+            var off = 0.0
+            for i in range(0, Int(nz), 3):
+                var kept = zs[i]
+                zs[i] = kept + 1.0e-6
+                var up = see_here(d, tiles, 1.0, sw, zs, ys, none, nor)
+                zs[i] = kept - 1.0e-6
+                var down = see_here(d, tiles, 1.0, sw, zs, ys, none, nor)
+                zs[i] = kept
+                off = max(off, abs((up - down) / 2.0e-6 - own[i]))
+            model[].see_off = off_w / max(most_w, 1.0e-30)
+            model[].see_diff = off / max(most, 1.0e-30)
         var largest = 0.0
         var apart = 0.0
         for i in range(model[].size):
@@ -5400,6 +5715,19 @@ def predictor_eat(handle: Int64, weight: Float32) abi("C"):
     model_at(handle)[].eat = Float64(weight)
 
 
+# With a weight above 0, the batches on the GPU learn to read from a
+# frame's latent what is on each tile in his sight (the tile's bit
+# `channel` of the record: 1 a pellet; a row of weights a tile, the
+# cross-entropy the mean over a batch's frames and the tiles), and the
+# encoder from that. In the loss returned; predictor_part 15 the term
+# before its weight, 16 and 17 what it said on average of the tiles with
+# the bit and of those without, 20 the share of the tiles with it.
+@export("ent_predictor_predictor_see")
+def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
+    model_at(handle)[].see = Float64(weight)
+    model_at(handle)[].see_channel = Int(channel)
+
+
 # A first step the model guesses to end within `within` (squared) of
 # where he is, is not planned first (0: any is).
 @export("ent_predictor_predictor_still")
@@ -5437,6 +5765,18 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return Float64(model[].eat_frames)
     if part == 14:
         return model[].rec_off
+    if part == 15:
+        return model[].see_loss
+    if part == 16:
+        return model[].see_on
+    if part == 17:
+        return model[].see_none
+    if part == 18:
+        return model[].see_off
+    if part == 19:
+        return model[].see_diff
+    if part == 20:
+        return model[].see_share
     if part < 0 or part > 3:
         return 0.0
     return model[].parts[Int(part)]

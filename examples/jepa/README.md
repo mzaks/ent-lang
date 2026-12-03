@@ -835,6 +835,60 @@ So whether a memory makes the pellets predictable enough to be kept is
 not settled by this: for that the pellets at the edge of his sight have
 to be asked for, which the head does not do.
 
+### Every pellet in sight, read from the latent
+
+A head that does ask (`predictor_see`, learn_map's 33rd argument its
+weight): a row of weights a tile of his sight reads from the frame's
+latent whether a pellet is on it, the cross-entropy the mean over a
+batch's frames and the tiles, the encoder learning from it. Its
+gradient is checked as the eat term's is (`check/encoder_fast.ent`, on
+the walls, the walk there having no pellets: the weights' 0.16
+millionths from the form here, dL/dz 0.38 from differences). Its dL/dz
+is a kernel of its own: with its arguments joint_gz_kernel had 33, and
+then trained wrongly with the weight at 0 too, a print on the host
+before it mending it; with 29 it is right.
+
+```
+learn_map 4000 <seed> 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 <tune> 1024 4096 1 9 0 0 3 1 0 <state> 64 2 8 16 <see>
+```
+
+The cut walk, 16 runs of 64, seeds 1 to 3, the mean (and the least and
+most); balanced as above:
+
+| | a tile with a pellet said so | a tile coming into sight, from the guess | from the frame's own latent | from the latent before the step | a pellet out of sight, from the state | a step guessed | 4 steps | nearest frame of his tile | goals of 300 | in the maze with pellets |
+|---|---|---|---|---|---|---|---|---|---|---|
+| no head, no state | 0.08 | 0.52 | 0.52 | 0.52 | | 0.076 | 0.050 | 0.87 | 122 | 115 |
+| no head, state of 256 | 0.09 | 0.53 | 0.53 | 0.53 | 0.63 | 0.030 | 0.018 | 0.90 | 160 | 160 |
+| see 10, no state (seed 1) | 0.30 | 0.61 | 0.64 | 0.60 | | 0.13 | | 0.50 | 88 | 72 |
+| see 10, state (seed 1) | 0.38 | 0.64 | 0.68 | 0.60 | 0.66 | 0.028 | | 0.61 | 100 | 95 |
+| see 100, no state | 0.71 (0.70 to 0.71) | 0.75 (0.74 to 0.76) | 0.84 | 0.66 | | 0.044 | 0.118 | 0.55 | 10 | 49 |
+| see 100, state | 0.72 (0.72 to 0.73) | 0.77 (0.76 to 0.78) | 0.85 | 0.67 | 0.66 | 0.023 | 0.058 | 0.56 | 10 | 52 |
+| see 100, 64 dimensions, no state (seed 1) | 0.80 | 0.78 | 0.89 | 0.69 | | 0.043 | | 0.58 | 5 | 57 |
+| see 100, 64 dimensions, state (seed 1) | 0.82 | 0.81 | 0.90 | 0.68 | 0.65 | 0.021 | | 0.59 | 11 | 39 |
+
+- **Asked for, the pellets are kept**: a tile with a pellet is said so
+  at 0.71 where 0.08, their count read at R² 0.91.
+- **And partly guessed**: a tile coming into sight is read from the
+  guess at 0.75, from the latent before the step at 0.66 and from the
+  frame's own, which has seen it, at 0.84: the predictor has half of
+  what there is to have, and has it without a state, from the place
+  (where pellets mostly are still).
+- **The state adds little to that**: 0.77 where 0.75 (seeds 0.76 to
+  0.78, 0.74 to 0.76), the head in training saying 0.84 to 0.85 of the tiles with a
+  pellet where 0.73 to 0.74, a step guessed at half the error. And a
+  pellet out of sight is read from the state at 0.66, as from the
+  latent and under the 0.69 of a count of the steps: it does not keep
+  which he has eaten. In 4000 batches of runs of 64 a GRU over the
+  latents has not learned to hold a pellet by its place.
+- **The map pays in full**: the nearest frame is of his tile at 0.55,
+  10 goals of 300 in the empty maze (whose frames are now far from any
+  it has seen with meaning) and 50 in the maze with pellets. 64
+  dimensions keep more pellets (0.80) and no more of the place.
+
+So the pellets can be had or the map, not both in one latent by these
+means; and a memory that would make the pellets a thing guessed rather
+than a surprise is not what this state became.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -844,7 +898,8 @@ to be asked for, which the head does not do.
 2. With pellets: whether they are kept (the paper's content that changes
    only when touched, as its resting cube). Begun: they are not, with a
    memory in the predictor either; a head that asks for those beside
-   him gets those.
+   him gets those, one that asks for all in sight gets them and loses
+   the map.
 3. With ghosts: what moves by itself (MotionJEPA saw LeWM lose Pong's
    ball), and planning around them.
 4. Learning online; frightened ghosts.

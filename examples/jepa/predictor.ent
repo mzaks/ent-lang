@@ -202,6 +202,17 @@ extern proc predictor_drift(model: i64, horizon: i32, latents: Latents,
 // of the batch's steps ate.
 extern proc predictor_eat(model: i64, weight: f32)
 
+// With a weight above 0, the GPU's batches learn to read from a frame's
+// latent what is on each tile in his sight (the tile's bit `channel` of
+// the record's sight: 0 a wall, 1 a pellet), and the encoder from that:
+// a row of weights a tile, the cross-entropy, the mean over a batch's
+// frames and the tiles, in the loss returned. predictor_part 15 the
+// term before its weight, 16 and 17 what was said on average of the
+// tiles with the bit and of those without, 20 the share of the tiles
+// with it; after encoder_gpu_check 18 its weights' gradient there from
+// the one here, 19 dL/dz here from differences of it.
+extern proc predictor_see(model: i64, weight: f32, channel: i32)
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64
