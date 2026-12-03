@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place [parts]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place [parts [own]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -63,7 +63,10 @@
 // place's, which the apart term is of, and the rest what the see term
 // reads from: predictor_split), parts 0 (with place: two encoders in
 // one, the first so many hidden neurons seeing the walls alone and the
-// place's dimensions read from them alone, encoder_gpu.ent's Parts). A
+// place's dimensions read from them alone, encoder_gpu.ent's Parts), own 0
+// (with place and state: the predictor in two parts, its first so many
+// hidden units guessing the place's dimensions from them alone:
+// predictor_own). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -107,7 +110,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, place: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -180,6 +183,9 @@ system configure() {
   if argument_count() > 34 && Train.place > 0 {
     Parts.place = Train.place
     Parts.hidden = number(argument(34)) as i32
+  }
+  if argument_count() > 35 && Train.place > 0 && Train.state > 0 {
+    Train.own = number(argument(35)) as i32
   }
   if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
   if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
@@ -285,6 +291,7 @@ system fast_said() {
     predictor_eat(Model.handle, Train.eat)
     predictor_see(Model.handle, Train.see, 1)
     predictor_split(Model.handle, Train.place)
+    predictor_own(Model.handle, Train.own)
     put("the batches on the GPU: the encoder's and the predictor's step; moved frames apart {Train.apart}, margin {Train.margin}")
   }
 }

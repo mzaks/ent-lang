@@ -504,6 +504,7 @@ struct Model(Movable):
     var see_diff: Float64  # the one here from differences of the term
     var see_share: Float64  # the share of that batch's tiles with the bit
     var place: Int  # above 0: the first so many dimensions are the place's (the apart term's), the rest what the see term reads
+    var own: Int  # above 0, with place: the first so many hidden units guess the place's dimensions from them alone
     var still2: Float64  # a first step guessed nearer than this to where he is: not taken
     var stills: Int  # how many first steps were left out for that
     var hits: Int  # guesses costed for a place been at
@@ -600,6 +601,7 @@ struct Model(Movable):
         self.see_diff = 0.0
         self.see_share = 0.0
         self.place = 0
+        self.own = 0
         self.stills = 0
         self.hits = 0
         self.gpu = 0
@@ -1546,6 +1548,54 @@ def grad_kernel[
 
 
 # A step of Adam, a weight a thread.
+# A predictor in two parts (Model.own with Model.place): the first `own`
+# hidden units read the place's dimensions of the window and the action
+# and nothing else, and the place's dimensions are guessed from them
+# alone; the other units read all, and the other dimensions are guessed
+# from them alone. Every weight not allowed is put to nought (after
+# each step: what is nought stays out of the guess whatever Adam has).
+def own_mask_kernel[
+    LT: TensorLayout
+](
+    w: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, hist32: Int32, emb32: Int32, hid32: Int32, place32: Int32, own32: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var hid = Int(hid32)
+    var nin = Int(hist32) * d + Int(emb32)
+    var o_w2 = hid * nin + hid
+    var o_b2 = o_w2 + ACTIONS * d * hid
+    var i = global_idx.x
+    if i >= o_b2:
+        return
+    if i < hid * nin:
+        var u = i // nin
+        var j = i % nin
+        if u < Int(own32) and j < Int(hist32) * d and j % d >= Int(place32):
+            w[i] = rebind[w.ElementType](Float32(0.0))
+    elif i >= o_w2:
+        var k = ((i - o_w2) // hid) % d
+        var u = (i - o_w2) % hid
+        if (k < Int(place32)) != (u < Int(own32)):
+            w[i] = rebind[w.ElementType](Float32(0.0))
+
+
+# And the carried state's weights into the hidden layer: none into the
+# place's units.
+def own_state_kernel[
+    LT: TensorLayout
+](
+    rw: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    hid32: Int32, s32: Int32, own32: Int32,
+):
+    comptime assert rw.flat_rank == 1, "rows"
+    var i = global_idx.x
+    if i >= Int(own32) * Int(s32):
+        return
+    rw[i] = rebind[rw.ElementType](Float32(0.0))
+
+
 def adam_kernel[
     LT: TensorLayout
 ](
@@ -4503,6 +4553,7 @@ def joint_step(
             joint.u[dir * d + j] = Float32(normal(key, UInt64(dir * d + j)) / norm)
     enc.forward(frames)
     var lz = row_major(enc.room * enc.classes)
+    var owning = model.place > 0 and model.own > 0
     var lw = row_major(size)
     var lb = row_major(room)
     var lh = row_major(room * hid)
@@ -4549,6 +4600,19 @@ def joint_step(
     var residual: Int32 = 1 if model.residual else 0
     enc.ctx.enqueue_copy(dst_buf=joint.ba, src_ptr=joint.a.unsafe_ptr())
     enc.ctx.enqueue_copy(dst_buf=joint.bu, src_ptr=joint.u.unsafe_ptr())
+    comptime ownk = own_mask_kernel[type_of(lw)]
+    comptime ownsk = own_state_kernel[type_of(lrw)]
+    if owning:
+        enc.ctx.enqueue_function[ownk](
+            TileTensor(joint.bw, lw), d32, h32, e32, hid32, Int32(model.place),
+            Int32(model.own),
+            grid_dim=ceildiv(size, GBLOCK), block_dim=GBLOCK,
+        )
+        if S > 0:
+            enc.ctx.enqueue_function[ownsk](
+                TileTensor(joint.brw, lrw), hid32, s32, Int32(model.own),
+                grid_dim=ceildiv(model.own * S, GBLOCK), block_dim=GBLOCK,
+            )
     enc.ctx.enqueue_function[rowsk](
         TileTensor(joint.ba, lb).as_imm(), TileTensor(joint.bat, lb),
         TileTensor(joint.bact, lb), h32, Int32(length), b32,
@@ -4742,6 +4806,17 @@ def joint_step(
                 Int32(model.rsize), Float32(model.rate), c1, c2,
                 grid_dim=ceildiv(model.rsize, GBLOCK), block_dim=GBLOCK,
             )
+        if owning:
+            enc.ctx.enqueue_function[ownk](
+                TileTensor(joint.bw, lw), d32, h32, e32, hid32, Int32(model.place),
+                Int32(model.own),
+                grid_dim=ceildiv(size, GBLOCK), block_dim=GBLOCK,
+            )
+            if S > 0:
+                enc.ctx.enqueue_function[ownsk](
+                    TileTensor(joint.brw, lrw), hid32, s32, Int32(model.own),
+                    grid_dim=ceildiv(model.own * S, GBLOCK), block_dim=GBLOCK,
+                )
         if model.eat > 0.0:
             enc.ctx.enqueue_function[adam](
                 TileTensor(joint.beg, lew).as_imm(), TileTensor(joint.bew, lew),
@@ -5759,6 +5834,14 @@ def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
 def predictor_split(handle: Int64, place: Int32) abi("C"):
     var model = model_at(handle)
     model[].place = Int(place) if place > 0 and Int(place) < model[].d else 0
+
+
+# Above 0, with predictor_split: the predictor in two parts in the GPU's
+# batches (own_mask_kernel), its first `units` hidden units the place's.
+@export("ent_predictor_predictor_own")
+def predictor_own(handle: Int64, units: Int32) abi("C"):
+    var model = model_at(handle)
+    model[].own = Int(units) if units > 0 and Int(units) < model[].hid else 0
 
 
 # A first step the model guesses to end within `within` (squared) of

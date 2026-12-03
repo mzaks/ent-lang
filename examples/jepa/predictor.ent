@@ -221,6 +221,14 @@ extern proc predictor_see(model: i64, weight: f32, channel: i32)
 // (made after this is said) and the places been at.
 extern proc predictor_split(model: i64, place: i32)
 
+// Above 0, with predictor_split, in the GPU's batches: the predictor in
+// two parts. Its first `units` hidden units read the place's dimensions
+// of the window and the action and nothing else (no carried state), and
+// the place's dimensions are guessed from them alone; the other units
+// read all, and the other dimensions are guessed from them alone. The
+// weights not allowed are nought after every step.
+extern proc predictor_own(model: i64, units: i32)
+
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,
                            latents: Latents, actions: Actions) -> f64

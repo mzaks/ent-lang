@@ -971,6 +971,20 @@ most); 16 + 16 dimensions:
   by; a pellet out of sight read from it at 0.66, under the count of
   the steps.
 
+The predictor in two parts as well (`predictor_own`, learn_map's 36th
+argument: its first so many hidden units read the place's dimensions of
+the window and the action and nothing else, no state, and the place's
+dimensions are guessed from them alone; a mask put on after every
+step, `own_mask_kernel`) does not give the goals back. 512 of its 1024
+units the place's, seeds 1 to 3 with see 100: 154, 94 and 196 goals
+where 181, 143 and 220, the same count in both mazes now (what he
+plans by knows nothing of the pellets); with no head (seed 1) 198 where
+285; 32 + 32 dimensions (seed 1) 139 where 196. In the planner's loop a
+move is guessed no nearer with the head (0.91 from the frame either
+way) and farther without (0.20 where 0.035), and he walks into walls
+more. The place is guessed better from all of the latent and the state
+than from itself.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
