@@ -24,6 +24,7 @@ the training and the probes.
 | `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
 | `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
 | `check/pellets.py` | what the latents hold of the pellets in sight, and the place at the latent's scale and whitened |
+| `check/memory.py` | what is remembered of the pellets: one coming into sight in the guess of the next frame, one out of sight in the predictor's carried state |
 
 ```
 tools/ent run examples/jepa/explore.ent -- [steps [seed [ghosts [pellets [radius [wander [limit]]]]]]]
@@ -100,6 +101,18 @@ tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/predict
 Its weights' gradients and the latents' against difference quotients
 (the latents' moved in `Latents` on ent's side, so the rows' layout
 across the call is checked too): within a millionth of the largest.
+
+With `predictor_state` the predictor has a memory, a carried state s (a
+GRU over the frames' latents), which the perceptron reads beside its
+window:
+
+    s_t = GRU(s_{t-1}, z_t)
+    zhat_{t+1} = z_t + c * f(z_{t-h+1} .. z_t, e(a_t), s_t)
+
+at rest (nought) where an episode begins. A batch's gradient goes back
+through its runs' frames; a run begins from the state the same run of
+the batch before ended with (the runs then streams through the records,
+`encoder.ent`'s `Streams`). See "A carried state" below.
 
 ## Training and probing
 
@@ -686,6 +699,142 @@ out is as large as a step across.
 (encoder.ent's Latents and Grads hold twice as many rows: 64 dimensions
 of the tuning's 24000 frames did not fit.)
 
+### What he eats, read from the latent
+
+Something to make the pellets worth keeping: a head that reads from a
+frame's latent whether its action eats one (`predictor_eat`, learn_map's
+27th argument its weight; a row of weights an action, the cross-entropy
+the mean over a batch's frames; in the GPU's batches, the encoder
+learning from it; the batch's actions carry bit 16 where the step ate).
+`check/encoder_fast.ent` has its gradient against the form here and
+that against differences. The cut walk, seed 1, batches of 16 runs of 6
+frames as before:
+
+| eat | said of the steps that ate | of the others | goals of 300 | nearest frame of his tile | whitened | pellets' share of the variance | the predictor alone, at the end |
+|---|---|---|---|---|---|---|---|
+| 0 | | | 77 | 0.63 | 0.87 | 0.007 | 0.37 |
+| 1 | 0.36 | 0.12 | 67 | 0.51 | 0.84 | | |
+| 5 | 0.77 | 0.04 | 49 | 0.48 | 0.75 | 0.06 | 0.46 |
+
+The pellets beside him can be held, and the map pays for it: what the
+head asks for is in the latent at the place's cost, and the predictor's
+loss is larger, a pellet being there or not by what it cannot know.
+
+How much could be known: of the pellet tiles that come into sight with
+a step (2.3 a step, a pellet still on 0.48 of them) he has seen 0.12 in
+the last 3 steps, 0.34 in 8, 0.51 in 16, 0.64 in 32, 0.75 in 64, 0.82
+in 128, 0.87 in 256, 0.92 in 1000. A first try at a memory was the
+predictor's history made longer (the 15th argument; a run then of the
+history and three frames, so that the batches grew with it, which the
+next section finds to matter by itself): the predictor's loss alone at
+the end 0.26 at 8 frames, 0.17 at 16, 0.20 at 32 where 0.37 at 3, with
+the head at 5 0.25 at 16 and 0.19 at 32 where 0.46; the place as it was
+(the nearest frame of his tile 0.61 to 0.67, whitened 0.86; with the
+head 0.49, 0.76 to 0.80). A window is not a memory, and those runs were
+not a test of one.
+
+### A carried state
+
+A memory in the predictor (`predictor_state`, learn_map's 28th argument
+its units): a GRU over the frames' latents, s_t = GRU(s_{t-1}, z_t),
+which the perceptron's hidden layer reads beside its window and the
+action. It is at rest at a frame that begins an episode, and the guess
+of that frame counts nothing.
+
+- **The batches.** Runs of 64 frames (the 29th argument), a batch's
+  gradient going back through all of them and into the encoder. A run
+  begins from the state the same run of the batch before ended with:
+  the runs are streams through the records (`encoder.ent`'s `Streams`),
+  so the state is carried through whole episodes, as it is when the
+  held-out frames are guessed. In one of 8 batches (the 31st argument)
+  a stream begins again anywhere with the state at rest, which is how
+  the planner begins a goal.
+- **The check.** `check/predictor_grad.ent`: the state's weights and
+  dL/dz through it against difference quotients, 0.001 and 0.03
+  millionths of the largest, the runs begun from states at random.
+  `check/encoder_fast.ent`: the GPU's step against the one here, the
+  runs begun from the states a batch before left and two frames
+  beginning an episode: the perceptron's gradient 0.8 millionths off,
+  the state's weights' 6, dL/dz 0.4.
+- **Tuning.** `tune` is so many more batches of the same with the
+  encoder as it is (2000 here; without a state 8000 batches of the
+  predictor alone as before).
+- **The planner.** Every node of its search has a state, its parent's a
+  step on by the latent guessed for it (on the GPU as here: the same
+  action, the cost 0.004 millionths apart); his own goes a step on with
+  every frame he sees (`predictor_observe`), from rest at a goal's
+  start.
+- **Goals in a maze with pellets** (the 30th argument; 2: both mazes).
+  All pellets laid out again for each goal, an episode's beginning; he
+  eats on his way, so the goal as he comes to it is not quite the goal
+  he was shown.
+
+```
+learn_map 4000 <seed> 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 2000 1024 4096 1 9 0 0 3 1 <eat> 256 64 2 8
+python3 examples/jepa/check/memory.py .
+```
+
+The cut walk, seeds 1 to 3, the mean (and the least and most). A guess's
+error is its squared distance from the frame, as a share of the guess
+of no change (the latent's scale is not the same from run to run), on
+the held-out frames; `runs x frames` is a batch:
+
+| | runs x frames | a step guessed | 4 steps | goals of 300 | in the maze with pellets | nearest frame of his tile | whitened | his column from five |
+|---|---|---|---|---|---|---|---|---|
+| no state | 16 x 6 | 0.22 | 0.16 | 77 (77 to 78) | 54 (51 to 55) | 0.62 | 0.87 | 0.18 |
+| no state (seed 1) | 171 x 6 | 0.043 | 0.029 | 129 | 120 | 0.86 | 0.87 | 0.63 |
+| no state | 16 x 64 | 0.076 | 0.050 | 122 (115 to 134) | 115 (99 to 125) | 0.87 | 0.89 | 0.61 |
+| state of 256 | 16 x 64 | 0.030 | 0.018 | 160 (151 to 175) | 160 (138 to 171) | 0.90 | 0.89 | 0.64 |
+| no state, eat 5 | 16 x 6 | 0.39 | 0.29 | 67 (49 to 82) | 20 (15 to 27) | 0.49 | 0.77 | 0.02 |
+| no state, eat 5 | 16 x 64 | 0.115 | 0.104 | 88 (84 to 94) | 33 (28 to 40) | 0.69 | 0.79 | 0.16 |
+| state of 256, eat 5 | 16 x 64 | 0.044 | 0.074 | 107 (88 to 121) | 45 (31 to 61) | 0.72 | 0.80 | 0.15 |
+
+And of the pellets (`check/pellets.py`, `check/memory.py`; balanced: the
+mean of how often what is there is said there and what is not, not; a
+half is a guess):
+
+| | pellets' count R² | a tile with a pellet said so | a tile coming into sight, from the guess | from the frame's own latent | a pellet out of sight, from the state | from the latent | the head: steps that ate | the others |
+|---|---|---|---|---|---|---|---|---|
+| no state, 16 x 6 | 0.74 | 0.14 | 0.55 | 0.56 | | 0.66 | | |
+| no state, 16 x 64 | −0.16 | 0.08 | 0.52 | 0.52 | | 0.64 | | |
+| state of 256 | −0.09 | 0.09 | 0.53 | 0.53 | 0.63 | 0.63 | | |
+| no state, eat 5, 16 x 6 | 0.76 | 0.22 | 0.58 | 0.60 | | 0.66 | 0.78 | 0.04 |
+| no state, eat 5, 16 x 64 | 0.60 | 0.21 | 0.57 | 0.58 | | 0.65 | 0.93 | 0.012 |
+| state of 256, eat 5 | 0.57 | 0.22 | 0.57 | 0.57 | 0.64 | 0.65 | 0.99 | 0.002 |
+
+(A pellet out of sight is still there on 0.61 of the tiles; from the
+steps the episode has gone alone it is read at 0.69.)
+
+What it says:
+
+- **The size of a batch mended the map, not the memory.** 1024 frames a
+  batch where 96, in runs of 64 or of 6 alike: the nearest frame is of
+  his tile at the latent's own scale 0.87 where 0.62, his column 0.61
+  where 0.18, the goals 122 where 77. And the pellets are then not in
+  the latent at all (their count not read from it, where at 96 frames
+  it was at 0.74, mostly by the place): it seems that what hurt the
+  map was the little of them that 96 frames a batch let in.
+- **The state betters the guesses and the plans.** A step guessed at
+  0.030 of no change where 0.076, four steps 0.018 where 0.050; 160
+  goals where 122, every seed above every seed without (151 to 175,
+  115 to 134), the same in the maze with pellets. Without pellets the
+  same setup at 96 frames a batch reaches 278.
+- **It does not keep the pellets.** A pellet out of sight is read from
+  the state no better than from the latent (0.63), and worse than from
+  a count of the steps; a tile coming into sight is guessed as well as
+  a coin does. Nothing asks for them: the loss is of the latent, the
+  latent has none, and the state is of the latents.
+- **The head is learned, and that is not enough.** With the state it
+  says a step eats at 0.99 and 0.002: the pellets beside him are in the
+  latent. It needs no memory for those (the next frame's are in sight
+  now), the map pays as before (0.72 where 0.90), and in the maze with
+  pellets the goals fall to 45: a goal's latent has the pellets he will
+  have eaten when he comes to it.
+
+So whether a memory makes the pellets predictable enough to be kept is
+not settled by this: for that the pellets at the edge of his sight have
+to be asked for, which the head does not do.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -693,7 +842,9 @@ of the tuning's 24000 frames did not fit.)
    principal components, how jagged a route is in it, a position probe,
    planning to a tile.
 2. With pellets: whether they are kept (the paper's content that changes
-   only when touched, as its resting cube).
+   only when touched, as its resting cube). Begun: they are not, with a
+   memory in the predictor either; a head that asks for those beside
+   him gets those.
 3. With ghosts: what moves by itself (MotionJEPA saw LeWM lose Pong's
    ball), and planning around them.
 4. Learning online; frightened ghosts.
@@ -701,4 +852,6 @@ of the tuning's 24000 frames did not fit.)
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the
-training.
+training; `jepa_encoder_gpu.test` the GPU's batches against those here;
+`jepa_learn_map_state.test` a few batches with the carried state, to the
+planner in the maze with pellets (the last two where there is a GPU).

@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin]]]]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -43,7 +43,21 @@
 // is, is not planned first: predictor_still), apart 0, with gpu 3, and margin 1
 // (with gpu: the weight of a loss that has two frames he moved between
 // at least margin, squared, apart in the latent: predictor_apart; an
-// error without gpu). A
+// error without gpu), eat 0 (with gpu: the weight of a loss that reads
+// from a frame's latent whether its action eats a pellet:
+// predictor_eat), state 0 (with gpu: so many units of a carried state,
+// the predictor's memory, predictor_state: the batches' runs are then
+// streams through the records, a run going on where the same run of
+// the batch before ended, encoder.ent's Streams, and `tune` is so many
+// more batches of the same with the encoder as it is; states.bin then
+// has the held-out frames' states), length 64 (with state: the frames
+// of a run, which a batch's gradient goes back through; given without a
+// state, the runs are of so many frames too, drawn anywhere), pellets 0 (1:
+// the goals are planned to in a maze with its pellets, plan.ent's
+// Goals.pellets; 2: both, without them first), fresh 8 (with state: in
+// one of so many of a run's batches its stream begins again anywhere
+// with the state at rest, as the planner begins a goal; 0 never), runs 16 (the runs of
+// a batch). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -87,9 +101,9 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32 }
+unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
-unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
+unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
 buffer Places { col: u8, row: u8, action: u8 } capacity 8192
 
@@ -126,6 +140,7 @@ world {
   Train.tuned = 24000
   Train.wider = 16.0
   Train.margin = 1.0
+  Train.length = 64
 }
 
 system configure() {
@@ -147,6 +162,13 @@ system configure() {
   if argument_count() > 23 { Train.still = number(argument(23)) as f32 }
   if argument_count() > 24 { Train.apart = number(argument(24)) as f32 }
   if argument_count() > 25 { Train.margin = number(argument(25)) as f32 }
+  if argument_count() > 26 { Train.eat = number(argument(26)) as f32 }
+  if argument_count() > 27 { Train.state = max(number(argument(27)) as i32, 0) }
+  if argument_count() > 28 { Train.length = number(argument(28)) as i32 }
+  if argument_count() > 29 { Train.pellets = number(argument(29)) as i32 }
+  let fresh = if argument_count() > 30 { number(argument(30)) as f32 } else { 8.0 }
+  Streams.fresh = if fresh > 0.0 { 1.0 / fresh } else { 0.0 }
+  if argument_count() > 31 { Frames.batch = max(number(argument(31)) as i32, 1) }
   if argument_count() > 21 { Train.wider = number(argument(21)) as f32 }
   if argument_count() > 20 { Train.avoid = number(argument(20)) as f32 }
   if argument_count() > 19 { Train.gpu = number(argument(19)) as i32 }
@@ -155,13 +177,20 @@ system configure() {
   if argument_count() > 16 { Train.per = number(argument(16)) as i32 }
   if argument_count() > 15 { Train.tried = number(argument(15)) as i32 }
   if argument_count() > 14 { Model.history = max(number(argument(14)) as i32, 1) }
+  Frames.length = max(6, Model.history + 3)
+  // (a length given without a state: runs of so many frames, drawn
+  // anywhere as before)
+  if Train.state > 0 || argument_count() > 28 {
+    Frames.length = max(Train.length, Model.history + 3)
+    Streams.on = Train.state > 0
+  }
   if Train.gpu > 0 {
     if argument_count() <= 20 { Train.avoid = 1.0 }
     if argument_count() <= 21 { Train.wider = 9.0 }
     if argument_count() <= 24 { Train.apart = 3.0 }
   }
-  if Train.apart > 0.0 && Train.gpu == 0 {
-    put_error("apart is in the GPU's batches only: give gpu (the 20th argument) too")
+  if (Train.apart > 0.0 || Train.eat > 0.0 || Train.state > 0) && Train.gpu == 0 {
+    put_error("apart, eat and state are in the GPU's batches only: give gpu (the 20th argument) too")
     exit_status(1)
   }
   if Train.batches == 0 {
@@ -169,6 +198,7 @@ system configure() {
     Net.rate = 0.0
     Model.rate = 0.0
   }
+  Train.total = Train.batches + (if Train.state > 0 { Train.tune } else { 0 })
 }
 
 system hold() {
@@ -183,6 +213,10 @@ system open_model() {
   predictor_ceiling(Model.handle, Model.ceiling)
   predictor_wall(Model.handle, Train.wall as f32)
   predictor_layers(Model.handle, Train.per)
+  if Train.state > 0 {
+    predictor_state(Model.handle, Train.state, 1)
+    put("a carried state of {Train.state} units, the runs streams through the records")
+  }
   put("{Data.train} records to learn from, {Data.records - Data.train} held out; {Run.inputs} inputs, {Run.hidden} hidden, {Run.classes} latent dimensions, {Run.steps} steps a frame; batches of {Frames.batch} runs of {Frames.length} frames; lambda {Model.lambda}, beta {Model.beta}, residual {Model.residual}, stop {Model.stop}, ceiling {Model.ceiling}, wall {Train.wall}")
 }
 
@@ -199,8 +233,10 @@ system predict() {
   // latents and dL/dz not coming here)
   var loss: f64 = 0.0
   if Fast.on {
+    // (past Train.batches, with a carried state: the predictor alone)
+    let rate = if Train.batch >= Train.batches { 0.0 } else { Net.rate }
     loss = encoder_gpu_step(Fast.handle, Model.handle, Frames.length, Train.batch as i64,
-                            Net.rate, 1, Seq, Actions)
+                            rate, 1, Seq, Actions)
     if loss < 0.0 { exit_status(1) }
   } else {
     loss = predictor_train(Model.handle, Frames.length, Train.batch as i64,
@@ -211,6 +247,9 @@ system predict() {
   Log.sv += predictor_part(Model.handle, 1)
   Log.slow += predictor_part(Model.handle, 2)
   Log.apart += predictor_part(Model.handle, 7)
+  Log.eat += predictor_part(Model.handle, 8)
+  Log.said += predictor_part(Model.handle, 9)
+  Log.none += predictor_part(Model.handle, 10)
   Log.batches += 1
   Log.frames += Frames.count
 }
@@ -228,6 +267,7 @@ system fast_said() {
   if Fast.on {
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
     predictor_apart(Model.handle, Train.apart, Train.margin)
+    predictor_eat(Model.handle, Train.eat)
     put("the batches on the GPU: the encoder's and the predictor's step; moved frames apart {Train.apart}, margin {Train.margin}")
   }
 }
@@ -240,7 +280,7 @@ system fast_home() {
 
 // The hidden neurons' spikes since the last line, from there.
 system fast_rates() {
-  if Fast.on && (Train.batch % Train.every == 0 || Train.batch == Train.batches) {
+  if Fast.on && (Train.batch % Train.every == 0 || Train.batch == Train.total) {
     if encoder_gpu_read(Fast.handle, 2, Weights) != 1 { exit_status(1) }
     for r: mut Rate, sl: Slot { r.spikes = Weights[sl.i].w }
   }
@@ -251,20 +291,24 @@ system batch_done() {
 }
 
 system report() {
-  if Train.batch % Train.every == 0 || Train.batch == Train.batches {
+  if Train.batch % Train.every == 0 || Train.batch == Train.total {
+    if Train.batch == Train.batches + Train.every { put("the predictor alone from batch {Train.batches} on, the encoder as it is") }
     Log.spikes = 0.0
     Log.silent = 0
     for r: Rate { Log.spikes += r.spikes }
     for r: Rate where r.spikes == 0.0 { Log.silent += 1 }
     let n = Log.batches as f64
     let rate = Log.spikes / (Run.hidden * Run.steps * Log.frames) as f32
-    put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent; apart {Log.apart / n}")
+    put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent; apart {Log.apart / n}; eat {Log.eat / n}, said {Log.said / n} of those that ate, {Log.none / n} of the others")
     for r: mut Rate { r.spikes = 0.0 }
     Log.loss = 0.0
     Log.pred = 0.0
     Log.sv = 0.0
     Log.slow = 0.0
     Log.apart = 0.0
+    Log.eat = 0.0
+    Log.said = 0.0
+    Log.none = 0.0
     Log.batches = 0
     Log.frames = 0
   }
@@ -275,7 +319,7 @@ system report() {
 system tune_frames() {
   Seq = []
   Actions = []
-  let n = if Train.tune > 0 { min(Train.tuned, Data.train) } else { 1 }
+  let n = if Train.tune > 0 && Train.state == 0 { min(Train.tuned, Data.train) } else { 1 }
   for r in Data.train - n..Data.train {
     Seq += { record: r }
     let at = 32 + r * Data.record_bytes
@@ -395,6 +439,7 @@ system plan_setup() {
   Goals.warm = Train.warm == 1
   Goals.both = Train.warm == 2
   Goals.passed = Train.goals == 0
+  Goals.pellets = Train.pellets == 1
   Model_.handle = Model.handle
 }
 
@@ -429,7 +474,7 @@ schedule tuning_frames() {
   fast_back()
   tune_frames()
 }
-schedule tuned() run_if Train.tune > 0 { tune() }
+schedule tuned() run_if Train.tune > 0 && Train.state == 0 { tune() }
 schedule probe_frames() { held_out() }
 system steps() {
   let step = predictor_steps(Model.handle, Latents)
@@ -474,13 +519,24 @@ system sweep_next() {
 
 schedule planner() { plan_setup() }
 schedule sweep_start() { sweep_set() }
-schedule sweep_on() run_if Train.goals > 0 { sweep_next() }
+// With pellets 2, the goals again in the maze with its pellets.
+system pellets_next() {
+  if Train.pellets == 2 && !Goals.pellets {
+    Goals.pellets = true
+    Goals.passed = false
+  }
+}
+
+schedule sweep_on() run_if Train.goals > 0 {
+  sweep_next()
+  pellets_next()
+}
 // guesses.bin, for a look at the guesses of the actions not taken: "PACG",
 // the dimensions, the frames; then four latents a frame (right, down,
 // left, up), f32.
 system dump_guesses() {
   Grads = [{ g: 0.0 }; Frames.count * 4 * Run.classes]
-  predictor_guesses(Model.handle, Latents, Grads)
+  predictor_guesses(Model.handle, Latents, Actions, Grads)
   Bytes = []
   Bytes += { value: 'P' as u8 }
   Bytes += { value: 'A' as u8 }
@@ -495,8 +551,29 @@ system dump_guesses() {
   if write_file("guesses.bin", Bytes) { put("guesses.bin: four guesses a frame") }
 }
 
+// states.bin, the held-out frames' carried states for the probes
+// (check/memory.py): "PACS", the units, the frames; then a state a
+// frame, f32.
+system dump_states() {
+  Grads = [{ g: 0.0 }; Frames.count * Train.state]
+  predictor_states(Model.handle, Latents, Actions, Grads)
+  Bytes = []
+  Bytes += { value: 'P' as u8 }
+  Bytes += { value: 'A' as u8 }
+  Bytes += { value: 'C' as u8 }
+  Bytes += { value: 'S' as u8 }
+  for k in 0..4 { Bytes += { value: ((Train.state >> (8 * k)) & 255) as u8 } }
+  for k in 0..4 { Bytes += { value: ((Frames.count >> (8 * k)) & 255) as u8 } }
+  for i in 0..len(Grads) {
+    let b = bits_of(Grads[i].g)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("states.bin", Bytes) { put("states.bin: a state of {Train.state} units a frame") }
+}
+
 schedule written() { dump() }
-schedule guesses_written() run_if Train.goals > 0 { dump_guesses() }
+schedule states_written() run_if Train.state > 0 { dump_states() }
+schedule guesses_written() run_if Train.goals > 0 || Train.state > 0 { dump_guesses() }
 
 main {
   start()
@@ -517,7 +594,7 @@ main {
       frame_done()
     } until Frame.at == Frames.count || Fast.on
     batch_end()
-  } until Train.batch == Train.batches
+  } until Train.batch == Train.total
   tuning_frames()
   loop {
     frame_start()
@@ -533,6 +610,7 @@ main {
   } until Frame.at == Frames.count
   written()
   guesses_written()
+  states_written()
   drifted()
   headed()
   stepped()

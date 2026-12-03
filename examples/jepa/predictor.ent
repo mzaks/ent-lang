@@ -129,8 +129,35 @@ extern proc predictor_gpu_check(model: i64, batch: i32, latents: Latents,
 extern proc predictor_layers(model: i64, per: i32)
 // For every frame of one continuous sequence the guess of the next for
 // each of the four actions, from the frames before it (nought for the
-// first history - 1): into `into`, four latents a frame.
-extern proc predictor_guesses(model: i64, latents: Latents, into: mut Grads)
+// first history - 1): into `into`, four latents a frame. The actions
+// say where an episode begins (bit 8), which a carried state needs.
+extern proc predictor_guesses(model: i64, latents: Latents, actions: Actions,
+                              into: mut Grads)
+
+// A carried state, the predictor's memory: a GRU of `units` units over
+// the frames' latents (0, the first: none),
+//
+//   s_t = GRU(s_{t-1}, z_t)
+//   zhat_{t+1} = z_t + c * f(z_{t-h+1} .. z_t, e(a_t), s_t)
+//
+// at rest (nought) at a frame that begins an episode (the action's bit
+// 8), where the guess of that frame counts nothing either. A batch's
+// gradient goes back through its runs' frames, and no further.
+// `carrying` 1: a run begins from the state the same run of the batch
+// before ended with (the GPU's batches; they are then to be drawn so,
+// encoder.ent's Streams), else from rest. To be called before the model
+// is joined to the encoder there, and before anything is learned.
+// predictor_part 14 after encoder_gpu_check: its weights' gradient there
+// from the one here.
+extern proc predictor_state(model: i64, units: i32, carrying: i32)
+// The planner's state (predictor_plan's, predictor_guess's): a step on
+// by the latent in row `row` of `latents`, the frame he now sees; row
+// -1: at rest again.
+extern proc predictor_observe(model: i64, row: i32, latents: Latents)
+// The states along one continuous sequence, a frame's after another,
+// into `into`.
+extern proc predictor_states(model: i64, latents: Latents, actions: Actions,
+                             into: mut Grads)
 // Places been at, for the planner to keep from: predictor_visit
 // remembers the latent in row `row` of `latents` (row -1 forgets them
 // all), and with predictor_avoid's cost above 0 a guess near a place
@@ -164,6 +191,16 @@ extern proc predictor_guess(model: i64, action: i32, latents: Latents,
 // down.
 extern proc predictor_drift(model: i64, horizon: i32, latents: Latents,
                             actions: Actions) -> f64
+
+// With a weight above 0, the GPU's batches learn to read from a frame's
+// latent whether its action eats a pellet (the action's bit 16), and the
+// encoder from that: the cross-entropy, the mean over a batch's frames,
+// in the loss returned. predictor_part 8 the term before its weight, 9
+// and 10 what was said on average of the steps that ate and of those
+// that did not; after encoder_gpu_check 11 its weights' gradient there
+// from the one here, 12 dL/dz here from differences of it, 13 how many
+// of the batch's steps ate.
+extern proc predictor_eat(model: i64, weight: f32)
 
 // The loss of a batch, nothing changed.
 extern proc predictor_loss(model: i64, length: i32, draw: i64,

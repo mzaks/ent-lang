@@ -18,6 +18,12 @@
 // is said at the end: how many of each kind were reached, and in how
 // many steps on average.
 //
+// With Goals.pellets the maze has its pellets: all of them laid out
+// again for each goal (an episode's beginning, which is what a carried
+// state at rest stands for), but the one under him wherever he is put
+// (he never stands on one in a walk); he eats on his way, so the goal
+// as he comes to it is not quite the goal as he was shown it.
+//
 // The program (learn_map.ent) sets the network as it trained it, and
 // Goals.total (none: every schedule here does nothing), then runs
 // planning_up(), then for each goal:
@@ -46,7 +52,7 @@ import predictor
 import pacenv
 
 unique Goals {
-  total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool,
+  total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool, pellets: bool,
   warm: bool, both: bool, passed: bool, k: i32, tried: bool, barred: i32,
   first_err: f64, first_still: f64, first_n: i32,
   moved_err: f64, moved_still: f64, moved_n: i32,
@@ -68,7 +74,7 @@ buffer Pick { at: i32 } capacity 868
 // The frames his history begins with, oldest first, the start last: a
 // way through the maze into the start (warm), or the start each time
 // (cold).
-buffer Path { col: i32, row: i32 } capacity 16
+buffer Path { col: i32, row: i32 } capacity 64
 // The tiles stood on in this goal's run.
 buffer Visited { on: u8 } capacity 868
 // The way through the maze to the goal from each tile.
@@ -78,7 +84,7 @@ buffer Togo { d: i32 } capacity 868
 // program before.
 system plan_begin() {
   Env.radius = Data.radius
-  Env.pellets = false
+  Env.pellets = Goals.pellets
   Env.ghosts = false
   Goals.n = 0
   Goals.reached_across = 0
@@ -184,6 +190,26 @@ system choose() {
   }
 }
 
+// The pellets laid out again, and none where he has just been put.
+system lay() {
+  if Goals.pellets {
+    Left = 0
+    for i in 0..868 {
+      let tile = Maze[i]
+      Tiles[i].pellet = (if tile == '.' { 1 } else if tile == 'o' { 2 } else { 0 }) as u8
+      if tile == '.' || tile == 'o' { Left += 1 }
+    }
+  }
+}
+
+system clear_under() {
+  let at = Pac.row * 28 + Pac.col
+  if Goals.pellets && Tiles[at].pellet as i32 > 0 {
+    Tiles[at].pellet = 0 as u8
+    Left -= 1
+  }
+}
+
 // He is put on the goal to see it; its latent goes to row `history`.
 system on_goal() {
   Pac.col = Goals.col
@@ -203,6 +229,7 @@ system on_start() {
   Goals.nearest = Goals.far
   Goals.barred = 0
   predictor_visit(Model_.handle, -1, Latents)
+  predictor_observe(Model_.handle, -1, Latents)
   Goals.last = Way.Left
   Visited = [{ on: 0 }; 868]
   Visited[Goals.srow * 28 + Goals.scol].on = 1
@@ -358,6 +385,17 @@ system live_begin() {
   Clock.step = 0
 }
 
+// The predictor's carried state a step on by the frame just seen, where
+// it has one: each frame of his history at a goal's start (cold, the
+// start as often as the history is long, as the perceptron has it: a
+// guess is never made from a state of fewer frames in a batch), and
+// every frame after a step. Not the goal's.
+system remember() {
+  if Frame.at < Goals.history {
+    predictor_observe(Model_.handle, Frame.at, Latents)
+  }
+}
+
 system encode_live() {
   for u: mut Unit, i: Input { u.fired = Sight[i.channel].on as f32 }
 }
@@ -371,7 +409,7 @@ system say_plans() {
   put("guessed a step on in the planner's loop (warm {Goals.warm}): the first {Goals.first_err / fn_} from the frame (no change {Goals.first_still / fn_}), moves after {Goals.moved_err / mn} ({Goals.moved_still / mn}, {Goals.moved_n}), into a wall {Goals.blocked_err / max(Goals.blocked_n, 1) as f64} ({Goals.blocked_n})")
   let m = max(Goals.missed, 1) as f32
   put("the {Goals.missed} goals not reached: of {Goals.missed_steps as f32 / m} steps {Goals.missed_blocked as f32 / m} blocked, {Goals.missed_back as f32 / m} back the way he came; {Goals.missed_tiles as f32 / m} tiles stood on; nearest {Goals.missed_nearest as f32 / m} steps away")
-  put("goals across reached {Goals.reached_across} of {Goals.tried_across} (in {across} steps), up or down {Goals.reached_up} of {Goals.tried_up} (in {up} steps); horizon {Goals.horizon}, budget {Goals.budget}, random {Goals.random}")
+  put("goals across reached {Goals.reached_across} of {Goals.tried_across} (in {across} steps), up or down {Goals.reached_up} of {Goals.tried_up} (in {up} steps); horizon {Goals.horizon}, budget {Goals.budget}, random {Goals.random}, pellets {Goals.pellets}")
 }
 
 world {
@@ -382,17 +420,22 @@ world {
 
 schedule goal_up() run_if Goals.total > 0 {
   choose()
+  lay()
   on_goal()
+  clear_under()
   observe()
 }
 
 schedule start_up() run_if Goals.total > 0 {
+  lay()
   on_start()
+  clear_under()
   observe()
 }
 
 schedule primed() run_if Goals.total > 0 {
   prime()
+  clear_under()
   observe()
 }
 
@@ -411,7 +454,10 @@ schedule look_live() run_if Goals.total > 0 {
   tick()
 }
 
-schedule live_end() run_if Goals.total > 0 { store() }
+schedule live_end() run_if Goals.total > 0 {
+  store()
+  remember()
+}
 
 schedule deciding() run_if Goals.total > 0 { decide() }
 schedule seen() run_if Goals.total > 0 { shift() }

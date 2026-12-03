@@ -56,6 +56,15 @@ component Slot { i: i32 }
 buffer Weights { w: f32 } capacity 1048576
 buffer Mask { on: f32 } capacity 1048576
 
+// on: a batch's runs go on from where the last batch's ended (a
+// predictor with a carried state, predictor_state), each run a stream
+// through the records; Stream: the record a run's next frame is.
+// fresh: how often, of a run's batches, its stream begins again anywhere
+// with the state at rest (so that a state at rest anywhere is learned
+// from, which a planner begins with).
+unique Streams { on: bool, fresh: f32 }
+buffer Stream { at: i32 } capacity 1024
+
 buffer Seq { record: i32 } capacity 4096
 // The action taken at each frame of the batch (0 right .. 3 up): what
 // leads from it to the next.
@@ -102,6 +111,29 @@ system draw() {
   Seq = []
   Actions = []
   var tries: i64 = 0
+  // Streams: run s is the next `Frames.length` records of its stream,
+  // begun anywhere and again anywhere once Data.train's records are
+  // through. Bit 8 of a frame's action: it begins an episode (or the
+  // stream), and the state before it is not its own.
+  if Streams.on {
+    if len(Stream) != Frames.batch { Stream = [{ at: -1 }; Frames.batch] }
+    for s in 0..Frames.batch {
+      var first = Stream[s].at
+      var fresh = false
+      if first < 0 || first + Frames.length > Data.train || (wyrand_unit(key, 1000 + s as i64) as f32) < Streams.fresh {
+        first = wyrand_below(key, s as i64, (Data.train - Frames.length + 1) as u64) as i32
+        fresh = true
+      }
+      for k in 0..Frames.length {
+        Seq += { record: first + k }
+        let at = 32 + (first + k) * Data.record_bytes
+        let flags = Bytes[at + 1].value as i32
+        let begins = if (flags & 1) != 0 || (fresh && k == 0) { 8 } else { 0 }
+        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) + begins }
+      }
+      Stream[s].at = first + Frames.length
+    }
+  }
   while len(Seq) < Frames.batch * Frames.length {
     let first = wyrand_below(key, tries, (Data.train - Frames.length + 1) as u64) as i32
     tries += 1
@@ -113,9 +145,11 @@ system draw() {
     if follows {
       for k in 0..Frames.length {
         Seq += { record: first + k }
-        // The action, and 4 more if it was blocked (the record's bit 1).
+        // The action, 4 more if it was blocked (the record's bit 1), 16
+        // if it ate a pellet (bits 2 and 3).
         let at = 32 + (first + k) * Data.record_bytes
-        Actions += { a: Bytes[at].value as i32 + 4 * ((Bytes[at + 1].value as i32 >> 1) & 1) }
+        let flags = Bytes[at + 1].value as i32
+        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) }
       }
     }
   }

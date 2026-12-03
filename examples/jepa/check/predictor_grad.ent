@@ -11,6 +11,9 @@
 // - the distance head's weights (predictor_distance_check), and that its
 //   loss falls;
 //
+// - with a carried state (predictor_state), its weights too and dL/dz
+//   through it;
+//
 // Then a few steps of Adam on the same batch: the loss falls.
 //
 //   cd <a folder with pacman.bin>
@@ -194,6 +197,39 @@ system probe_down() {
   Probe.n += 1
 }
 
+// A carried state of 12 units, and a frame in the middle of a run said
+// to begin an episode (the state at rest there, its guess not counted).
+system state_on() {
+  predictor_state(Model.handle, 12, 0)
+  Actions[8].a = Actions[8].a | 8
+  // The planner's search both ways from a state two frames in.
+  predictor_observe(Model.handle, -1, Latents)
+  predictor_observe(Model.handle, 0, Latents)
+  predictor_observe(Model.handle, 1, Latents)
+  var searched = predictor_plan_gpu(Model.handle, 0, 3)
+  let way = predictor_plan(Model.handle, 3, Latents)
+  let far = predictor_part(Model.handle, 0)
+  searched = predictor_plan_gpu(Model.handle, 1, 3)
+  let way_gpu = predictor_plan(Model.handle, 3, Latents)
+  var off = (far - predictor_part(Model.handle, 0)) / far
+  if off < 0.0 { off = -off }
+  if searched == 1 {
+    put("the planner's search with the state on the GPU: the CPU's action {way == way_gpu}, the cheapest sequence's cost {off * 1000000.0} millionths apart")
+  }
+  searched = predictor_plan_gpu(Model.handle, 0, 3)
+  let apart = predictor_check(Model.handle, Frames.length, Model.draw, Latents, Actions, 96)
+  Model.loss = predictor_grads(Model.handle, Frames.length, Model.draw, Latents, Actions, Grads)
+  put("with a carried state of 12 units: weights (the state's among them, 96 probed) differ by {apart * 1000000.0} millionths; prediction {predictor_part(Model.handle, 0)}")
+  Probe.n = 0
+  Probe.most = 0.0
+  Probe.apart = 0.0
+}
+
+system state_off() {
+  predictor_state(Model.handle, 0, 0)
+  Actions[8].a = Actions[8].a & 7
+}
+
 system latent_report() {
   put("dL/dz: {Probe.n} latents probed, differ from difference quotients by {Probe.apart / Probe.most * 1000000.0} millionths of the largest")
 }
@@ -227,6 +263,8 @@ schedule probing() {
   probe_down()
 }
 schedule report() { latent_report() }
+schedule with_state() { state_on() }
+schedule without_state() { state_off() }
 schedule learning() { learn_step() }
 
 main {
@@ -249,5 +287,9 @@ main {
   check_latents()
   loop { probing() } until Probe.n == 48
   report()
+  with_state()
+  loop { probing() } until Probe.n == 48
+  report()
+  without_state()
   loop { learning() } until Steps.n == 100
 }

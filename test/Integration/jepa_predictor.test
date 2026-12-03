@@ -3,7 +3,8 @@
 // gradients (prediction, SVReg, slowness) are its weights' and the
 // latents', against difference quotients (the latents' moved in their
 // buffer on ent's side, so the rows' layout across the call is checked
-// too); a hundred steps of Adam on the batch lower the loss.
+// too), with a carried state (predictor_state) as well, its weights
+// among them; a hundred steps of Adam on the batch lower the loss.
 // REQUIRES: mojo
 // RUN: rm -rf %t && mkdir -p %t && cd %t
 // RUN: %ent run %S/../../examples/jepa/explore.ent -- 20000 1 0 0 > /dev/null
@@ -16,5 +17,7 @@
 // CHECK: with a ceiling and walls weighed: weights differ by 0.{{[0-9]+}} millionths; SVReg 0.037{{[0-9]+}}
 // CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
 // CHECK: loss 29.77{{[0-9]+}}: prediction 28.83{{[0-9]+}}, SVReg 0.029{{[0-9]+}}, slowness 0.904{{[0-9]+}}, gates 0.1
+// CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
+// CHECK: with a carried state of 12 units: weights (the state's among them, 96 probed) differ by 0.{{[0-9]+}} millionths; prediction 28.86{{[0-9]+}}
 // CHECK: dL/dz: 48 latents probed, differ from difference quotients by 0.{{[0-9]+}} millionths of the largest
 // CHECK: step 100 loss 15.3{{[0-9]+}}
