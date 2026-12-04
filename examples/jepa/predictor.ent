@@ -213,6 +213,11 @@ extern proc predictor_eat(model: i64, weight: f32)
 // the one here, 19 dL/dz here from differences of it.
 extern proc predictor_see(model: i64, weight: f32, channel: i32)
 
+// A tile with the bit counts `up` times one without in the see term (1
+// as it was): for what is on few tiles (a ghost), which is else never
+// said.
+extern proc predictor_see_up(model: i64, up: f32)
+
 // Above 0 (and under the latent's dimensions): the first `place`
 // dimensions are the place's and the rest what is on it. The apart term
 // measures and moves the first only, the see term reads from the rest

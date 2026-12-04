@@ -497,6 +497,7 @@ struct Model(Movable):
     var eat_frames: Int  # the frames of that batch whose step ate
     var see: Float64  # the weight of: what is on each tile in sight, read from the frame's latent
     var see_channel: Int  # which of a tile's three bits (1: a pellet)
+    var see_up: Float64  # a tile with the bit counts so many times one without
     var see_loss: Float64  # that loss of the last batch, before its weight
     var see_on: Float64  # what it said, on average, of the tiles with the bit
     var see_none: Float64  # and of those without
@@ -594,6 +595,7 @@ struct Model(Movable):
         self.eat_frames = 0
         self.see = 0.0
         self.see_channel = 1
+        self.see_up = 1.0
         self.see_loss = 0.0
         self.see_on = 0.0
         self.see_none = 0.0
@@ -3770,7 +3772,7 @@ def joint_see_kernel[
     sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     sres: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
-    place32: Int32,
+    place32: Int32, up: Float32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3785,7 +3787,8 @@ def joint_see_kernel[
     for q in range(Int(place32), d):
         logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
     var y = sight_bit(bytes, Int(rebind[Int32](seq[f])), t * 3 + Int(channel), Int(record_bytes))
-    sres[tid] = rebind[sres.ElementType](Float32(1.0) / (1.0 + exp(-logit)) - y)
+    var times: Float32 = up if y > 0.5 else 1.0
+    sres[tid] = rebind[sres.ElementType](times * (Float32(1.0) / (1.0 + exp(-logit)) - y))
 
 
 # Its dL/dz, added to the others' (a kernel of its own: with these
@@ -3828,7 +3831,7 @@ def joint_see_told_kernel[
     sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, n32: Int32, tiles32: Int32, channel: Int32, record_bytes: Int32,
-    place32: Int32,
+    place32: Int32, up: Float32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -3848,7 +3851,9 @@ def joint_see_told_kernel[
             logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
         var y = sight_bit(bytes, record, t * 3 + Int(channel), Int(record_bytes))
         var size = logit if logit > 0.0 else -logit
-        loss += log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0)) - y * logit
+        loss += (up if y > 0.5 else Float32(1.0)) * (
+            log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0)) - y * logit
+        )
         var said: Float32 = 1.0 / (1.0 + exp(-logit))
         if y > 0.5:
             on += said
@@ -3892,7 +3897,7 @@ def joint_see_grad_kernel[
 # to `gz` and, by the weights `w` (a row of d and a bias a tile), into
 # `gw`; `y` what is on each frame's tiles.
 def see_here(
-    d: Int, tiles: Int, place: Int, weight: Float64, w: List[Float64], z: List[Float64],
+    d: Int, tiles: Int, place: Int, up: Float64, weight: Float64, w: List[Float64], z: List[Float64],
     y: List[Float64], mut gz: List[Float64], mut gw: List[Float64],
 ) -> Float64:
     var frames = len(y) // tiles
@@ -3905,15 +3910,16 @@ def see_here(
             for q in range(place, d):
                 logit += w[base + q] * z[f * d + q]
             var there = y[f * tiles + t]
-            total += log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - there * logit
+            var times = up if there > 0.5 else 1.0
+            total += times * (log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - there * logit)
             var said = 1.0 / (1.0 + exp(-logit))
             if len(gz) > 0:
                 for q in range(place, d):
-                    gz[f * d + q] += per * (said - there) * w[base + q]
+                    gz[f * d + q] += per * times * (said - there) * w[base + q]
             if len(gw) > 0:
                 for q in range(place, d):
-                    gw[base + q] += per * (said - there) * z[f * d + q]
-                gw[base + d] += per * (said - there)
+                    gw[base + q] += per * times * (said - there) * z[f * d + q]
+                gw[base + d] += per * times * (said - there)
     return total / Float64(frames * tiles)
 
 
@@ -4721,7 +4727,7 @@ def joint_step(
             TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
             TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bsres, lsres),
             d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
-            Int32(enc.record_bytes), Int32(model.place),
+            Int32(enc.record_bytes), Int32(model.place), Float32(model.see_up),
             grid_dim=ceildiv(frames * tiles, GBLOCK), block_dim=GBLOCK,
         )
     enc.ctx.enqueue_function[gzk](
@@ -4753,7 +4759,7 @@ def joint_step(
             TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
             TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bseen, lseen),
             d32, Int32(frames), Int32(tiles), Int32(model.see_channel),
-            Int32(enc.record_bytes), Int32(model.place),
+            Int32(enc.record_bytes), Int32(model.place), Float32(model.see_up),
             grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_function[seeg](
@@ -5113,7 +5119,7 @@ def encoder_gpu_check(
             var nor = List[Float64]()
             var own = List[Float64](length=Int(nz), fill=0.0)
             var gw = List[Float64](length=rows, fill=0.0)
-            var term = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, own, gw)
+            var term = see_here(d, tiles, model[].place, model[].see_up, 1.0, sw, zs, ys, own, gw)
             here += model[].see * term
             var most = 0.0
             for i in range(Int(nz)):
@@ -5128,9 +5134,9 @@ def encoder_gpu_check(
             for i in range(0, Int(nz), 3):
                 var kept = zs[i]
                 zs[i] = kept + 1.0e-6
-                var up = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, none, nor)
+                var up = see_here(d, tiles, model[].place, model[].see_up, 1.0, sw, zs, ys, none, nor)
                 zs[i] = kept - 1.0e-6
-                var down = see_here(d, tiles, model[].place, 1.0, sw, zs, ys, none, nor)
+                var down = see_here(d, tiles, model[].place, model[].see_up, 1.0, sw, zs, ys, none, nor)
                 zs[i] = kept
                 off = max(off, abs((up - down) / 2.0e-6 - own[i]))
             model[].see_off = off_w / max(most_w, 1.0e-30)
@@ -5823,6 +5829,13 @@ def predictor_eat(handle: Int64, weight: Float32) abi("C"):
 def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
     model_at(handle)[].see = Float64(weight)
     model_at(handle)[].see_channel = Int(channel)
+
+
+# A tile with the bit counts `up` times one without in the see term (1
+# as it was): for what is on few tiles, which is else never said.
+@export("ent_predictor_predictor_see_up")
+def predictor_see_up(handle: Int64, up: Float32) abi("C"):
+    model_at(handle)[].see_up = Float64(up) if up > 0.0 else 1.0
 
 
 # Above 0: the latent's first `place` dimensions are the place's and the

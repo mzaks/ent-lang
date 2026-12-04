@@ -24,6 +24,7 @@ the training and the probes.
 | `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
 | `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
 | `check/pellets.py` | what the latents hold of the pellets in sight, and the place at the latent's scale and whitened |
+| `check/ghosts.py` | what the latents hold of the ghosts in sight, and where they are in the next frame as the guess has it |
 | `check/memory.py` | what is remembered of the pellets: one coming into sight in the guess of the next frame, one out of sight in the predictor's carried state |
 
 ```
@@ -985,6 +986,58 @@ way) and farther without (0.20 where 0.035), and he walks into walls
 more. The place is guessed better from all of the latent and the state
 than from itself.
 
+## With ghosts
+
+Stage 3 begun: the same walk with the four ghosts (`explore.ent --
+100000 1 1 1 5 30 1000`; 1144 episodes, all but the last caught, 87
+steps an episode). A ghost is in sight in 0.18 of the frames, on 0.006
+of the tiles he can see, and of the tiles with a ghost in the next
+frame 0.87 had none in this: they move nearly every step.
+`check/ghosts.py <folder> [place]` reads a tile's ghost from the latent
+by a linear readout a tile, the frames with a ghost counting as much in
+all as those without (balanced as above; a half is a guess), now and in
+the next frame from the guess of it.
+
+The see head reads any of a tile's three channels (learn_map's 37th
+argument: 2 the ghosts), and a tile with the bit can count many times
+one without (`predictor_see_up`, the 38th): a ghost is on so few tiles
+that the head else says none anywhere (weight 100: a ghost said so
+0.005; the latent then has whether any is in sight at 0.57 to 0.74, and
+at weight 1000 a tile's at 0.85 to 0.89). The check has the term so
+(`check/encoder_fast.ent`, 3 times). Two encoders of 16 + 16
+dimensions and 128 + 128 neurons, 16 runs of 64, seeds 1 to 3 (one
+where one number):
+
+```
+learn_map 4000 <seed> 10 1 1 0 32 0 300 0 0 5 4 2000 3 1 1 <tune> 1024 4096 1 9 0 0 3 1 0 <state> 64 2 8 16 100 16 128 0 2 100
+python3 examples/jepa/check/ghosts.py . 16
+```
+
+| | a tile's ghost, now | in the next frame, from the guess | from the latent before the step | from the next frame's own | of the ghosts come to a tile, the guess has | a step guessed | nearest frame of his tile | goals of 300 | in the maze with pellets |
+|---|---|---|---|---|---|---|---|---|---|
+| no head, state (seed 1) | 0.57 | 0.57 | 0.55 | 0.57 | 0.32 | 0.12 | 0.92 | 213 | 216 |
+| see 100 x 100, no state | 0.95 | 0.71 (0.71 to 0.73) | 0.67 | 0.95 | 0.45 (0.43 to 0.47) | 0.70 (0.67 to 0.75) | 0.81 | 154 (143 to 160) | 153 |
+| see 100 x 100, state of 256 | 0.95 | 0.76 (0.75 to 0.77) | 0.66 | 0.95 | 0.53 (0.53 to 0.54) | 0.33 (0.30 to 0.37) | 0.81 | 159 (143 to 169) | 162 |
+| see 1000 x 100, no state (seed 1) | 0.96 | 0.69 | 0.63 | 0.96 | 0.42 | | 0.78 | 48 | 64 |
+| see 1000 x 100, state (seed 1) | 0.97 | 0.71 | 0.63 | 0.97 | 0.46 | | 0.78 | 34 | 45 |
+
+- **Unasked the ghosts are not kept**, as the pellets were not; asked,
+  a tile's ghost is in the latent at 0.95, in the dimensions that are
+  not the place's (the place's alone 0.57).
+- **Where they go is guessed in part**: the next frame's ghosts are
+  read from the guess at 0.76, from the latent before the step at 0.66
+  (no ghost moved, as his sight has it: 0.56) and from the frame itself
+  at 0.95.
+- **The state has work here**: 0.76 where 0.71 on every seed, of the
+  ghosts come to a tile 0.53 where 0.45, a step guessed at half the
+  error. Which way a ghost goes is not in a frame.
+- **The map and the goals pay some** (0.81 where 0.92; 159 goals where
+  213), the ghosts being much of what the latent has (a step of no
+  change four times as large). The goals are planned to in mazes
+  without ghosts as yet; the walk's short episodes are a walk of the
+  maze's middle mostly, which by itself has 213 goals where the cut
+  walk had 271.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -997,7 +1050,9 @@ than from itself.
    him gets those, one that asks for all in sight gets them and loses
    the map, unless the walls have neurons and dimensions of their own.
 3. With ghosts: what moves by itself (MotionJEPA saw LeWM lose Pong's
-   ball), and planning around them.
+   ball), and planning around them. Begun: asked for they are kept,
+   and where they go guessed in part, better with the carried state;
+   planning around them not yet.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the

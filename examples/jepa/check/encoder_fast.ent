@@ -202,6 +202,7 @@ system joined() {
   predictor_wall(sixth, 5.0)
   predictor_layers(sixth, 1)
   predictor_see(sixth, 40.0, 0)
+  predictor_see_up(sixth, 3.0)
   predictor_apart(sixth, 3.0, Compare.margin)
   predictor_split(sixth, Run.classes / 2)
   if encoder_gpu_join(Fast.handle, sixth) != 1 { exit_status(1) }
