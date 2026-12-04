@@ -82,7 +82,13 @@
 // ghosts are after him), wary 0 (so many steps a first step costs the
 // planner for each tile near where it takes him that the head says has
 // its bit in the frame he sees: predictor_wary; the passes with ghosts
-// are then of this and not of flee). A
+// are then of this and not of flee), live 0 (above 0: no goals but so
+// many lives of at most that many steps, plan.ent's Goals.live, the
+// game's own aim: pellets eaten and not caught; `goals` is then the
+// lives, and `random` 2 the shortest way to the nearest pellet; with eat
+// the term has four heads, predictor_heads, and the planner goes by
+// them, predictor_lives, in six passes: lives_set), die 100 (what being
+// caught costs the planner, in pellets). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -126,7 +132,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { live: i32, die: f32, lpass: i32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -199,6 +205,8 @@ system configure() {
   Train.ghosts = if argument_count() > 38 { number(argument(38)) as i32 } else { 0 }
   Train.flee = if argument_count() > 39 { number(argument(39)) as f32 } else { 0.0 }
   Train.wary = if argument_count() > 44 { number(argument(44)) as f32 } else { 0.0 }
+  Train.live = if argument_count() > 45 { number(argument(45)) as i32 } else { 0 }
+  Train.die = if argument_count() > 46 { number(argument(46)) as f32 } else { 100.0 }
   Train.within = if argument_count() > 40 { number(argument(40)) as i32 } else { 2 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
   if argument_count() > 34 && Train.place > 0 {
@@ -307,6 +315,7 @@ system fast_room() {
 
 system fast_said() {
   if Fast.on {
+    if Train.live > 0 && Train.eat > 0.0 { predictor_heads(Model.handle, 4) }
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
     predictor_apart(Model.handle, Train.apart, Train.margin)
     predictor_eat(Model.handle, Train.eat)
@@ -350,6 +359,10 @@ system report() {
     if Train.channel == 2 { what = "a ghost" }
     if Train.channel == 0 { what = "a wall" }
     put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent; apart {Log.apart / n}; eat {Log.eat / n}, said {Log.said / n} of those that ate, {Log.none / n} of the others; see {Log.see / n}, said {Log.son / n} of the tiles with {what}, {Log.snone / n} of the others")
+    if Train.live > 0 && Train.eat > 0.0 {
+      let m = Model.handle
+      put("  the heads, of the last batch (the loss; said of the frames told a half or more, of the others): eats {predictor_part(m, 23)}; {predictor_part(m, 27)}, {predictor_part(m, 31)}. caught {predictor_part(m, 24)}; {predictor_part(m, 28)}, {predictor_part(m, 32)}. pellets ahead {predictor_part(m, 25)}; {predictor_part(m, 29)}, {predictor_part(m, 33)}. caught ahead {predictor_part(m, 26)}; {predictor_part(m, 30)}, {predictor_part(m, 34)}")
+    }
     for r: mut Rate { r.spikes = 0.0 }
     Log.loss = 0.0
     Log.pred = 0.0
@@ -483,6 +496,19 @@ schedule batch_end() {
   report()
 }
 
+// The planner's aim for the pass of lives: being caught costs nothing,
+// then a third of `die` pellets, `die`, three times it; then at `die`
+// with nothing counted ahead of a plan's last guess; then no plan, the
+// heads of the frame he sees alone.
+system lives_set() {
+  let p = Train.lpass
+  let die = if p == 0 { 0.0 } else if p == 1 { Train.die / 3.0 } else if p == 3 { Train.die * 3.0 } else { Train.die }
+  let mode = if p == 5 { 2 } else { 1 }
+  let ahead = if p == 4 { 0.0 as f32 } else { 1.0 as f32 }
+  predictor_lives(Model.handle, mode, die, ahead)
+  put("lives, pass {p}: being caught costs {die} pellets, ahead of the last guess counts {ahead}, mode {mode} (2: no plan, the frame's heads alone)")
+}
+
 system plan_setup() {
   Goals.total = Train.goals
   Goals.history = Model.history
@@ -496,6 +522,11 @@ system plan_setup() {
   Goals.both = Train.warm == 2
   Goals.passed = Train.goals == 0
   Goals.pellets = Train.pellets == 1
+  Goals.live = Train.live
+  if Goals.live > 0 {
+    Goals.pellets = true
+    Goals.ghosts = true
+  }
   Model_.handle = Model.handle
 }
 
@@ -574,7 +605,10 @@ system sweep_next() {
   }
 }
 
-schedule planner() { plan_setup() }
+schedule planner() {
+  plan_setup()
+  lives_set() run_if Train.live > 0
+}
 schedule sweep_start() { sweep_set() }
 // With pellets 2, the goals again in the maze with its pellets.
 system pellets_next() {
@@ -600,10 +634,20 @@ system ghosts_next() {
   }
 }
 
+// With live, the lives again by the planner otherwise set.
+system lives_next() {
+  if Goals.passed && Train.live > 0 && Train.random == 0 && Train.eat > 0.0 && Train.lpass < 5 {
+    Train.lpass += 1
+    Goals.passed = false
+  }
+}
+
 schedule sweep_on() run_if Train.goals > 0 {
   sweep_next()
   pellets_next()
   ghosts_next()
+  lives_next()
+  lives_set() run_if Train.live > 0 && !Goals.passed
 }
 // guesses.bin, for a look at the guesses of the actions not taken: "PACG",
 // the dimensions, the frames; then four latents a frame (right, down,

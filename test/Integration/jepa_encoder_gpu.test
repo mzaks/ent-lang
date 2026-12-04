@@ -5,7 +5,8 @@
 // predictor's step there (its loss, its weights' gradient, dL/dz), all
 // within some millionths (f32 there, other sums' order); and the step
 // with the apart term, which is there only, against the term's own form
-// here, that against differences of it; the same for the eat term and
+// here, that against differences of it; the same for the eat term (with
+// one head and with four) and
 // the see term (the tiles in sight read from the latent), that term of
 // the guesses too (predictor_fore, in the model's loss here); and
 // with a carried state (predictor_state), the runs begun from the states
@@ -24,6 +25,7 @@
 // CHECK: the predictor's step there: its weights' gradient differs from the one here by {{[0-9]}}.{{[0-9]+}} millionths of the largest, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}
 // CHECK: with frames moved between apart (9.0 pairs short of the margin): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}; the term's gradient here from differences of it by {{[0-9]}}.{{[0-9]+}}
 // CHECK: with what he eats read from the latent (8.0 frames' steps ate): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}; the term's weights' gradient there from the one here by {{[0-9]}}.{{[0-9]+}}, dL/dz here from differences of it by {{[0-9]}}.{{[0-9]+}}
+// CHECK: with the term's four heads (eats, caught, pellets ahead, caught ahead): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}; the term's weights' gradient there from the one here by {{[0-9]}}.{{[0-9]+}}, dL/dz here from differences of it by {{[0-9]}}.{{[0-9]+}}
 // CHECK: with the tiles in sight read from the latent's second half and frames apart in its first (a wall on 0.{{[0-9]+}} of the tiles, {{[0-9]+}}.0 pairs short): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}; the term's weights' gradient there from the one here by {{[0-9]}}.{{[0-9]+}}, dL/dz here from differences of it by {{[0-9]}}.{{[0-9]+}}
 // CHECK: with the next frame's tiles read from the guess of it too (that term {{[0-9]+}}.{{[0-9]+}}): the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, dL/dz by {{[0-9]}}.{{[0-9]+}}
 // CHECK: with a carried state of 12 units, the runs begun from a batch's before: the weights' gradient differs by {{[0-9]}}.{{[0-9]+}} millionths, the state's weights' by {{[0-9]}}.{{[0-9]+}}, dL/dz by {{[0-9]}}.{{[0-9]+}}, the loss by {{[0-9]}}.{{[0-9]+}}

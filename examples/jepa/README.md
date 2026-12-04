@@ -1113,6 +1113,58 @@ wary 20, 60, 200: with 4 ghosts 51, 50 and 37 reached where 42 (caught
 
 One seed each: which way a row points, not how far.
 
+### The game's own aim: lives
+
+A tile to walk to says nothing of the game once the ghosts are in it
+(to flee can only lose by that count). `plan.ent` with `Goals.live`
+(learn_map's 46th argument, the steps a life has at most) has lives in
+the goals' place: each begins as an episode does (he at home, the
+pellets laid out, the ghosts in their house and out in turn), its first
+none to 15 steps any open way at random so that the lives differ, and
+ends when he is caught, the maze is cleared or the steps are gone. What
+is counted is the pellets eaten and the steps lived.
+
+The model has nothing to aim at; it reads what a step comes to. The eat
+term with four heads (`predictor_heads`), a row an action each, read
+from a frame's latent: that the action eats a pellet, that it gets him
+caught, the pellets ahead of it (a step later counting 0.9 of one now)
+and being caught ahead (0.9 a step), the last two as the walk he
+learned from went on; `encoder.ent`'s `Told` has them for each record,
+in the bits of a frame's action. The planner (`predictor_lives`) has a
+plan gain the pellets its steps eat less `die` times being caught, each
+read from the latent the step is taken from (the first from the frame
+he sees), and what the last two heads say lies ahead of its last
+guess. `check/encoder_fast.ent` has the four heads against their form
+here (the weights' gradient 1.8 millionths off, dL/dz 0.5).
+
+Four ghosts, lives of at most 300 steps, 100 of them, seed 1; two
+encoders of 16 + 16 dimensions, a state of 256, see 100 on the ghosts,
+eat 10:
+
+| who plays | pellets a life | steps lived |
+|---|---|---|
+| at random | 14 | 84 |
+| the shortest way to the nearest pellet, blind to the ghosts | 80 | 91 |
+| that way, knowing the ghosts | 109 | 145 |
+| the model, being caught costing nothing | 49 | 86 |
+| costing 33 pellets | 57 | 96 |
+| costing 100 | 54 | 102 |
+| costing 300 | 52 | 103 |
+| costing 100, nothing counted ahead of the last guess | 51 | 99 |
+| no plan: the heads of the frame he sees, costing 100 | 44 | 102 |
+
+With one ghost the walkers have 16 and 101, 143 and 176, 214 and 300
+(never caught). He eats four times what a walk at random does and
+three fifths of the blind walker's, and what being caught costs
+lengthens his life, past the blind walker's. The heads of the last
+batch: eats said at 0.97 of the steps that ate and 0.02 of the others,
+caught 0.57 and 0.004, pellets ahead 0.44 where told a half or more and
+0.26 elsewhere, caught ahead 0.40 and 0.10: the two that look ahead are
+weak, a row of weights each, and he needs 1.8 steps a pellet where the
+walker 1.1. Eat 100 plans worse (24 to 31 pellets) and reads the frame
+as well (53). One seed, nothing tuned. The game here has no ghosts
+turned to food by the large pellets.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

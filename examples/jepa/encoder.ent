@@ -65,6 +65,14 @@ buffer Mask { on: f32 } capacity 1048576
 unique Streams { on: bool, fresh: f32 }
 buffer Stream { at: i32 } capacity 1024
 
+// What came of a record's action beyond the step, in the bits a frame's
+// action carries for the eat term's heads (predictor_heads): 32 if it
+// got him caught; from 256, ten bits, the pellets ahead (this step's and
+// each later one's in the episode at 0.9 of the one before, a tenth of
+// the sum) in thousandths; from 262144, ten bits, being caught ahead (1
+// at the step that is, 0.9 a step before) in thousandths.
+buffer Told { bits: i32 } capacity 2000000
+
 buffer Seq { record: i32 } capacity 4096
 // The action taken at each frame of the batch (0 right .. 3 up): what
 // leads from it to the next.
@@ -98,6 +106,23 @@ system load() {
     if Data.train <= 0 || Data.train > Data.records { Data.train = Data.records }
     let side = 2 * Data.radius + 1
     Run.inputs = side * side * Data.channels
+    Told = [{ bits: 0 }; Data.records]
+    var eats: f32 = 0.0
+    var dies: f32 = 0.0
+    for back in 0..Data.records {
+      let r = Data.records - 1 - back
+      let flags = Bytes[32 + r * Data.record_bytes + 1].value as i32
+      // (the episode ends with this record: nothing ahead is its own)
+      if (flags & 112) != 0 {
+        eats = 0.0
+        dies = 0.0
+      }
+      let ate = ((flags >> 2) | (flags >> 3)) & 1
+      let caught = (flags >> 4) & 1
+      eats = ate as f32 + 0.9 * eats
+      dies = caught as f32 + 0.9 * dies
+      Told[r].bits = 32 * caught + (((eats * 100.0 + 0.5) as i32) << 8) + (((dies * 1000.0 + 0.5) as i32) << 18)
+    }
   }
 }
 
@@ -129,7 +154,7 @@ system draw() {
         let at = 32 + (first + k) * Data.record_bytes
         let flags = Bytes[at + 1].value as i32
         let begins = if (flags & 1) != 0 || (fresh && k == 0) { 8 } else { 0 }
-        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) + begins }
+        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) + begins + Told[first + k].bits }
       }
       Stream[s].at = first + Frames.length
     }
@@ -149,7 +174,7 @@ system draw() {
         // if it ate a pellet (bits 2 and 3).
         let at = 32 + (first + k) * Data.record_bytes
         let flags = Bytes[at + 1].value as i32
-        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) }
+        Actions += { a: Bytes[at].value as i32 + 4 * ((flags >> 1) & 1) + 16 * (((flags >> 2) | (flags >> 3)) & 1) + Told[first + k].bits }
       }
     }
   }

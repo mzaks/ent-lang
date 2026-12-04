@@ -495,6 +495,15 @@ struct Model(Movable):
     var eat_off: Float64  # encoder_gpu_check: its weights' gradient from the one here
     var eat_diff: Float64  # the one here from differences of the term
     var eat_frames: Int  # the frames of that batch whose step ate
+    var heads: Int  # the eat term's heads: 1 as it was; 4 with caught, pellets ahead and danger ahead (told_of)
+    var ew: List[Float64]  # their rows at home (a head's four actions, d and a bias each)
+    var told_loss: List[Float64]  # a head's loss of the last batch
+    var told_hi: List[Float64]  # what it said on average of the frames told a half or more
+    var told_lo: List[Float64]  # and of the others
+    var lives: Int  # the planner's aim: 0 a goal; 1 what the heads read of the guesses; 2 of the frame alone
+    var die: Float64  # what being caught costs it, in pellets
+    var ahead: Float64  # the weight of what the heads say lies ahead of a plan's last guess
+    var gamma: Float64  # a step later counts so much less
     var see: Float64  # the weight of: what is on each tile in sight, read from the frame's latent
     var see_channel: Int  # which of a tile's three bits (1: a pellet)
     var see_up: Float64  # a tile with the bit counts so many times one without
@@ -609,6 +618,15 @@ struct Model(Movable):
         self.eat_off = 0.0
         self.eat_diff = 0.0
         self.eat_frames = 0
+        self.heads = 1
+        self.ew = List[Float64]()
+        self.told_loss = List[Float64](length=4, fill=0.0)
+        self.told_hi = List[Float64](length=4, fill=0.0)
+        self.told_lo = List[Float64](length=4, fill=0.0)
+        self.lives = 0
+        self.die = 0.0
+        self.ahead = 1.0
+        self.gamma = 0.9
         self.see = 0.0
         self.see_channel = 1
         self.see_up = 1.0
@@ -1163,6 +1181,35 @@ struct Model(Movable):
                     total += 1.0 / (1.0 + exp(-logit))
             self.lean[k] = self.wary * unit_ * total
 
+    # What head `k` says of action `act` from the latent at `at` of `z`.
+    def said(self, z: List[Float64], at: Int, k: Int, act: Int) -> Float64:
+        var d = self.d
+        var base = (k * 4 + act) * (d + 1)
+        if len(self.ew) < base + d + 1:
+            return 0.0
+        var logit = self.ew[base + d]
+        for q in range(d):
+            logit += self.ew[base + q] * z[at + q]
+        return 1.0 / (1.0 + exp(-logit))
+
+    # The step's gain as the heads read it: the pellet eaten less what
+    # being caught costs.
+    def gain(self, z: List[Float64], at: Int, act: Int) -> Float64:
+        return self.said(z, at, 0, act) - self.die * self.said(z, at, 1, act)
+
+    # What lies ahead of an action there, in pellets: those to come (a
+    # step later counting gamma of one now) less the cost of being caught
+    # by how near that is; as the walk he learned from went on.
+    def worth(self, z: List[Float64], at: Int, act: Int) -> Float64:
+        return (self.said(z, at, 2, act) / (1.0 - self.gamma)
+                - self.die * self.said(z, at, 3, act))
+
+    def worth_most(self, z: List[Float64], at: Int) -> Float64:
+        var most = self.worth(z, at, 0)
+        for act in range(1, ACTIONS):
+            most = max(most, self.worth(z, at, act))
+        return most
+
     def plan(mut self, window: List[Float64], goal: List[Float64], horizon: Int) -> Int:
         var near = self.near_tiles()
         var fleeing = self.flee > 0.0 and len(near) > 0
@@ -1214,6 +1261,14 @@ struct Model(Movable):
                             var e = next_at[k] - goal_at[k]
                             far += e * e
                         far = sqrt(far)
+                    if self.lives > 0:
+                        # No goal: the step's gain read from the latent
+                        # it is taken from, and after the last what
+                        # lies ahead of the guess.
+                        far = -(self.gamma ** Float64(level)) * self.gain(
+                            windows, node * span + span - d, act)
+                        if level == horizon - 1:
+                            far -= (self.gamma ** Float64(horizon)) * self.ahead * self.worth_most(next, 0)
                     if avoiding:
                         # Each time he was at a place the guess is near
                         # costs `avoid` steps (of the head's, or of the
@@ -1227,7 +1282,7 @@ struct Model(Movable):
                             if s < self.near2:
                                 times += 1
                         self.hits += times
-                        var unit_ = 1.0 if by_head else self.step2
+                        var unit_ = 1.0 if (by_head or self.lives > 0) else self.step2
                         far += self.avoid * unit_ * Float64(times)
                     if fleeing:
                         var fear = self.dread(next, near)
@@ -2801,6 +2856,7 @@ def plan_cost_kernel[
     d32: Int32, e32: Int32, rows: Int32, by_head: Int32, places: Int32,
     near2: Float32, charge: Float32, place32: Int32,
     fear: ImmTileTensor[.float32, LT, ImmUntrackedOrigin], feared: Int32, flee: Float32,
+    aim: Int32,
 ):
     comptime assert lat.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -2817,7 +2873,10 @@ def plan_cost_kernel[
             logit += rebind[Float32](fear[base + q]) * rebind[Float32](lat[n * d + q])
         dread += Float32(1.0) / (1.0 + exp(-logit))
     var far: Float32 = 0.0
-    if by_head != 0:
+    if aim == 0:
+        # (no goal: predictor_lives, the heads' gain added by the host)
+        far = 0.0
+    elif by_head != 0:
         far = 1.0e-8
         for k in range(e):
             var x = rebind[Float32](o[n * e + k]) - rebind[Float32](goal[d + k])
@@ -2838,6 +2897,52 @@ def plan_cost_kernel[
     local[n] = rebind[local.ElementType](far + charge * times + flee * dread)
     local[Int(rows) + n] = rebind[local.ElementType](times)
     local[2 * Int(rows) + n] = rebind[local.ElementType](dread)
+
+
+# What the eat term's heads say of a guess, for the planner with no goal
+# (predictor_lives): for each action from it, that it eats and that it
+# gets him caught (8 numbers), then the most that lies ahead of an
+# action there (pellets to come, `inv` times the third head, less `die`
+# times the fourth).
+def plan_live_kernel[
+    LT: TensorLayout
+](
+    lat: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    hw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, rows: Int32, die: Float32, inv: Float32,
+):
+    comptime assert lat.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var n = global_idx.x
+    if n >= Int(rows):
+        return
+    var most: Float32 = 0.0
+    for act in range(4):
+        var s0: Float32 = 0.0
+        var s1: Float32 = 0.0
+        var s2: Float32 = 0.0
+        var s3: Float32 = 0.0
+        for k in range(4):
+            var base = (k * 4 + act) * (d + 1)
+            var logit = rebind[Float32](hw[base + d])
+            for q in range(d):
+                logit += rebind[Float32](hw[base + q]) * rebind[Float32](lat[n * d + q])
+            var p_: Float32 = Float32(1.0) / (1.0 + exp(-logit))
+            if k == 0:
+                s0 = p_
+            elif k == 1:
+                s1 = p_
+            elif k == 2:
+                s2 = p_
+            else:
+                s3 = p_
+        told[9 * n + 2 * act] = rebind[told.ElementType](s0)
+        told[9 * n + 2 * act + 1] = rebind[told.ElementType](s1)
+        var q_: Float32 = s2 * inv - die * s3
+        if act == 0 or q_ > most:
+            most = q_
+    told[9 * n + 8] = rebind[told.ElementType](most)
 
 
 struct GpuPlan(Movable):
@@ -2870,6 +2975,11 @@ struct GpuPlan(Movable):
     var rstate: List[Float32]
     var bfear: DeviceBuffer[DType.float32]
     var feared: Int
+    # The eat term's heads' rows and what they say of the nodes.
+    var bheads: DeviceBuffer[DType.float32]
+    var blived: DeviceBuffer[DType.float32]
+    var lived: List[Float32]
+    var headed: Int
 
     # The buffers for `horizon`, the model's weights as they are now and
     # its head's (the whitening folded into the first layer) put there.
@@ -2909,6 +3019,16 @@ struct GpuPlan(Movable):
         self.ctx.enqueue_copy(dst_buf=self.bfear, src_ptr=ff.unsafe_ptr())
         self.ctx.synchronize()
         held(ff)
+        self.headed = len(model.ew) if len(model.ew) == 16 * (d + 1) else 0
+        var hh = List[Float32](length=16 * (d + 1), fill=0.0)
+        for i in range(self.headed):
+            hh[i] = Float32(model.ew[i])
+        self.bheads = self.ctx.enqueue_create_buffer[.float32](len(hh))
+        self.ctx.enqueue_copy(dst_buf=self.bheads, src_ptr=hh.unsafe_ptr())
+        self.ctx.synchronize()
+        held(hh)
+        self.blived = self.ctx.enqueue_create_buffer[.float32](9 * nodes)
+        self.lived = List[Float32](length=9 * nodes, fill=0.0)
         self.root = List[Float32](length=model.hist * d, fill=0.0)
         self.goal = List[Float32](length=d + e, fill=0.0)
         self.seen = List[Float32](length=PLACES * d, fill=0.0)
@@ -3051,7 +3171,18 @@ struct GpuPlan(Movable):
                 TileTensor(self.bo, lo), d32, Int32(h), Int32(e), Int32(nodes),
                 grid_dim=ceildiv(nodes * e, GBLOCK), block_dim=GBLOCK,
             )
-        var unit_ = 1.0 if by_head else model.step2
+        var living = model.lives > 0 and self.headed > 0
+        var unit_ = 1.0 if (by_head or living) else model.step2
+        if living:
+            comptime livek = plan_live_kernel[type_of(llat)]
+            self.ctx.enqueue_function[livek](
+                TileTensor(self.blat, llat).as_imm(),
+                TileTensor(self.bheads, row_major(16 * (d + 1))).as_imm(),
+                TileTensor(self.blived, row_major(9 * nodes)),
+                d32, Int32(nodes), Float32(model.die), Float32(1.0 / (1.0 - model.gamma)),
+                grid_dim=ceildiv(nodes, GBLOCK), block_dim=GBLOCK,
+            )
+            self.ctx.enqueue_copy(dst_ptr=self.lived.unsafe_ptr(), src_buf=self.blived)
         self.ctx.enqueue_function[cost](
             TileTensor(self.blat, llat).as_imm(), TileTensor(self.bo, lo).as_imm(),
             TileTensor(self.bgoal, lgoal).as_imm(), TileTensor(self.bseen, lseen).as_imm(),
@@ -3060,6 +3191,7 @@ struct GpuPlan(Movable):
             Float32(model.near2), Float32(model.avoid * unit_), Int32(model.place),
             TileTensor(self.bfear, lfear).as_imm(),
             Int32(self.feared if model.flee > 0.0 else 0), Float32(model.flee * unit_),
+            Int32(0 if living else 1),
             grid_dim=ceildiv(nodes, GBLOCK), block_dim=GBLOCK,
         )
         self.ctx.enqueue_copy(dst_ptr=self.local.unsafe_ptr(), src_buf=self.blocal)
@@ -3070,7 +3202,24 @@ struct GpuPlan(Movable):
             var at = level_at(level)
             for c in range(1 << (2 * level)):
                 var before = costs[level_at(level - 1) + (c >> 2)] if level > 1 else 0.0
-                costs[at + c] = before + Float64(self.local[at + c])
+                var own = Float64(self.local[at + c])
+                if living:
+                    # The step's gain read from the latent it is taken
+                    # from (the first from the frame he sees), and after
+                    # the last what lies ahead of the guess.
+                    var act = c & 3
+                    var gained: Float64
+                    if level == 1:
+                        gained = model.gain(window, hist * d - d, act)
+                    else:
+                        var par = level_at(level - 1) + (c >> 2)
+                        gained = (Float64(self.lived[9 * par + 2 * act])
+                                  - model.die * Float64(self.lived[9 * par + 2 * act + 1]))
+                    own -= (model.gamma ** Float64(level - 1)) * gained
+                    if level == horizon:
+                        own -= (model.gamma ** Float64(horizon)) * model.ahead * Float64(
+                            self.lived[9 * (at + c) + 8])
+                costs[at + c] = before + own
                 model.hits += Int(self.local[nodes + at + c])
                 model.feared += Float64(self.local[2 * nodes + at + c])
         var last = level_at(horizon)
@@ -4170,7 +4319,22 @@ def see_here(
     return total / Float64(frames * tiles)
 
 
-# The eat term of a frame: its cross-entropy and what was said.
+# What a frame's action word tells head `k` of the eat term, 0 to 1:
+# 0 the action ate a pellet (bit 16); 1 it got him caught (bit 32); 2
+# the pellets ahead, each step later counting 0.9 of one now, a tenth of
+# that sum (ten bits from 256, thousandths); 3 being caught ahead, by
+# 0.9 a step (ten bits from 262144). encoder.ent's draw makes the word.
+def told_of(act: Int, k: Int) -> Float32:
+    if k == 0:
+        return Float32(1.0) if (act & 16) != 0 else Float32(0.0)
+    if k == 1:
+        return Float32(1.0) if (act & 32) != 0 else Float32(0.0)
+    if k == 2:
+        return Float32((act >> 8) & 1023) / 1000.0
+    return Float32((act >> 18) & 1023) / 1000.0
+
+
+# The eat term of a frame: its heads' cross-entropies and what they said.
 def joint_eat_kernel[
     LT: TensorLayout
 ](
@@ -4178,24 +4342,56 @@ def joint_eat_kernel[
     a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     ew: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, n32: Int32,
+    d32: Int32, n32: Int32, heads32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
+    var heads = Int(heads32)
     var f = global_idx.x
     if f >= Int(n32):
         return
     var act = Int(rebind[Int32](a[f]))
-    var base = (act & 3) * (d + 1)
-    var logit = rebind[Float32](ew[base + d])
-    for q in range(d):
-        logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
-    var size = logit if logit > 0.0 else -logit
-    var loss: Float32 = log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0))
-    if (act & 16) != 0:
-        loss -= logit
-    told[2 * f] = rebind[told.ElementType](loss)
-    told[2 * f + 1] = rebind[told.ElementType](Float32(1.0) / (1.0 + exp(-logit)))
+    for k in range(heads):
+        var base = (k * 4 + (act & 3)) * (d + 1)
+        var logit = rebind[Float32](ew[base + d])
+        for q in range(d):
+            logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+        var size = logit if logit > 0.0 else -logit
+        var loss: Float32 = log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0))
+        loss -= told_of(act, k) * logit
+        told[2 * (f * heads + k)] = rebind[told.ElementType](loss)
+        told[2 * (f * heads + k) + 1] = rebind[told.ElementType](Float32(1.0) / (1.0 + exp(-logit)))
+
+
+# The heads after the first, their dL/dz added to the others' (the
+# first's is in joint_gz_kernel).
+def joint_told_gz_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    ew: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    gz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, n32: Int32, eat: Float32, heads32: Int32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var n = Int(n32)
+    var tid = global_idx.x
+    if tid >= n * d:
+        return
+    var f = tid // d
+    var j = tid % d
+    var act = Int(rebind[Int32](a[f]))
+    var g: Float32 = 0.0
+    for k in range(1, Int(heads32)):
+        var base = (k * 4 + (act & 3)) * (d + 1)
+        var logit = rebind[Float32](ew[base + d])
+        for q in range(d):
+            logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+        var said: Float32 = 1.0 / (1.0 + exp(-logit))
+        g += eat * (said - told_of(act, k)) * rebind[Float32](ew[base + j]) / Float32(n)
+    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + g)
 
 
 # Its weights' gradient (a thread a weight, over the batch's frames of
@@ -4207,17 +4403,18 @@ def joint_eat_grad_kernel[
     a: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     ew: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     eg: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, n32: Int32, eat: Float32,
+    d32: Int32, n32: Int32, eat: Float32, heads32: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
     var d = Int(d32)
     var n = Int(n32)
     var p = global_idx.x
-    if p >= 4 * (d + 1):
+    if p >= Int(heads32) * 4 * (d + 1):
         return
-    var mine = p // (d + 1)
+    var mine = (p // (d + 1)) % 4
+    var head = p // (4 * (d + 1))
     var j = p % (d + 1)
-    var base = mine * (d + 1)
+    var base = (p // (d + 1)) * (d + 1)
     var g: Float32 = 0.0
     for f in range(n):
         var act = Int(rebind[Int32](a[f]))
@@ -4226,7 +4423,7 @@ def joint_eat_grad_kernel[
             for q in range(d):
                 logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
             var said: Float32 = 1.0 / (1.0 + exp(-logit))
-            var ate: Float32 = 1.0 if (act & 16) != 0 else 0.0
+            var ate: Float32 = told_of(act, head)
             var x: Float32 = rebind[Float32](z[f * d + j]) if j < d else 1.0
             g += (said - ate) * x
     eg[p] = rebind[eg.ElementType](eat * g / Float32(n))
@@ -4242,23 +4439,25 @@ def eat_here(
     var frames = len(a)
     var total = 0.0
     ate = 0
+    var heads = len(w) // (4 * (d + 1))
     for f in range(frames):
-        var base = (a[f] & 3) * (d + 1)
-        var logit = w[base + d]
-        for q in range(d):
-            logit += w[base + q] * z[f * d + q]
-        var y = 1.0 if (a[f] & 16) != 0 else 0.0
-        if y > 0.0:
+        if (a[f] & 16) != 0:
             ate += 1
-        total += log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - y * logit
-        var said = 1.0 / (1.0 + exp(-logit))
-        if len(gz) > 0:
+        for k in range(heads):
+            var base = (k * 4 + (a[f] & 3)) * (d + 1)
+            var logit = w[base + d]
             for q in range(d):
-                gz[f * d + q] += weight * (said - y) * w[base + q] / Float64(frames)
-        if len(gw) > 0:
-            for q in range(d):
-                gw[base + q] += weight * (said - y) * z[f * d + q] / Float64(frames)
-            gw[base + d] += weight * (said - y) / Float64(frames)
+                logit += w[base + q] * z[f * d + q]
+            var y = Float64(told_of(a[f], k))
+            total += log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - y * logit
+            var said = 1.0 / (1.0 + exp(-logit))
+            if len(gz) > 0:
+                for q in range(d):
+                    gz[f * d + q] += weight * (said - y) * w[base + q] / Float64(frames)
+            if len(gw) > 0:
+                for q in range(d):
+                    gw[base + q] += weight * (said - y) * z[f * d + q] / Float64(frames)
+                gw[base + d] += weight * (said - y) / Float64(frames)
     return total / Float64(frames)
 
 
@@ -4663,15 +4862,15 @@ struct GpuJoint(Movable):
         self.bloss = ctx.enqueue_create_buffer[.float32](room * d)
         self.bshort = ctx.enqueue_create_buffer[.float32](room)
         self.short = List[Float32](length=room, fill=0.0)
-        var rows = 4 * (d + 1)
+        var rows = model.heads * 4 * (d + 1)
         self.bew = ctx.enqueue_create_buffer[.float32](rows)
         self.beg = ctx.enqueue_create_buffer[.float32](rows)
         self.bem = ctx.enqueue_create_buffer[.float32](rows)
         self.bev = ctx.enqueue_create_buffer[.float32](rows)
         self.bem.enqueue_fill(0.0)
         self.bev.enqueue_fill(0.0)
-        self.beat = ctx.enqueue_create_buffer[.float32](2 * room)
-        self.eaten = List[Float32](length=2 * room, fill=0.0)
+        self.beat = ctx.enqueue_create_buffer[.float32](2 * model.heads * room)
+        self.eaten = List[Float32](length=max(2 * model.heads * room, rows), fill=0.0)
         self.ew = List[Float32](length=rows, fill=0.0)
         var ekey = mix(model.seed ^ 0xEA7)
         for i in range(rows):
@@ -4788,6 +4987,12 @@ struct GpuJoint(Movable):
         for i in range(len(self.sw)):
             model.sw[i] = Float64(self.sw[i])
         held(self.sw)
+        ctx.enqueue_copy(dst_ptr=self.ew.unsafe_ptr(), src_buf=self.bew)
+        ctx.synchronize()
+        model.ew = List[Float64](length=len(self.ew), fill=0.0)
+        for i in range(len(self.ew)):
+            model.ew[i] = Float64(self.ew[i])
+        held(self.ew)
 
 
 # A batch: the frames of enc.seq encoded, the predictor's loss of their
@@ -4825,8 +5030,8 @@ def joint_step(
     var lu = row_major(model.dirs * d)
     var lsv = row_major(model.dirs * 3)
     var lsl = row_major(3 * d + 1)
-    var lew = row_major(4 * (d + 1))
-    var lea = row_major(2 * room)
+    var lew = row_major(model.heads * 4 * (d + 1))
+    var lea = row_major(2 * model.heads * room)
     var tiles = joint.tiles
     var lsw = row_major(tiles * (d + 1))
     var lsres = row_major(room * tiles)
@@ -5023,6 +5228,14 @@ def joint_step(
         Int32(model.place),
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
     )
+    if model.eat > 0.0 and model.heads > 1:
+        comptime toldgz = joint_told_gz_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[toldgz](
+            TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.ba, lb).as_imm(),
+            TileTensor(joint.bew, lew).as_imm(), TileTensor(enc.bgz, lz),
+            d32, Int32(frames), Float32(model.eat), Int32(model.heads),
+            grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
+        )
     if foreseeing and not model.stop:
         comptime foregz = joint_fore_gz_kernel[type_of(lz)]
         enc.ctx.enqueue_function[foregz](
@@ -5062,14 +5275,14 @@ def joint_step(
         enc.ctx.enqueue_function[eatk](
             TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.ba, lb).as_imm(),
             TileTensor(joint.bew, lew).as_imm(), TileTensor(joint.beat, lea),
-            d32, Int32(frames),
+            d32, Int32(frames), Int32(model.heads),
             grid_dim=ceildiv(frames, GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_function[eatg](
             TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.ba, lb).as_imm(),
             TileTensor(joint.bew, lew).as_imm(), TileTensor(joint.beg, lew),
-            d32, Int32(frames), Float32(model.eat),
-            grid_dim=ceildiv(4 * (d + 1), GBLOCK), block_dim=GBLOCK,
+            d32, Int32(frames), Float32(model.eat), Int32(model.heads),
+            grid_dim=ceildiv(model.heads * 4 * (d + 1), GBLOCK), block_dim=GBLOCK,
         )
         enc.ctx.enqueue_copy(dst_ptr=joint.eaten.unsafe_ptr(), src_buf=joint.beat)
     # (learning at a rate of nought: the predictor alone, the encoder as
@@ -5114,8 +5327,8 @@ def joint_step(
             enc.ctx.enqueue_function[adam](
                 TileTensor(joint.beg, lew).as_imm(), TileTensor(joint.bew, lew),
                 TileTensor(joint.bem, lew), TileTensor(joint.bev, lew),
-                Int32(4 * (d + 1)), Float32(model.rate), c1, c2,
-                grid_dim=ceildiv(4 * (d + 1), GBLOCK), block_dim=GBLOCK,
+                Int32(model.heads * 4 * (d + 1)), Float32(model.rate), c1, c2,
+                grid_dim=ceildiv(model.heads * 4 * (d + 1), GBLOCK), block_dim=GBLOCK,
             )
         if model.see > 0.0:
             enc.ctx.enqueue_function[adam](
@@ -5166,16 +5379,32 @@ def joint_step(
     model.eat_none = 0.0
     if model.eat > 0.0:
         var ate = 0
+        var K = model.heads
         for f in range(frames):
-            model.eat_loss += Float64(joint.eaten[2 * f])
             if (Int(joint.a[f]) & 16) != 0:
                 ate += 1
-                model.eat_said += Float64(joint.eaten[2 * f + 1])
+                model.eat_said += Float64(joint.eaten[2 * f * K + 1])
             else:
-                model.eat_none += Float64(joint.eaten[2 * f + 1])
-        model.eat_loss /= Float64(frames)
+                model.eat_none += Float64(joint.eaten[2 * f * K + 1])
         model.eat_said /= Float64(max(ate, 1))
         model.eat_none /= Float64(max(frames - ate, 1))
+        # (the term is the heads' sum)
+        for k in range(K):
+            var loss = 0.0
+            var hi = 0.0
+            var lo = 0.0
+            var his = 0
+            for f in range(frames):
+                loss += Float64(joint.eaten[2 * (f * K + k)])
+                if told_of(Int(joint.a[f]), k) >= 0.5:
+                    his += 1
+                    hi += Float64(joint.eaten[2 * (f * K + k) + 1])
+                else:
+                    lo += Float64(joint.eaten[2 * (f * K + k) + 1])
+            model.told_loss[k] = loss / Float64(frames)
+            model.told_hi[k] = hi / Float64(max(his, 1))
+            model.told_lo[k] = lo / Float64(max(frames - his, 1))
+            model.eat_loss += model.told_loss[k]
     model.see_loss = 0.0
     model.see_on = 0.0
     model.see_none = 0.0
@@ -5366,7 +5595,7 @@ def encoder_gpu_check(
         model[].eat_frames = 0
         if model[].eat > 0.0:
             var d = model[].d
-            var rows = 4 * (d + 1)
+            var rows = model[].heads * 4 * (d + 1)
             var ew = List[Float64](length=rows, fill=0.0)
             for i in range(rows):
                 ew[i] = Float64(joint[].ew[i])
@@ -5574,6 +5803,17 @@ def predictor_plan(
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     var asked = model[].barred
+    if model[].lives == 2:
+        var best = -1
+        var most = 0.0
+        for act in range(ACTIONS):
+            if ((asked >> act) & 1) != 0:
+                continue
+            var q = model[].worth(window, span - d, act)
+            if best < 0 or q > most:
+                best = act
+                most = q
+        return Int32(max(best, 0))
     model[].lean_to(window)
     for j in range(model[].st):
         model[].sg[j] = model[].live[j]
@@ -6028,6 +6268,26 @@ def predictor_wary(handle: Int64, cost: Float32) abi("C"):
     model_at(handle)[].wary = Float64(cost)
 
 
+# The eat term's heads (before encoder_gpu_join): 1 as it was, 4 with
+# caught, the pellets ahead and being caught ahead (told_of).
+@export("ent_predictor_predictor_heads")
+def predictor_heads(handle: Int64, heads: Int32) abi("C"):
+    model_at(handle)[].heads = 4 if heads >= 4 else 1
+
+
+# The planner's aim: mode 0 a goal's latent as before; 1 none, a plan
+# gaining what the heads read of its steps (a pellet eaten less `die`
+# times being caught, a step later by 0.9) and `ahead` times what they
+# say lies ahead of its last guess; 2 the heads of the frame he sees
+# alone, no guess made (the action with most ahead).
+@export("ent_predictor_predictor_lives")
+def predictor_lives(handle: Int64, mode: Int32, die: Float32, ahead: Float32) abi("C"):
+    var model = model_at(handle)
+    model[].lives = Int(mode)
+    model[].die = Float64(die)
+    model[].ahead = Float64(ahead)
+
+
 @export("ent_predictor_predictor_visit")
 def predictor_visit(
     handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
@@ -6245,6 +6505,12 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return model[].feared
     if part == 22:
         return model[].fore_loss
+    if part >= 23 and part < 27:
+        return model[].told_loss[Int(part) - 23]
+    if part >= 27 and part < 31:
+        return model[].told_hi[Int(part) - 27]
+    if part >= 31 and part < 35:
+        return model[].told_lo[Int(part) - 31]
     if part == 5:
         return model[].near2
     if part == 6:

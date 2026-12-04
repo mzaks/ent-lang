@@ -31,6 +31,18 @@
 // shown the goal. A goal ends too when one catches him, and is then not
 // reached; what is said says how many did.
 //
+// With Goals.live (above 0) there are no goals but lives, the game's
+// own aim: each begins as an episode does (reset: he at home, the
+// pellets laid out, the ghosts in their house and out in turn, Goals.count
+// of them) and ends when a ghost catches him, the maze is cleared or
+// Goals.live steps are gone. Nothing is aimed at: the model plans by what
+// it reads of its guesses (predictor_live), and what is said is the
+// pellets eaten and the steps lived a life, and how many lives ended
+// caught. The walkers in the planner's place: at random, and
+// (Goals.straight) the shortest way to the nearest pellet, blind to the
+// ghosts or (Goals.wary) knowing them. A life's first steps, none to
+// 15, are any open way at random whoever plays.
+//
 // The program (learn_map.ent) sets the network as it trained it, and
 // Goals.total (none: every schedule here does nothing), then runs
 // planning_up(), then for each goal:
@@ -59,6 +71,7 @@ import predictor
 import pacenv
 
 unique Goals {
+  live: i32, eaten: i32, lived: i32, cleared: i32, ate: i32, lead: i32,
   near_n: i32, near_real: f64, near_guess: f64, far_n: i32, far_real: f64, far_guess: f64,
   straight: bool, wary: i32, count: i32, ghosts: bool, made: bool, flee: f32, caught: i32, met: i32,
   total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool, pellets: bool,
@@ -97,6 +110,9 @@ system plan_begin() {
   Env.ghosts = Goals.ghosts
   Env.limit = 0
   Goals.caught = 0
+  Goals.eaten = 0
+  Goals.lived = 0
+  Goals.cleared = 0
   Goals.met = 0
   Goals.near_n = 0
   Goals.near_real = 0.0
@@ -148,6 +164,15 @@ system choose() {
   Goals.across = Goals.n % 2 == 0
   var tries: i64 = 0
   Pick = []
+  if Goals.live > 0 {
+    // (a life: he begins at home, and no tile is the goal)
+    Pick += { at: 0 }
+    Goals.scol = 13
+    Goals.srow = 23
+    Goals.col = 13
+    Goals.row = 23
+    Goals.far = 0
+  }
   while len(Pick) == 0 {
     let start = wyrand_below(key, tries, 868) as i32
     tries += 1
@@ -227,7 +252,15 @@ system hide_ghosts() {
 // The ghosts on tiles 4 to 12 steps from the start (Way_ is from it
 // still), chasing.
 system place_ghosts() {
-  if Goals.ghosts {
+  if Goals.live > 0 {
+    // (as reset has them, but those not after him)
+    for g: mut Ghost {
+      if g.kind as i32 >= Goals.count {
+        g.wait = 1000000
+        g.out = false
+      }
+    }
+  } else if Goals.ghosts {
     Pick = []
     for i in 0..868 {
       let d = Way_[i].d
@@ -253,7 +286,7 @@ system place_ghosts() {
 
 // The pellets laid out again, and none where he has just been put.
 system lay() {
-  if Goals.pellets {
+  if Goals.pellets && Goals.live == 0 {
     Left = 0
     for i in 0..868 {
       let tile = Maze[i]
@@ -265,7 +298,7 @@ system lay() {
 
 system clear_under() {
   let at = Pac.row * 28 + Pac.col
-  if Goals.pellets && Tiles[at].pellet as i32 > 0 {
+  if Goals.live == 0 && Goals.pellets && Tiles[at].pellet as i32 > 0 {
     Tiles[at].pellet = 0 as u8
     Left -= 1
   }
@@ -284,6 +317,8 @@ system on_start() {
   Pac.face = Way.Left
   Frame.at = 0
   Goals.steps = 0
+  Goals.ate = 0
+  Goals.lead = if Goals.live > 0 { wyrand_below(wyhash64(Run.seed as u64 + 321, Goals.n as u64), 0, 16) as i32 } else { 0 }
   Goals.done = false
   Goals.blocked = 0
   Goals.back = 0
@@ -338,7 +373,42 @@ system prime() {
 // Goals.wary that walker knows where the ghosts are too, and a step to
 // a tile costs him so many steps more for each ghost within two of it.
 system decide() {
-  if Goals.straight {
+  if Goals.live > 0 && Goals.straight {
+    // The way to the nearest pellet from each tile.
+    Togo = [{ d: -1 }; 868]
+    Queue_ = []
+    for i in 0..868 {
+      if Tiles[i].pellet as i32 > 0 {
+        Togo[i].d = 0
+        Queue_ += { at: i }
+      }
+    }
+    var next = 0
+    while next < len(Queue_) {
+      let at = Queue_[next].at
+      next += 1
+      for k in 0..4 {
+        let (c, r) = step_to(at % 28, at / 28, k as Way)
+        if open(Maze, c, r) && Togo[r * 28 + c].d < 0 {
+          Togo[r * 28 + c].d = Togo[at].d + 1
+          Queue_ += { at: r * 28 + c }
+        }
+      }
+    }
+  }
+  if Goals.steps < Goals.lead {
+    // A life's first steps (none to 15) any open way at random, so that
+    // the lives differ: the game and all who play it here are the same
+    // each time.
+    let key = wyhash64(Run.seed as u64 + 654, Goals.n as u64)
+    var way = wyrand_below(key, Goals.steps as i64, 4) as i32
+    var turns = 0
+    while turns < 4 && !free(Maze, Pac.col, Pac.row, way as Way) {
+      way = (way + 1) % 4
+      turns += 1
+    }
+    Step.action = way as Way
+  } else if Goals.straight {
     var way = 0
     var least = 1000000
     for k in 0..4 {
@@ -398,6 +468,7 @@ system shift() {
     Goals.last = Step.action
   }
   Goals.steps += 1
+  if Step.ate > 0 { Goals.ate += 1 }
   // (caught, he is where an episode begins already)
   if !Step.caught {
     Visited[Pac.row * 28 + Pac.col].on = 1
@@ -462,9 +533,17 @@ system judge_goal() {
     }
   }
   let caught = Goals.ghosts && Step.caught
-  let there = !caught && Pac.col == Goals.col && Pac.row == Goals.row
+  let there = Goals.live == 0 && !caught && Pac.col == Goals.col && Pac.row == Goals.row
   if caught { Goals.caught += 1 }
-  if there || caught || Goals.steps >= Goals.budget {
+  if Goals.live > 0 {
+    if caught || Step.cleared || Goals.steps >= Goals.live {
+      Goals.done = true
+      Goals.eaten += Goals.ate
+      Goals.lived += Goals.steps
+      if Step.cleared { Goals.cleared += 1 }
+      Goals.n += 1
+    }
+  } else if there || caught || Goals.steps >= Goals.budget {
     Goals.done = true
     let left = if caught { Goals.nearest } else { Togo[Pac.row * 28 + Pac.col].d }
     if !there {
@@ -529,7 +608,11 @@ system say_plans() {
   put("guessed a step on in the planner's loop (warm {Goals.warm}): the first {Goals.first_err / fn_} from the frame (no change {Goals.first_still / fn_}), moves after {Goals.moved_err / mn} ({Goals.moved_still / mn}, {Goals.moved_n}), into a wall {Goals.blocked_err / max(Goals.blocked_n, 1) as f64} ({Goals.blocked_n})")
   let m = max(Goals.missed, 1) as f32
   put("the {Goals.missed} goals not reached: of {Goals.missed_steps as f32 / m} steps {Goals.missed_blocked as f32 / m} blocked, {Goals.missed_back as f32 / m} back the way he came; {Goals.missed_tiles as f32 / m} tiles stood on; nearest {Goals.missed_nearest as f32 / m} steps away")
-  if Goals.ghosts {
+  if Goals.live > 0 {
+    let n = max(Goals.n, 1) as f32
+    put("lives {Goals.n} of at most {Goals.live} steps, {Goals.count} ghosts: pellets eaten a life {Goals.eaten as f32 / n}, steps lived {Goals.lived as f32 / n}, caught {Goals.caught}, cleared {Goals.cleared}; a pellet in {Goals.lived as f32 / max(Goals.eaten, 1) as f32} steps; blind walker {Goals.straight}, knowing {Goals.wary}, random {Goals.random}")
+  }
+  if Goals.ghosts && Goals.live == 0 {
     put("with ghosts, a guess costed {Goals.flee} steps for each said near him: reached {Goals.reached_across + Goals.reached_up} of {Goals.tried_across + Goals.tried_up}, caught {Goals.caught}, neither {Goals.tried_across + Goals.tried_up - Goals.reached_across - Goals.reached_up - Goals.caught}; a ghost in sight after {Goals.met} of his steps; tiles said near him in the guesses costed until now {predictor_part(Model_.handle, 21)}")
     put("the head's count of ghosts within two steps of him: with one there ({Goals.near_n} steps) {Goals.near_real / max(Goals.near_n, 1) as f64} from the frame and {Goals.near_guess / max(Goals.near_n, 1) as f64} from the guess of it; with none ({Goals.far_n}) {Goals.far_real / max(Goals.far_n, 1) as f64} and {Goals.far_guess / max(Goals.far_n, 1) as f64}")
   }
@@ -554,6 +637,7 @@ schedule goal_up() run_if Goals.total > 0 {
 
 schedule start_up() run_if Goals.total > 0 {
   lay()
+  reset() run_if Goals.live > 0
   place_ghosts()
   on_start()
   clear_under()

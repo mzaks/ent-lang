@@ -216,6 +216,26 @@ extern proc predictor_drift(model: i64, horizon: i32, latents: Latents,
 // from the one here, 12 dL/dz here from differences of it, 13 how many
 // of the batch's steps ate.
 extern proc predictor_eat(model: i64, weight: f32)
+// The term's heads (said before encoder_gpu_join): 1 as above; 4 with
+// three more read the same way, a row an action each: whether the
+// action gets him caught (the action's bit 32), the pellets ahead of it
+// (each step later counting 0.9 of one now, a tenth of the sum, in
+// thousandths from the action's bit 256, ten bits) and being caught
+// ahead (0.9 a step, from bit 262144), all as the walk went on. The
+// term is the four cross-entropies' sum. predictor_part 23 to 26 a
+// head's loss, 27 to 30 what it said on average of the frames told a
+// half or more, 31 to 34 of the others.
+extern proc predictor_heads(model: i64, heads: i32)
+// The planner without a goal, the game's own aim (plan.ent's
+// Goals.live). mode 1: a plan gains what the heads read of its steps,
+// each from the latent it is taken from (the first from the frame he
+// sees): the pellet eaten less `die` times being caught, a step later
+// counting 0.9; and `ahead` times what the last two heads say lies ahead
+// of its last guess (the pellets to come less `die` times being caught,
+// the most of the four actions there). The places been at are charged
+// as before, in pellets. mode 2: no guess is made, the action with most
+// ahead of it in the frame he sees. 0: a goal's latent as before.
+extern proc predictor_lives(model: i64, mode: i32, die: f32, ahead: f32)
 
 // With a weight above 0, the GPU's batches learn to read from a frame's
 // latent what is on each tile in his sight (the tile's bit `channel` of

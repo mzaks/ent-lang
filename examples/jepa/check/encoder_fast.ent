@@ -193,6 +193,22 @@ system joined() {
   if encoder_gpu_join(Fast.handle, third) != 1 { exit_status(1) }
   let eats = encoder_gpu_check(Fast.handle, third, Frames.length, 7, Seq, Actions, Latents)
   put("with what he eats read from the latent ({predictor_part(third, 13)} frames' steps ate): the weights' gradient differs by {eats * 1000000.0} millionths, dL/dz by {predictor_part(third, 1) * 1000000.0}, the loss by {predictor_part(third, 0) * 1000000.0}; the term's weights' gradient there from the one here by {predictor_part(third, 11) * 1000000.0}, dL/dz here from differences of it by {predictor_part(third, 12) * 1000000.0}")
+  // The term with its four heads (predictor_heads): caught, the pellets
+  // ahead and being caught ahead too, told here by numbers made up (a
+  // fifth of the frames caught, the two sums any thousandths).
+  for i in 0..len(Actions) {
+    Actions[i].a = Actions[i].a + (if i % 5 == 0 { 32 } else { 0 }) + (((i * 37) % 1001) << 8) + (((i * 91) % 1001) << 18)
+  }
+  let fourth = predictor_open(Run.classes, 48, 3, Run.classes / 8, 10, Run.seed)
+  predictor_set(fourth, 10.0, 1.0, 0.0005, 64)
+  predictor_mode(fourth, 1, 0)
+  predictor_wall(fourth, 5.0)
+  predictor_layers(fourth, 1)
+  predictor_eat(fourth, 2.0)
+  predictor_heads(fourth, 4)
+  if encoder_gpu_join(Fast.handle, fourth) != 1 { exit_status(1) }
+  let heads = encoder_gpu_check(Fast.handle, fourth, Frames.length, 7, Seq, Actions, Latents)
+  put("with the term's four heads (eats, caught, pellets ahead, caught ahead): the weights' gradient differs by {heads * 1000000.0} millionths, dL/dz by {predictor_part(fourth, 1) * 1000000.0}, the loss by {predictor_part(fourth, 0) * 1000000.0}; the term's weights' gradient there from the one here by {predictor_part(fourth, 11) * 1000000.0}, dL/dz here from differences of it by {predictor_part(fourth, 12) * 1000000.0}")
   // With the see term (there only too): what is on each tile in his
   // sight, read from the frame's latent; the walls here (the walk has
   // no pellets), which are on some tiles and not on others.
