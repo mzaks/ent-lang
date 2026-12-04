@@ -24,6 +24,13 @@
 // (he never stands on one in a walk); he eats on his way, so the goal
 // as he comes to it is not quite the goal as he was shown it.
 //
+// With Goals.ghosts the four ghosts are after him: put, as he is put on
+// the start, on tiles 4 to 12 steps from it through the maze, facing
+// any way, all out (or the first Goals.count of them) and chasing (no
+// scatter). None is there when he is
+// shown the goal. A goal ends too when one catches him, and is then not
+// reached; what is said says how many did.
+//
 // The program (learn_map.ent) sets the network as it trained it, and
 // Goals.total (none: every schedule here does nothing), then runs
 // planning_up(), then for each goal:
@@ -52,6 +59,8 @@ import predictor
 import pacenv
 
 unique Goals {
+  near_n: i32, near_real: f64, near_guess: f64, far_n: i32, far_real: f64, far_guess: f64,
+  straight: bool, wary: i32, count: i32, ghosts: bool, made: bool, flee: f32, caught: i32, met: i32,
   total: i32, n: i32, horizon: i32, budget: i32, history: i32, random: bool, pellets: bool,
   warm: bool, both: bool, passed: bool, k: i32, tried: bool, barred: i32,
   first_err: f64, first_still: f64, first_n: i32,
@@ -85,7 +94,16 @@ buffer Togo { d: i32 } capacity 868
 system plan_begin() {
   Env.radius = Data.radius
   Env.pellets = Goals.pellets
-  Env.ghosts = false
+  Env.ghosts = Goals.ghosts
+  Env.limit = 0
+  Goals.caught = 0
+  Goals.met = 0
+  Goals.near_n = 0
+  Goals.near_real = 0.0
+  Goals.near_guess = 0.0
+  Goals.far_n = 0
+  Goals.far_real = 0.0
+  Goals.far_guess = 0.0
   Goals.n = 0
   Goals.reached_across = 0
   Goals.reached_up = 0
@@ -190,6 +208,49 @@ system choose() {
   }
 }
 
+// The ghosts made, once.
+system make_ghosts() {
+  if Goals.ghosts && !Goals.made {
+    for kind in 0..4 {
+      spawn { Ghost { kind: kind as Kind, col: 13, row: 11, pcol: 13, prow: 11,
+                      dir: Way.Left, wait: 0, out: false } }
+    }
+    Goals.made = true
+  }
+}
+
+// No ghost on the board: for the goal's sight.
+system hide_ghosts() {
+  for g: mut Ghost { g.out = false }
+}
+
+// The ghosts on tiles 4 to 12 steps from the start (Way_ is from it
+// still), chasing.
+system place_ghosts() {
+  if Goals.ghosts {
+    Pick = []
+    for i in 0..868 {
+      let d = Way_[i].d
+      if d >= 4 && d <= 12 { Pick += { at: i } }
+    }
+    let key = wyhash64(Run.seed as u64 + 123, Goals.n as u64)
+    Phase.scatter = false
+    Phase.left = 160
+    for g: mut Ghost {
+      let k = g.kind as i32
+      let at = Pick[wyrand_below(key, k as i64, len(Pick) as u64) as i32].at
+      g.col = at % 28
+      g.row = at / 28
+      g.pcol = g.col
+      g.prow = g.row
+      g.dir = (wyrand_below(key, (k + 10) as i64, 4) as i32) as Way
+      // (one not after him waits in the house past any goal's end)
+      g.wait = if k < Goals.count { 0 } else { 1000000 }
+      g.out = k < Goals.count
+    }
+  }
+}
+
 // The pellets laid out again, and none where he has just been put.
 system lay() {
   if Goals.pellets {
@@ -272,9 +333,35 @@ system prime() {
   Goals.k += 1
 }
 
-// The plan's first action; or, as the control, one at random.
+// The plan's first action; or, as the control, one at random; or, as
+// another (Goals.straight), the shortest way through the maze; with
+// Goals.wary that walker knows where the ghosts are too, and a step to
+// a tile costs him so many steps more for each ghost within two of it.
 system decide() {
-  if Goals.random {
+  if Goals.straight {
+    var way = 0
+    var least = 1000000
+    for k in 0..4 {
+      let (c, r) = step_to(Pac.col, Pac.row, k as Way)
+      if open(Maze, c, r) {
+        var cost = Togo[r * 28 + c].d
+        if Goals.wary > 0 {
+          for y in 0..5 {
+            for x in 0..5 {
+              let gr = r + y - 2
+              let gc = wrap(c + x - 2)
+              if iabs(x - 2) + iabs(y - 2) <= 2 && gr >= 0 && gr <= 30 && Tiles[gr * 28 + gc].ghost as i32 > 0 { cost += Goals.wary }
+            }
+          }
+        }
+        if cost < least {
+          least = cost
+          way = k
+        }
+      }
+    }
+    Step.action = way as Way
+  } else if Goals.random {
     // With `tried`, the next way round from the one drawn that is not barred.
     var way = wyrand_below(wyhash64(Run.seed as u64 + 7, Goals.n as u64), Goals.steps as i64, 4) as i32
     if Goals.tried {
@@ -311,8 +398,16 @@ system shift() {
     Goals.last = Step.action
   }
   Goals.steps += 1
-  Visited[Pac.row * 28 + Pac.col].on = 1
-  Goals.nearest = min(Goals.nearest, Togo[Pac.row * 28 + Pac.col].d)
+  // (caught, he is where an episode begins already)
+  if !Step.caught {
+    Visited[Pac.row * 28 + Pac.col].on = 1
+    Goals.nearest = min(Goals.nearest, Togo[Pac.row * 28 + Pac.col].d)
+  }
+  if Goals.ghosts {
+    var sees = false
+    for k in 0..len(Sight) / 3 { if Sight[k * 3 + 2].on as i32 > 0 { sees = true } }
+    if sees { Goals.met += 1 }
+  }
 }
 
 // The guess for the action taken against the frame then seen (and the
@@ -343,10 +438,35 @@ system judge_goal() {
     Goals.moved_n += 1
   }
   if !Step.blocked { predictor_visit(Model_.handle, Goals.history - 1, Latents) }
-  let there = Pac.col == Goals.col && Pac.row == Goals.row
-  if there || Goals.steps >= Goals.budget {
+  // What the see head says is near him, of the frame seen and of the
+  // guess of it, by whether a ghost is within two steps.
+  if Goals.ghosts && !Step.caught {
+    let r = Env.radius
+    let side = 2 * r + 1
+    var truly = 0
+    for y in 0..side {
+      for x in 0..side {
+        if iabs(x - r) + iabs(y - r) <= 2 && Sight[(y * side + x) * 3 + 2].on as i32 > 0 { truly += 1 }
+      }
+    }
+    let real = predictor_dread(Model_.handle, Goals.history - 1, Latents)
+    let guess = predictor_dread_of(Model_.handle, 0, Grads)
+    if truly > 0 {
+      Goals.near_n += 1
+      Goals.near_real += real
+      Goals.near_guess += guess
+    } else {
+      Goals.far_n += 1
+      Goals.far_real += real
+      Goals.far_guess += guess
+    }
+  }
+  let caught = Goals.ghosts && Step.caught
+  let there = !caught && Pac.col == Goals.col && Pac.row == Goals.row
+  if caught { Goals.caught += 1 }
+  if there || caught || Goals.steps >= Goals.budget {
     Goals.done = true
-    let left = Togo[Pac.row * 28 + Pac.col].d
+    let left = if caught { Goals.nearest } else { Togo[Pac.row * 28 + Pac.col].d }
     if !there {
       var tiles = 0
       for i in 0..868 { tiles += Visited[i].on as i32 }
@@ -409,10 +529,15 @@ system say_plans() {
   put("guessed a step on in the planner's loop (warm {Goals.warm}): the first {Goals.first_err / fn_} from the frame (no change {Goals.first_still / fn_}), moves after {Goals.moved_err / mn} ({Goals.moved_still / mn}, {Goals.moved_n}), into a wall {Goals.blocked_err / max(Goals.blocked_n, 1) as f64} ({Goals.blocked_n})")
   let m = max(Goals.missed, 1) as f32
   put("the {Goals.missed} goals not reached: of {Goals.missed_steps as f32 / m} steps {Goals.missed_blocked as f32 / m} blocked, {Goals.missed_back as f32 / m} back the way he came; {Goals.missed_tiles as f32 / m} tiles stood on; nearest {Goals.missed_nearest as f32 / m} steps away")
+  if Goals.ghosts {
+    put("with ghosts, a guess costed {Goals.flee} steps for each said near him: reached {Goals.reached_across + Goals.reached_up} of {Goals.tried_across + Goals.tried_up}, caught {Goals.caught}, neither {Goals.tried_across + Goals.tried_up - Goals.reached_across - Goals.reached_up - Goals.caught}; a ghost in sight after {Goals.met} of his steps; tiles said near him in the guesses costed until now {predictor_part(Model_.handle, 21)}")
+    put("the head's count of ghosts within two steps of him: with one there ({Goals.near_n} steps) {Goals.near_real / max(Goals.near_n, 1) as f64} from the frame and {Goals.near_guess / max(Goals.near_n, 1) as f64} from the guess of it; with none ({Goals.far_n}) {Goals.far_real / max(Goals.far_n, 1) as f64} and {Goals.far_guess / max(Goals.far_n, 1) as f64}")
+  }
   put("goals across reached {Goals.reached_across} of {Goals.tried_across} (in {across} steps), up or down {Goals.reached_up} of {Goals.tried_up} (in {up} steps); horizon {Goals.horizon}, budget {Goals.budget}, random {Goals.random}, pellets {Goals.pellets}")
 }
 
 world {
+  Goals.count = 4
   Goals.done = true
   Goals.horizon = 4
   Goals.budget = 40
@@ -421,6 +546,7 @@ world {
 schedule goal_up() run_if Goals.total > 0 {
   choose()
   lay()
+  hide_ghosts()
   on_goal()
   clear_under()
   observe()
@@ -428,6 +554,7 @@ schedule goal_up() run_if Goals.total > 0 {
 
 schedule start_up() run_if Goals.total > 0 {
   lay()
+  place_ghosts()
   on_start()
   clear_under()
   observe()
@@ -469,5 +596,6 @@ schedule plans_said() run_if Goals.total > 0 {
 
 schedule planning_up() run_if Goals.total > 0 {
   plan_begin()
+  make_ghosts()
   reset()
 }

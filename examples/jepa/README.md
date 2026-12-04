@@ -1038,6 +1038,81 @@ python3 examples/jepa/check/ghosts.py . 16
   maze's middle mostly, which by itself has 213 goals where the cut
   walk had 271.
 
+### Planning with the ghosts after him
+
+`plan.ent`'s goals with ghosts (learn_map's 39th argument, `Goals.ghosts`):
+as he is put on the start, the ghosts (the 44th: how many of the four)
+are put on tiles 4 to 12 steps from it through the maze, out and
+chasing; none is there when he is shown the goal; a goal ends when one
+catches him. Three walkers that are no model say what the test can
+show (300 goals; reached, caught):
+
+| ghosts | actions at random | the shortest way, knowing of no ghost | the shortest way, a step costing 10 more for each ghost within two of where it takes him |
+|---|---|---|---|
+| 1 | 0, 280 | 230, 70 | 287, 0 |
+| 2 | 0, 292 | 202, 98 | 240, 39 |
+| 4 | 0, 296 | 159, 141 | 184, 94 |
+
+(`random` 2 and 10.) With four even knowing where they are buys
+little; with one it is all of it.
+
+What the planner can be charged, each in steps for a tile the see head
+says has a ghost, the odds as they are (the head's offset less the log
+of predictor_see_up's weight; without that it says a ghost near him
+where none is, 1.1 tiles of 13, and the cost is noise):
+
+- `predictor_flee` (the 40th argument, within the 41st steps of his
+  own tile): in each guess of a plan, on the GPU's search too.
+- `predictor_wary` (the 45th): in the frame he sees now, a first step
+  charged for the tiles near where it takes him.
+
+And a term in training, `predictor_fore` (the 42nd its weight): the
+head as it is reads the next frame's tiles from the guess of it, and
+the predictor learns from what that is off by, the encoder too through
+the frames guessed from, or with `late` (the 43rd) the predictor alone
+in tune's batches. The GPU's step has it as the model's loss here does
+(`check/encoder_fast.ent`: the weights' gradient 1.9 millionths off).
+
+Seed 1 only, the model of the table above with the state (see 100 x
+100), 300 goals with ghosts after the usual passes (reached, caught):
+
+| | goals without ghosts | in the maze with pellets | the next frame's ghosts from the guess | 4 ghosts, nothing charged | flee 5, 15, 50 (reached) | 1 ghost, nothing charged | flee 5, 15, 50 |
+|---|---|---|---|---|---|---|---|
+| as above | 169 | 180 | 0.76 | 42, 253 | 34, 31, 35 | 103, 187 | 104, 104, 106 |
+| horizon 5 | 177 | 182 | | 48, 245 | (15:) 35 | | |
+| fore 100 | 56 | 62 | 0.84 | 11, 285 | 17, 18, 20 | | |
+| fore 10 | 69 | 81 | 0.77 | 25, 263 | 15, 16, 12 | | |
+| fore 100, late | 148 | 175 | 0.79 | 42, 256 | 34, 35, 34 | 91, 194 | 87, 89, 84 |
+| fore 1000, late | 139 | 156 | 0.83 | 35, 261 | 30, 30, 26 | | |
+| no head (ghosts not kept) | 213 | 216 | 0.57 | 109, 189 | | | |
+
+wary 20, 60, 200: with 4 ghosts 51, 50 and 37 reached where 42 (caught
+243, 237, 254 where 253), with 1 ghost 110, 110 and 105 where 103
+(caught 177, 170, 171 where 187).
+
+- **Charging the guesses does not keep him from the ghosts.** With a
+  ghost within two steps of him the head counts 0.73 tiles in the frame
+  he sees and 0.41 in the guess of it; charged 50 a tile, 0.09 in the
+  guess of the plan he took. Of 256 plans one's guess has no ghost, and
+  that one is taken: the guessed ghosts are not bound to what he does.
+- **Guessing them better does not mend it**: with the term in training
+  the next frame's ghosts are read from the guess at 0.84 where 0.76,
+  and the charge then helps a little where it hurt (11 to 20 reached),
+  but the encoder learning from the term costs the plans without
+  ghosts two thirds (the frames move further apart in the latent, 21
+  squared a step where 13); the predictor alone learning from it keeps
+  them and the charge does nothing again.
+- **Charging what he sees helps a little** (caught 170 where 187 with
+  one ghost), far from the walker that knows (0).
+- **He is caught mostly for being slow.** One ghost catches him 187
+  times of 300 and the shortest way's walker, as blind to it, 70: he
+  takes 17 steps to a goal where 12.5 are needed, and wanders where he
+  misses. The model with no head, which plans better, is caught 189
+  times by four where this one is 253 times. A longer horizon is not
+  it (5: 48 reached where 42; 6 is too slow to run).
+
+One seed each: which way a row points, not how far.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -1052,7 +1127,9 @@ python3 examples/jepa/check/ghosts.py . 16
 3. With ghosts: what moves by itself (MotionJEPA saw LeWM lose Pong's
    ball), and planning around them. Begun: asked for they are kept,
    and where they go guessed in part, better with the carried state;
-   planning around them not yet.
+   planning around them tried (a charge for the ghosts guessed near
+   him, or seen): it does not keep him from them, and he is caught
+   mostly for being slow to the goal.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the

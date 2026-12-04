@@ -171,6 +171,21 @@ extern proc predictor_states(model: i64, latents: Latents, actions: Actions,
 // predictor_part 4: the guesses so costed since the model was opened.
 extern proc predictor_steps(model: i64, latents: Latents) -> f64
 extern proc predictor_avoid(model: i64, cost: f32)
+// What the see head reads, kept away from: a guess costs the planner
+// `cost` steps for each tile within `within` steps of his own (the
+// middle of his sight) that the head says has its bit (a ghost, where
+// it reads the ghosts); 0 nothing. The head's rows come home with the
+// weights (encoder_gpu_home) and go to the GPU's search when that is
+// set up: predictor_plan_gpu after this. predictor_part 21: the tiles
+// so said in all the guesses costed.
+extern proc predictor_flee(model: i64, cost: f32, within: i32)
+// The same of the frame he sees now and not of a guess: a first step
+// costs `cost` steps more for each tile within `within` of where it
+// takes him that the head says has its bit.
+extern proc predictor_wary(model: i64, cost: f32)
+// That count for the latent in row `row` (of Latents, or of a guess).
+extern proc predictor_dread(model: i64, row: i32, latents: Latents) -> f64
+extern proc predictor_dread_of(model: i64, row: i32, guess: Grads) -> f64
 extern proc predictor_visit(model: i64, row: i32, latents: Latents)
 // The first actions predictor_plan leaves out, a bit each (1 right .. 8
 // up; 0, the first: none; all four: none left out).
@@ -217,6 +232,13 @@ extern proc predictor_see(model: i64, weight: f32, channel: i32)
 // as it was): for what is on few tiles (a ghost), which is else never
 // said.
 extern proc predictor_see_up(model: i64, up: f32)
+
+// The see term of the guesses too, at this weight (0: not): the head as
+// it is reads the next frame's tiles from the guess of that frame, and
+// the predictor learns from what that is off by (the encoder too,
+// through what was guessed from); the head learns from the frames alone.
+// late 1: only in the batches the encoder does not learn in.
+extern proc predictor_fore(model: i64, weight: f32, late: i32)
 
 // Above 0 (and under the latent's dimensions): the first `place`
 // dimensions are the place's and the rest what is on it. The apart term

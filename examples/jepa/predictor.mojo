@@ -498,6 +498,22 @@ struct Model(Movable):
     var see: Float64  # the weight of: what is on each tile in sight, read from the frame's latent
     var see_channel: Int  # which of a tile's three bits (1: a pellet)
     var see_up: Float64  # a tile with the bit counts so many times one without
+    # The see head's rows at home (a tile a row: d weights, an offset),
+    # and what the planner makes of them: `flee` steps a guess costs for
+    # each tile within `within` steps of his the head says has the bit.
+    var sw: List[Float64]
+    var fore: Float64  # the see term of the guesses, its weight
+    # What a first step costs the planner more for each tile within
+    # `within` steps of where it takes him that the head says has the
+    # bit in the frame he sees now; and the four costs of this plan.
+    var wary: Float64
+    var lean: List[Float64]
+    var fore_y: List[Float64]  # for evaluate: a frame's tiles, the bit on each
+    var fore_loss: Float64
+    var fore_late: Bool  # only in the batches the encoder does not learn in
+    var flee: Float64
+    var within: Int
+    var feared: Float64
     var see_loss: Float64  # that loss of the last batch, before its weight
     var see_on: Float64  # what it said, on average, of the tiles with the bit
     var see_none: Float64  # and of those without
@@ -596,6 +612,16 @@ struct Model(Movable):
         self.see = 0.0
         self.see_channel = 1
         self.see_up = 1.0
+        self.sw = List[Float64]()
+        self.fore = 0.0
+        self.wary = 0.0
+        self.lean = List[Float64](length=4, fill=0.0)
+        self.fore_y = List[Float64]()
+        self.fore_loss = 0.0
+        self.fore_late = False
+        self.flee = 0.0
+        self.within = 2
+        self.feared = 0.0
         self.see_loss = 0.0
         self.see_on = 0.0
         self.see_none = 0.0
@@ -789,6 +815,11 @@ struct Model(Movable):
         # Prediction.
         var count = runs * (length - self.hist)
         var lp = 0.0
+        # (the see term of the guesses, where the frames' tiles are given)
+        var tiles = len(self.sw) // (d + 1)
+        var foreseeing = self.fore > 0.0 and tiles > 0 and len(self.fore_y) == n * tiles
+        var extra = List[Float64](length=d, fill=0.0)
+        self.fore_loss = 0.0
         for r in range(runs):
             for t in range(self.hist - 1, length - 1):
                 var i = r * length + t
@@ -820,6 +851,26 @@ struct Model(Movable):
                         s += self.w[row + u] * self.g[u]
                     self.f[k] = s
                 for k in range(d):
+                    extra[k] = 0.0
+                if foreseeing and (a[i + 1] & 8) == 0:
+                    var per = self.fore / Float64(count * tiles)
+                    for tile in range(tiles):
+                        var base = tile * (d + 1)
+                        var logit = self.sw[base + d]
+                        for q in range(self.place, d):
+                            var guess = self.f[q]
+                            if self.residual:
+                                guess = z[i * d + q] + self.w[self.o_c + q] * self.f[q]
+                            logit += self.sw[base + q] * guess
+                        var there = self.fore_y[(i + 1) * tiles + tile]
+                        var times = self.see_up if there > 0.5 else 1.0
+                        self.fore_loss += times * (
+                            log(1.0 + exp(-abs(logit))) + max(logit, 0.0) - there * logit
+                        ) / Float64(count * tiles)
+                        var res = times * (1.0 / (1.0 + exp(-logit)) - there)
+                        for q in range(self.place, d):
+                            extra[q] += per * res * self.sw[base + q]
+                for k in range(d):
                     var guess = self.f[k]
                     if self.residual:
                         guess = z[i * d + k] + self.w[self.o_c + k] * self.f[k]
@@ -829,6 +880,7 @@ struct Model(Movable):
                         var dz = 2.0 * weight * diff / Float64(count)
                         if not self.stop:
                             gz[(i + 1) * d + k] -= dz
+                        dz += extra[k]
                         if self.residual:
                             gz[i * d + k] += dz
                             self.grad[self.o_c + k] += dz * self.f[k]
@@ -1050,7 +1102,70 @@ struct Model(Movable):
     # with the distance head (self.learnt), by the head's distance of
     # each guess to the goal, summed likewise. The first action of the
     # cheapest; ties to the lower number.
+    # The see head's tiles within `within` steps of his own (the middle
+    # of his sight), none where the head is not at home.
+    def near_tiles(self) -> List[Int]:
+        var out = List[Int]()
+        var tiles = len(self.sw) // (self.d + 1)
+        var side = 1
+        while side * side < tiles:
+            side += 1
+        if tiles == 0 or side * side != tiles:
+            return out^
+        var mid = side // 2
+        for y in range(side):
+            for x in range(side):
+                if abs(x - mid) + abs(y - mid) <= self.within:
+                    out.append(y * side + x)
+        return out^
+
+    # How many of those tiles the head says have the bit, in a latent.
+    def dread(self, z: List[Float64], near: List[Int]) -> Float64:
+        var d = self.d
+        var total = 0.0
+        for i in range(len(near)):
+            var base = near[i] * (d + 1)
+            # (less what the tiles with the bit counted for more in its
+            # training: the odds as they are)
+            var logit = self.sw[base + d] - log(self.see_up)
+            for q in range(self.place, d):
+                logit += self.sw[base + q] * z[q]
+            total += 1.0 / (1.0 + exp(-logit))
+        return total
+
+    # The first steps' costs for what the head says of the frame he
+    # sees (the window's last latent): right, down, left, up.
+    def lean_to(mut self, window: List[Float64]):
+        for k in range(4):
+            self.lean[k] = 0.0
+        var d = self.d
+        var tiles = len(self.sw) // (d + 1)
+        var side = 1
+        while side * side < tiles:
+            side += 1
+        if self.wary <= 0.0 or tiles == 0 or side * side != tiles:
+            return
+        var mid = side // 2
+        var from_ = len(window) - d
+        var unit_ = 1.0 if (self.learnt and self.head.ready) else self.step2
+        for k in range(4):
+            var cx = mid + (1 if k == 0 else (-1 if k == 2 else 0))
+            var cy = mid + (1 if k == 1 else (-1 if k == 3 else 0))
+            var total = 0.0
+            for y in range(side):
+                for x in range(side):
+                    if abs(x - cx) + abs(y - cy) > self.within:
+                        continue
+                    var base = (y * side + x) * (d + 1)
+                    var logit = self.sw[base + d] - log(self.see_up)
+                    for q in range(self.place, d):
+                        logit += self.sw[base + q] * window[from_ + q]
+                    total += 1.0 / (1.0 + exp(-logit))
+            self.lean[k] = self.wary * unit_ * total
+
     def plan(mut self, window: List[Float64], goal: List[Float64], horizon: Int) -> Int:
+        var near = self.near_tiles()
+        var fleeing = self.flee > 0.0 and len(near) > 0
         var d = self.d
         var span = self.hist * d
         var by_head = self.learnt and self.head.ready
@@ -1114,6 +1229,10 @@ struct Model(Movable):
                         self.hits += times
                         var unit_ = 1.0 if by_head else self.step2
                         far += self.avoid * unit_ * Float64(times)
+                    if fleeing:
+                        var fear = self.dread(next, near)
+                        self.feared += fear
+                        far += self.flee * (1.0 if by_head else self.step2) * fear
                     wider_costs[child] = costs[node] + far
                     wider_firsts[child] = act if level == 0 else firsts[node]
             windows = wider^
@@ -1125,7 +1244,7 @@ struct Model(Movable):
         for node in range(nodes):
             if ((self.barred >> firsts[node]) & 1) != 0:
                 continue
-            if best < 0 or costs[node] < costs[best]:
+            if best < 0 or costs[node] + self.lean[firsts[node]] < costs[best] + self.lean[firsts[best]]:
                 best = node
         if best < 0:
             best = 0
@@ -2681,6 +2800,7 @@ def plan_cost_kernel[
     local: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     d32: Int32, e32: Int32, rows: Int32, by_head: Int32, places: Int32,
     near2: Float32, charge: Float32, place32: Int32,
+    fear: ImmTileTensor[.float32, LT, ImmUntrackedOrigin], feared: Int32, flee: Float32,
 ):
     comptime assert lat.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -2688,6 +2808,14 @@ def plan_cost_kernel[
     var n = global_idx.x
     if n >= Int(rows):
         return
+    # (fear: the see head's rows of the tiles near his own)
+    var dread: Float32 = 0.0
+    for t in range(Int(feared)):
+        var base = t * (d + 1)
+        var logit = rebind[Float32](fear[base + d])
+        for q in range(Int(place32), d):
+            logit += rebind[Float32](fear[base + q]) * rebind[Float32](lat[n * d + q])
+        dread += Float32(1.0) / (1.0 + exp(-logit))
     var far: Float32 = 0.0
     if by_head != 0:
         far = 1.0e-8
@@ -2707,8 +2835,9 @@ def plan_cost_kernel[
             s += x * x
         if s < near2:
             times += 1.0
-    local[n] = rebind[local.ElementType](far + charge * times)
+    local[n] = rebind[local.ElementType](far + charge * times + flee * dread)
     local[Int(rows) + n] = rebind[local.ElementType](times)
+    local[2 * Int(rows) + n] = rebind[local.ElementType](dread)
 
 
 struct GpuPlan(Movable):
@@ -2739,6 +2868,8 @@ struct GpuPlan(Movable):
     var brstate: DeviceBuffer[DType.float32]
     var bstates: DeviceBuffer[DType.float32]
     var rstate: List[Float32]
+    var bfear: DeviceBuffer[DType.float32]
+    var feared: Int
 
     # The buffers for `horizon`, the model's weights as they are now and
     # its head's (the whitening folded into the first layer) put there.
@@ -2766,11 +2897,22 @@ struct GpuPlan(Movable):
         self.bo = self.ctx.enqueue_create_buffer[.float32](nodes * e)
         self.bgoal = self.ctx.enqueue_create_buffer[.float32](d + e)
         self.bseen = self.ctx.enqueue_create_buffer[.float32](PLACES * d)
-        self.blocal = self.ctx.enqueue_create_buffer[.float32](2 * nodes)
+        self.blocal = self.ctx.enqueue_create_buffer[.float32](3 * nodes)
+        var near = model.near_tiles()
+        self.feared = len(near)
+        var ff = List[Float32](length=max(len(near), 1) * (d + 1), fill=0.0)
+        for i in range(len(near)):
+            for q in range(d + 1):
+                ff[i * (d + 1) + q] = Float32(model.sw[near[i] * (d + 1) + q])
+            ff[i * (d + 1) + d] -= Float32(log(model.see_up))
+        self.bfear = self.ctx.enqueue_create_buffer[.float32](len(ff))
+        self.ctx.enqueue_copy(dst_buf=self.bfear, src_ptr=ff.unsafe_ptr())
+        self.ctx.synchronize()
+        held(ff)
         self.root = List[Float32](length=model.hist * d, fill=0.0)
         self.goal = List[Float32](length=d + e, fill=0.0)
         self.seen = List[Float32](length=PLACES * d, fill=0.0)
-        self.local = List[Float32](length=2 * nodes, fill=0.0)
+        self.local = List[Float32](length=3 * nodes, fill=0.0)
         var wf = List[Float32](length=model.size, fill=0.0)
         for i in range(model.size):
             wf[i] = Float32(model.w[i])
@@ -2845,7 +2987,8 @@ struct GpuPlan(Movable):
         var lo = row_major(nodes * e)
         var lgoal = row_major(d + e)
         var lseen = row_major(PLACES * d)
-        var llocal = row_major(2 * nodes)
+        var llocal = row_major(3 * nodes)
+        var lfear = row_major(max(self.feared, 1) * (d + 1))
         var S = model.st
         var lrw = row_major(max(model.rsize, 1))
         var lrs = row_major(max(S, 1))
@@ -2915,6 +3058,8 @@ struct GpuPlan(Movable):
             TileTensor(self.blocal, llocal),
             d32, Int32(e), Int32(nodes), Int32(1 if by_head else 0), Int32(places),
             Float32(model.near2), Float32(model.avoid * unit_), Int32(model.place),
+            TileTensor(self.bfear, lfear).as_imm(),
+            Int32(self.feared if model.flee > 0.0 else 0), Float32(model.flee * unit_),
             grid_dim=ceildiv(nodes, GBLOCK), block_dim=GBLOCK,
         )
         self.ctx.enqueue_copy(dst_ptr=self.local.unsafe_ptr(), src_buf=self.blocal)
@@ -2927,12 +3072,15 @@ struct GpuPlan(Movable):
                 var before = costs[level_at(level - 1) + (c >> 2)] if level > 1 else 0.0
                 costs[at + c] = before + Float64(self.local[at + c])
                 model.hits += Int(self.local[nodes + at + c])
+                model.feared += Float64(self.local[2 * nodes + at + c])
         var last = level_at(horizon)
         var best = -1
         for c in range(1 << (2 * horizon)):
             if ((model.barred >> (c >> (2 * (horizon - 1)))) & 1) != 0:
                 continue
-            if best < 0 or costs[last + c] < costs[last + best]:
+            var shift = 2 * (horizon - 1)
+            if best < 0 or (costs[last + c] + model.lean[c >> shift]
+                            < costs[last + best] + model.lean[best >> shift]):
                 best = c
         if best < 0:
             best = 0
@@ -3791,6 +3939,105 @@ def joint_see_kernel[
     sres[tid] = rebind[sres.ElementType](times * (Float32(1.0) / (1.0 + exp(-logit)) - y))
 
 
+# The see term of the guesses: what the head as it is says of a tile
+# from the guess of a frame, less what is on it in that frame. The head
+# does not learn from it; the predictor does, and what it guessed from.
+def joint_fore_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    f: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    at: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    act: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    bytes: ImmTileTensor[.uint8, LT, ImmUntrackedOrigin],
+    seq: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    fres: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, hist32: Int32, emb32: Int32, hid32: Int32, batch: Int32,
+    tiles32: Int32, channel: Int32, record_bytes: Int32, place32: Int32,
+    up: Float32, residual: Int32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var hid = Int(hid32)
+    var tiles = Int(tiles32)
+    var nin = Int(hist32) * d + Int(emb32)
+    var tid = global_idx.x
+    if tid >= Int(batch) * tiles:
+        return
+    var b = tid // tiles
+    var t = tid % tiles
+    var i = Int(rebind[Int32](at[b]))
+    if (Int(rebind[Int32](act[b])) & 8) != 0:
+        fres[tid] = rebind[fres.ElementType](Float32(0.0))
+        return
+    var o_c = hid * nin + hid + ACTIONS * d * hid + ACTIONS * d + ACTIONS * Int(emb32)
+    var base = t * (d + 1)
+    var logit = rebind[Float32](sw[base + d])
+    for q in range(Int(place32), d):
+        var guess = rebind[Float32](f[b * d + q])
+        if residual != 0:
+            guess = rebind[Float32](z[i * d + q]) + rebind[Float32](w[o_c + q]) * guess
+        logit += rebind[Float32](sw[base + q]) * guess
+    var y = sight_bit(bytes, Int(rebind[Int32](seq[i + 1])), t * 3 + Int(channel), Int(record_bytes))
+    var times: Float32 = up if y > 0.5 else 1.0
+    fres[tid] = rebind[fres.ElementType](times * (Float32(1.0) / (1.0 + exp(-logit)) - y))
+
+
+# Its dL/dguess, added to the prediction's and kept by itself too.
+def joint_fore_dz_kernel[
+    LT: TensorLayout
+](
+    sw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    fres: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    dz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    dzs: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, batch: Int32, tiles32: Int32, fore: Float32, place32: Int32,
+):
+    comptime assert dz.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var tiles = Int(tiles32)
+    var tid = global_idx.x
+    if tid >= Int(batch) * d:
+        return
+    var b = tid // d
+    var j = tid % d
+    var by: Float32 = 0.0
+    if j >= Int(place32):
+        for t in range(tiles):
+            by += rebind[Float32](fres[b * tiles + t]) * rebind[Float32](sw[t * (d + 1) + j])
+        by = fore * by / Float32(Int(batch) * tiles)
+    dzs[tid] = rebind[dzs.ElementType](by)
+    dz[tid] = rebind[dz.ElementType](rebind[Float32](dz[tid]) + by)
+
+
+# The frame guessed is no part of that term: what joint_gz_kernel took
+# from its dL/dz with the prediction's is given back.
+def joint_fore_gz_kernel[
+    LT: TensorLayout
+](
+    dzs: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    gz: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    d32: Int32, hist32: Int32, length32: Int32, n32: Int32,
+):
+    comptime assert gz.flat_rank == 1, "rows"
+    var d = Int(d32)
+    var hist = Int(hist32)
+    var length = Int(length32)
+    var tid = global_idx.x
+    if tid >= Int(n32) * d:
+        return
+    var fr = tid // d
+    var j = tid % d
+    var r = fr // length
+    var t = fr % length
+    if t < hist:
+        return
+    var b = r * (length - hist) + t - hist
+    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + rebind[Float32](dzs[b * d + j]))
+
+
 # Its dL/dz, added to the others' (a kernel of its own: with these
 # arguments more joint_gz_kernel would have 33, and past 32 they did
 # not arrive as sent).
@@ -4364,6 +4611,8 @@ struct GpuJoint(Movable):
     var bsm: DeviceBuffer[DType.float32]
     var bsv2: DeviceBuffer[DType.float32]
     var bsres: DeviceBuffer[DType.float32]  # a frame's tile: said less there
+    var bfres: DeviceBuffer[DType.float32]  # the same of a guess
+    var bdzs: DeviceBuffer[DType.float32]  # the guesses' see term's dL/dguess
     var bseen: DeviceBuffer[DType.float32]  # a frame's four sums
     var sw: List[Float32]
     var seen: List[Float32]
@@ -4438,6 +4687,8 @@ struct GpuJoint(Movable):
         self.bsv2 = ctx.enqueue_create_buffer[.float32](srows)
         self.bsm.enqueue_fill(0.0)
         self.bsv2.enqueue_fill(0.0)
+        self.bfres = ctx.enqueue_create_buffer[.float32](room * tiles)
+        self.bdzs = ctx.enqueue_create_buffer[.float32](room * model.d)
         self.bsres = ctx.enqueue_create_buffer[.float32](room * tiles)
         self.bsres.enqueue_fill(0.0)
         self.bseen = ctx.enqueue_create_buffer[.float32](4 * room)
@@ -4531,6 +4782,12 @@ struct GpuJoint(Movable):
             for i in range(self.rsize):
                 model.rv[i] = Float64(self.rwf[i])
             held(self.rwf)
+        ctx.enqueue_copy(dst_ptr=self.sw.unsafe_ptr(), src_buf=self.bsw)
+        ctx.synchronize()
+        model.sw = List[Float64](length=len(self.sw), fill=0.0)
+        for i in range(len(self.sw)):
+            model.sw[i] = Float64(self.sw[i])
+        held(self.sw)
 
 
 # A batch: the frames of enc.seq encoded, the predictor's loss of their
@@ -4649,6 +4906,29 @@ def joint_step(
         d32, h32, e32, hid32, b32, per, residual, Float32(model.wall),
         grid_dim=ceildiv(rows * d, GBLOCK), block_dim=GBLOCK,
     )
+    var foreseeing = model.fore > 0.0 and model.see > 0.0 and (
+        not model.fore_late or (learn and rate == 0.0)
+    )
+    if foreseeing:
+        comptime forek = joint_fore_kernel[type_of(lz)]
+        comptime foredz = joint_fore_dz_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[forek](
+            TileTensor(enc.blat, lz).as_imm(), TileTensor(joint.bw, lw).as_imm(),
+            TileTensor(joint.bf, lo).as_imm(), TileTensor(joint.bat, lb).as_imm(),
+            TileTensor(joint.bact, lb).as_imm(),
+            TileTensor(enc.bbytes, row_major(enc.nbytes)).as_imm(),
+            TileTensor(enc.bseq, row_major(enc.room)).as_imm(),
+            TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bfres, lsres),
+            d32, h32, e32, hid32, b32, Int32(tiles), Int32(model.see_channel),
+            Int32(enc.record_bytes), Int32(model.place), Float32(model.see_up), residual,
+            grid_dim=ceildiv(rows * tiles, GBLOCK), block_dim=GBLOCK,
+        )
+        enc.ctx.enqueue_function[foredz](
+            TileTensor(joint.bsw, lsw).as_imm(), TileTensor(joint.bfres, lsres).as_imm(),
+            TileTensor(joint.bdz, lo), TileTensor(joint.bdzs, lo),
+            d32, b32, Int32(tiles), Float32(model.fore), Int32(model.place),
+            grid_dim=ceildiv(rows * d, GBLOCK), block_dim=GBLOCK,
+        )
     enc.ctx.enqueue_function[back](
         TileTensor(joint.bw, lw).as_imm(), TileTensor(joint.bact, lb).as_imm(),
         TileTensor(joint.bbefore, lh).as_imm(), TileTensor(joint.bdz, lo).as_imm(),
@@ -4743,6 +5023,13 @@ def joint_step(
         Int32(model.place),
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
     )
+    if foreseeing and not model.stop:
+        comptime foregz = joint_fore_gz_kernel[type_of(lz)]
+        enc.ctx.enqueue_function[foregz](
+            TileTensor(joint.bdzs, lo).as_imm(), TileTensor(enc.bgz, lz),
+            d32, h32, Int32(length), Int32(frames),
+            grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
+        )
     if model.see > 0.0:
         comptime seez = joint_see_gz_kernel[type_of(lz)]
         enc.ctx.enqueue_function[seez](
@@ -5017,7 +5304,32 @@ def encoder_gpu_check(
         var gz = List[Float64](length=Int(nz), fill=0.0)
         var zs = latents(nz, z)
         var acts = actions(na, a)
+        # (the see term of the guesses is in the model's loss here: the
+        # head's rows and the frames' tiles for it)
+        model[].fore_y = List[Float64]()
+        if model[].fore > 0.0 and model[].see > 0.0:
+            var d = model[].d
+            var tiles = joint[].tiles
+            var bytes = List[UInt8](length=enc[].nbytes, fill=0)
+            try:
+                enc[].ctx.enqueue_copy(dst_ptr=bytes.unsafe_ptr(), src_buf=enc[].bbytes)
+                enc[].ctx.enqueue_copy(dst_ptr=joint[].sw.unsafe_ptr(), src_buf=joint[].bsw)
+                enc[].ctx.synchronize()
+            except e:
+                print("encoder on the GPU:", String(e))
+                return -1.0
+            model[].sw = List[Float64](length=tiles * (d + 1), fill=0.0)
+            for i in range(tiles * (d + 1)):
+                model[].sw[i] = Float64(joint[].sw[i])
+            model[].fore_y = List[Float64](length=frames * tiles, fill=0.0)
+            for f in range(frames):
+                var record = Int(enc[].seq[f])
+                for t in range(tiles):
+                    var c = t * 3 + model[].see_channel
+                    var byte = Int(bytes[32 + record * enc[].record_bytes + 12 + (c >> 3)])
+                    model[].fore_y[f * tiles + t] = Float64((byte >> (c & 7)) & 1)
         var here = model[].evaluate(Int(length), UInt64(draw), zs, acts, True, gz)
+        model[].fore_y = List[Float64]()
         # The apart term is not in the model's loss here: its own, and
         # that against differences of it (parts[2]; the pairs short of
         # the margin in parts[3]).
@@ -5262,6 +5574,7 @@ def predictor_plan(
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     var asked = model[].barred
+    model[].lean_to(window)
     for j in range(model[].st):
         model[].sg[j] = model[].live[j]
     if model[].still2 > 0.0:
@@ -5673,6 +5986,48 @@ def predictor_avoid(handle: Int64, cost: Float32) abi("C"):
     model_at(handle)[].avoid = Float64(cost)
 
 
+# A guess costs the planner `cost` steps for each tile within `within`
+# steps of his own (in his sight's middle) that the see head says has
+# its bit, a ghost if that is what it reads; 0 nothing. The tiles go to
+# the GPU's search when it is set up (predictor_plan_gpu after this).
+@export("ent_predictor_predictor_flee")
+def predictor_flee(handle: Int64, cost: Float32, within: Int32) abi("C"):
+    model_at(handle)[].flee = Float64(cost)
+    if within >= 0:
+        model_at(handle)[].within = Int(within)
+
+
+# What predictor_flee costs by, of the latent in row `row`: how many of
+# the tiles near his own the see head says have its bit.
+@export("ent_predictor_predictor_dread")
+def predictor_dread(
+    handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    var d = model[].d
+    if row < 0 or (Int(row) + 1) * d > Int(nz):
+        return 0.0
+    var at = List[Float64](length=d, fill=0.0)
+    for k in range(d):
+        at[k] = Float64(z[unsafe_offset=Int(row) * d + k])
+    return model[].dread(at, model[].near_tiles())
+
+
+@export("ent_predictor_predictor_dread_of")
+def predictor_dread_of(
+    handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
+) abi("C") -> Float64:
+    return predictor_dread(handle, row, nz, z)
+
+
+# A first step costs the planner `cost` steps more for each tile within
+# predictor_flee's `within` of where it takes him that the see head says
+# has its bit in the frame he sees now (not in a guess); 0 nothing.
+@export("ent_predictor_predictor_wary")
+def predictor_wary(handle: Int64, cost: Float32) abi("C"):
+    model_at(handle)[].wary = Float64(cost)
+
+
 @export("ent_predictor_predictor_visit")
 def predictor_visit(
     handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
@@ -5831,6 +6186,18 @@ def predictor_see(handle: Int64, weight: Float32, channel: Int32) abi("C"):
     model_at(handle)[].see_channel = Int(channel)
 
 
+# The see term of the guesses too, at this weight (0: not): the head as
+# it is reads the next frame's tiles from the guess of that frame, and
+# the predictor learns from what it is off by (and the encoder, through
+# what was guessed from); the head itself learns from the frames alone.
+# late: only in the batches the encoder does not learn in (learn_map's
+# tune with a state), the predictor alone learning from it then.
+@export("ent_predictor_predictor_fore")
+def predictor_fore(handle: Int64, weight: Float32, late: Int32) abi("C"):
+    model_at(handle)[].fore = Float64(weight) if weight > 0.0 else 0.0
+    model_at(handle)[].fore_late = late != 0
+
+
 # A tile with the bit counts `up` times one without in the see term (1
 # as it was): for what is on few tiles, which is else never said.
 @export("ent_predictor_predictor_see_up")
@@ -5874,6 +6241,10 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
     var model = model_at(handle)
     if part == 4:
         return Float64(model[].hits)
+    if part == 21:
+        return model[].feared
+    if part == 22:
+        return model[].fore_loss
     if part == 5:
         return model[].near2
     if part == 6:

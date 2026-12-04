@@ -6,7 +6,7 @@
 //
 //   cd <a folder with pacman.bin>
 //   tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/learn_map.ent \
-//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place [parts [own [channel [up]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
+//       -- [batches [seed [lambda [beta [residual [stop [dim [ceiling [goals [random [warm [wall [horizon [head [history [tried [per [tune [hidden [gpu [avoid [near [sweep [still [apart [margin [eat [state [length [pellets [fresh [runs [see [place [parts [own [channel [up [ghosts [flee [within [fore [late [count [wary]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
@@ -14,7 +14,10 @@
 // (the latent's dimensions, at most 64), ceiling 0 (SVReg's on the
 // deviation along a direction; 0 none), goals 0 (after training, so
 // many goals to plan to in the maze, plan.ent: half across, half up or
-// down), random 0 (1: the control, actions at random instead of planned),
+// down), random 0 (1: the control, actions at random instead of planned; 2:
+// another, the shortest way through the maze, which knows of no ghost;
+// more: that walker knowing where the ghosts are, a step costing him so
+// many more for each within two steps of where it takes him),
 // warm 0 (1: his history at a goal's start the frames of a way into it,
 // not the start's again; 2: the goals both ways, cold first), wall 1 (how
 // many times a blocked move's guess counts in the prediction loss),
@@ -68,7 +71,18 @@
 // hidden units guessing the place's dimensions from them alone:
 // predictor_own), channel 1 (what of a tile the see term reads: 1 a
 // pellet, 2 a ghost, 0 a wall), up 1 (a tile with it counts so many times
-// one without in the see term: predictor_see_up). A
+// one without in the see term: predictor_see_up), ghosts 0 (1: the goals
+// then planned to again with four ghosts after him, plan.ent's
+// Goals.ghosts, with nothing kept from and then with flee; 2: and with 3
+// and 10 times flee), flee 0 (so many steps a guess costs the planner for
+// each tile near his own the see head says has its bit: predictor_flee),
+// within 2 (how near, in steps), fore 0 (the see term's weight on the
+// guesses of the next frames too: predictor_fore), late 0 (1: that only
+// in tune's batches, the encoder as it is), count 4 (how many of the
+// ghosts are after him), wary 0 (so many steps a first step costs the
+// planner for each tile near where it takes him that the head says has
+// its bit in the frame he sees: predictor_wary; the passes with ghosts
+// are then of this and not of flee). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -112,7 +126,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -182,6 +196,10 @@ system configure() {
   if argument_count() > 31 { Frames.batch = max(number(argument(31)) as i32, 1) }
   if argument_count() > 32 { Train.see = number(argument(32)) as f32 }
   Train.channel = if argument_count() > 36 { number(argument(36)) as i32 } else { 1 }
+  Train.ghosts = if argument_count() > 38 { number(argument(38)) as i32 } else { 0 }
+  Train.flee = if argument_count() > 39 { number(argument(39)) as f32 } else { 0.0 }
+  Train.wary = if argument_count() > 44 { number(argument(44)) as f32 } else { 0.0 }
+  Train.within = if argument_count() > 40 { number(argument(40)) as i32 } else { 2 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
   if argument_count() > 34 && Train.place > 0 {
     Parts.place = Train.place
@@ -294,6 +312,7 @@ system fast_said() {
     predictor_eat(Model.handle, Train.eat)
     predictor_see(Model.handle, Train.see, Train.channel)
     if argument_count() > 37 { predictor_see_up(Model.handle, number(argument(37)) as f32) }
+    if argument_count() > 41 { predictor_fore(Model.handle, number(argument(41)) as f32, if argument_count() > 42 { number(argument(42)) as i32 } else { 0 }) }
     predictor_split(Model.handle, Train.place)
     predictor_own(Model.handle, Train.own)
     put("the batches on the GPU: the encoder's and the predictor's step; moved frames apart {Train.apart}, margin {Train.margin}")
@@ -469,7 +488,10 @@ system plan_setup() {
   Goals.history = Model.history
   Goals.horizon = Train.horizon
   Goals.tried = Train.tried != 0
-  Goals.random = Train.random != 0
+  Goals.random = Train.random == 1
+  Goals.straight = Train.random >= 2
+  if argument_count() > 43 { Goals.count = number(argument(43)) as i32 }
+  Goals.wary = if Train.random > 2 { Train.random } else { 0 }
   Goals.warm = Train.warm == 1
   Goals.both = Train.warm == 2
   Goals.passed = Train.goals == 0
@@ -517,6 +539,7 @@ system steps() {
   predictor_avoid(Model.handle, Train.avoid)
   predictor_still(Model.handle, Train.near * Train.still)
   put("a step in the latent: {step} squared on average; the same place within {Train.near * Train.wider}, a guess there charged {Train.avoid} steps")
+  predictor_flee(Model.handle, 0.0, Train.within)
   if Train.gpu > 0 && predictor_plan_gpu(Model.handle, 1, Train.horizon) == 1 {
     put("the planner's search on the GPU")
   }
@@ -561,9 +584,26 @@ system pellets_next() {
   }
 }
 
+// With ghosts, the goals again with the ghosts after him: with nothing
+// kept from, then with the see head's tiles near him costed.
+system ghosts_next() {
+  let base = if Train.wary > 0.0 { Train.wary } else { Train.flee }
+  let passes = if Train.ghosts == 2 { 4 } else if base > 0.0 { 2 } else { 1 }
+  if Goals.passed && Train.ghosts > 0 && Train.gpass < passes {
+    let p = Train.gpass
+    let cost = if p == 0 { 0.0 } else if p == 1 { base } else if p == 2 { 3.0 * base } else { 10.0 * base }
+    if Train.wary > 0.0 { predictor_wary(Model.handle, cost) } else { predictor_flee(Model.handle, cost, -1) }
+    Goals.ghosts = true
+    Goals.flee = cost
+    Goals.passed = false
+    Train.gpass += 1
+  }
+}
+
 schedule sweep_on() run_if Train.goals > 0 {
   sweep_next()
   pellets_next()
+  ghosts_next()
 }
 // guesses.bin, for a look at the guesses of the actions not taken: "PACG",
 // the dimensions, the frames; then four latents a frame (right, down,

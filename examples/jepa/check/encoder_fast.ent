@@ -208,6 +208,11 @@ system joined() {
   if encoder_gpu_join(Fast.handle, sixth) != 1 { exit_status(1) }
   let sees = encoder_gpu_check(Fast.handle, sixth, Frames.length, 7, Seq, Actions, Latents)
   put("with the tiles in sight read from the latent's second half and frames apart in its first (a wall on {predictor_part(sixth, 20)} of the tiles, {predictor_part(sixth, 3)} pairs short): the weights' gradient differs by {sees * 1000000.0} millionths, dL/dz by {predictor_part(sixth, 1) * 1000000.0}, the loss by {predictor_part(sixth, 0) * 1000000.0}; the term's weights' gradient there from the one here by {predictor_part(sixth, 18) * 1000000.0}, dL/dz here from differences of it by {predictor_part(sixth, 19) * 1000000.0}")
+  // The see term of the guesses too (predictor_fore): in the model's
+  // loss here as there.
+  predictor_fore(sixth, 40.0, 0)
+  let fores = encoder_gpu_check(Fast.handle, sixth, Frames.length, 7, Seq, Actions, Latents)
+  put("with the next frame's tiles read from the guess of it too (that term {predictor_part(sixth, 22)}): the weights' gradient differs by {fores * 1000000.0} millionths, dL/dz by {predictor_part(sixth, 1) * 1000000.0}")
   // With a carried state (predictor_state), a history of one frame so
   // that every frame but a run's last is guessed from: a step first, so
   // that the runs of the one checked begin from states that are not at
