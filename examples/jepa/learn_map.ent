@@ -86,9 +86,20 @@
 // many lives of at most that many steps, plan.ent's Goals.live, the
 // game's own aim: pellets eaten and not caught; `goals` is then the
 // lives, and `random` 2 the shortest way to the nearest pellet; with eat
-// the term has four heads, predictor_heads, and the planner goes by
+// the term has five heads, predictor_heads, and the planner goes by
 // them, predictor_lives, in six passes: lives_set), die 100 (what being
-// caught costs the planner, in pellets). A
+// caught costs the planner, in pellets), nearest 3 (what the nearest
+// pellet's head counts for ahead of a plan's last guess, in pellets), walls
+// 0 (1: a sixth head, the way is blocked, and a first step it says is
+// into a wall is not planned), calm 0 (in hundredths: above so much said by the
+// caught-ahead head of the frame he sees, the places been at cost a
+// plan nothing, predictor_calm), shy 0 (in thousandths: a first step the caught head of
+// the frame says is above so much is not planned, predictor_shy),
+// toward 0 (in tenths of a pellet: a seventh head, the action takes him
+// nearer the nearest pellet, and what it says of the frame he sees
+// counts so much for a plan's first step, predictor_toward), bore 0 (the
+// places been at cost a plan only after so many steps without a pellet,
+// predictor_bore). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -132,7 +143,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { live: i32, die: f32, lpass: i32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -207,6 +218,12 @@ system configure() {
   Train.wary = if argument_count() > 44 { number(argument(44)) as f32 } else { 0.0 }
   Train.live = if argument_count() > 45 { number(argument(45)) as i32 } else { 0 }
   Train.die = if argument_count() > 46 { number(argument(46)) as f32 } else { 100.0 }
+  Train.near_w = if argument_count() > 47 { number(argument(47)) as f32 } else { 3.0 }
+  Train.walls = if argument_count() > 48 { number(argument(48)) as i32 } else { 0 }
+  Train.calm = if argument_count() > 49 { number(argument(49)) as f32 / 100.0 } else { 0.0 }
+  Train.shy = if argument_count() > 50 { number(argument(50)) as f32 / 1000.0 } else { 0.0 }
+  Train.toward = if argument_count() > 51 { number(argument(51)) as f32 / 10.0 } else { 0.0 }
+  Train.bore = if argument_count() > 52 { number(argument(52)) as i32 } else { 0 }
   Train.within = if argument_count() > 40 { number(argument(40)) as i32 } else { 2 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
   if argument_count() > 34 && Train.place > 0 {
@@ -315,7 +332,7 @@ system fast_room() {
 
 system fast_said() {
   if Fast.on {
-    if Train.live > 0 && Train.eat > 0.0 { predictor_heads(Model.handle, 4) }
+    if Train.live > 0 && Train.eat > 0.0 { predictor_heads(Model.handle, if Train.toward > 0.0 { 7 } else if Train.walls != 0 { 6 } else { 5 }) }
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
     predictor_apart(Model.handle, Train.apart, Train.margin)
     predictor_eat(Model.handle, Train.eat)
@@ -361,7 +378,7 @@ system report() {
     put("batch {Train.batch} loss {Log.loss / n}: prediction {Log.pred / n}, SVReg {Log.sv / n}, slowness {Log.slow / n}; gates {predictor_part(Model.handle, 3)}; spikes {rate} a neuron a step, {Log.silent} of {Run.hidden} silent; apart {Log.apart / n}; eat {Log.eat / n}, said {Log.said / n} of those that ate, {Log.none / n} of the others; see {Log.see / n}, said {Log.son / n} of the tiles with {what}, {Log.snone / n} of the others")
     if Train.live > 0 && Train.eat > 0.0 {
       let m = Model.handle
-      put("  the heads, of the last batch (the loss; said of the frames told a half or more, of the others): eats {predictor_part(m, 23)}; {predictor_part(m, 27)}, {predictor_part(m, 31)}. caught {predictor_part(m, 24)}; {predictor_part(m, 28)}, {predictor_part(m, 32)}. pellets ahead {predictor_part(m, 25)}; {predictor_part(m, 29)}, {predictor_part(m, 33)}. caught ahead {predictor_part(m, 26)}; {predictor_part(m, 30)}, {predictor_part(m, 34)}")
+      put("  the heads, of the last batch (the loss; said of the frames told a half or more, of the others): eats {predictor_part(m, 23)}; {predictor_part(m, 27)}, {predictor_part(m, 31)}. caught {predictor_part(m, 24)}; {predictor_part(m, 28)}, {predictor_part(m, 32)}. pellets ahead {predictor_part(m, 25)}; {predictor_part(m, 29)}, {predictor_part(m, 33)}. caught ahead {predictor_part(m, 26)}; {predictor_part(m, 30)}, {predictor_part(m, 34)}. nearest pellet {predictor_part(m, 35)}; {predictor_part(m, 36)}, {predictor_part(m, 37)}. blocked {predictor_part(m, 38)}; {predictor_part(m, 39)}, {predictor_part(m, 40)}. nearer a pellet {predictor_part(m, 43)}; {predictor_part(m, 44)}, {predictor_part(m, 45)}")
     }
     for r: mut Rate { r.spikes = 0.0 }
     Log.loss = 0.0
@@ -449,9 +466,71 @@ system dump() {
   }
 }
 
+// How near the nearest pellet is after each record's step, into Told's
+// bits for the fifth head: from where the action takes him (where he is,
+// if it was blocked), the way through the maze to the nearest pellet
+// still there (not the one the step ate), 0.9 a step of it, in 127ths;
+// 0 with none.
+buffer Mark { record: i32 } capacity 868
+buffer Reach { at: i32, d: i32 } capacity 868
+system told_near() {
+  Mark = [{ record: -1 }; 868]
+  let pellets = 12 + Data.sight_bytes
+  for r in 0..Data.records {
+    let at = 32 + r * Data.record_bytes
+    let flags = Bytes[at + 1].value as i32
+    // (twice: from where he stands, then from where the action takes him)
+    var before = -1
+    var found = -1
+    for turn in 0..2 {
+      var col = Bytes[at + 2].value as i32
+      var row = Bytes[at + 3].value as i32
+      if turn == 1 && (flags & 2) == 0 {
+        let (c, w) = step_to(col, row, (Bytes[at].value as i32 & 3) as Way)
+        col = c
+        row = w
+      }
+      let from = row * 28 + col
+      let mark = r * 2 + turn
+      Reach = []
+      Reach += { at: from, d: 0 }
+      Mark[from].record = mark
+      var next = 0
+      found = -1
+      while next < len(Reach) && found < 0 {
+        let here = Reach[next].at
+        let d = Reach[next].d
+        next += 1
+        if here != from && ((Bytes[at + pellets + here / 8].value as i32 >> (here % 8)) & 1) != 0 {
+          found = d
+        } else {
+          for k in 0..4 {
+            let (c, w) = step_to(here % 28, here / 28, k as Way)
+            if open(Maze, c, w) && Mark[w * 28 + c].record != mark {
+              Mark[w * 28 + c].record = mark
+              Reach += { at: w * 28 + c, d: d + 1 }
+            }
+          }
+        }
+      }
+      if turn == 0 { before = found }
+    }
+    var near: f32 = 0.0
+    if found > 0 {
+      near = 1.0
+      for k in 0..found { near = near * 0.9 }
+    }
+    // Bit 29: the action took him nearer the nearest pellet (or he ate).
+    let ate = (flags & 12) != 0
+    let nearer = if ate || (found > 0 && before > 0 && found < before) { 1 } else { 0 }
+    Told[r].bits = Told[r].bits + (((near * 127.0 + 0.5) as i32) << 22) + (nearer << 29)
+  }
+}
+
 schedule start() {
   configure()
   load()
+  told_near() run_if Train.live > 0
   hold()
   setup()
   tape_up()
@@ -496,17 +575,27 @@ schedule batch_end() {
   report()
 }
 
-// The planner's aim for the pass of lives: being caught costs nothing,
-// then a third of `die` pellets, `die`, three times it; then at `die`
-// with nothing counted ahead of a plan's last guess; then no plan, the
-// heads of the frame he sees alone.
+// The planner's aim for the pass of lives: what lies ahead of a plan's
+// last guess is the pellets ahead as the walk went on, then how near
+// the nearest pellet is, then both, each with being caught at `die`
+// pellets; then the nearest with being caught free and at three times
+// `die`; then no plan, the heads of the frame he sees alone (the
+// nearest, at `die`).
 system lives_set() {
   let p = Train.lpass
-  let die = if p == 0 { 0.0 } else if p == 1 { Train.die / 3.0 } else if p == 3 { Train.die * 3.0 } else { Train.die }
+  let die = if p == 3 { 0.0 } else if p == 4 { Train.die * 3.0 } else { Train.die }
   let mode = if p == 5 { 2 } else { 1 }
-  let ahead = if p == 4 { 0.0 as f32 } else { 1.0 as f32 }
-  predictor_lives(Model.handle, mode, die, ahead)
-  put("lives, pass {p}: being caught costs {die} pellets, ahead of the last guess counts {ahead}, mode {mode} (2: no plan, the frame's heads alone)")
+  let ahead = if p == 0 || p == 2 { 1.0 as f32 } else { 0.0 as f32 }
+  let near = if p == 0 { 0.0 as f32 } else { Train.near_w }
+  // (and last as the second, with no ghost after him)
+  if p == 6 { Goals.count = 0 }
+  if p > 0 { put("  of the pass before, the plans with the places been at free (caught ahead above {Train.calm}): {predictor_part(Model.handle, 41)}; first steps left out for the caught head above {Train.shy}: {predictor_part(Model.handle, 42)}") }
+  predictor_lives(Model.handle, mode, die, ahead, near)
+  predictor_calm(Model.handle, Train.calm)
+  predictor_shy(Model.handle, Train.shy)
+  predictor_toward(Model.handle, Train.toward)
+  predictor_bore(Model.handle, Train.bore)
+  put("lives, pass {p}: being caught costs {die} pellets; ahead of the last guess the pellets to come count {ahead} and the nearest pellet {near}; mode {mode} (2: no plan, the frame's heads alone)")
 }
 
 system plan_setup() {
@@ -636,7 +725,7 @@ system ghosts_next() {
 
 // With live, the lives again by the planner otherwise set.
 system lives_next() {
-  if Goals.passed && Train.live > 0 && Train.random == 0 && Train.eat > 0.0 && Train.lpass < 5 {
+  if Goals.passed && Train.live > 0 && Train.random == 0 && Train.eat > 0.0 && Train.lpass < 6 {
     Train.lpass += 1
     Goals.passed = false
   }

@@ -1165,6 +1165,95 @@ walker 1.1. Eat 100 plans worse (24 to 31 pellets) and reads the frame
 as well (53). One seed, nothing tuned. The game here has no ghosts
 turned to food by the large pellets.
 
+### What catches him, and what he cannot reach
+
+Lives of at most 1000 steps (a life is the game, not 300 steps of it),
+one ghost, 100 lives; the walkers on seed 1: at random 16 pellets and
+101 steps, the shortest way to the nearest pellet blind to the ghost 143
+and 176, knowing it 244 and 370, every maze cleared. `plan.ent` says of
+the planner's lives how he is caught (walking into the ghost, it from
+the side, standing at a wall with it next to him), what the caught head
+said of the way chosen and of the others, how far the ghost was, and of
+his steps how many take him nearer the nearest pellet by how far that
+is.
+
+A fifth head, how near the nearest pellet is after the action (0.9 a
+step, `learn_map`'s `told_near`, a search a record), counted ahead of
+the last guess (the 48th argument), changes nothing by itself. What
+was found, in the order found:
+
+- **Standing at a wall.** 75 of 100 deaths were one mistake: the ghost
+  on the next tile, a step into a wall, caught. The caught head said
+  0.03 of that step: the walk he learns from drives on, and of its 1143
+  deaths 74 in a hundred are walked into a ghost and 131 are at a wall.
+  `explore.ent`'s eighth argument (in a hundred steps with a ghost
+  within two tiles, how many take any of the four ways) has 325 of them
+  with 50; the head then said 0.06 to 0.11 and he ate less (47 to 49
+  where 57 to 59). A sixth head (the 49th argument: the way is blocked,
+  bit 4 of the action, said at 0.99 and 0.002) and a first step it says
+  is into a wall not planned: no death at a wall, and he is caught as
+  soon, walking into the ghost.
+- **The places been at.** `predictor_avoid` costs a plan a pellet for
+  each place been at near a guess, which the goals needed and which
+  keeps him from the way back, the way from a ghost ahead. Without it
+  and with the sixth head: 84, 85 and 70 pellets on seeds 1 to 3 where
+  57, 67 and 62 (the pellets ahead counted), 109, 84 and 93 where 59, 64
+  and 63 (the nearest pellet), and what being caught costs now tells:
+  91 steps lived at nothing, 163 at 100 pellets, 188 at 300 (seed 1).
+  Off only while the caught-ahead head of the frame says 0.3 or more
+  (`predictor_calm`, the 50th argument): 65, 63 and 84, worse.
+- **The frame against the guesses.** Of 100 deaths then, in 55 to 70
+  there was an open way the caught head of the frame he saw said less
+  of than of the one taken: the guesses after the first step outweigh
+  what the frame shows, and they guess a ghost's way poorly.
+  `predictor_shy` (the 51st argument, in thousandths) plans no first
+  step the head says is above so much, the least of the ways staying;
+  at 0.03 (a step at large is said at 0.003, the fatal ones at 0.08 to
+  0.15) it leaves out a quarter of the first steps.
+
+| one ghost, the nearest pellet counted ahead: pellets and steps a life | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| as committed before | 59, 118 | 64, 125 | 63, 102 |
+| the sixth head, the places been at free | 109, 163 | 84, 138 | 93, 177 |
+| and no first step the caught head says above 0.03 | 123, 236 | 87, 151 | 100, 183 |
+| that, being caught costing the guesses nothing | 107, 207 | 109, 230 | 106, 193 |
+| that, costing 300 | 61, 180 | 66, 190 | 54, 153 |
+| that, no plan (the frame's heads alone) | 46, 138 | 32, 130 | 33, 119 |
+
+With the rule, being caught charged to the guessed steps adds nothing
+(without it, charging nothing was the worst: 61 to 70 pellets, 88
+steps): what keeps him from the ghost is read from the frame he sees.
+He outlives the blind walker and eats three quarters of what it does;
+he is caught in 299 of 300 lives.
+
+Without a ghost he clears no maze. Seed 1, 30 lives of 1000 steps, the
+pellets ahead counted: 72 of the 244 pellets with the places been at
+costing, 136 with them free, and then he paces between two tiles for
+hundreds of steps: of his steps 20 and more after the last pellet a
+pellet is in sight in nine of ten, 6 steps away, and of his steps with
+the nearest pellet within 3 steps 94 in a hundred take him nearer, with
+it 4 to 8 away 50. The plan is four steps long and nothing read from
+the frame says which way a pellet farther than that lies: a seventh
+head (the 52nd argument: the action takes him nearer the nearest
+pellet, or eats; bit 29) is right of the open ways in 99 of a hundred
+steps with a pellet within 3 and in 50 beyond, and counted for the
+first step it gains nothing. The places been at costing only after so
+many steps without a pellet (`predictor_bore`, the 53rd argument, told
+the steps by `predictor_idle`): 151 pellets after 5 steps, 137 after 15;
+a plan of five steps 173, at four times the search (six was not waited
+for). With the ghost that is as the places free, within the seeds'
+spread: 108, 91 and 116 pellets where 107, 109 and 106 (being caught
+costing the guesses nothing), 117, 95 and 85 where 123, 87 and 100.
+Without a ghost on the three seeds (100 lives, the nearest pellet
+counted): 121, 111 and 153 pellets where 97, 73 and 68 with the places
+free.
+
+A life of more than 256 steps had the planner on the CPU without a
+word (the GPU's plan holds 256 places been at); in a life it now keeps
+the last 256. `learn_map`'s whole numbers: an argument's fraction is
+dropped, so calm is given in hundredths, shy in thousandths, toward in
+tenths.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

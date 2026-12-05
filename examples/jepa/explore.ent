@@ -2,12 +2,16 @@
 // on: what he saw, what he did, what came of it, step by step, written to
 // pacman.bin where the program was started.
 //
-//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander [limit]]]]]]]
+//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander [limit [near]]]]]]]]
 //
 // steps 100000, seed 1, ghosts 1, pellets 1 (0 leaves them out), radius 3,
 // wander 5 (in a hundred steps, how many take any of the four ways),
 // limit 0 (an episode is cut after so many steps, so that the pellets of
-// a long walk are not mostly eaten).
+// a long walk are not mostly eaten), near 0 (in a hundred steps with a
+// ghost within two tiles of him, how many take any of the four ways:
+// driving on, he is caught walking into a ghost three times in four and
+// hardly ever standing at a wall with one next to him or turning from
+// it, which is what a planner has to tell apart).
 //
 // He drives smoothly at random, as the first-person mazes of the
 // content-geometry paper were driven: on along the way he faces while it
@@ -46,7 +50,7 @@ import pacenv
 
 capacity Bytes 100000000
 
-unique Run { steps: i64, sight_bytes: i32, record_bytes: i32, flags_at: i32, wander: f64 }
+unique Run { steps: i64, sight_bytes: i32, record_bytes: i32, flags_at: i32, wander: f64, near: f64, close: i32 }
 unique Counts { blocked: i64, pellets: i64, caught: i32, cleared: i32, visited: i32, reachable: i32 }
 
 // Tiles he has stood on, and the ones he can reach (breadth first).
@@ -69,6 +73,7 @@ system configure() {
   if argument_count() > 4 { Env.radius = number(argument(4)) as i32 }
   if argument_count() > 5 { Run.wander = number(argument(5)) as f64 / 100.0 }
   if argument_count() > 6 { Env.limit = number(argument(6)) as i32 }
+  if argument_count() > 7 { Run.near = number(argument(7)) as f64 / 100.0 }
   let side = 2 * Env.radius + 1
   Run.sight_bytes = (side * side * 3 + 7) / 8
   Run.record_bytes = 12 + Run.sight_bytes + 109
@@ -125,7 +130,17 @@ system reachable() {
 system policy() {
   let key = wyhash64(Env.seed as u64, Step.t as u64)
   let face = Pac.face
-  if wyrand_unit(key, 0) < Run.wander {
+  Run.close = 0
+  if Run.near > 0.0 {
+    for g: Ghost {
+      let dc = g.col - Pac.col
+      let dr = g.row - Pac.row
+      if g.out && max(dc, 0 - dc) + max(dr, 0 - dr) <= 2 { Run.close += 1 }
+    }
+  }
+  if Run.close > 0 && wyrand_unit(key, 4) < Run.near {
+    Step.action = wyrand_below(key, 5, 4) as i32 as Way
+  } else if wyrand_unit(key, 0) < Run.wander {
     Step.action = wyrand_below(key, 1, 4) as i32 as Way
   } else if free(Maze, Pac.col, Pac.row, face) && wyrand_unit(key, 2) < 0.8 {
     Step.action = face

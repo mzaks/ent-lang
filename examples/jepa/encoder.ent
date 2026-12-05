@@ -67,10 +67,12 @@ buffer Stream { at: i32 } capacity 1024
 
 // What came of a record's action beyond the step, in the bits a frame's
 // action carries for the eat term's heads (predictor_heads): 32 if it
-// got him caught; from 256, ten bits, the pellets ahead (this step's and
-// each later one's in the episode at 0.9 of the one before, a tenth of
-// the sum) in thousandths; from 262144, ten bits, being caught ahead (1
-// at the step that is, 0.9 a step before) in thousandths.
+// got him caught; then seven bits each, 127ths: from 256 the pellets
+// ahead (this step's and each later one's in the episode at 0.9 of the
+// one before, a tenth of the sum); from 32768 being caught ahead (1 at
+// the step that is, 0.9 a step before); from 4194304 how near the
+// nearest pellet is after the step, which a program that knows the maze
+// adds (learn_map.ent's told_near).
 buffer Told { bits: i32 } capacity 2000000
 
 buffer Seq { record: i32 } capacity 4096
@@ -121,7 +123,7 @@ system load() {
       let caught = (flags >> 4) & 1
       eats = ate as f32 + 0.9 * eats
       dies = caught as f32 + 0.9 * dies
-      Told[r].bits = 32 * caught + (((eats * 100.0 + 0.5) as i32) << 8) + (((dies * 1000.0 + 0.5) as i32) << 18)
+      Told[r].bits = 32 * caught + (((eats * 12.7 + 0.5) as i32) << 8) + (((dies * 127.0 + 0.5) as i32) << 15)
     }
   }
 }

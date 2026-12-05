@@ -495,13 +495,22 @@ struct Model(Movable):
     var eat_off: Float64  # encoder_gpu_check: its weights' gradient from the one here
     var eat_diff: Float64  # the one here from differences of the term
     var eat_frames: Int  # the frames of that batch whose step ate
-    var heads: Int  # the eat term's heads: 1 as it was; 4 with caught, pellets ahead and danger ahead (told_of)
+    var heads: Int  # the eat term's heads: 1 as it was; 5 with caught, pellets ahead, caught ahead and the nearest pellet (told_of)
+    var nearw: Float64  # the weight of the nearest pellet's head in what lies ahead
     var ew: List[Float64]  # their rows at home (a head's four actions, d and a bias each)
     var told_loss: List[Float64]  # a head's loss of the last batch
     var told_hi: List[Float64]  # what it said on average of the frames told a half or more
     var told_lo: List[Float64]  # and of the others
     var lives: Int  # the planner's aim: 0 a goal; 1 what the heads read of the guesses; 2 of the frame alone
     var die: Float64  # what being caught costs it, in pellets
+    var toward: Float64  # what the seventh head (nearer the nearest pellet) of the frame counts for a plan's first step
+    var bore: Int  # the places been at cost a plan only after so many steps without a pellet (0: always)
+    var idle: Int  # the steps since the last pellet, as told
+    var shy: Float64  # a first step the caught head of the frame says is above this is not planned, the least of them but (0: off)
+    var shied: Int  # first steps left out so
+    var calm: Float64  # the caught-ahead head of the frame above which places been at cost a plan nothing (0: they always cost)
+    var fled: Int  # plans made so
+    var plans: Int  # of so many
     var ahead: Float64  # the weight of what the heads say lies ahead of a plan's last guess
     var gamma: Float64  # a step later counts so much less
     var see: Float64  # the weight of: what is on each tile in sight, read from the frame's latent
@@ -620,11 +629,20 @@ struct Model(Movable):
         self.eat_frames = 0
         self.heads = 1
         self.ew = List[Float64]()
-        self.told_loss = List[Float64](length=4, fill=0.0)
-        self.told_hi = List[Float64](length=4, fill=0.0)
-        self.told_lo = List[Float64](length=4, fill=0.0)
+        self.nearw = 0.0
+        self.told_loss = List[Float64](length=7, fill=0.0)
+        self.told_hi = List[Float64](length=7, fill=0.0)
+        self.told_lo = List[Float64](length=7, fill=0.0)
         self.lives = 0
         self.die = 0.0
+        self.calm = 0.0
+        self.shy = 0.0
+        self.bore = 0
+        self.idle = 0
+        self.toward = 0.0
+        self.shied = 0
+        self.fled = 0
+        self.plans = 0
         self.ahead = 1.0
         self.gamma = 0.9
         self.see = 0.0
@@ -1201,7 +1219,8 @@ struct Model(Movable):
     # step later counting gamma of one now) less the cost of being caught
     # by how near that is; as the walk he learned from went on.
     def worth(self, z: List[Float64], at: Int, act: Int) -> Float64:
-        return (self.said(z, at, 2, act) / (1.0 - self.gamma)
+        return (self.ahead * self.said(z, at, 2, act) / (1.0 - self.gamma)
+                + self.nearw * self.said(z, at, 4, act)
                 - self.die * self.said(z, at, 3, act))
 
     def worth_most(self, z: List[Float64], at: Int) -> Float64:
@@ -1267,8 +1286,10 @@ struct Model(Movable):
                         # lies ahead of the guess.
                         far = -(self.gamma ** Float64(level)) * self.gain(
                             windows, node * span + span - d, act)
+                        if level == 0 and self.toward > 0.0:
+                            far -= self.toward * self.said(windows, node * span + span - d, 6, act)
                         if level == horizon - 1:
-                            far -= (self.gamma ** Float64(horizon)) * self.ahead * self.worth_most(next, 0)
+                            far -= (self.gamma ** Float64(horizon)) * self.worth_most(next, 0)
                     if avoiding:
                         # Each time he was at a place the guess is near
                         # costs `avoid` steps (of the head's, or of the
@@ -2910,7 +2931,7 @@ def plan_live_kernel[
     lat: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     hw: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     told: MutTileTensor[.float32, LT, MutUntrackedOrigin],
-    d32: Int32, rows: Int32, die: Float32, inv: Float32,
+    d32: Int32, rows: Int32, die: Float32, inv: Float32, nearw: Float32,
 ):
     comptime assert lat.flat_rank == 1, "rows"
     var d = Int(d32)
@@ -2923,7 +2944,8 @@ def plan_live_kernel[
         var s1: Float32 = 0.0
         var s2: Float32 = 0.0
         var s3: Float32 = 0.0
-        for k in range(4):
+        var s4: Float32 = 0.0
+        for k in range(5):
             var base = (k * 4 + act) * (d + 1)
             var logit = rebind[Float32](hw[base + d])
             for q in range(d):
@@ -2935,11 +2957,13 @@ def plan_live_kernel[
                 s1 = p_
             elif k == 2:
                 s2 = p_
-            else:
+            elif k == 3:
                 s3 = p_
+            else:
+                s4 = p_
         told[9 * n + 2 * act] = rebind[told.ElementType](s0)
         told[9 * n + 2 * act + 1] = rebind[told.ElementType](s1)
-        var q_: Float32 = s2 * inv - die * s3
+        var q_: Float32 = s2 * inv + nearw * s4 - die * s3
         if act == 0 or q_ > most:
             most = q_
     told[9 * n + 8] = rebind[told.ElementType](most)
@@ -3019,8 +3043,8 @@ struct GpuPlan(Movable):
         self.ctx.enqueue_copy(dst_buf=self.bfear, src_ptr=ff.unsafe_ptr())
         self.ctx.synchronize()
         held(ff)
-        self.headed = len(model.ew) if len(model.ew) == 16 * (d + 1) else 0
-        var hh = List[Float32](length=16 * (d + 1), fill=0.0)
+        self.headed = 20 * (d + 1) if len(model.ew) >= 20 * (d + 1) else 0
+        var hh = List[Float32](length=20 * (d + 1), fill=0.0)
         for i in range(self.headed):
             hh[i] = Float32(model.ew[i])
         self.bheads = self.ctx.enqueue_create_buffer[.float32](len(hh))
@@ -3177,9 +3201,10 @@ struct GpuPlan(Movable):
             comptime livek = plan_live_kernel[type_of(llat)]
             self.ctx.enqueue_function[livek](
                 TileTensor(self.blat, llat).as_imm(),
-                TileTensor(self.bheads, row_major(16 * (d + 1))).as_imm(),
+                TileTensor(self.bheads, row_major(20 * (d + 1))).as_imm(),
                 TileTensor(self.blived, row_major(9 * nodes)),
-                d32, Int32(nodes), Float32(model.die), Float32(1.0 / (1.0 - model.gamma)),
+                d32, Int32(nodes), Float32(model.die), Float32(model.ahead / (1.0 - model.gamma)),
+                Float32(model.nearw),
                 grid_dim=ceildiv(nodes, GBLOCK), block_dim=GBLOCK,
             )
             self.ctx.enqueue_copy(dst_ptr=self.lived.unsafe_ptr(), src_buf=self.blived)
@@ -3211,13 +3236,15 @@ struct GpuPlan(Movable):
                     var gained: Float64
                     if level == 1:
                         gained = model.gain(window, hist * d - d, act)
+                        if model.toward > 0.0:
+                            gained += model.toward * model.said(window, hist * d - d, 6, act)
                     else:
                         var par = level_at(level - 1) + (c >> 2)
                         gained = (Float64(self.lived[9 * par + 2 * act])
                                   - model.die * Float64(self.lived[9 * par + 2 * act + 1]))
                     own -= (model.gamma ** Float64(level - 1)) * gained
                     if level == horizon:
-                        own -= (model.gamma ** Float64(horizon)) * model.ahead * Float64(
+                        own -= (model.gamma ** Float64(horizon)) * Float64(
                             self.lived[9 * (at + c) + 8])
                 costs[at + c] = before + own
                 model.hits += Int(self.local[nodes + at + c])
@@ -4320,18 +4347,22 @@ def see_here(
 
 
 # What a frame's action word tells head `k` of the eat term, 0 to 1:
-# 0 the action ate a pellet (bit 16); 1 it got him caught (bit 32); 2
-# the pellets ahead, each step later counting 0.9 of one now, a tenth of
-# that sum (ten bits from 256, thousandths); 3 being caught ahead, by
-# 0.9 a step (ten bits from 262144). encoder.ent's draw makes the word.
+# 0 the action ate a pellet (bit 16); 1 it got him caught (bit 32); then
+# seven bits each, in 127ths: 2 (from 256) the pellets ahead, each step
+# later counting 0.9 of one now, a tenth of that sum; 3 (from 32768)
+# being caught ahead, by 0.9 a step; 4 (from 4194304) how near the
+# nearest pellet is after the step, 0.9 a step of the way to it.
+# encoder.ent's load and learn_map.ent's told_near make the word.
 def told_of(act: Int, k: Int) -> Float32:
     if k == 0:
         return Float32(1.0) if (act & 16) != 0 else Float32(0.0)
     if k == 1:
         return Float32(1.0) if (act & 32) != 0 else Float32(0.0)
-    if k == 2:
-        return Float32((act >> 8) & 1023) / 1000.0
-    return Float32((act >> 18) & 1023) / 1000.0
+    if k == 5:
+        return Float32(1.0) if (act & 4) != 0 else Float32(0.0)
+    if k == 6:
+        return Float32(1.0) if (act & (1 << 29)) != 0 else Float32(0.0)
+    return Float32((act >> (8 + 7 * (k - 2))) & 127) / 127.0
 
 
 # The eat term of a frame: its heads' cross-entropies and what they said.
@@ -5803,6 +5834,31 @@ def predictor_plan(
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     var asked = model[].barred
+    if model[].lives > 0 and model[].heads >= 6:
+        # With the sixth head (the way is blocked): a first step it says
+        # is into a wall is not planned, unless all four are so.
+        var walls = asked
+        for act in range(ACTIONS):
+            if model[].said(window, span - d, 5, act) > 0.5:
+                walls |= 1 << act
+        if walls != 15:
+            asked = walls
+            model[].barred = walls
+    if model[].lives > 0 and model[].shy > 0.0 and model[].heads >= 5:
+        # A first step the caught head of the frame he sees says is
+        # above `shy` is not planned: the frame is seen, the guesses
+        # after it are not. The least of the ways left stays.
+        var least = 2.0
+        for act in range(ACTIONS):
+            if ((asked >> act) & 1) == 0:
+                least = min(least, model[].said(window, span - d, 1, act))
+        for act in range(ACTIONS):
+            if ((asked >> act) & 1) == 0:
+                var c = model[].said(window, span - d, 1, act)
+                if c > model[].shy and c > least:
+                    asked |= 1 << act
+                    model[].shied += 1
+        model[].barred = asked
     if model[].lives == 2:
         var best = -1
         var most = 0.0
@@ -5814,6 +5870,21 @@ def predictor_plan(
                 best = act
                 most = q
         return Int32(max(best, 0))
+    # With a ghost about (the caught-ahead head of the frame, the most of
+    # the four ways, above `calm`) the places he has been at cost a plan
+    # nothing: the way back is the way from it.
+    var avoid = model[].avoid
+    if model[].lives > 0 and model[].bore > 0 and model[].idle < model[].bore:
+        # (eating, he is not kept from where he has been)
+        model[].avoid = 0.0
+    if model[].lives > 0 and model[].calm > 0.0 and model[].heads >= 5:
+        var most = 0.0
+        for act in range(ACTIONS):
+            most = max(most, model[].said(window, span - d, 3, act))
+        model[].plans += 1
+        if most > model[].calm:
+            model[].fled += 1
+            model[].avoid = 0.0
     model[].lean_to(window)
     for j in range(model[].st):
         model[].sg[j] = model[].live[j]
@@ -5842,12 +5913,14 @@ def predictor_plan(
                 try:
                     var way = search[].plan(model[], window, goal)
                     model[].barred = asked
+                    model[].avoid = avoid
                     return Int32(way)
                 except e:
                     print("predictor: no plan on the GPU:", String(e))
                     model[].gpu = 0
     var way = model[].plan(window, goal, Int(horizon))
     model[].barred = asked
+    model[].avoid = avoid
     return Int32(way)
 
 
@@ -6253,6 +6326,21 @@ def predictor_dread(
     return model[].dread(at, model[].near_tiles())
 
 
+@export("ent_predictor_predictor_said")
+def predictor_said(
+    handle: Int64, head: Int32, act: Int32, row: Int32, nz: Int32,
+    z: ImmPointer[Float32, _]
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    var d = model[].d
+    if row < 0 or (Int(row) + 1) * d > Int(nz):
+        return 0.0
+    var at = List[Float64](length=d, fill=0.0)
+    for k in range(d):
+        at[k] = Float64(z[unsafe_offset=Int(row) * d + k])
+    return model[].said(at, 0, Int(head), Int(act))
+
+
 @export("ent_predictor_predictor_dread_of")
 def predictor_dread_of(
     handle: Int64, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
@@ -6268,24 +6356,70 @@ def predictor_wary(handle: Int64, cost: Float32) abi("C"):
     model_at(handle)[].wary = Float64(cost)
 
 
-# The eat term's heads (before encoder_gpu_join): 1 as it was, 4 with
-# caught, the pellets ahead and being caught ahead (told_of).
+# The eat term's heads (before encoder_gpu_join): 1 as it was, 5 with
+# caught, the pellets ahead, being caught ahead and the nearest pellet
+# (told_of).
+# predictor_lives' plans with the places been at costing nothing while
+# the caught-ahead head of the frame he sees says more than `above` of
+# any way (0: they cost always).
+@export("ent_predictor_predictor_calm")
+def predictor_calm(handle: Int64, above: Float32) abi("C"):
+    var model = model_at(handle)
+    model[].calm = Float64(above)
+    model[].fled = 0
+    model[].plans = 0
+
+
+# predictor_lives' plans without the first steps the caught head of the
+# frame he sees says are above `above` (the least of the ways stays; 0:
+# off).
+# predictor_lives' plans with the places been at costing only once he
+# has gone `after` steps without a pellet (0: always), which
+# predictor_idle tells each step: the cost is what takes him out of
+# pacing between two tiles, and what keeps him from the pellets and the
+# way back from a ghost otherwise.
+@export("ent_predictor_predictor_bore")
+def predictor_bore(handle: Int64, after: Int32) abi("C"):
+    model_at(handle)[].bore = Int(after)
+
+
+@export("ent_predictor_predictor_idle")
+def predictor_idle(handle: Int64, steps: Int32) abi("C"):
+    model_at(handle)[].idle = Int(steps)
+
+
+@export("ent_predictor_predictor_toward")
+def predictor_toward(handle: Int64, weight: Float32) abi("C"):
+    model_at(handle)[].toward = Float64(weight)
+
+
+@export("ent_predictor_predictor_shy")
+def predictor_shy(handle: Int64, above: Float32) abi("C"):
+    var model = model_at(handle)
+    model[].shy = Float64(above)
+    model[].shied = 0
+
+
 @export("ent_predictor_predictor_heads")
 def predictor_heads(handle: Int64, heads: Int32) abi("C"):
-    model_at(handle)[].heads = 4 if heads >= 4 else 1
+    model_at(handle)[].heads = min(Int(heads), 7) if heads >= 5 else 1
 
 
 # The planner's aim: mode 0 a goal's latent as before; 1 none, a plan
 # gaining what the heads read of its steps (a pellet eaten less `die`
 # times being caught, a step later by 0.9) and `ahead` times what they
-# say lies ahead of its last guess; 2 the heads of the frame he sees
-# alone, no guess made (the action with most ahead).
+# say lies ahead of its last guess and `near` times how near the
+# nearest pellet is there; 2 the heads of the frame he sees alone, no
+# guess made (the action with most ahead).
 @export("ent_predictor_predictor_lives")
-def predictor_lives(handle: Int64, mode: Int32, die: Float32, ahead: Float32) abi("C"):
+def predictor_lives(
+    handle: Int64, mode: Int32, die: Float32, ahead: Float32, near: Float32
+) abi("C"):
     var model = model_at(handle)
     model[].lives = Int(mode)
     model[].die = Float64(die)
     model[].ahead = Float64(ahead)
+    model[].nearw = Float64(near)
 
 
 @export("ent_predictor_predictor_visit")
@@ -6298,6 +6432,15 @@ def predictor_visit(
         model[].seen = List[Float64]()
         return
     if (Int(row) + 1) * d > Int(nz):
+        return
+    # (a life is long: the last PLACES of them, which is what the GPU's
+    # plan holds)
+    if model[].lives > 0 and len(model[].seen) >= PLACES * d:
+        for i in range(len(model[].seen) - d):
+            model[].seen[i] = model[].seen[i + d]
+        for k in range(d):
+            model[].seen[len(model[].seen) - d + k] = Float64(
+                z[unsafe_offset=Int(row) * d + k])
         return
     for k in range(d):
         model[].seen.append(Float64(z[unsafe_offset=Int(row) * d + k]))
@@ -6511,6 +6654,28 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return model[].told_hi[Int(part) - 27]
     if part >= 31 and part < 35:
         return model[].told_lo[Int(part) - 31]
+    if part == 35:
+        return model[].told_loss[4]
+    if part == 36:
+        return model[].told_hi[4]
+    if part == 37:
+        return model[].told_lo[4]
+    if part >= 43 and part < 46:
+        if part == 43:
+            return model[].told_loss[6]
+        if part == 44:
+            return model[].told_hi[6]
+        return model[].told_lo[6]
+    if part == 42:
+        return Float64(model[].shied)
+    if part == 41:
+        return Float64(model[].fled) / Float64(max(model[].plans, 1))
+    if part == 38:
+        return model[].told_loss[5]
+    if part == 39:
+        return model[].told_hi[5]
+    if part == 40:
+        return model[].told_lo[5]
     if part == 5:
         return model[].near2
     if part == 6:
