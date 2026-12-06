@@ -504,6 +504,19 @@ struct Model(Movable):
     var lives: Int  # the planner's aim: 0 a goal; 1 what the heads read of the guesses; 2 of the frame alone
     var die: Float64  # what being caught costs it, in pellets
     var toward: Float64  # what the seventh head (nearer the nearest pellet) of the frame counts for a plan's first step
+    var spots: List[Float64]  # the map's places, a latent each (predictor_map and his own steps)
+    var ways: List[Int]  # where each of the four ways led from a place (-1: not known), four a place
+    var met: List[Bool]  # the places been at in this life
+    var shut: List[Bool]  # ways not known the blocked head has said are walls in this life, four a place
+    var mapped: Bool  # the second layer is on
+    var last_spot: Int  # the place he planned from last (-1: none)
+    var last_way: Int  # and the way taken
+    var routed: Int  # steps taken by the map
+    var lost: Int  # steps it had no way for
+    var vetoed: Int  # of them, with a way that was left out
+    var opens: Int  # ways the map knew open, of the places he planned from
+    var unwalled: Int  # of them, said a wall by the blocked head
+    var vetoed_tried: Int  # of those, left out as tried and blocked (predictor_bar)
     var bore: Int  # the places been at cost a plan only after so many steps without a pellet (0: always)
     var idle: Int  # the steps since the last pellet, as told
     var shy: Float64  # a first step the caught head of the frame says is above this is not planned, the least of them but (0: off)
@@ -637,6 +650,19 @@ struct Model(Movable):
         self.die = 0.0
         self.calm = 0.0
         self.shy = 0.0
+        self.spots = List[Float64]()
+        self.ways = List[Int]()
+        self.met = List[Bool]()
+        self.shut = List[Bool]()
+        self.mapped = False
+        self.last_spot = -1
+        self.last_way = -1
+        self.routed = 0
+        self.lost = 0
+        self.vetoed = 0
+        self.opens = 0
+        self.unwalled = 0
+        self.vetoed_tried = 0
         self.bore = 0
         self.idle = 0
         self.toward = 0.0
@@ -1228,6 +1254,61 @@ struct Model(Movable):
         for act in range(1, ACTIONS):
             most = max(most, self.worth(z, at, act))
         return most
+
+    # The map's place the latent at `at` of `z` is (the nearest within a
+    # two hundredth of near2: a tile's latents are the same to the last
+    # digit in the place's dimensions, two tiles' are 0.02 of near2 apart
+    # at the least), made if there is none and `make`.
+    def spot_of(mut self, z: List[Float64], at: Int, make: Bool) -> Int:
+        var d = self.d
+        var pd = self.place if self.place > 0 else d
+        var best = -1
+        var least = 0.005 * self.near2
+        for i in range(len(self.met)):
+            var s = 0.0
+            for k in range(pd):
+                var x = self.spots[i * d + k] - z[at + k]
+                s += x * x
+                if s >= least:
+                    break
+            if s < least:
+                least = s
+                best = i
+        if best < 0 and make:
+            best = len(self.met)
+            for k in range(d):
+                self.spots.append(z[at + k])
+            for _ in range(4):
+                self.ways.append(-1)
+                self.shut.append(False)
+            self.met.append(False)
+        return best
+
+    # The first way of the shortest the map knows from place `here` to a
+    # place not been at in this life; if there is none, to the nearest
+    # place with a way not known, or that way itself (-1: none).
+    def route(self, here: Int) -> Int:
+        var n = len(self.met)
+        var first = List[Int](length=n, fill=-1)
+        var queue = List[Int]()
+        queue.append(here)
+        first[here] = 4
+        var next = 0
+        var edge = -1
+        while next < len(queue):
+            var at = queue[next]
+            next += 1
+            for act in range(4):
+                var to = self.ways[4 * at + act]
+                if to == -1 and edge < 0 and not self.shut[4 * at + act]:
+                    edge = act if at == here else first[at]
+                if to < 0 or first[to] >= 0:
+                    continue
+                first[to] = act if at == here else first[at]
+                if not self.met[to]:
+                    return first[to]
+                queue.append(to)
+        return edge
 
     def plan(mut self, window: List[Float64], goal: List[Float64], horizon: Int) -> Int:
         var near = self.near_tiles()
@@ -5834,6 +5915,7 @@ def predictor_plan(
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     var asked = model[].barred
+    var tried = asked
     if model[].lives > 0 and model[].heads >= 6:
         # With the sixth head (the way is blocked): a first step it says
         # is into a wall is not planned, unless all four are so.
@@ -5841,6 +5923,21 @@ def predictor_plan(
         for act in range(ACTIONS):
             if model[].said(window, span - d, 5, act) > 0.5:
                 walls |= 1 << act
+        if model[].mapped and model[].lives == 1:
+            # What the map knows of this place's ways goes before what
+            # the head says of them: a way that led somewhere is open, one
+            # that left him standing is a wall.
+            var known = model[].spot_of(window, span - d, False)
+            if known >= 0:
+                for act in range(ACTIONS):
+                    var to = model[].ways[4 * known + act]
+                    if to >= 0:
+                        model[].opens += 1
+                        if ((walls >> act) & 1) != 0 and ((tried >> act) & 1) == 0:
+                            model[].unwalled += 1
+                            walls &= ~(1 << act)
+                    elif to == -2:
+                        walls |= 1 << act
         if walls != 15:
             asked = walls
             model[].barred = walls
@@ -5885,6 +5982,42 @@ def predictor_plan(
         if most > model[].calm:
             model[].fled += 1
             model[].avoid = 0.0
+    # The second layer, a map: the places he has seen (the walk he
+    # learned from, and his own steps) and where each way led from them.
+    # He is at the place his latent is nearest; the way he took last led
+    # here; and after `bore` steps without a pellet he takes the first
+    # step of the shortest way the map knows to a place he has not been
+    # at in this life, unless that step is one left out above.
+    if model[].lives == 1 and model[].mapped:
+        var here = model[].spot_of(window, span - d, True)
+        if model[].last_spot >= 0 and model[].last_way >= 0:
+            # (a way that left him where he was is a wall: -2)
+            model[].ways[4 * model[].last_spot + model[].last_way] = (
+                here if here != model[].last_spot else -2)
+        model[].met[here] = True
+        model[].last_spot = here
+        model[].last_way = -1
+        if model[].heads >= 6:
+            # (a way not known that the blocked head says is a wall is
+            # taken for one in this life: the head errs now and then, and
+            # the map is kept)
+            for act in range(ACTIONS):
+                if (model[].ways[4 * here + act] == -1
+                        and model[].said(window, span - d, 5, act) > 0.5):
+                    model[].shut[4 * here + act] = True
+        if model[].bore > 0 and model[].idle >= model[].bore:
+            var first = model[].route(here)
+            if first >= 0 and ((asked >> first) & 1) == 0:
+                model[].routed += 1
+                model[].last_way = first
+                model[].barred = asked
+                model[].avoid = avoid
+                return Int32(first)
+            model[].lost += 1
+            if first >= 0:
+                model[].vetoed += 1
+                if ((tried >> first) & 1) != 0:
+                    model[].vetoed_tried += 1
     model[].lean_to(window)
     for j in range(model[].st):
         model[].sg[j] = model[].live[j]
@@ -5914,6 +6047,7 @@ def predictor_plan(
                     var way = search[].plan(model[], window, goal)
                     model[].barred = asked
                     model[].avoid = avoid
+                    model[].last_way = way
                     return Int32(way)
                 except e:
                     print("predictor: no plan on the GPU:", String(e))
@@ -5921,6 +6055,7 @@ def predictor_plan(
     var way = model[].plan(window, goal, Int(horizon))
     model[].barred = asked
     model[].avoid = avoid
+    model[].last_way = way
     return Int32(way)
 
 
@@ -6378,6 +6513,44 @@ def predictor_calm(handle: Int64, above: Float32) abi("C"):
 # predictor_idle tells each step: the cost is what takes him out of
 # pacing between two tiles, and what keeps him from the pellets and the
 # way back from a ghost otherwise.
+# The map for predictor_lives' second layer, begun from a walk (a latent
+# an action, one continuous sequence but where an action has bit 8, its
+# frame beginning an episode): its places and where the ways taken led.
+# Two latents are one place within a two hundredth of predictor_near's squared
+# distance (in the place's dimensions, or all). `on` 0 empties it and
+# turns the layer off. predictor_part 46 to 49: the map's places, the
+# ways known, steps taken by it, steps it had no way for.
+@export("ent_predictor_predictor_map")
+def predictor_map(
+    handle: Int64, on: Int32,
+    nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C"):
+    var model = model_at(handle)
+    var d = model[].d
+    model[].spots = List[Float64]()
+    model[].ways = List[Int]()
+    model[].met = List[Bool]()
+    model[].shut = List[Bool]()
+    model[].mapped = on != 0
+    model[].last_spot = -1
+    model[].last_way = -1
+    model[].routed = 0
+    model[].lost = 0
+    model[].vetoed = 0
+    if on == 0 or Int(nz) != Int(na) * d:
+        return
+    var zs = latents(nz, z)
+    var before = -1
+    for t in range(Int(na)):
+        var act = Int(a[unsafe_offset=t])
+        var here = model[].spot_of(zs, t * d, True)
+        if t > 0 and (act & 8) == 0 and before >= 0 and here != before:
+            var took = Int(a[unsafe_offset=t - 1])
+            if (took & 4) == 0:
+                model[].ways[4 * before + (took & 3)] = here
+        before = here
+
+
 @export("ent_predictor_predictor_bore")
 def predictor_bore(handle: Int64, after: Int32) abi("C"):
     model_at(handle)[].bore = Int(after)
@@ -6430,6 +6603,12 @@ def predictor_visit(
     var d = model[].d
     if row < 0:
         model[].seen = List[Float64]()
+        for i in range(len(model[].met)):
+            model[].met[i] = False
+        for i in range(len(model[].shut)):
+            model[].shut[i] = False
+        model[].last_spot = -1
+        model[].last_way = -1
         return
     if (Int(row) + 1) * d > Int(nz):
         return
@@ -6660,6 +6839,26 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return model[].told_hi[4]
     if part == 37:
         return model[].told_lo[4]
+    if part == 46:
+        return Float64(len(model[].met))
+    if part == 47:
+        var known = 0
+        for i in range(len(model[].ways)):
+            if model[].ways[i] >= 0:
+                known += 1
+        return Float64(known)
+    if part == 48:
+        return Float64(model[].routed)
+    if part == 49:
+        return Float64(model[].lost)
+    if part == 52:
+        return Float64(model[].opens)
+    if part == 53:
+        return Float64(model[].unwalled)
+    if part == 50:
+        return Float64(model[].vetoed)
+    if part == 51:
+        return Float64(model[].vetoed_tried)
     if part >= 43 and part < 46:
         if part == 43:
             return model[].told_loss[6]

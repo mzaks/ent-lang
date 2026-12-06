@@ -1254,6 +1254,73 @@ the last 256. `learn_map`'s whole numbers: an argument's fraction is
 dropped, so calm is given in hundredths, shy in thousandths, toward in
 tenths.
 
+### A second layer: a map of where he has been
+
+What he cannot reach (a pellet in sight and farther than the plan) the
+first layer does not mend: the goals' planner, to take him to a place,
+reaches 121 of 300 goals in this model (the heads for the ghosts and
+the pellets cost it that), and sent to places of the walk he had not
+been at in a life he came to 2 of 58. So the second layer does not
+plan in the latent; it remembers. `predictor_map` (learn_map's 54th
+argument) keeps the places seen and where each of the four ways led
+from them: a place is a latent's first part, the part that sees the
+walls alone, and that part is the same to the last digit each time he
+stands on a tile and no nearer than 0.15 squared between two tiles (the
+5000 held-out frames, 236 tiles; a step is 18), with no position ever
+given. The map begins from the held-out frames (236 places, 455 ways)
+and every step he takes adds to it, in all lives; a way that left him
+standing is a wall. It marks the places been at in this life, and after
+`predictor_bore`'s steps without a pellet he takes the first step of
+the shortest way it knows to a place not been at; with none left, to
+the nearest place with a way no one has taken, and takes it (what the
+blocked head says is a wall is taken for one for the life). The step is
+not taken if a rule leaves it out (the caught head of the frame), and
+the planner decides then. What the map knows of a place's ways goes
+before what the blocked head says of them: the head says a wall of
+0.25 in a hundred open ways (106 of 42410), the same ways each time,
+and one such on the map's way held him for a life.
+
+Without a ghost, seed 1, 30 lives of at most 1000 steps, the pellets
+ahead counted:
+
+| | pellets of 244 | mazes cleared of 30 |
+|---|---|---|
+| the places been at costing a plan (as the goals had it) | 72 | 0 |
+| costing after 5 steps without a pellet | 151 | 0 |
+| the map with every frame a place of its own (made before a place's width was set) | 229 | 3 |
+| the map's places 0.25 of the width wide: 171 places, tiles as one | 197 | 0 |
+| a place a tile (a two hundredth): 293 places | 234 | 0 |
+| and the ways not taken tried: 299 places, 633 ways | 244 | 30, in 486 steps |
+
+The seven pellets missed were on tiles no one had stood on. A third of
+his steps are the map's. With being caught charged to the guessed steps
+at 100 pellets he clears 30 of 30 in 600 to 650 steps where 450 without
+(the caught head is never nought, and there is no ghost); before the
+map went before the blocked head, 6 to 13.
+
+With ghosts, 100 lives, seeds 1 to 3; the nearest pellet counted ahead,
+being caught costing the guessed steps nothing, no first step the
+caught head says above 0.03, the places been at costing after 5 steps
+without a pellet:
+
+| pellets and steps a life, mazes cleared of 100 | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| no ghost (the runs' last pass, being caught costing 100) | 244, 622, 100 | 243, 715, 89 | 244, 662, 100 |
+| one ghost, no map | 108, 199, 0 | 91, 155, 0 | 116, 200, 0 |
+| one ghost, the map | 165, 276, 1 | 211, 436, 58 | 183, 353, 20 |
+| being caught costing 100 | 140, 255, 1 | 133, 276, 12 | 132, 284, 10 |
+| four ghosts, the map | 88, 131, 0 | 79, 110, 0 | 80, 117, 0 |
+
+With one ghost he clears mazes, which he never had, 58 of 100 on seed 2
+and one on seed 1 (the seeds differ by more than anything else here,
+and why is not known). With four he is caught before the pellets near
+him are gone and the map is hardly asked: 80 pellets in 120 steps, the
+blind walker's 80 and 91, the knowing one's 112 and 151. Its ways are
+the shortest and know nothing of the ghosts; that, and the caught head
+as it is trained, is what is left. `learn_map` says of a pass the
+map's places and ways, the steps it took, those it had no way for and
+why.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300

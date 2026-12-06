@@ -262,6 +262,17 @@ extern proc predictor_toward(model: i64, weight: f32)
 // by predictor_idle: the cost takes him out of pacing between two tiles,
 // and keeps him from pellets and from the way back otherwise.
 extern proc predictor_bore(model: i64, after: i32)
+// The second layer of predictor_lives' planner, a map: the places seen
+// (latents one place within a two hundredth of predictor_near's distance) and
+// where each way led from them, begun from a walk (`latents` and
+// `actions`, as predictor_drift's; bit 8 of an action: its frame begins
+// an episode) and added to by his own steps. After predictor_bore's
+// steps without a pellet he takes the first step of the shortest way it
+// knows to a place not been at in this life, unless that step is left
+// out (a wall, the caught head). `on` 0 turns it off. predictor_part 46
+// to 49: its places, the ways known, steps taken by it, steps it had no
+// way for.
+extern proc predictor_map(model: i64, on: i32, latents: Latents, actions: Actions)
 extern proc predictor_idle(model: i64, steps: i32)
 
 // With a weight above 0, the GPU's batches learn to read from a frame's

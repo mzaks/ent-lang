@@ -99,7 +99,10 @@
 // nearer the nearest pellet, and what it says of the frame he sees
 // counts so much for a plan's first step, predictor_toward), bore 0 (the
 // places been at cost a plan only after so many steps without a pellet,
-// predictor_bore). A
+// predictor_bore), map 0 (1: a map of the places seen and the ways
+// between them, begun from the held-out frames, and after bore steps
+// without a pellet he takes its shortest way to a place not been at in
+// this life, predictor_map). A
 // line every
 // `Train.every` batches: the loss and its parts, as the predictor
 // measured them on the batches since the last, the gates' mean, and the
@@ -143,7 +146,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { bank: i32, bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -224,6 +227,7 @@ system configure() {
   Train.shy = if argument_count() > 50 { number(argument(50)) as f32 / 1000.0 } else { 0.0 }
   Train.toward = if argument_count() > 51 { number(argument(51)) as f32 / 10.0 } else { 0.0 }
   Train.bore = if argument_count() > 52 { number(argument(52)) as i32 } else { 0 }
+  Train.bank = if argument_count() > 53 { number(argument(53)) as i32 } else { 0 }
   Train.within = if argument_count() > 40 { number(argument(40)) as i32 } else { 2 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
   if argument_count() > 34 && Train.place > 0 {
@@ -589,6 +593,7 @@ system lives_set() {
   let near = if p == 0 { 0.0 as f32 } else { Train.near_w }
   // (and last as the second, with no ghost after him)
   if p == 6 { Goals.count = 0 }
+  if p > 0 && Train.bank > 0 { put("  of the pass before, the map has {predictor_part(Model.handle, 46)} places and {predictor_part(Model.handle, 47)} ways; steps taken by it until now {predictor_part(Model.handle, 48)}, with no way {predictor_part(Model.handle, 49)} (of these a way left out: {predictor_part(Model.handle, 50)}, as tried {predictor_part(Model.handle, 51)}; of {predictor_part(Model.handle, 52)} ways it knew open the blocked head said a wall of {predictor_part(Model.handle, 53)}; first steps left out by the caught head {predictor_part(Model.handle, 42)})") }
   if p > 0 { put("  of the pass before, the plans with the places been at free (caught ahead above {Train.calm}): {predictor_part(Model.handle, 41)}; first steps left out for the caught head above {Train.shy}: {predictor_part(Model.handle, 42)}") }
   predictor_lives(Model.handle, mode, die, ahead, near)
   predictor_calm(Model.handle, Train.calm)
@@ -656,6 +661,12 @@ system steps() {
   let step = predictor_steps(Model.handle, Latents)
   Train.near = predictor_part(Model.handle, 5) as f32
   predictor_near(Model.handle, Train.near * Train.wider)
+  // (the held-out frames' latents are here still: the map begins with
+  // them, a place being what predictor_near has just said)
+  if Train.bank > 0 {
+    predictor_map(Model.handle, 1, Latents, Actions)
+    put("the map from the held-out frames: {predictor_part(Model.handle, 46)} places, {predictor_part(Model.handle, 47)} ways")
+  }
   predictor_avoid(Model.handle, Train.avoid)
   predictor_still(Model.handle, Train.near * Train.still)
   put("a step in the latent: {step} squared on average; the same place within {Train.near * Train.wider}, a guess there charged {Train.avoid} steps")
