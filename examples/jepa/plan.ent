@@ -74,6 +74,7 @@ unique Goals {
   g_dist: i32, g_along: i32, dead_k: i32, dead_k1: i32, dead_k2: i32, dead_k3: i32, dead_k4: i32, dead_c0: f64, dead_c1: f64, dead_c2: f64, dead_c3: f64, dead_c4: f64,
   dead_d1: i32, dead_d2: i32, dead_d3: i32, dead_best: i32,
   hd_n1: i32, hd_y1: i32, hd_n2: i32, hd_y2: i32, hd_n3: i32, hd_y3: i32,
+  oracle: i32, narrow: bool, chasers: bool, miss: i32, sought: i64, gs_n0: i32, gs_y0: i32, gs_n1: i32, gs_y1: i32, gs_n2: i32, gs_y2: i32, gs_n3: i32, gs_y3: i32, gs_near_hit: i32, gs_near_miss: i32, gs_far_hit: i32, gs_far_miss: i32, gs_frames: i32,
   d_now: i32, to_n1: i32, to_y1: i32, to_n2: i32, to_y2: i32, to_n3: i32, to_y3: i32, stall_n: i32, stall_sees: i32, stall_far: i32,
   c_now: f64, c_least: f64, c_most: f64, a_now: f64, saw: bool,
   dead_n: i32, dead_c: f64, dead_least: f64, dead_most: f64, dead_a: f64, dead_saw: i32,
@@ -108,6 +109,10 @@ buffer Path { col: i32, row: i32 } capacity 64
 buffer Visited { on: u8 } capacity 868
 // The way through the maze to the goal from each tile.
 buffer Togo { d: i32 } capacity 868
+// The oracle's search: his place, the ghosts' turn and what he has eaten
+// at each depth, the next way to try there; and the four ghosts a depth.
+buffer Seek { col: i32, row: i32, scatter: i32, left: i32, gain: i32, next: i32 } capacity 64
+buffer Haunt { kind: i32, col: i32, row: i32, dir: i32, wait: i32, out: i32 } capacity 256
 
 // Goals.total, history, horizon, budget and Model_.handle set by the
 // program before.
@@ -122,6 +127,19 @@ system plan_begin() {
   Goals.dead_n = 0
   Goals.dead_k = 0
   Goals.to_n1 = 0
+  Goals.gs_n0 = 0
+  Goals.gs_y0 = 0
+  Goals.gs_n1 = 0
+  Goals.gs_y1 = 0
+  Goals.gs_n2 = 0
+  Goals.gs_y2 = 0
+  Goals.gs_n3 = 0
+  Goals.gs_y3 = 0
+  Goals.gs_near_hit = 0
+  Goals.gs_near_miss = 0
+  Goals.gs_far_hit = 0
+  Goals.gs_far_miss = 0
+  Goals.gs_frames = 0
   Goals.hd_n1 = 0
   Goals.hd_y1 = 0
   Goals.hd_n2 = 0
@@ -459,6 +477,149 @@ system decide() {
       turns += 1
     }
     Step.action = way as Way
+  } else if Goals.straight && Goals.oracle > 0 {
+    // The walker that knows the game: every way of his over the next
+    // Goals.oracle steps tried with the ghosts gone as they will go (the
+    // game's rules, his steps given), and the first step of the one he
+    // lives through with the most pellets, sooner before later and then
+    // nearer the next; with none he lives through, of the longest.
+    let deep = Goals.oracle
+    Seek = [{ col: 0, row: 0, scatter: 0, left: 0, gain: 0, next: 0 }; deep + 1]
+    Haunt = [{ kind: 0, col: 0, row: 0, dir: 0, wait: 1000000, out: 0 }; (deep + 1) * 4]
+    Seek[0].col = Pac.col
+    Seek[0].row = Pac.row
+    Seek[0].scatter = if Phase.scatter { 1 } else { 0 }
+    Seek[0].left = Phase.left
+    Placing.n = 0
+    for g: Ghost {
+      let k = Placing.n += 1
+      Haunt[k].kind = g.kind as i32
+      Haunt[k].col = g.col
+      Haunt[k].row = g.row
+      Haunt[k].dir = g.dir as i32
+      Haunt[k].wait = g.wait
+      Haunt[k].out = if g.out { 1 } else { 0 }
+    }
+    if Goals.narrow {
+      // (knowing only the ghosts in his sight: the others are taken
+      // for not there)
+      for g in 0..4 {
+        let dc = iabs(Haunt[g].col - Pac.col)
+        let dr = iabs(Haunt[g].row - Pac.row)
+        if min(dc, 28 - dc) > Env.radius || dr > Env.radius {
+          Haunt[g].out = 0
+          Haunt[g].wait = 1000000
+        }
+        // (and one in his sight not seen, so many times in a hundred)
+        if Goals.miss > 0 && wyrand_below(wyhash64(Run.seed as u64 + 991, Goals.n as u64), (Goals.steps * 4 + g) as i64, 100) as i32 < Goals.miss {
+          Haunt[g].out = 0
+          Haunt[g].wait = 1000000
+        }
+      }
+    }
+    var level = 0
+    var best = -2000000000
+    var pick = 0
+    var first = 0
+    var nodes = 0
+    while level >= 0 {
+      if Seek[level].next >= 4 || nodes > 3000000 {
+        level -= 1
+      } else {
+        let k = Seek[level].next
+        Seek[level].next = k + 1
+        if level == 0 { first = k }
+        let col = Seek[level].col
+        let row = Seek[level].row
+        if free(Maze, col, row, k as Way) {
+          nodes += 1
+          let (nc, nr) = step_to(col, row, k as Way)
+          var gain = Seek[level].gain
+          if Tiles[nr * 28 + nc].pellet as i32 > 0 {
+            var fresh = true
+            for j in 1..level + 1 {
+              if Seek[j].col == nc && Seek[j].row == nr { fresh = false }
+            }
+            if fresh { gain += 1000 + (deep - level) }
+          }
+          var left = Seek[level].left - 1
+          var scatter = Seek[level].scatter
+          if left <= 0 {
+            scatter = 1 - scatter
+            left = if scatter == 1 { 56 } else { 160 }
+          }
+          var bcol = 0
+          var brow = 0
+          for g in 0..4 {
+            if Haunt[level * 4 + g].kind == 0 && Haunt[level * 4 + g].wait < 1000000 {
+              bcol = Haunt[level * 4 + g].col
+              brow = Haunt[level * 4 + g].row
+            }
+          }
+          let t = Step.t + level as i64
+          var caught = false
+          for g in 0..4 {
+            let from = level * 4 + g
+            let to = from + 4
+            var gc = Haunt[from].col
+            var gr = Haunt[from].row
+            var dir = Haunt[from].dir
+            var wait = Haunt[from].wait
+            var out = Haunt[from].out
+            if out == 0 {
+              wait -= 1
+              if wait <= 0 { out = 1 }
+            } else {
+              let oc = gc
+              let or_ = gr
+              let tunnel = gr == 14 && (gc < 6 || gc > 21)
+              let stands = if tunnel { t % 2 == 1 } else { t % 8 == 7 }
+              if !stands {
+                let (tcol, trow) = target(if Goals.chasers { Kind.Red } else { Haunt[from].kind as Kind }, scatter == 1 && !Goals.chasers, gc, gr, nc, nr, k as Way, bcol, brow)
+                let way = pacenv::choose(Maze, gc, gr, dir as Way, tcol, trow)
+                let (c, r) = step_to(gc, gr, way)
+                gc = c
+                gr = r
+                dir = way as i32
+              }
+              if (gc == nc && gr == nr) || (gc == col && gr == row && oc == nc && or_ == nr) { caught = true }
+            }
+            Haunt[to].kind = Haunt[from].kind
+            Haunt[to].col = gc
+            Haunt[to].row = gr
+            Haunt[to].dir = dir
+            Haunt[to].wait = wait
+            Haunt[to].out = out
+          }
+          if caught {
+            let value = -1000000000 + level * 100000 + gain
+            if value > best {
+              best = value
+              pick = first
+            }
+          } else {
+            let all = gain / 1000 >= Left
+            if level + 1 >= deep || all {
+              let value = gain - 3 * max(Togo[nr * 28 + nc].d, 0) + (if all { 100000000 } else { 0 })
+              if value > best {
+                best = value
+                pick = first
+              }
+            } else {
+              level += 1
+              Seek[level].col = nc
+              Seek[level].row = nr
+              Seek[level].scatter = scatter
+              Seek[level].left = left
+              Seek[level].gain = gain
+              Seek[level].next = 0
+            }
+          }
+        }
+      }
+    }
+    Goals.sought += nodes as i64
+    Step.action = pick as Way
   } else if Goals.straight {
     var way = 0
     var least = 1000000
@@ -496,7 +657,33 @@ system decide() {
   } else {
     if Goals.steps == 0 { predictor_visit(Model_.handle, Goals.history - 1, Latents) }
     predictor_bar(Model_.handle, if Goals.tried { Goals.barred } else { 0 })
-    if Goals.live > 0 { predictor_idle(Model_.handle, Goals.steps - Goals.last_ate) }
+    if Goals.live > 0 {
+      predictor_idle(Model_.handle, Goals.steps - Goals.last_ate)
+      // (for the scores of the ghosts on the map alone)
+      // (a tile's ghosts by kind, a bit each)
+      Haunt = [{ kind: 0, col: 0, row: 0, dir: 0, wait: 0, out: 0 }; 4]
+      Placing.n = 0
+      for g: Ghost {
+        let k = Placing.n += 1
+        Haunt[k].kind = g.kind as i32
+        Haunt[k].col = g.col
+        Haunt[k].row = g.row
+        Haunt[k].out = if g.out { 1 } else { 0 }
+      }
+      let side = 2 * Env.radius + 1
+      for t in 0..len(Sight) / 3 {
+        var mask = 0
+        if Sight[t * 3 + 2].on as i32 > 0 {
+          let row = Pac.row + t / side - Env.radius
+          let col = wrap(Pac.col + t % side - Env.radius)
+          for g in 0..4 {
+            if Haunt[g].out == 1 && Haunt[g].col == col && Haunt[g].row == row { mask = mask | (1 << Haunt[g].kind) }
+          }
+          if mask == 0 { mask = 1 }
+        }
+        predictor_truth(Model_.handle, t, mask)
+      }
+    }
     let way = predictor_plan(Model_.handle, Goals.horizon, Latents)
     Step.action = (max(way, 0)) as Way
     if Goals.live > 0 {
@@ -509,6 +696,39 @@ system decide() {
         var pellet = false
         for k in 0..len(Sight) / 3 { if Sight[k * 3 + 1].on as i32 > 0 { pellet = true } }
         if pellet { Goals.stall_sees += 1 }
+      }
+      // The see head as a ghost's place: what it says of each tile in
+      // sight against the ghost there or not, by how much it says, and
+      // of the ghosts there how many it says a half or more of, within
+      // two tiles of him and farther.
+      if Goals.count > 0 {
+        let side = 2 * Env.radius + 1
+        Goals.gs_frames += 1
+        for t in 0..side * side {
+          let p = predictor_tile(Model_.handle, t, Goals.history - 1, Latents)
+          let is = Sight[t * 3 + 2].on as i32 > 0
+          if p < 0.1 {
+            Goals.gs_n0 += 1
+            if is { Goals.gs_y0 += 1 }
+          } else if p < 0.3 {
+            Goals.gs_n1 += 1
+            if is { Goals.gs_y1 += 1 }
+          } else if p < 0.7 {
+            Goals.gs_n2 += 1
+            if is { Goals.gs_y2 += 1 }
+          } else {
+            Goals.gs_n3 += 1
+            if is { Goals.gs_y3 += 1 }
+          }
+          if is {
+            let near = iabs(t % side - Env.radius) + iabs(t / side - Env.radius) <= 2
+            if near {
+              if p >= 0.5 { Goals.gs_near_hit += 1 } else { Goals.gs_near_miss += 1 }
+            } else {
+              if p >= 0.5 { Goals.gs_far_hit += 1 } else { Goals.gs_far_miss += 1 }
+            }
+          }
+        }
       }
       // The open way the seventh head (nearer the nearest pellet) says
       // most of: is it one nearer?
@@ -591,6 +811,7 @@ system shift() {
     Goals.last = Step.action
   }
   Goals.steps += 1
+  if Goals.live > 0 && !Goals.random && !Goals.straight && Goals.steps > Goals.lead { predictor_outcome(Model_.handle, if Step.caught { 1 } else { 0 }) }
   if Goals.live > 0 && !Goals.random && !Goals.straight && Goals.steps > Goals.lead && !Step.caught && Goals.d_now > 0 {
     // (did the step bring him nearer the pellet nearest before it)
     let nearer = Step.ate > 0 || Togo[Pac.row * 28 + Pac.col].d < Goals.d_now
@@ -799,6 +1020,9 @@ system say_plans() {
   }
   if Goals.live > 0 && !Goals.random && !Goals.straight {
     put("steps nearer the nearest pellet: of the {Goals.to_n1} with it within 3 steps {Goals.to_y1 as f32 / max(Goals.to_n1, 1) as f32}, of the {Goals.to_n2} within 8 {Goals.to_y2 as f32 / max(Goals.to_n2, 1) as f32}, of the {Goals.to_n3} farther {Goals.to_y3 as f32 / max(Goals.to_n3, 1) as f32}; of his steps 20 and more after the last pellet ({Goals.stall_n}) a pellet in sight in {Goals.stall_sees as f32 / max(Goals.stall_n, 1) as f32}, the nearest {Goals.stall_far as f32 / max(Goals.stall_n, 1) as f32} steps away; the open way the nearer head says most of is one nearer in {Goals.hd_y1 as f32 / max(Goals.hd_n1, 1) as f32}, {Goals.hd_y2 as f32 / max(Goals.hd_n2, 1) as f32} and {Goals.hd_y3 as f32 / max(Goals.hd_n3, 1) as f32} of these")
+  }
+  if Goals.live > 0 && Goals.gs_frames > 0 {
+    put("the see head as a ghost's place, {Goals.gs_frames} frames: a ghost on {Goals.gs_y0} of the {Goals.gs_n0} tiles it says under 0.1 of, {Goals.gs_y1} of {Goals.gs_n1} at 0.1 to 0.3, {Goals.gs_y2} of {Goals.gs_n2} at 0.3 to 0.7, {Goals.gs_y3} of {Goals.gs_n3} above; of the ghosts within two tiles of him it says a half or more of {Goals.gs_near_hit} and less of {Goals.gs_near_miss}, of those farther {Goals.gs_far_hit} and {Goals.gs_far_miss}")
   }
   if Goals.live > 0 && Goals.dead_n > 0 {
     put("caught how (and the head of that way): walking into it {Goals.dead_k} ({Goals.dead_c0 / max(Goals.dead_k, 1) as f64}), it from the side {Goals.dead_k1} ({Goals.dead_c1 / max(Goals.dead_k1, 1) as f64}), from behind {Goals.dead_k2} ({Goals.dead_c2 / max(Goals.dead_k2, 1) as f64}), into a wall with it next to him {Goals.dead_k3} ({Goals.dead_c3 / max(Goals.dead_k3, 1) as f64}), into a wall otherwise {Goals.dead_k4} ({Goals.dead_c4 / max(Goals.dead_k4, 1) as f64}); the ghost one step from him {Goals.dead_d1}, two {Goals.dead_d2}, more {Goals.dead_d3}; the way chosen the least caught of the open ones in {Goals.dead_best}")

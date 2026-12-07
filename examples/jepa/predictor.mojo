@@ -514,6 +514,45 @@ struct Model(Movable):
     var routed: Int  # steps taken by the map
     var lost: Int  # steps it had no way for
     var vetoed: Int  # of them, with a way that was left out
+    var haunted: Bool  # the ghosts are kept on the map (predictor_ghosts)
+    var ghost_shift: Float64  # added to the see head's log odds of a ghost on a tile
+    var belief: List[Float64]  # a ghost's weight on each place now
+    var fores: List[List[Float64]]  # the last 9 steps' weights now and 1 to 8 steps on, nine a place row by row
+    var truth: List[Int]  # the ghosts in his sight as they are, for the scores only (predictor_truth)
+    var cal_n: List[Int]  # weights said, by steps ago (0, 1, 2, 4, 8) and by how much (under 0.01, 0.05, 0.2, 0.5, above)
+    var cal_y: List[Int]  # of them with a ghost
+    var cal_p: List[Float64]  # and the sum said
+    var mv_toward: List[Float64]  # ghosts seen a step nearer him (with what was taken before any was seen), by kind
+    var mv_away: List[Float64]
+    var mv_stay: List[Float64]
+    var was_seen: List[Int]  # the places a ghost was seen at a step ago
+    var was_kind: List[Int]  # and its kind
+    var kinds: Int  # the ghosts' kinds told apart (4, with predictor_truth saying them: a measure) or not (1)
+    var was_far: List[Int]  # and the places' steps from him then
+    var risk1: List[Float64]  # the four ways' risk of the next step
+    var open1: List[Bool]  # and whether the map knows them open
+    var snaps: List[List[Float64]]  # the weights of the last 8 steps, each gone on with him since
+    var timed: Bool  # the ghosts' ways counted by the step of the life and by near or far
+    var live_q: List[Float64]  # the best way's chance said the last `reach` steps, to score
+    var surv_n: List[Int]  # those said, by how much (under 0.2, 0.5, 0.8, 0.95, above)
+    var surv_y: List[Int]  # of them lived the `reach` steps on
+    var sighted: Bool  # the ghosts in his sight as they are in the see head's place (a measure)
+    var mv_by: List[Float64]  # nearer and not, near him and far, for each 28 steps of a life (40 parts)
+    var life: Int  # steps of this life the ghosts were kept
+    var headed: Bool  # a ghost's weight does not go back the way it came
+    var keep: Float64  # a way is left out that he lives on with less than this of the best's chance (0: none)
+    var reach: Int  # over so many steps
+    var ghost_bar: Int  # the ways left out so, a bit each
+    var steered: Int  # steps the ways were weighed
+    var steer_out: Int  # ways left out
+    var live1: List[Float64]  # the ways' chances as weighed this step (-1: not weighed)
+    var most1: Float64
+    var end_kind: List[Int]  # caught: not weighed, by a way not known open, with the best under a half, by a way within a tenth of the best, another
+    var end_live: Float64  # the chance said of the way that caught him, summed
+    var end_most: Float64
+    var safer_n: Int  # steps he was caught by with an open way of less than half the risk
+    var risk_n: List[Int]  # steps taken by their risk (under 0.01, 0.05, 0.2, 0.5, above)
+    var risk_y: List[Int]  # of them caught
     var opens: Int  # ways the map knew open, of the places he planned from
     var unwalled: Int  # of them, said a wall by the blocked head
     var vetoed_tried: Int  # of those, left out as tried and blocked (predictor_bar)
@@ -663,6 +702,45 @@ struct Model(Movable):
         self.opens = 0
         self.unwalled = 0
         self.vetoed_tried = 0
+        self.haunted = False
+        self.ghost_shift = 0.0
+        self.belief = List[Float64]()
+        self.fores = List[List[Float64]]()
+        self.truth = List[Int]()
+        self.cal_n = List[Int](length=25, fill=0)
+        self.cal_y = List[Int](length=25, fill=0)
+        self.cal_p = List[Float64](length=25, fill=0.0)
+        self.mv_toward = List[Float64](length=4, fill=6.0)
+        self.mv_away = List[Float64](length=4, fill=3.0)
+        self.mv_stay = List[Float64](length=4, fill=1.0)
+        self.was_seen = List[Int]()
+        self.was_kind = List[Int]()
+        self.kinds = 1
+        self.was_far = List[Int]()
+        self.risk1 = List[Float64](length=4, fill=0.0)
+        self.open1 = List[Bool](length=4, fill=False)
+        self.snaps = List[List[Float64]]()
+        self.safer_n = 0
+        self.live1 = List[Float64](length=4, fill=-1.0)
+        self.most1 = -1.0
+        self.end_kind = List[Int](length=5, fill=0)
+        self.end_live = 0.0
+        self.end_most = 0.0
+        self.headed = True
+        self.timed = False
+        self.sighted = False
+        self.live_q = List[Float64]()
+        self.surv_n = List[Int](length=5, fill=0)
+        self.surv_y = List[Int](length=5, fill=0)
+        self.mv_by = List[Float64](length=640, fill=0.0)
+        self.life = 0
+        self.keep = 0.0
+        self.reach = 5
+        self.ghost_bar = 0
+        self.steered = 0
+        self.steer_out = 0
+        self.risk_n = List[Int](length=5, fill=0)
+        self.risk_y = List[Int](length=5, fill=0)
         self.bore = 0
         self.idle = 0
         self.toward = 0.0
@@ -1254,6 +1332,317 @@ struct Model(Movable):
         for act in range(1, ACTIONS):
             most = max(most, self.worth(z, at, act))
         return most
+
+    # A ghost's weight on place `i` of weights `b` (four a place, by the
+    # way it last went).
+    def on(self, b: List[Float64], i: Int) -> Float64:
+        var s = 0.0
+        for q in range(4 * self.kinds):
+            s += b[4 * self.kinds * i + q]
+        return s
+
+    # A step of a ghost's whereabouts, as he has seen ghosts move: of the
+    # weight on a place so much stays, and of what goes so much to the
+    # places next to it nearer him (`far` each place's steps from him)
+    # and the rest to the others; with `headed` never back the way it
+    # came where there is another (a weight is kept by the way last gone).
+    def flow(self, b: List[Float64], far: List[Int], when: Int = 0) -> List[Float64]:
+        var n = len(self.met)
+        var kn = self.kinds
+        var out = List[Float64](length=4 * kn * n, fill=0.0)
+        # (with `timed`, how many of the ghosts seen came nearer by the
+        # step of the life, 28 steps a part, and by near or far from him:
+        # those counted there with 8 of all's; each kind its own counts)
+        var part = min(max(when, 0) // 28, 39)
+        for kind in range(kn):
+            var all = self.mv_toward[kind] + self.mv_away[kind] + self.mv_stay[kind]
+            var stay = self.mv_stay[kind] / all
+            var mean = self.mv_toward[kind] / (self.mv_toward[kind] + self.mv_away[kind])
+            var toward_near = mean
+            var toward_far = mean
+            if self.timed:
+                var m = 160 * kind + 4 * part
+                toward_near = (self.mv_by[m] + 8.0 * mean) / (self.mv_by[m] + self.mv_by[m + 1] + 8.0)
+                toward_far = (self.mv_by[m + 2] + 8.0 * mean) / (self.mv_by[m + 2] + self.mv_by[m + 3] + 8.0)
+            for i in range(n):
+                var toward = toward_far if far[i] > 8 or far[i] < 0 else toward_near
+                for dir in range(4):
+                    var w = b[4 * kn * i + kn * dir + kind]
+                    if w < 1.0e-7:
+                        continue
+                    var back = (dir + 2) % 4
+                    var near = 0
+                    var others = 0
+                    for act in range(4):
+                        var to = self.ways[4 * i + act]
+                        if to >= 0 and not (self.headed and act == back):
+                            if far[to] >= 0 and far[i] >= 0 and far[to] < far[i]:
+                                near += 1
+                            else:
+                                others += 1
+                    if near + others == 0:
+                        var to = self.ways[4 * i + back]
+                        if to >= 0:
+                            out[4 * kn * i + kn * dir + kind] += stay * w
+                            out[4 * kn * to + kn * back + kind] += (1.0 - stay) * w
+                        else:
+                            out[4 * kn * i + kn * dir + kind] += w
+                        continue
+                    out[4 * kn * i + kn * dir + kind] += stay * w
+                    var go = (1.0 - stay) * w
+                    var to_near = toward if others > 0 else 1.0
+                    if near == 0:
+                        to_near = 0.0
+                    for act in range(4):
+                        var to = self.ways[4 * i + act]
+                        if to >= 0 and not (self.headed and act == back):
+                            if far[to] >= 0 and far[i] >= 0 and far[to] < far[i]:
+                                out[4 * kn * to + kn * act + kind] += go * to_near / Float64(near)
+                            else:
+                                out[4 * kn * to + kn * act + kind] += go * (1.0 - to_near) / Float64(others)
+        return out^
+
+    # Each place's steps from place `at` by the ways known (-1: none).
+    def steps_from(self, at: Int) -> List[Int]:
+        var far = List[Int](length=len(self.met), fill=-1)
+        var queue = List[Int]()
+        queue.append(at)
+        far[at] = 0
+        var next = 0
+        while next < len(queue):
+            var i = queue[next]
+            next += 1
+            for act in range(4):
+                var to = self.ways[4 * i + act]
+                if to >= 0 and far[to] < 0:
+                    far[to] = far[i] + 1
+                    queue.append(to)
+        return far^
+
+    # The most he lives `left` steps on with, from place `at` and the
+    # ghosts' weights `b`, over the ways the map knows: a step's chance
+    # of meeting one is its weight where he comes to, before and after
+    # the ghosts' step (they go as flow has them, he where he then is).
+    def lives_on(self, at: Int, b: List[Float64], left: Int) -> Float64:
+        if left == 0:
+            return 1.0
+        var best = -1.0
+        for act in range(4):
+            var to = self.ways[4 * at + act]
+            if to < 0:
+                continue
+            var nb = self.flow(b, self.steps_from(to), self.life + self.reach - left)
+            var meet = min(1.0, self.on(b, to) + self.on(nb, to))
+            var v = 1.0 - meet
+            if v > 0.02 and v > best:
+                for q in range(4 * self.kinds):
+                    nb[4 * self.kinds * to + q] = 0.0
+                v *= self.lives_on(to, nb, left - 1)
+            if v > best:
+                best = v
+        return best if best >= 0.0 else 1.0
+
+    # The ghosts on the map, a step: from place `here` the places at each
+    # tile of his sight (by the ways taken from here), each place's steps
+    # from him, what was said to come scored against what is seen, how
+    # the ghosts seen moved, the weights a step on and those in sight as
+    # the see head says, and what is to come for 8 steps.
+    def ghosts_step(mut self, z: List[Float64], at: Int, here: Int):
+        var d = self.d
+        var n = len(self.met)
+        var tiles = len(self.sw) // (d + 1)
+        var side = 1
+        while side * side < tiles:
+            side += 1
+        if tiles == 0 or side * side != tiles:
+            return
+        var mid = side // 2
+        while len(self.belief) < 4 * self.kinds * n:
+            self.belief.append(0.0)
+        # The places by where they lie from him, and their steps from him.
+        var far = List[Int](length=n, fill=-1)
+        var px = List[Int](length=n, fill=0)
+        var py = List[Int](length=n, fill=0)
+        var spot = List[Int](length=tiles, fill=-1)
+        var queue = List[Int]()
+        queue.append(here)
+        far[here] = 0
+        spot[mid * side + mid] = here
+        var next = 0
+        while next < len(queue):
+            var i = queue[next]
+            next += 1
+            for act in range(4):
+                var to = self.ways[4 * i + act]
+                if to < 0 or far[to] >= 0:
+                    continue
+                far[to] = far[i] + 1
+                px[to] = px[i] + (1 if act == 0 else (-1 if act == 2 else 0))
+                py[to] = py[i] + (1 if act == 1 else (-1 if act == 3 else 0))
+                queue.append(to)
+                var x = px[to] + mid
+                var y = py[to] + mid
+                # (the tunnel takes him across: only places their steps
+                # away at the least are where they are said to lie)
+                if (x >= 0 and x < side and y >= 0 and y < side and spot[y * side + x] < 0
+                        and abs(px[to]) + abs(py[to]) <= far[to]):
+                    spot[y * side + x] = to
+        # What the see head says of the tiles (the odds moved by `shift`).
+        var seen = List[Float64](length=tiles, fill=0.0)
+        for t in range(tiles):
+            var base = t * (d + 1)
+            var logit = self.sw[base + d] - log(self.see_up) + self.ghost_shift
+            for q in range(self.place, d):
+                logit += self.sw[base + q] * z[at + q]
+            seen[t] = 1.0 / (1.0 + exp(-logit))
+            if self.sighted and len(self.truth) == tiles:
+                seen[t] = 1.0 if self.truth[t] != 0 else 0.0
+        # What was said of now, 0, 1, 2, 4 and 8 steps ago, against the
+        # ghosts in sight (told by predictor_truth).
+        # (what was said before goes on a step with him where he is now:
+        # said of the way he took, as a way's risk is to be)
+        for k in range(len(self.snaps)):
+            while len(self.snaps[k]) < 4 * self.kinds * n:
+                self.snaps[k].append(0.0)
+            self.snaps[k] = self.flow(self.snaps[k], far, self.life)
+        if len(self.truth) == tiles:
+            var steps = [0, 1, 2, 4, 8]
+            for k in range(5):
+                var ago = steps[k]
+                if ago > 0 and len(self.snaps) < ago:
+                    continue
+                for t in range(tiles):
+                    var i = spot[t]
+                    if i < 0 or t == mid * side + mid:
+                        continue
+                    var said = seen[t]
+                    if ago > 0:
+                        said = self.on(self.snaps[len(self.snaps) - ago], i)
+                    var bucket = 0 if said < 0.01 else (1 if said < 0.05 else (2 if said < 0.2 else (3 if said < 0.5 else 4)))
+                    self.cal_n[5 * k + bucket] += 1
+                    self.cal_p[5 * k + bucket] += said
+                    if self.truth[t] != 0:
+                        self.cal_y[5 * k + bucket] += 1
+        # How the ghosts seen moved: one seen now (a half or more) next
+        # to or on a place one was seen at a step ago.
+        var now_seen = List[Int]()
+        var now_kind = List[Int]()
+        for t in range(tiles):
+            if spot[t] >= 0 and seen[t] >= 0.5:
+                for kind in range(self.kinds):
+                    if self.kinds == 1 or ((self.truth[t] >> kind) & 1) != 0:
+                        now_seen.append(spot[t])
+                        now_kind.append(kind)
+        for a in range(len(now_seen)):
+            var s = now_seen[a]
+            var kind = now_kind[a]
+            for b in range(len(self.was_seen)):
+                var g = self.was_seen[b]
+                if g >= len(self.was_far) or s >= len(self.was_far) or self.was_kind[b] != kind:
+                    continue
+                if g == s:
+                    self.mv_stay[kind] += 1.0
+                    break
+                var next_to = False
+                for act in range(4):
+                    if self.ways[4 * g + act] == s:
+                        next_to = True
+                if next_to:
+                    var m = 160 * kind + 4 * min(self.life // 28, 39)
+                    if self.was_far[s] >= 0 and self.was_far[g] >= 0 and self.was_far[s] < self.was_far[g]:
+                        self.mv_toward[kind] += 1.0
+                        self.mv_by[m + (2 if self.was_far[g] > 8 else 0)] += 1.0
+                    else:
+                        self.mv_away[kind] += 1.0
+                        self.mv_by[m + (3 if self.was_far[g] > 8 else 1)] += 1.0
+                    break
+        self.was_seen = now_seen.copy()
+        self.was_kind = now_kind.copy()
+        self.life += 1
+        self.was_far = far.copy()
+        # A step on, and the places in sight as seen.
+        var b = self.flow(self.belief, far, self.life)
+        for t in range(tiles):
+            if spot[t] >= 0:
+                # (the weight seen, by the ways it was thought to have
+                # come and a little by any)
+                var i = spot[t]
+                var kn = self.kinds
+                for kind in range(kn):
+                    var had = 0.04
+                    for q in range(4):
+                        had += b[4 * kn * i + kn * q + kind]
+                    var sees = seen[t]
+                    if kn > 1:
+                        sees = 1.0 if ((self.truth[t] >> kind) & 1) != 0 else 0.0
+                    for q in range(4):
+                        b[4 * kn * i + kn * q + kind] = sees * (b[4 * kn * i + kn * q + kind] + 0.01) / had
+        for q in range(4 * self.kinds):
+            b[4 * self.kinds * here + q] = 0.0
+        self.belief = b.copy()
+        # What is to come, 8 steps (he taken to stay where he is).
+        var fore = List[Float64]()
+        for i in range(n):
+            fore.append(self.on(b, i))
+        var cur = b.copy()
+        for _ in range(8):
+            cur = self.flow(cur, far, self.life)
+            for i in range(n):
+                fore.append(self.on(cur, i))
+        self.snaps.append(b.copy())
+        if len(self.snaps) > 8:
+            _ = self.snaps.pop(0)
+        # The four ways' risk of the next step: a ghost where the way
+        # leads now or a step on.
+        # The ways to leave out: those he lives `ahead` steps on with
+        # less than `keep` of the best way's chance, a ghost's weight
+        # being within reach.
+        self.ghost_bar = 0
+        self.most1 = -1.0
+        for act in range(4):
+            self.live1[act] = -1.0
+        if self.keep > 0.0:
+            var close = 0.0
+            for i in range(n):
+                if far[i] >= 0 and far[i] <= self.reach + 2:
+                    close += self.on(b, i)
+            if close > 0.02:
+                var live = List[Float64](length=4, fill=-1.0)
+                var most = 0.0
+                for act in range(4):
+                    var to = self.ways[4 * here + act]
+                    # (a way not known open is weighed as staying here:
+                    # a wall leaves him standing)
+                    if to < 0:
+                        to = here
+                    var nb = self.flow(b, self.steps_from(to), self.life)
+                    var meet = min(1.0, self.on(b, to) + self.on(nb, to))
+                    for q in range(4 * self.kinds):
+                        nb[4 * self.kinds * to + q] = 0.0
+                    live[act] = (1.0 - meet) * self.lives_on(to, nb, self.reach - 1)
+                    most = max(most, live[act])
+                self.steered += 1
+                self.most1 = most
+                for act in range(4):
+                    self.live1[act] = live[act]
+                for act in range(4):
+                    if live[act] >= 0.0 and live[act] < self.keep * most:
+                        self.ghost_bar |= 1 << act
+                        self.steer_out += 1
+        # (what was said `reach` steps ago he has lived through)
+        if len(self.live_q) >= self.reach:
+            var was = self.live_q.pop(0)
+            if was >= 0.0:
+                var k = 0 if was < 0.2 else (1 if was < 0.5 else (2 if was < 0.8 else (3 if was < 0.95 else 4)))
+                self.surv_n[k] += 1
+                self.surv_y[k] += 1
+        self.live_q.append(self.most1)
+        for act in range(4):
+            var to = self.ways[4 * here + act]
+            self.open1[act] = to >= 0
+            if to < 0:
+                to = here
+            self.risk1[act] = fore[to] + fore[n + to]
 
     # The map's place the latent at `at` of `z` is (the nearest within a
     # two hundredth of near2: a tile's latents are the same to the last
@@ -5941,6 +6330,7 @@ def predictor_plan(
         if walls != 15:
             asked = walls
             model[].barred = walls
+    var unshy = asked
     if model[].lives > 0 and model[].shy > 0.0 and model[].heads >= 5:
         # A first step the caught head of the frame he sees says is
         # above `shy` is not planned: the frame is seen, the guesses
@@ -5997,6 +6387,16 @@ def predictor_plan(
         model[].met[here] = True
         model[].last_spot = here
         model[].last_way = -1
+        if model[].haunted:
+            model[].ghosts_step(window, span - d, here)
+            # (where the ways were weighed by the ghosts on the map, that
+            # goes before what the caught head says of the frame)
+            if model[].most1 >= 0.0 and (unshy | model[].ghost_bar) != 15:
+                var shied = asked
+                asked = unshy | model[].ghost_bar
+                if (asked | shied) != 15:
+                    asked |= shied
+                model[].barred = asked
         if model[].heads >= 6:
             # (a way not known that the blocked head says is a wall is
             # taken for one in this life: the head errs now and then, and
@@ -6461,6 +6861,24 @@ def predictor_dread(
     return model[].dread(at, model[].near_tiles())
 
 
+# What the see head says of tile `tile` of his sight (row by row from the
+# top left) from the latent in row `row`: the odds as they are (less
+# what the tiles with the bit counted for more in its training).
+@export("ent_predictor_predictor_tile")
+def predictor_tile(
+    handle: Int64, tile: Int32, row: Int32, nz: Int32, z: ImmPointer[Float32, _]
+) abi("C") -> Float64:
+    var model = model_at(handle)
+    var d = model[].d
+    var base = Int(tile) * (d + 1)
+    if row < 0 or (Int(row) + 1) * d > Int(nz) or tile < 0 or base + d >= len(model[].sw):
+        return 0.0
+    var logit = model[].sw[base + d] - log(model[].see_up)
+    for q in range(model[].place, d):
+        logit += model[].sw[base + q] * Float64(z[unsafe_offset=Int(row) * d + q])
+    return 1.0 / (1.0 + exp(-logit))
+
+
 @export("ent_predictor_predictor_said")
 def predictor_said(
     handle: Int64, head: Int32, act: Int32, row: Int32, nz: Int32,
@@ -6551,6 +6969,109 @@ def predictor_map(
         before = here
 
 
+# The ghosts on the map (predictor_map's): each place a weight, a ghost
+# there; a step on the weights go as he has seen ghosts go (nearer him,
+# not, staying: counted of those seen a step apart), the places in his
+# sight take what the see head says of their tiles (its log odds moved
+# by `shift`), and what is to come is said for 8 steps. `on` 0 turns it
+# off. For the scores: predictor_truth tells the ghosts in his sight as
+# they are (tile by tile), predictor_outcome whether the step taken
+# caught him. predictor_part 60 to 62 the moves counted nearer, not,
+# staying; 100 + 15 k + 3 b + j (k 0 to 4: said 0, 1, 2, 4, 8 steps
+# before; b 0 to 4: under 0.01, 0.05, 0.2, 0.5, above; j 0 the places, 1
+# with a ghost, 2 the mean said); 200 + 2 b + j the steps taken by
+# their risk and those caught.
+@export("ent_predictor_predictor_ghosts")
+def predictor_ghosts(handle: Int64, on: Int32, shift: Float32) abi("C"):
+    var model = model_at(handle)
+    model[].haunted = on != 0
+    model[].ghost_shift = Float64(shift)
+    for i in range(25):
+        model[].cal_n[i] = 0
+        model[].cal_y[i] = 0
+        model[].cal_p[i] = 0.0
+    for i in range(5):
+        model[].risk_n[i] = 0
+        model[].risk_y[i] = 0
+    model[].safer_n = 0
+
+
+# The ghosts on the map steer: a way known open is left out when he lives
+# `ahead` steps on with less than `keep` of the best way's chance, the
+# best over the ways the map knows from where it leads (0: none left
+# out). predictor_part 64 the steps weighed so, 65 the ways left out.
+@export("ent_predictor_predictor_steer")
+def predictor_steer(handle: Int64, keep: Float32, ahead: Int32, headed: Int32) abi("C"):
+    var model = model_at(handle)
+    model[].headed = (headed & 1) != 0
+    model[].timed = (headed & 2) != 0
+    model[].sighted = (headed & 4) != 0
+    # (the kinds apart: with the ghosts as they are alone)
+    var kinds = 4 if (headed & 12) == 12 else 1
+    if kinds != model[].kinds:
+        model[].kinds = kinds
+        model[].belief = List[Float64]()
+        model[].snaps = List[List[Float64]]()
+    model[].keep = Float64(keep)
+    model[].reach = Int(ahead) if ahead > 0 else 5
+    model[].steered = 0
+    model[].steer_out = 0
+    for i in range(5):
+        model[].end_kind[i] = 0
+        model[].surv_n[i] = 0
+        model[].surv_y[i] = 0
+    model[].end_live = 0.0
+    model[].end_most = 0.0
+
+
+@export("ent_predictor_predictor_truth")
+def predictor_truth(handle: Int64, tile: Int32, on: Int32) abi("C"):
+    var model = model_at(handle)
+    var tiles = len(model[].sw) // (model[].d + 1)
+    if len(model[].truth) != tiles:
+        model[].truth = List[Int](length=tiles, fill=0)
+    if tile >= 0 and Int(tile) < tiles:
+        model[].truth[Int(tile)] = Int(on)
+
+
+@export("ent_predictor_predictor_outcome")
+def predictor_outcome(handle: Int64, caught: Int32) abi("C"):
+    var model = model_at(handle)
+    if not model[].haunted or model[].last_way < 0:
+        return
+    var r = model[].risk1[model[].last_way]
+    var bucket = 0 if r < 0.01 else (1 if r < 0.05 else (2 if r < 0.2 else (3 if r < 0.5 else 4)))
+    model[].risk_n[bucket] += 1
+    if caught != 0:
+        for i in range(len(model[].live_q)):
+            var was = model[].live_q[i]
+            if was >= 0.0:
+                var k = 0 if was < 0.2 else (1 if was < 0.5 else (2 if was < 0.8 else (3 if was < 0.95 else 4)))
+                model[].surv_n[k] += 1
+        model[].live_q.clear()
+        model[].risk_y[bucket] += 1
+        var least = r
+        for act in range(4):
+            if model[].open1[act] and model[].risk1[act] < least:
+                least = model[].risk1[act]
+        if least < 0.5 * r:
+            model[].safer_n += 1
+        var l = model[].live1[model[].last_way]
+        if model[].most1 < 0.0:
+            model[].end_kind[0] += 1
+        elif l < 0.0:
+            model[].end_kind[1] += 1
+        else:
+            model[].end_live += l
+            model[].end_most += model[].most1
+            if model[].most1 < 0.5:
+                model[].end_kind[2] += 1
+            elif l >= model[].most1 - 0.1:
+                model[].end_kind[3] += 1
+            else:
+                model[].end_kind[4] += 1
+
+
 @export("ent_predictor_predictor_bore")
 def predictor_bore(handle: Int64, after: Int32) abi("C"):
     model_at(handle)[].bore = Int(after)
@@ -6607,6 +7128,14 @@ def predictor_visit(
             model[].met[i] = False
         for i in range(len(model[].shut)):
             model[].shut[i] = False
+        for i in range(len(model[].belief)):
+            model[].belief[i] = 0.0
+        model[].snaps = List[List[Float64]]()
+        model[].life = 0
+        model[].live_q.clear()
+        model[].was_seen = List[Int]()
+        model[].was_kind = List[Int]()
+        model[].was_far = List[Int]()
         model[].last_spot = -1
         model[].last_way = -1
         return
@@ -6851,6 +7380,50 @@ def predictor_part(handle: Int64, part: Int32) abi("C") -> Float64:
         return Float64(model[].routed)
     if part == 49:
         return Float64(model[].lost)
+    if part >= 66 and part < 71:
+        return Float64(model[].end_kind[Int(part) - 66])
+    if part == 71:
+        return model[].end_live
+    if part == 72:
+        return model[].end_most
+    if part == 64:
+        return Float64(model[].steered)
+    if part == 65:
+        return Float64(model[].steer_out)
+    if part >= 300 and part < 460:
+        return model[].mv_by[Int(part) - 300]
+    if part >= 1000 and part < 1640:
+        return model[].mv_by[Int(part) - 1000]
+    if part >= 500 and part < 512:
+        var kind = (Int(part) - 500) // 3
+        var j = (Int(part) - 500) % 3
+        return model[].mv_toward[kind] if j == 0 else (model[].mv_away[kind] if j == 1 else model[].mv_stay[kind])
+    if part == 63:
+        return Float64(model[].safer_n)
+    if part >= 460 and part < 470:
+        var i = (Int(part) - 460) // 2
+        if (Int(part) - 460) % 2 == 0:
+            return Float64(model[].surv_n[i])
+        return Float64(model[].surv_y[i])
+    if part == 60:
+        return model[].mv_toward[0]
+    if part == 61:
+        return model[].mv_away[0]
+    if part == 62:
+        return model[].mv_stay[0]
+    if part >= 100 and part < 175:
+        var i = (Int(part) - 100) // 3
+        var j = (Int(part) - 100) % 3
+        if j == 0:
+            return Float64(model[].cal_n[i])
+        if j == 1:
+            return Float64(model[].cal_y[i])
+        return model[].cal_p[i] / Float64(max(model[].cal_n[i], 1))
+    if part >= 200 and part < 210:
+        var i = (Int(part) - 200) // 2
+        if (Int(part) - 200) % 2 == 0:
+            return Float64(model[].risk_n[i])
+        return Float64(model[].risk_y[i])
     if part == 52:
         return Float64(model[].opens)
     if part == 53:

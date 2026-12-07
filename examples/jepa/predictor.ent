@@ -188,6 +188,9 @@ extern proc predictor_dread(model: i64, row: i32, latents: Latents) -> f64
 // What the eat term's head `head` says of action `act` from the latent in
 // row `row` (0 eats, 1 caught, 2 pellets ahead, 3 caught ahead, 4 the
 // nearest pellet).
+// What the see head says of tile `tile` of his sight (row by row from the
+// top left) from the latent in row `row`, the odds as they are.
+extern proc predictor_tile(model: i64, tile: i32, row: i32, latents: Latents) -> f64
 extern proc predictor_said(model: i64, head: i32, act: i32, row: i32, latents: Latents) -> f64
 extern proc predictor_dread_of(model: i64, row: i32, guess: Grads) -> f64
 extern proc predictor_visit(model: i64, row: i32, latents: Latents)
@@ -262,6 +265,24 @@ extern proc predictor_toward(model: i64, weight: f32)
 // by predictor_idle: the cost takes him out of pacing between two tiles,
 // and keeps him from pellets and from the way back otherwise.
 extern proc predictor_bore(model: i64, after: i32)
+// The ghosts on predictor_map's map: each place a weight, a ghost there.
+// A step on, the weights go as he has seen ghosts go (nearer him, not,
+// staying), the places in his sight take what the see head says of
+// their tiles (its log odds moved by `shift`), and what is to come is
+// said for 8 steps. For the scores, predictor_truth tells the ghosts in
+// his sight as they are, tile by tile, and predictor_outcome whether the
+// step taken caught him. predictor_part 60 to 62 the moves counted; 100
+// + 15 k + 3 b + j what was said k-th of (0, 1, 2, 4, 8) steps before,
+// by how much (b: under 0.01, 0.05, 0.2, 0.5, above): j 0 the places, 1
+// with a ghost, 2 the mean said; 200 + 2 b + j the steps taken by their
+// risk and those caught.
+extern proc predictor_ghosts(model: i64, on: i32, shift: f32)
+// The ghosts on the map steer: a way known open is left out when he lives
+// `ahead` steps on with less than `keep` of the best way's chance (0:
+// none). predictor_part 64 the steps weighed so, 65 the ways left out.
+extern proc predictor_steer(model: i64, keep: f32, ahead: i32, headed: i32)
+extern proc predictor_truth(model: i64, tile: i32, on: i32)
+extern proc predictor_outcome(model: i64, caught: i32)
 // The second layer of predictor_lives' planner, a map: the places seen
 // (latents one place within a two hundredth of predictor_near's distance) and
 // where each way led from them, begun from a walk (`latents` and

@@ -146,7 +146,7 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
-unique Train { bank: i32, bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
+unique Train { headed: i32, keep: i32, ahead: i32, haunt: i32, bank: i32, bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
 component Rate { spikes: f32 }
@@ -228,6 +228,10 @@ system configure() {
   Train.toward = if argument_count() > 51 { number(argument(51)) as f32 / 10.0 } else { 0.0 }
   Train.bore = if argument_count() > 52 { number(argument(52)) as i32 } else { 0 }
   Train.bank = if argument_count() > 53 { number(argument(53)) as i32 } else { 0 }
+  Train.haunt = if argument_count() > 54 { number(argument(54)) as i32 } else { 0 }
+  Train.keep = if argument_count() > 55 { number(argument(55)) as i32 } else { 0 }
+  Train.ahead = if argument_count() > 56 { number(argument(56)) as i32 } else { 5 }
+  Train.headed = if argument_count() > 57 { number(argument(57)) as i32 } else { 1 }
   Train.within = if argument_count() > 40 { number(argument(40)) as i32 } else { 2 }
   if argument_count() > 33 { Train.place = number(argument(33)) as i32 }
   if argument_count() > 34 && Train.place > 0 {
@@ -599,6 +603,34 @@ system lives_set() {
   predictor_calm(Model.handle, Train.calm)
   predictor_shy(Model.handle, Train.shy)
   predictor_toward(Model.handle, Train.toward)
+  if p > 0 && Train.haunt > 0 {
+    let m = Model.handle
+    put("  of the pass before, the ghosts on the map: seen a step nearer him {predictor_part(m, 60)}, not {predictor_part(m, 61)}, staying {predictor_part(m, 62)} (with 6, 3 and 1 before any)")
+    for k in 0..5 {
+      let b = 100 + 15 * k
+      var ago = k
+      if k == 3 { ago = 4 }
+      if k == 4 { ago = 8 }
+      put("    said {ago} steps before, by how much (the places in sight, with a ghost, the mean said): under 0.01 {predictor_part(m, b)}, {predictor_part(m, b + 1)}, {predictor_part(m, b + 2)}; to 0.05 {predictor_part(m, b + 3)}, {predictor_part(m, b + 4)}, {predictor_part(m, b + 5)}; to 0.2 {predictor_part(m, b + 6)}, {predictor_part(m, b + 7)}, {predictor_part(m, b + 8)}; to 0.5 {predictor_part(m, b + 9)}, {predictor_part(m, b + 10)}, {predictor_part(m, b + 11)}; above {predictor_part(m, b + 12)}, {predictor_part(m, b + 13)}, {predictor_part(m, b + 14)}")
+    }
+    for k in 0..10 {
+      put("    steps {k * 28} on: near him nearer {predictor_part(m, 300 + 4 * k)}, not {predictor_part(m, 301 + 4 * k)}; far nearer {predictor_part(m, 302 + 4 * k)}, not {predictor_part(m, 303 + 4 * k)}")
+    }
+    if (Train.headed & 12) == 12 {
+      for kind in 0..4 {
+        put("    kind {kind}: nearer {predictor_part(m, 500 + 3 * kind)}, not {predictor_part(m, 501 + 3 * kind)}, stood {predictor_part(m, 502 + 3 * kind)}")
+        for k in 0..10 {
+          let at = 1000 + 160 * kind + 4 * k
+          put("      steps {k * 28} on: near him nearer {predictor_part(m, at)}, not {predictor_part(m, at + 1)}; far nearer {predictor_part(m, at + 2)}, not {predictor_part(m, at + 3)}")
+        }
+      }
+    }
+    put("    the steps taken by their risk and those caught: under 0.01 {predictor_part(m, 200)}, {predictor_part(m, 201)}; to 0.05 {predictor_part(m, 202)}, {predictor_part(m, 203)}; to 0.2 {predictor_part(m, 204)}, {predictor_part(m, 205)}; to 0.5 {predictor_part(m, 206)}, {predictor_part(m, 207)}; above {predictor_part(m, 208)}, {predictor_part(m, 209)}; caught with an open way of less than half the risk {predictor_part(m, 63)}; steps the ways were weighed {predictor_part(m, 64)}, ways left out {predictor_part(m, 65)}")
+    put("    the best way's chance said and the steps he lived it out (said, lived): under 0.2 {predictor_part(m, 460)}, {predictor_part(m, 461)}; to 0.5 {predictor_part(m, 462)}, {predictor_part(m, 463)}; to 0.8 {predictor_part(m, 464)}, {predictor_part(m, 465)}; to 0.95 {predictor_part(m, 466)}, {predictor_part(m, 467)}; above {predictor_part(m, 468)}, {predictor_part(m, 469)}")
+    put("    caught: the ways not weighed {predictor_part(m, 66)}, by a way not known open {predictor_part(m, 67)}, with the best under a half {predictor_part(m, 68)}, by a way within a tenth of the best {predictor_part(m, 69)}, another {predictor_part(m, 70)}; the chance said of the way summed {predictor_part(m, 71)}, of the best {predictor_part(m, 72)}")
+  }
+  predictor_ghosts(Model.handle, Train.haunt, (Train.haunt as f32 - 1.0) * 0.5)
+  predictor_steer(Model.handle, Train.keep as f32 / 100.0, Train.ahead, Train.headed)
   predictor_bore(Model.handle, Train.bore)
   put("lives, pass {p}: being caught costs {die} pellets; ahead of the last guess the pellets to come count {ahead} and the nearest pellet {near}; mode {mode} (2: no plan, the frame's heads alone)")
 }
@@ -611,7 +643,14 @@ system plan_setup() {
   Goals.random = Train.random == 1
   Goals.straight = Train.random >= 2
   if argument_count() > 43 { Goals.count = number(argument(43)) as i32 }
-  Goals.wary = if Train.random > 2 { Train.random } else { 0 }
+  Goals.wary = if Train.random > 2 && Train.random < 100 { Train.random } else { 0 }
+  // (100 and more: the walker that knows the game, so many steps less 100 deep)
+  Goals.oracle = if Train.random >= 100 { Train.random % 100 } else if Train.random >= 100 { Train.random - 100 } else { 0 }
+  // (200 and more: knowing only the ghosts in his sight)
+  Goals.narrow = Train.random >= 200
+  // (300 to 399: and taking every ghost for one that comes straight after him; 400 to 499: and not seeing a ghost in sight 22 times in a hundred; 500 and more: both)
+  Goals.chasers = (Train.random >= 300 && Train.random < 400) || Train.random >= 500
+  Goals.miss = if Train.random >= 400 { 22 } else { 0 }
   Goals.warm = Train.warm == 1
   Goals.both = Train.warm == 2
   Goals.passed = Train.goals == 0

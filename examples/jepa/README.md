@@ -1321,6 +1321,100 @@ as it is trained, is what is left. `learn_map` says of a pass the
 map's places and ways, the steps it took, those it had no way for and
 why.
 
+### The ghosts on the map
+
+The map's ways knew nothing of the ghosts. Now each place has a weight,
+the chance a ghost is on it (`predictor_ghosts`, learn_map's 55th
+argument): the tiles of his sight are the places the ways taken lead to
+from where he stands, the see head says a ghost of each (its odds
+moved: it ranks well and says too little, the tiles with a ghost
+weighted in its training), and a step moves the weights as he has seen
+ghosts move: a ghost seen on consecutive steps stood, came nearer him
+by the map's ways or did not, and so much of a place's weight stays,
+goes to the places nearer him and to the others. Nothing of the game's
+rules is given. With the 58th argument's first bit a weight keeps the
+way it came and does not go back (the ghosts do not); with the second
+the counts are kept by the step of the life, 28 steps a part, and by
+near or far from him. `predictor_steer` (the 56th and 57th arguments)
+then asks, of each way from where he is, the best chance to live five
+steps on over the ways the map knows, a step's chance of meeting a
+ghost the weight where he comes to before and after the ghosts' step,
+and leaves out of the planner's choice a way with less than 0.95 of the
+best way's. The measure before it was built: said 8 steps before, a
+place said at 0.6 has a ghost 55 to 65 times in a hundred; with one
+ghost all 48 deaths were steps rated 0.05 and above, and 41 had an open
+way of less than half the risk.
+
+What can be done at all, the walker that knows the game (learn_map's
+10th argument from 100: every way of his over so many steps tried with
+the ghosts gone as the game's rules have them, the first step of the
+one he lives through with the most pellets), seed 1, 100 lives of at
+most 1000 steps, pellets and steps a life and mazes cleared:
+
+| | four ghosts | one ghost |
+|---|---|---|
+| 10 steps, all ghosts known | 240, 376, 97 | 244, 361, 100 |
+| 5 steps | 221, 357, 69 | |
+| 10 steps, the ghosts in his sight alone (from 200) | 223, 346, 73 | |
+| 5 steps, in his sight alone | 212, 336, 61 | |
+| and all taken for the one that comes straight at him (from 300) | 143, 204, 5 | |
+| and one in his sight not seen 22 times in a hundred (from 400) | 108, 136, 0 | |
+| both (from 500) | 103, 130, 2 | |
+
+So four ghosts can be lived through, with what he sees and five steps;
+what it takes is knowing where each will go.
+
+The model, 100 lives, seeds 1 to 3, as the table above (the nearest
+pellet counted ahead):
+
+| one ghost: pellets, steps, mazes cleared of 100 | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| the map, no weights | 165, 276, 1 | 211, 436, 58 | 183, 353, 20 |
+| the ways left out by the weights | 222, 505, 44 | 239, 566, 95 | 221, 541, 57 |
+| a weight not going back | 212, 451, 28 | 242, 566, 97 | 231, 604, 77 |
+| counted by the step of the life and near or far | 218, 471, 45 | 244, 597, 99 | 232, 610, 74 |
+| the ghost in his sight as it is, not as the head says | 244, 602, 100 | 244, 569, 100 | 244, 600, 100 |
+
+| four ghosts: pellets, steps | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| the map, no weights | 88, 131 | 79, 110 | 80, 117 |
+| the ways left out by the weights | 86, 128 | 73, 106 | 80, 116 |
+| a weight not going back | 91, 136 | 75, 107 | 87, 128 |
+| counted by the step of the life and near or far | 91, 139 | 75, 110 | 86, 129 |
+| the ghosts in his sight as they are | 126, 217 | 105, 173 | 115, 199 |
+| and 10 steps on in place of 5 | 117, 203 | 96, 153 | 97, 146 |
+| and each ghost's kind told, a weight and counts a kind | 130, 243 | 99, 157 | 118, 199 |
+
+Against one ghost the weights double the mazes cleared, and with the
+ghost's tile given in the see head's place (the 58th argument's third
+bit, a measure: `predictor_truth` says the tiles) every maze is cleared
+on the three seeds and he is never caught: the map, the counts and the
+chance of living on are enough for one, and what is lost is the head
+saying where it is. Against four no row clears more than a maze in a
+hundred. The counts do see the game: of the ghosts near him the one
+ghost comes nearer in 59 of a hundred steps in the life's steps 28 to
+56 and 92 to 96 from 56 to 196 (the ghosts make for their corners 56
+steps and for him 160), and told apart (the fourth bit) the red one
+comes nearer in 22 and then 99, the pink in 75 and then 90 to 93. The
+chance said is honest, with the ghosts as they are and five steps:
+
+| the best way's chance said | lived the five steps, seeds 1 to 3 |
+|---|---|
+| under 0.2 | 0.26, 0.14, 0.20 |
+| to 0.5 | 0.62, 0.33, 0.43 |
+| to 0.8 | 0.81, 0.72, 0.74 |
+| to 0.95 | 0.96, 0.98, 0.96 |
+| above | 0.995, 0.989, 0.990 |
+
+and 84 to 93 of a hundred deaths come with no way said better than a
+half. It is not sharp: nearer him or not says well the ghost that comes
+straight at him and not those that make for a tile ahead of him or for
+a corner and cut him off, which the walker that knows the game steps
+around and which, taken for the first kind, cost it 56 of its 61 mazes.
+That is what is left for four: where a ghost goes learned from what he
+sees of it (his place from it, his heading, the step of the life), and
+the ghosts' colours in his sight.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -1337,7 +1431,11 @@ why.
    and where they go guessed in part, better with the carried state;
    planning around them tried (a charge for the ghosts guessed near
    him, or seen): it does not keep him from them, and he is caught
-   mostly for being slow to the goal.
+   mostly for being slow to the goal. In lives, with a map of the
+   places and a ghost's chance on each: one ghost, half to nearly all
+   mazes cleared by the seed, all with the ghost's tile given; four,
+   none, where the walker that knows the game clears 61 of 100 with
+   what he sees.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
