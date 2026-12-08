@@ -25,27 +25,34 @@
 // oxygen vacancies from the top electrode over its value at rest `dr`,
 // less 1; near 0.9 they are at the bottom contact (low resistance).
 //
-// How q moves is NOT the paper's. The paper moves some thousand vacancies
-// one by one in the field Poisson's equation gives; here only their mean
-// moves, by the paper's law of hopping (its equation 10) once:
+// How q moves is NOT that paper's, which moves some thousand vacancies
+// one by one in the field Poisson's equation gives and fits a sweep of
+// seconds. Here their mean alone moves, by a law of hopping over a
+// barrier that the voltage lowers and that grows with how far the state
+// has gone the way it is driven:
 //
-//   dq/dt = nu * hop / dr * exp(-u / vt) * 2 * sinh(hop * e / (2 * vt)) * wall
-//   u = ua + utrap / (1 + exp(-(q - qtrap) / wtrap)) - lamu * |V|
+//   dq/dt = nu * hop / dr * exp(-max(u, 0) / vt) * 2 * sinh(hop * e / (2 * vt)) * wall
 //   e = V / length - kappa * q
+//   u = cup * (q + 1) - lamup * |V|                       e >= 0 (q grows)
+//     = udown + cdown * (qmax - q) - lamdown * |V|        e < 0  (q falls)
 //
-// the activation energy rising by `utrap` where the mean comes into the
-// titanium region at the bottom contact (the paper: 0.55 to 0.75 eV) and
-// lowered by the voltage, the field the device's voltage over the oxide
-// less a pull back to rest; `wall` keeps the mean inside the oxide. The
-// paper gives phi, n, sigma, length, nu, hop, dr, ua and utrap (its
-// tables 1 and 2) and the barrier and ideality at both ends of q (its
-// figure 5b, whence lamb, lamn, lamt). Fitted here, to the paper's
-// figures: alphat and alphab to the currents of its figure 4a; lamu,
-// kappa, qtrap and wtrap to q over a sweep to 8.5 V (figure 4d), to how
-// far q comes by sweeps to 3, 5 and 7 V (figure 7e) and to what is left
-// of the low resistance after hours (figure 8). The fit holds q within
-// 0.1 of the figures' and the currents within a factor of 4; the low
-// resistance is kept for hours, not for years.
+// so a voltage takes the state to a level of its own within microseconds
+// and hardly further in seconds: the device follows the peak of what is
+// put on it, as the pulses of Du et al. (Frontiers in Neuroscience 9,
+// 227, 2015: one pair of spikes, pulse widths 10 ms to 50 us) say of it.
+// `wall` keeps the mean inside the oxide (qmax = (length - dr) / dr).
+// The paper gives phi, n, sigma, length, nu, hop and dr (its tables 1 and
+// 2) and the barrier and ideality at both ends of q (its figure 5b,
+// whence lamb, lamn, lamt). Fitted here: alphat and alphab to the
+// currents of its figure 4a; cup, cdown, udown, lamup, lamdown and kappa
+// to q over a sweep to 8.5 V (its figure 4d) and by sweeps to 3, 5 and
+// 7 V (figure 7e), to what is left after hours (figure 8), and to Du et
+// al.'s figures 2B (the current read after writing pulses of 3 to 8 V)
+// and 4 (the learning windows at four pulse widths). The two papers'
+// devices are not one: Du's reads 60 times the current at 2 V, so of it
+// only ratios of currents are fitted. Not fitted: Du's figure 6B, pulses
+// down to 50 ns, where the contact's capacitance, which is not in this
+// model, sets the time.
 //
 // The state is the voltage of the internal node `x`, held at w0 in the
 // operating point.
@@ -73,12 +80,12 @@ module bfo(plus, minus);
   parameter real nu = 1e12 from (0:inf);
   parameter real hop = 0.56e-9 from (0:inf);
   parameter real dr = 295.4e-9 from (0:inf);
-  parameter real ua = 0.55 from (0:inf);
-  parameter real utrap = 0.2 from [0:inf);
-  parameter real qtrap = 0.88;
-  parameter real wtrap = 0.157 from (0:inf);
-  parameter real lamu = 0.0063 from [0:inf);
-  parameter real kappa = 4890 from [0:inf);
+  parameter real cup = 0.903 from [0:inf);
+  parameter real cdown = 1.176 from [0:inf);
+  parameter real udown = 0.338 from [0:inf);
+  parameter real lamup = 0.13 from [0:inf);
+  parameter real lamdown = 0.0917 from [0:inf);
+  parameter real kappa = 718 from [0:inf);
   parameter real w0 = 0;
 
   real q, vt, pre, irt, irb, nbq, u1, u2, v, act, field, drift, wall, qmax, ratio;
@@ -102,10 +109,15 @@ module bfo(plus, minus);
     else
       I(n2, minus) <+ -irb * (exp(-u2 / (nbq * vt)) - 1);
     v = V(plus, minus);
-    act = ua + utrap / (1 + exp(-(q - qtrap) / wtrap)) - lamu * abs(v);
-    field = v / length - kappa * q;
-    drift = nu * hop / dr * exp(-act / vt) * 2 * sinh(hop * field / (2 * vt));
     qmax = (length - dr) / dr;
+    field = v / length - kappa * q;
+    if (field >= 0)
+      act = cup * (q + 1) - lamup * abs(v);
+    else
+      act = udown + cdown * (qmax - q) - lamdown * abs(v);
+    if (act < 0)
+      act = 0;
+    drift = nu * hop / dr * exp(-act / vt) * 2 * sinh(hop * field / (2 * vt));
     wall = 1;
     if (drift > 0 && q > 0) begin
       ratio = q / qmax;

@@ -128,24 +128,43 @@ ngspice and with Xyce; the IBM power grids come out as published; and
   of its own in the model: `bfo_current`); the state is the paper's too,
   the mean distance of the oxygen vacancies over its value at rest. How
   the state moves is not: the paper moves some thousand vacancies in the
-  field Poisson's equation gives, here their mean alone moves by the
-  paper's hopping law, its activation energy rising where the mean comes
-  into the titanium region and lowered by the voltage. Six numbers the
-  paper does not give are fitted to its figures (the two contacts' field
-  lowering to the currents of its figure 4a; four of the state's to the
-  state over a sweep, to how far sweeps to 3, 5 and 7 V take it, and to
-  what is left after hours), the file says which. Swept as the paper
-  (`circuits/memristor_bfo`: 0 to 8.5 V to 0 to -8.5 V to 0 in 8 s),
-  `check/bfo.py` holds the current at ten places against that read off
-  figure 4a: 0.35 to 4 times it (the figure read by eye from a
-  logarithmic axis), 725 times the current at 3 V on the way down as on
-  the way up, 269 times at 8.5 V as at -8.5 V. All three ways are within
-  1.8e-5 of the range of ngspice's of the Verilog-A. What it is not: the
-  paper's scatter from cycle to cycle and device to device is not in it,
-  and the low resistance is kept for hours (as the paper's figure 8
-  shows of its first hours), not for the years a device is said to keep
-  it. The volts and the seconds are a device's of 0.04 mm2 on 600 nm of
-  oxide; a chip's cells will be other. ngspice runs them compiled by OpenVAF
+  field Poisson's equation gives; here their mean alone moves, by
+  hopping over a barrier that the voltage lowers and that grows with how
+  far the state has gone the way it is driven (a slope and a lowering
+  for each way). So a voltage takes the state to a level of its own
+  within microseconds and hardly further in seconds, and the device
+  follows the peak of what is put on it. A first law, fitted to the
+  paper's sweep of seconds alone, did not: of the single pair of spikes
+  of Du et al. (Frontiers in Neuroscience 9, 227, 2015; from the high
+  resistance the current read is about 100 % more at the nearest
+  spacing, at pulse widths from 10 ms to 50 us) it gave 3.7 % at 10 ms
+  and nothing at 1 ms, and a writing pulse of 8 V 6 times the current
+  where the device has 200. Eight numbers the papers do not give are
+  fitted, the file says which and to what: the two contacts' lowering to
+  the currents of the 2022 paper's figure 4a; six of the state's to its
+  state over a sweep, to how far sweeps to 3, 5 and 7 V take it, to what
+  is left after hours, and to Du's figures 2B (the current after writing
+  pulses of 3 to 8 V) and 4 (the learning windows). Swept as the 2022
+  paper (`circuits/memristor_bfo`: 0 to 8.5 V to 0 to -8.5 V to 0 in
+  8 s), `check/bfo.py` holds the current at ten places against that
+  read off figure 4a: 0.34 to 2.7 times it (read by eye from a
+  logarithmic axis), 1300 times the current at 3 V on the way down as
+  up, 348 times at 8.5 V as at -8.5 V. `check/bfo_stdp.py` does Du's
+  experiment in the simulator (a writing pulse, the pair, 10 s, a read
+  at 2 V; four pulse widths, five spacings, both orders): the 40 values
+  within 20 points of the figure's, e.g. at 1 ms 91, 72, 40, 5 and 1 %
+  where the figure has 95, 68, 23, 11 and 4. All three ways are within
+  1.2e-4 of the range of ngspice's of the Verilog-A. What it is not
+  good for: the current after a 100 ms pulse of 5 to 7 V is 10 times
+  the figure's (2B; the windows and the levels of that paper do not go
+  together in one such state); the fall back to the high resistance in
+  the sweep comes sooner than the 2022 paper's simulation has it; Du's
+  pulses of 50 ns to 1 ms at 10 to 23 V (figure 6B) are not fitted, as
+  the contact's capacitance, which is not in the model, sets the time
+  there; the two papers' devices are not one (Du's reads 60 times the
+  current at 2 V), so of Du's only ratios are fitted; no scatter from
+  cycle to cycle or device to device; and the low resistance is kept
+  for hours, not years. ngspice runs them compiled by OpenVAF
   (`openvaf-r`); `devices.ent` has each by hand, its parameters in the
   order of the file. A state is held at w0 in the operating point; in
   time, way 0 solves for the states with the voltages in each Newton
@@ -326,6 +345,7 @@ examples/analog/check/agree.py
 examples/analog/check/spice.py
 examples/analog/check/same.py
 examples/analog/check/bfo.py              # the BiFeO3 device's loop against its paper's
+examples/analog/check/bfo_stdp.py         # and a pair of spikes on it
 examples/analog/check/xyce.py             # crossbars of Yakopcic's devices
 examples/analog/fetch.sh && examples/analog/prepare.py ibmpg1 ibmpg2 ibmpg3 ibmpg4 ibmpg5 ibmpg6
 examples/analog/check/grid.py ways=0

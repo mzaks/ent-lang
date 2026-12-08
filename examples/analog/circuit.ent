@@ -103,7 +103,7 @@ component Yakopcic {
 component Bfo {
   area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64,
   lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64,
-  ua: f64, utrap: f64, qtrap: f64, wtrap: f64, lamu: f64, kappa: f64
+  cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64
 }
 component Ml {
   gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
@@ -533,11 +533,11 @@ system build() {
                         nu: number(Lines, Numbers, i, 13),
                         hop: number(Lines, Numbers, i, 14),
                         dr: number(Lines, Numbers, i, 15),
-                        ua: number(Lines, Numbers, i, 16),
-                        utrap: number(Lines, Numbers, i, 17),
-                        qtrap: number(Lines, Numbers, i, 18),
-                        wtrap: number(Lines, Numbers, i, 19),
-                        lamu: number(Lines, Numbers, i, 20),
+                        cup: number(Lines, Numbers, i, 16),
+                        cdown: number(Lines, Numbers, i, 17),
+                        udown: number(Lines, Numbers, i, 18),
+                        lamup: number(Lines, Numbers, i, 19),
+                        lamdown: number(Lines, Numbers, i, 20),
                         kappa: number(Lines, Numbers, i, 21) } }
           connect (made)-[Touches]->(a)
           connect (made)-[Touches]->(b)
