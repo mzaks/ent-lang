@@ -346,6 +346,7 @@ examples/analog/check/spice.py
 examples/analog/check/same.py
 examples/analog/check/bfo.py              # the BiFeO3 device's loop against its paper's
 examples/analog/check/bfo_stdp.py         # and a pair of spikes on it
+examples/analog/check/maze_bfo.py 0.1     # a maze's ways kept in BiFeO3 cells
 examples/analog/check/xyce.py             # crossbars of Yakopcic's devices
 examples/analog/fetch.sh && examples/analog/prepare.py ibmpg1 ibmpg2 ibmpg3 ibmpg4 ibmpg5 ibmpg6
 examples/analog/check/grid.py ways=0
@@ -424,6 +425,25 @@ echo 1 > run.txt
   memsensors into the synapses not to be over 1 MOhm from 1 s and their
   memristors back over 800 kOhm from 4.5 s, and both targets firing at
   the end.
+- `check/maze_bfo.py`: the maze with BiFeO3 cells (`maze.py cell=bfo`:
+  two of `models/bfo.va` an edge, nothing in series, the neurons the
+  paper's but for their voltages, 200 times; each cell's state probed,
+  `w(X...)` in a `.print`, which the model alone has, and read as its
+  current at 2 V, the pair against each other). The chain both ways,
+  the corner and the 5 by 5 mazes, the food moved halfway: every edge
+  as the search has it, a pair's currents 7.7 times apart at the least,
+  the food moved turns the 8 edges the search turns; ways 1 and 2 the
+  same. Pac-Man's maze (0.1 s, way 2, 9 min 40 s on one core): 8 of 320
+  edges not as the search, where two waves meet, from all 298 tiles the
+  food reached, 4 steps more than the shortest in all after the food
+  moved. The cell carries microamperes, so the neurons need not be made
+  stiffer than it, as for IHP's; but it goes to the level of the
+  voltage across it and comes back only by as much the other way: at
+  60 times the paper's voltages the ways are right (the pair the other
+  way round, `order=first`) and the food moved leaves 4 of 8 edges
+  unturned; from 150 times every edge turns; 200 is a spike of 9 V
+  over a rest of -14 V. How a cell written part of the way comes back
+  is the model's guess: neither paper measures it.
 - `check/maze.py`: `maze.py`'s ways against a breadth-first search,
   each edge read as a chip would (a pair's two resistances at 0.2 V) and
   each tile followed as Pac-Man would (above); `maze=` chain, back,

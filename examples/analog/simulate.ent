@@ -156,6 +156,8 @@ system written() {
       var value = 0.0 as f64
       if Probes[k].voltage {
         if let v = Node(Nodes[Probes[k].index].who).v { value = v }
+      } else if Probes[k].state {
+        if let w = Memristor(Devices[Probes[k].index].who).w { value = w }
       } else {
         if let i = Device(Devices[Probes[k].index].who).i { value = i }
       }

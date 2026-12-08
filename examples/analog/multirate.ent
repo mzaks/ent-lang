@@ -182,6 +182,9 @@ system mr_clocked() {
     if Probes[k].voltage {
       NodeCol[Probes[k].index].col = k
       if let v = Node(Nodes[Probes[k].index].who).v { Base[k].v = v }
+    } else if Probes[k].state {
+      // (A state's column is not followed this way: as it began.)
+      if let w = Memristor(Devices[Probes[k].index].who).w { Base[k].v = w }
     } else {
       let who = Devices[Probes[k].index].who
       if let line = Device(who).index { LineCol[line].col = k }

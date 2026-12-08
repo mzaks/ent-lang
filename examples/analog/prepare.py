@@ -26,7 +26,8 @@ flat; `.op`, `.tran tstep tstop [tstart [tmax]]`, `.ic v(node)=value`
 (held in the operating point a run in time starts from, then let go),
 `.options vntol=` (the others the run's), and what goes into the
 waves, `.print`, `.probe` or `.save` with v(node), v(a,b) is not done,
-and i(device). Numbers may have SPICE's suffixes (k, meg, u, n, ...);
+i(device), and w(X...), a memristor's state (the model's alone: the
+references' decks have a column of 0 for it). Numbers may have SPICE's suffixes (k, meg, u, n, ...);
 in circuit.net they are plain, as many digits as it takes for the same
 f64.
 
@@ -271,7 +272,7 @@ class Circuit:
         elif first == ".op":
             self.op = True
         elif first in (".print", ".probe", ".save"):
-            for kind, what in re.findall(r"\b([vViI])\s*\(([^)]*)\)", line):
+            for kind, what in re.findall(r"\b([vViIwW])\s*\(([^)]*)\)", line):
                 self.probes.append((kind.lower(), " ".join(what.replace(",", " ").split())))
         elif first == ".ic":
             # (The voltages some nodes are held at in the operating point
@@ -370,7 +371,9 @@ class Circuit:
             else:
                 if what not in self.named:
                     raise Wrong(f"{self.path}: no device '{what}' to probe")
-                probes.append(("i", self.named[what]))
+                if kind == "w" and self.devices[self.named[what]][0] != "M":
+                    raise Wrong(f"{self.path}: '{what}' has no state to probe")
+                probes.append((kind, self.named[what]))
         self.settled = probes
         self.initial = []
         for name, amount in self.ics:
@@ -472,7 +475,8 @@ class Circuit:
             lines.append(f".tran {text(step)} {text(stop)}" + (f" 0 {text(most)}" if most else ""))
         # (A source's current is i(V3); any other device's ngspice keeps only
         # with savecurrents, as @r5[i], from a to b.)
-        shown = [f"v({which})" if kind == "v" else
+        # (A memristor's state, w(X1), is the model's alone: a column of 0.)
+        shown = [f"v({which})" if kind == "v" else "v(0)" if kind == "w" else
                  f"i({self.devices[which][0]}{which})" if self.devices[which][0] in "VI" else
                  f"@{self.devices[which][0].lower()}{which}[i]"
                  for kind, which in self.settled]
@@ -539,7 +543,7 @@ class Circuit:
             analysis = "dc"
         else:
             return None
-        shown = [f"v({which})" if kind == "v" else
+        shown = [f"v({which})" if kind == "v" else "v(0)" if kind == "w" else
                  f"i(ymemristor!n{which})" if self.devices[which][0] == "M" else
                  f"i({self.devices[which][0]}{which})"
                  for kind, which in self.settled]

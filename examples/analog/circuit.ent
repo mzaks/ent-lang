@@ -138,7 +138,7 @@ relation (Two)-[Touches]->(Node) capacity 16
 
 buffer Points { t: f64, value: f64 } capacity 16
 // What a probe shows: a node's voltage, or the current through a device.
-buffer Probes { voltage: bool, index: i32 } capacity 16
+buffer Probes { voltage: bool, state: bool, index: i32 } capacity 16
 // The voltages nodes are held at in the operating point a run in time
 // starts from (`.ic`, as SPICE without uic: then let go).
 buffer Initial { node: i32, value: f64 } capacity 16
@@ -267,7 +267,8 @@ system netlist() {
       } else if is(Bytes, word, stop, "probe") {
         let kind = next(Bytes, stop)
         let (index, a0) = whole(Bytes, end(Bytes, kind))
-        Probes += { voltage: Bytes[kind].value == 118, index: index }
+        // (v a node's voltage, i a device's current, w a memristor's state)
+        Probes += { voltage: Bytes[kind].value == 118, state: Bytes[kind].value == 119, index: index }
         rest = a0
       } else if is(Bytes, word, stop, "ic") {
         let (index, a0) = whole(Bytes, stop)

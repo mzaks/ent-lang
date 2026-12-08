@@ -23,7 +23,7 @@ cell's own spread moves its resistance as much as set and reset do, so
 no one reference reads them all. The wave comes again each period of
 the pulses and writes them anew, as the food moves.
 
-  examples/analog/maze.py [stop] [name] [maze=chain] [r=...] [gs=...] [k=...] [c=...] [ug=...] [sigma=s] [seed=n] [game=1] [fear=1]
+  examples/analog/maze.py [stop] [name] [maze=chain] [r=...] [gs=...] [k=...] [c=...] [ug=...] [sigma=s] [seed=n] [game=1] [fear=1] [cell=bfo]
 
 writes circuits/<name>.cir (maze_chain unless named): the mazes are
 MAZES' below and `pacman`, examples/pacman.ent's (300 tiles, 320 edges
@@ -51,6 +51,23 @@ of another maze), each fed its pulse every period until it is eaten.
 With `fear=1` too the maze is there a second time, neurons, synapses
 and cells of its own (nodes f<col>_<row>) and a source at every tile:
 the layer game.ent sends the ghosts' wave through.
+
+With `cell=bfo` the cells are BiFeO3 memristors (models/bfo.va), one
+each way on an edge with nothing in series, their states probed
+(w(X...)); `k` is then 200 and `c` 1 unless given (check/maze_bfo.py):
+
+  c 1       the cell carries microamperes at most and holds no two
+            tiles together: the neurons are the paper's but for k
+  k 200     the cell goes to the level of the voltage across it and
+            comes back from it only by a voltage as high the other way.
+            At 60 (a spike 2.6 V over a rest of -4.2 V) the cell from
+            the tile that fired first ends the higher, by the spike's
+            steeper rise, and the ways are right, but the food moved
+            leaves both of a pair high (4 of 8 edges not turned); from
+            150 the way back reaches the state, a cell ends in the
+            state of the end that fired last as IHP's does, and the
+            food moved turns every edge; at 180 a pair's currents are
+            3.7 times apart at the least, at 220 13
 
 The resistor is the cell's own (models/rram_rs.va), so each cell is one
 device between two tiles, its voltage and state solved within it; with
@@ -248,7 +265,7 @@ def power_tiles(which):
 
 
 def netlist(rows, stop, r, gs, cells, title, k=axon.SCALE, c=1.0, ug=1.0, split=False,
-            pulsed=False, fear=False):
+            pulsed=False, fear=False, bfo=False):
     open_, food = tiles(rows)
     neuron = (f"ml gl={axon.GL * c!r} el={axon.EL * k!r} gna={axon.GNA * c!r} ena={axon.ENA * k!r} "
               f"una1={axon.UNA1 * k!r} una2={axon.UNA2 * k!r} gk={axon.GK * c!r} ek={axon.EK * k!r} "
@@ -269,7 +286,13 @@ def netlist(rows, stop, r, gs, cells, title, k=axon.SCALE, c=1.0, ug=1.0, split=
         e = f"{name(x)}_{name(y)}"
         lines.append(f"Xs{e} {name(x)} {name(y)} {synapse} w0=0")
         lines.append(f"Xr{e} {name(y)} {name(x)} {synapse} w0=0")
-        if split:
+        if bfo:
+            # (A BiFeO3 cell each way, models/bfo.va: no resistor, no gate;
+            # its state is probed, as nothing flows to read it by.)
+            lines.append(f"Xc{e} {name(x)} {name(y)} bfo w0=0")
+            lines.append(f"Xd{e} {name(y)} {name(x)} bfo w0=0")
+            probes.append(f"w(Xc{e}) w(Xd{e})")
+        elif split:
             lines.append(f"Xc{e} {name(x)} m{e} " +
                          cells.memristor().replace(" w0=", f" ug={ug!r} w0="))
             lines.append(f"Rc{e} m{e} {name(y)} {r!r}")
@@ -321,12 +344,17 @@ def main():
     cells = axon.Cells(True, 0.0, float(settings.get("sigma", 0)), int(settings.get("seed", 1)))
     game = settings.get("game", "0") == "1"
     rows = game_rows(maze)[0] if game else pacman_rows() if maze == "pacman" else MAZES[maze]
+    bfo = settings.get("cell", "rram") == "bfo"
+    if bfo:
+        settings.setdefault("k", "200")
+        settings.setdefault("c", "1")
     text = netlist(rows, stop, float(settings.get("r", 500)),
                    float(settings.get("gs", 20e-6)), cells,
-                   f"A maze's ways to its food by a wave of spikes, kept in RRAM cells: {maze}, {stop} s",
+                   f"A maze's ways to its food by a wave of spikes, kept in " +
+                   ("BiFeO3" if bfo else "RRAM") + f" cells: {maze}, {stop} s",
                    float(settings.get("k", 20)), float(settings.get("c", 30)),
                    float(settings.get("ug", 0.8)), settings.get("split", "0") == "1", game,
-                   settings.get("fear", "0") == "1")
+                   settings.get("fear", "0") == "1", bfo)
     path = os.path.join(HERE, "circuits", title_name + ".cir")
     with open(path, "w") as file:
         file.write(text)
