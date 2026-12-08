@@ -34,6 +34,8 @@
 // Pac-Man in the middle, north up; each tile three channels, in turn:
 // wall (a wall, the ghosts' door, or off the maze above or below),
 // pellet (of either kind), ghost. The tunnel wraps, as the maze does.
+// With Env.chans 7: after these a red ghost, a pink, a
+// cyan, an orange one.
 
 // 28 tiles across, 31 down: '#' a wall, '.' a pellet, 'o' a power pellet,
 // '-' the door of the ghosts' house.
@@ -45,7 +47,9 @@ enum Kind { Red, Pink, Cyan, Orange }
 // seed: for what is random (the exploring in explore.ent); radius: of
 // what he sees; pellets, ghosts: whether there are any; limit: an episode
 // is cut after so many steps (0: never).
-unique Env { seed: i64, radius: i32, pellets: bool, ghosts: bool, limit: i32 }
+// keep: the next episode begins with the ghosts where they are (explore.ent's
+// tenth argument: more of them in his sight at once than a walk gives).
+unique Env { seed: i64, radius: i32, pellets: bool, ghosts: bool, limit: i32, chans: i32, keep: bool }
 
 // col, row now; pcol, prow before the step (for passing a ghost).
 unique Pac { col: i32, row: i32, pcol: i32, prow: i32, face: Way }
@@ -80,7 +84,7 @@ component Ghost {
 // and whether a ghost is (1).
 buffer Tiles { pellet: u8, ghost: u8 } capacity 868
 // The tiles of the ghosts out, for observe().
-buffer Placed { at: i32 } capacity 4
+buffer Placed { at: i32, kind: i32 } capacity 4
 unique Placing { n: i32 }
 // What he sees: a row for each tile and channel (above).
 buffer Sight { on: u8 } capacity 3267
@@ -167,6 +171,7 @@ fn target(kind: Kind, scatter: bool, col: i32, row: i32,
 world {
   Env.seed = 1
   Env.radius = 3
+  Env.chans = 3
   Env.pellets = true
   Env.ghosts = true
   Maze = "############################" +
@@ -227,16 +232,18 @@ system reset() {
   Pac.pcol = 13
   Pac.prow = 23
   Pac.face = Way.Left
-  Phase.scatter = true
-  Phase.left = 56
-  for g: mut Ghost {
-    g.col = 13
-    g.row = 11
-    g.pcol = 13
-    g.prow = 11
-    g.dir = Way.Left
-    g.wait = if g.kind == Kind.Red { 0 } else { g.kind as i32 * 32 - 24 }
-    g.out = g.kind == Kind.Red
+  if !Env.keep || Step.episode == 0 {
+    Phase.scatter = true
+    Phase.left = 56
+    for g: mut Ghost {
+      g.col = 13
+      g.row = 11
+      g.pcol = 13
+      g.prow = 11
+      g.dir = Way.Left
+      g.wait = if g.kind == Kind.Red { 0 } else { g.kind as i32 * 32 - 24 }
+      g.out = g.kind == Kind.Red
+    }
   }
   Step.episode += 1
   Step.since = 0
@@ -328,24 +335,26 @@ system judge() {
 // The ghosts put on their tiles, then what he sees.
 system observe() {
   for i in 0..868 { Tiles[i].ghost = 0 as u8 }
-  Placed = [{ at: -1 }; 4]
+  Placed = [{ at: -1, kind: 0 }; 4]
   Placing.n = 0
   for g: Ghost where g.out {
     let k = Placing.n += 1
     Placed[k].at = g.row * 28 + g.col
+    Placed[k].kind = g.kind as i32
   }
   for k in 0..4 {
     let at = Placed[k].at
-    if at >= 0 { Tiles[at].ghost = 1 as u8 }
+    if at >= 0 { Tiles[at].ghost = (Tiles[at].ghost as i32 | (1 << Placed[k].kind)) as u8 }
   }
   let r = Env.radius
   let side = 2 * r + 1
-  Sight = [{ on: 0 as u8 }; side * side * 3]
+  let ch = Env.chans
+  Sight = [{ on: 0 as u8 }; side * side * ch]
   for y in 0..side {
     for x in 0..side {
       let row = Pac.row + y - r
       let col = wrap(Pac.col + x - r)
-      let cell = (y * side + x) * 3
+      let cell = (y * side + x) * ch
       if row < 0 || row > 30 {
         Sight[cell].on = 1 as u8
       } else {
@@ -354,6 +363,11 @@ system observe() {
         if tile == '#' || tile == '-' { Sight[cell].on = 1 as u8 }
         if Tiles[at].pellet as i32 > 0 { Sight[cell + 1].on = 1 as u8 }
         if Tiles[at].ghost as i32 > 0 { Sight[cell + 2].on = 1 as u8 }
+        if ch == 7 {
+          for kind in 0..4 {
+            if ((Tiles[at].ghost as i32 >> kind) & 1) > 0 { Sight[cell + 3 + kind].on = 1 as u8 }
+          }
+        }
       }
     }
   }

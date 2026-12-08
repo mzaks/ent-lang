@@ -2,7 +2,7 @@
 // on: what he saw, what he did, what came of it, step by step, written to
 // pacman.bin where the program was started.
 //
-//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander [limit [near]]]]]]]]
+//   tools/ent run examples/jepa/explore.ent [steps [seed [ghosts [pellets [radius [wander [limit [near [colours [keep]]]]]]]]]]
 //
 // steps 100000, seed 1, ghosts 1, pellets 1 (0 leaves them out), radius 3,
 // wander 5 (in a hundred steps, how many take any of the four ways),
@@ -11,7 +11,11 @@
 // ghost within two tiles of him, how many take any of the four ways:
 // driving on, he is caught walking into a ghost three times in four and
 // hardly ever standing at a wall with one next to him or turning from
-// it, which is what a planner has to tell apart).
+// it, which is what a planner has to tell apart), colours 0 (the 9th: 1
+// has the ghosts' colours channels of his sight), keep 0 (the 10th: of a
+// hundred episodes, how many begin with the ghosts where they were, he
+// alone back at his start: the walk has three ghosts in his sight in one
+// frame of a hundred, a planner's lives far more).
 //
 // He drives smoothly at random, as the first-person mazes of the
 // content-geometry paper were driven: on along the way he faces while it
@@ -24,7 +28,7 @@
 //
 //   0   "PACJ"
 //   4   version (1)       8   records        12  radius
-//   16  channels (3)      20  sight bytes    24  record bytes
+//   16  channels (3; 7 with the ghosts' colours, the 9th argument)      20  sight bytes    24  record bytes
 //   28  bit 0 pellets, bit 1 ghosts
 //
 //   a record:
@@ -48,9 +52,9 @@ import text
 import wyhash
 import pacenv
 
-capacity Bytes 100000000
+capacity Bytes 200000000
 
-unique Run { steps: i64, sight_bytes: i32, record_bytes: i32, flags_at: i32, wander: f64, near: f64, close: i32 }
+unique Run { steps: i64, sight_bytes: i32, record_bytes: i32, flags_at: i32, wander: f64, near: f64, close: i32, keep: f64 }
 unique Counts { blocked: i64, pellets: i64, caught: i32, cleared: i32, visited: i32, reachable: i32 }
 
 // Tiles he has stood on, and the ones he can reach (breadth first).
@@ -75,7 +79,9 @@ system configure() {
   if argument_count() > 6 { Env.limit = number(argument(6)) as i32 }
   if argument_count() > 7 { Run.near = number(argument(7)) as f64 / 100.0 }
   let side = 2 * Env.radius + 1
-  Run.sight_bytes = (side * side * 3 + 7) / 8
+  if argument_count() > 8 { if number(argument(8)) != 0 { Env.chans = 7 } }
+  if argument_count() > 9 { Run.keep = number(argument(9)) as f64 / 100.0 }
+  Run.sight_bytes = (side * side * Env.chans + 7) / 8
   Run.record_bytes = 12 + Run.sight_bytes + 109
 }
 
@@ -92,7 +98,7 @@ system header() {
   Fields += { x: 1 }
   Fields += { x: Run.steps as i32 }
   Fields += { x: Env.radius }
-  Fields += { x: 3 }
+  Fields += { x: Env.chans }
   Fields += { x: Run.sight_bytes }
   Fields += { x: Run.record_bytes }
   Fields += { x: flags }
@@ -129,6 +135,7 @@ system reachable() {
 // (Run.wander of the steps) any, into a wall as likely as not.
 system policy() {
   let key = wyhash64(Env.seed as u64, Step.t as u64)
+  Env.keep = Run.keep > 0.0 && wyrand_unit(key, 6) < Run.keep
   let face = Pac.face
   Run.close = 0
   if Run.near > 0.0 {

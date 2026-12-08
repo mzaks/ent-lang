@@ -1,0 +1,296 @@
+// The steps ahead, on the program's threads: of each of his four ways
+// the best chance to live so many steps on, the ghosts going as the
+// model of their ways has them (predictor.mojo's ghosts_step weighs the
+// same, lives_on and flow_ahead, on one thread: the same sums in the same
+// order here, so the same numbers; the four ways are apart and each has
+// a thread).
+//
+// predictor_plan says -7 where the ways are to be weighed (predictor_ext
+// on); predictor_ahead then fills AheadNums, AheadMap and AheadBelief
+// (their layout is said there), `weigh` is run for each Branch, and
+// predictor_lived takes the four chances before predictor_plan is called
+// again:
+//
+//   for br: mut Branch, st: mut AheadStack[br.stack, AHEAD_STACK],
+//       sl: mut AheadSlots[br.slots, AHEAD_SLOTS], sm: mut AheadSums[br.sums, AHEAD_SUMS] {
+//     br.live = weigh(st, sl, sm, AheadNums, AheadMap, AheadBelief, br.act)
+//   }
+//
+// A branch (one of his four ways) has rows of its own: the ghosts'
+// weights a step ahead each (AheadStack, a level after another), and
+// what it keeps of the model's two sums for a place and a kind, made
+// once for where he then is, the way he went there, how many steps on
+// and where the red one is taken to be (AheadSlots: row 0 the rows of
+// AheadSums given out, then for each of these where its sums begin, -1
+// none, and the red one's place; a sum not made yet 1e300). With no rows
+// left the sums are made each time, which comes to the same.
+import math
+import predictor
+
+// At most 384 places and 12 steps ahead (predictor.mojo weighs itself
+// where there are more).
+const AHEAD_STACK = 79872
+const AHEAD_SLOTS = 49921
+const AHEAD_SUMS = 300000
+
+buffer AheadStack { w: f64 } capacity 319488
+buffer AheadSlots { v: i32 } capacity 199684
+buffer AheadSums { v: f64 } capacity 1200000
+
+// What the four branches said, for predictor_lived.
+unique Lived { right: f64, down: f64, left: f64, up: f64 }
+
+component Branch { act: i32, stack: i32, slots: i32, sums: i32, live: f64 } capacity 4
+
+// Nine of a kind's weights from `at` by the nine features, added to
+// `start` one after another.
+fn nine(nums: AheadNums[], at: i32, start: f64, f0: f64, f1: f64, f2: f64, f3: f64,
+        f4: f64, f5: f64, f6: f64, f7: f64, f8: f64) -> f64 {
+  var s = start
+  s += nums[at].v * f0
+  s += nums[at + 1].v * f1
+  s += nums[at + 2].v * f2
+  s += nums[at + 3].v * f3
+  s += nums[at + 4].v * f4
+  s += nums[at + 5].v * f5
+  s += nums[at + 6].v * f6
+  s += nums[at + 7].v * f7
+  s += nums[at + 8].v * f8
+  s
+}
+
+// What a ghost of `kind` at place `g` makes for, he at `him` having gone
+// `hway`, at the life's step `when`, the red one at `red` (-1 nowhere):
+// go_for's two sums.
+fn makes_for(nums: AheadNums[], map: AheadMap[], n: i32, kind: i32, g: i32, him: i32,
+             hway: i32, when: i32, red: i32) -> (f64, f64) {
+  let dx = ((map[4 * n + him].to - map[4 * n + g].to) as f64) * 0.1
+  let dy = ((map[5 * n + him].to - map[5 * n + g].to) as f64) * 0.1
+  var f2: f64 = 0.0
+  if hway == 0 { f2 = 1.0 } else if hway == 2 { f2 = -1.0 }
+  var f3: f64 = 0.0
+  if hway == 1 { f3 = 1.0 } else if hway == 3 { f3 = -1.0 }
+  let f4 = (map[4 * n + g].to as f64) * 0.1
+  let f5 = (map[5 * n + g].to as f64) * 0.1
+  var f6: f64 = 1.0
+  var f7: f64 = 0.0
+  var f8: f64 = 0.0
+  if red >= 0 && red < n {
+    f7 = ((map[4 * n + red].to - map[4 * n + g].to) as f64) * 0.1
+    f8 = ((map[5 * n + red].to - map[5 * n + g].to) as f64) * 0.1
+  }
+  let sp = nums[350 + min(max(when, 0), 1023)].v
+  let base = 46 + kind * 76
+  var s0 = nine(nums, base, 0.0, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+  var s1 = nine(nums, base + 18, 0.0, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+  var s2 = nine(nums, base + 36, 0.0, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+  var s3 = nine(nums, base + 54, 0.0, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+  if dx * dx + dy * dy <= 0.64 {
+    s0 = nine(nums, base + 9, s0, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+    s1 = nine(nums, base + 27, s1, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+    s2 = nine(nums, base + 45, s2, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+    s3 = nine(nums, base + 63, s3, dx, dy, f2, f3, f4, f5, f6, f7, f8)
+  }
+  (s0 + sp * s2, s1 + sp * s3)
+}
+
+// The chances of the four ways from place `g` for a ghost of `kind` come
+// by way `dir` (-1 not known), making for (tx, ty): go_ways.
+fn ways_of(nums: AheadNums[], map: AheadMap[], g: i32, dir: i32, tx: f64, ty: f64,
+           kind: i32) -> (f64, f64, f64, f64) {
+  var back = -1
+  if dir >= 0 { back = (dir + 2) % 4 }
+  let o0 = map[4 * g].to >= 0 && back != 0
+  let o1 = map[4 * g + 1].to >= 0 && back != 1
+  let o2 = map[4 * g + 2].to >= 0 && back != 2
+  let o3 = map[4 * g + 3].to >= 0 && back != 3
+  let own = 46 + kind * 76 + 72
+  var p0: f64 = 0.0
+  var p1: f64 = 0.0
+  var p2: f64 = 0.0
+  var p3: f64 = 0.0
+  var most: f64 = -1e30
+  if o0 { p0 = tx + nums[own].v
+          most = max(most, p0) }
+  if o1 { p1 = ty + nums[own + 1].v
+          most = max(most, p1) }
+  if o2 { p2 = -tx + nums[own + 2].v
+          most = max(most, p2) }
+  if o3 { p3 = -ty + nums[own + 3].v
+          most = max(most, p3) }
+  if !(o0 || o1 || o2 || o3) {
+    if back >= 0 {
+      if map[4 * g + back].to >= 0 {
+        if back == 0 { p0 = 1.0 } else if back == 1 { p1 = 1.0 } else if back == 2 { p2 = 1.0 } else { p3 = 1.0 }
+      }
+    }
+  } else {
+    var sum: f64 = 0.0
+    if o0 { p0 = predictor_exp(max(p0 - most, -40.0))
+            sum += p0 }
+    if o1 { p1 = predictor_exp(max(p1 - most, -40.0))
+            sum += p1 }
+    if o2 { p2 = predictor_exp(max(p2 - most, -40.0))
+            sum += p2 }
+    if o3 { p3 = predictor_exp(max(p3 - most, -40.0))
+            sum += p3 }
+    let miss = nums[10 + kind].v
+    var open = 0
+    if p0 > 0.0 { open += 1 }
+    if p1 > 0.0 { open += 1 }
+    if p2 > 0.0 { open += 1 }
+    if p3 > 0.0 { open += 1 }
+    if p0 > 0.0 { p0 = (1.0 - miss) * p0 / sum + miss / (open as f64) }
+    if p1 > 0.0 { p1 = (1.0 - miss) * p1 / sum + miss / (open as f64) }
+    if p2 > 0.0 { p2 = (1.0 - miss) * p2 / sum + miss / (open as f64) }
+    if p3 > 0.0 { p3 = (1.0 - miss) * p3 / sum + miss / (open as f64) }
+  }
+  (p0, p1, p2, p3)
+}
+
+// The ghosts' weight on place `i` of the weights from row `at`.
+fn weight_on(st: AheadStack[], at: i32, kn: i32, i: i32) -> f64 {
+  var s: f64 = 0.0
+  for q in 0..4 * kn { s += st[at + 4 * kn * i + q].w }
+  s
+}
+
+// A step of the ghosts: the weights from row `src` gone on into those
+// from `dst`, he at place `him` having gone `hway`, at the life's step
+// `when` (flow_ahead).
+proc flow(st: mut AheadStack[], sl: mut AheadSlots[], sm: mut AheadSums[],
+          nums: AheadNums[], map: AheadMap[], src: i32, dst: i32, him: i32, hway: i32, when: i32) {
+  let n = nums[0].v as i32
+  let kn = nums[1].v as i32
+  let life = nums[3].v as i32
+  let reach = nums[4].v as i32
+  let tick = nums[5].v as i32
+  let size = 4 * kn * n
+  for q in 0..size { st[dst + q].w = 0.0 }
+  let step = (tick + when - life + 800) % 8
+  var red = -1
+  if kn == 4 {
+    var most: f64 = 0.5
+    for i in 0..n {
+      let m = st[src + 16 * i].w + st[src + 16 * i + 4].w + st[src + 16 * i + 8].w + st[src + 16 * i + 12].w
+      if m > most {
+        most = m
+        red = i
+      }
+    }
+  }
+  var base = -1
+  let depth = when - life - 1
+  let slot = (him * 5 + hway + 1) * (reach + 1) + depth
+  if depth >= 0 && depth <= reach && 2 + 2 * slot < len(sl) {
+    let has = sl[1 + 2 * slot].v
+    if has >= 0 && sl[2 + 2 * slot].v == red {
+      base = has
+    } else {
+      let used = sl[0].v
+      if used + 2 * kn * n <= len(sm) {
+        base = used
+        for q in 0..2 * kn * n { sm[used + q].v = 1e300 }
+        sl[0].v = used + 2 * kn * n
+        sl[1 + 2 * slot].v = base
+        sl[2 + 2 * slot].v = red
+      }
+    }
+  }
+  for kind in 0..kn {
+    let stay = nums[14 + 8 * kind + step].v
+    for i in 0..n {
+      var made = false
+      var tx: f64 = 0.0
+      var ty: f64 = 0.0
+      for dir in 0..4 {
+        let w = st[src + 4 * kn * i + kn * dir + kind].w
+        if w < 1e-7 { continue }
+        if !made {
+          made = true
+          if base >= 0 {
+            let a = base + 2 * (kn * i + kind)
+            if sm[a].v == 1e300 {
+              let (x, y) = makes_for(nums, map, n, kind, i, him, hway, when, red)
+              sm[a].v = x
+              sm[a + 1].v = y
+            }
+            tx = sm[a].v
+            ty = sm[a + 1].v
+          } else {
+            let (x, y) = makes_for(nums, map, n, kind, i, him, hway, when, red)
+            tx = x
+            ty = y
+          }
+        }
+        st[dst + 4 * kn * i + kn * dir + kind].w += stay * w
+        let (p0, p1, p2, p3) = ways_of(nums, map, i, dir, tx, ty, kind)
+        var gone = false
+        if p0 > 0.0 {
+          st[dst + 4 * kn * map[4 * i].to + kind].w += (1.0 - stay) * w * p0
+          gone = true
+        }
+        if p1 > 0.0 {
+          st[dst + 4 * kn * map[4 * i + 1].to + kn + kind].w += (1.0 - stay) * w * p1
+          gone = true
+        }
+        if p2 > 0.0 {
+          st[dst + 4 * kn * map[4 * i + 2].to + kn * 2 + kind].w += (1.0 - stay) * w * p2
+          gone = true
+        }
+        if p3 > 0.0 {
+          st[dst + 4 * kn * map[4 * i + 3].to + kn * 3 + kind].w += (1.0 - stay) * w * p3
+          gone = true
+        }
+        if !gone { st[dst + 4 * kn * i + kn * dir + kind].w += (1.0 - stay) * w }
+      }
+    }
+  }
+}
+
+// The most he lives `left` steps on with, from place `at` and the
+// weights of `level`, over the ways the map knows (lives_on).
+proc lives(st: mut AheadStack[], sl: mut AheadSlots[], sm: mut AheadSums[],
+           nums: AheadNums[], map: AheadMap[], at: i32, level: i32, left: i32) -> f64 {
+  let n = nums[0].v as i32
+  let kn = nums[1].v as i32
+  let life = nums[3].v as i32
+  let reach = nums[4].v as i32
+  let size = 4 * kn * n
+  var best: f64 = -1.0
+  if left > 0 {
+    for act in 0..4 {
+      let to = map[4 * at + act].to
+      if to < 0 { continue }
+      flow(st, sl, sm, nums, map, level * size, (level + 1) * size, to, act, life + reach - left + 1)
+      let meet = min(1.0, weight_on(st, level * size, kn, to) + weight_on(st, (level + 1) * size, kn, to))
+      var v = 1.0 - meet
+      if v > 0.02 && v > best {
+        for q in 0..4 * kn { st[(level + 1) * size + 4 * kn * to + q].w = 0.0 }
+        v *= lives(st, sl, sm, nums, map, to, level + 1, left - 1)
+      }
+      if v > best { best = v }
+    }
+  }
+  if best >= 0.0 { best } else { 1.0 }
+}
+
+// His way `act` from where he is: the chance to live the steps ahead.
+proc weigh(st: mut AheadStack[], sl: mut AheadSlots[], sm: mut AheadSums[],
+           nums: AheadNums[], map: AheadMap[], belief: AheadBelief[], act: i32) -> f64 {
+  let n = nums[0].v as i32
+  let kn = nums[1].v as i32
+  let life = nums[3].v as i32
+  let reach = nums[4].v as i32
+  let to = nums[6 + act].v as i32
+  let size = 4 * kn * n
+  for s in 0..5 * n * (reach + 1) {
+    if s == 0 { sl[0].v = 0 }
+    sl[1 + 2 * s].v = -1
+  }
+  for q in 0..size { st[q].w = belief[q].w }
+  flow(st, sl, sm, nums, map, 0, size, to, act, life + 1)
+  let meet = min(1.0, weight_on(st, 0, kn, to) + weight_on(st, size, kn, to))
+  for q in 0..4 * kn { st[size + 4 * kn * to + q].w = 0.0 }
+  (1.0 - meet) * lives(st, sl, sm, nums, map, to, 1, reach - 1)
+}

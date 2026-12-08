@@ -70,7 +70,9 @@
 // (with place and state: the predictor in two parts, its first so many
 // hidden units guessing the place's dimensions from them alone:
 // predictor_own), channel 1 (what of a tile the see term reads: 1 a
-// pellet, 2 a ghost, 0 a wall), up 1 (a tile with it counts so many times
+// pellet, 2 a ghost, 0 a wall; with the ghosts' colours in his sight,
+// explore.ent's 9th argument, 3 a ghost of each colour and 4 each
+// colour's column and its row of his sight, predictor_colours), up 1 (a tile with it counts so many times
 // one without in the see term: predictor_see_up), ghosts 0 (1: the goals
 // then planned to again with four ghosts after him, plan.ent's
 // Goals.ghosts, with nothing kept from and then with flee; 2: and with 3
@@ -129,12 +131,12 @@ import encoder_gpu
 import pacenv
 import plan
 
-capacity Bytes 100000000
-capacity Unit 1024
+capacity Bytes 200000000
+capacity Unit 2048
 capacity Neuron 256
 capacity Readout 64
-capacity Input 512
-capacity Synapse 131072
+capacity Input 1024
+capacity Synapse 524288
 capacity Out 16384
 capacity Tape 4096
 capacity ReadTape 1024
@@ -341,6 +343,7 @@ system fast_room() {
 system fast_said() {
   if Fast.on {
     if Train.live > 0 && Train.eat > 0.0 { predictor_heads(Model.handle, if Train.toward > 0.0 { 7 } else if Train.walls != 0 { 6 } else { 5 }) }
+    if Data.channels == 7 { predictor_colours(Model.handle, 7, if Train.channel >= 3 { 4 } else { 1 }, if Train.channel == 4 { 2 * Data.radius + 1 } else { 0 }) }
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
     predictor_apart(Model.handle, Train.apart, Train.margin)
     predictor_eat(Model.handle, Train.eat)
@@ -625,6 +628,24 @@ system lives_set() {
         }
       }
     }
+    if (Train.headed & 16) != 0 {
+      for kind in 0..4 {
+        let at = 540 + 16 * kind
+        put("    kind {kind} learned: moves with a choice {predictor_part(m, 520 + 3 * kind)}, the way said taken {predictor_part(m, 521 + 3 * kind)}, its chance summed {predictor_part(m, 522 + 3 * kind)}, the log of it {predictor_part(m, 612 + 3 * kind)}, of those in steps 56 to 196 {predictor_part(m, 610 + 3 * kind)} and {predictor_part(m, 611 + 3 * kind)}; stood and gone by the step in 8: {predictor_part(m, at)} {predictor_part(m, at + 1)}, {predictor_part(m, at + 2)} {predictor_part(m, at + 3)}, {predictor_part(m, at + 4)} {predictor_part(m, at + 5)}, {predictor_part(m, at + 6)} {predictor_part(m, at + 7)}, {predictor_part(m, at + 8)} {predictor_part(m, at + 9)}, {predictor_part(m, at + 10)} {predictor_part(m, at + 11)}, {predictor_part(m, at + 12)} {predictor_part(m, at + 13)}, {predictor_part(m, at + 14)} {predictor_part(m, at + 15)}")
+      }
+    }
+    if (Train.headed & 16) != 0 {
+      put("    the second weights' share by the life's step, each 8th: {predictor_part(m, 2004)} {predictor_part(m, 2028)} {predictor_part(m, 2052)} | {predictor_part(m, 2060)} {predictor_part(m, 2068)} {predictor_part(m, 2100)} {predictor_part(m, 2140)} {predictor_part(m, 2180)} {predictor_part(m, 2212)} | {predictor_part(m, 2220)} {predictor_part(m, 2228)} {predictor_part(m, 2244)} {predictor_part(m, 2268)} | {predictor_part(m, 2276)} {predictor_part(m, 2300)} {predictor_part(m, 2400)}")
+    }
+    if (Train.headed & 8) != 0 && Data.channels == 7 {
+      for kind in 0..4 {
+        let at = 730 + 5 * kind
+        put("    kind {kind} by the see head (all passes): in his sight and said on its tile {predictor_part(m, at)}, on another {predictor_part(m, at + 1)} (the next tile {predictor_part(m, 750 + kind)}), not said {predictor_part(m, at + 2)}; not in his sight and said {predictor_part(m, at + 3)}, not {predictor_part(m, at + 4)}")
+      }
+      put("    the head not believed of a kind for a step (all passes): said where it cannot be {predictor_part(m, 754)} {predictor_part(m, 755)} {predictor_part(m, 756)} {predictor_part(m, 757)}, not said well within his sight {predictor_part(m, 758)} {predictor_part(m, 759)} {predictor_part(m, 760)} {predictor_part(m, 761)}")
+    }
+    put("    ways made known from their other end (all passes): {predictor_part(m, 718)}; ways whose ends do not lie a step apart {predictor_part(m, 719)}; ghosts in sight (all passes) {predictor_part(m, 720)}, on a tile without a place {predictor_part(m, 721)}, and after the places by where they lie {predictor_part(m, 722)}")
+    put("    steps with no place near his latent taken for where the way led before: {predictor_part(m, 708)}; moves with a choice of a ghost whose way was not known (all passes): {predictor_part(m, 709)}; with it known, in steps 56 to 196, a kind's moves and those said: {predictor_part(m, 710)} {predictor_part(m, 711)}, {predictor_part(m, 712)} {predictor_part(m, 713)}, {predictor_part(m, 714)} {predictor_part(m, 715)}, {predictor_part(m, 716)} {predictor_part(m, 717)}")
     put("    the steps taken by their risk and those caught: under 0.01 {predictor_part(m, 200)}, {predictor_part(m, 201)}; to 0.05 {predictor_part(m, 202)}, {predictor_part(m, 203)}; to 0.2 {predictor_part(m, 204)}, {predictor_part(m, 205)}; to 0.5 {predictor_part(m, 206)}, {predictor_part(m, 207)}; above {predictor_part(m, 208)}, {predictor_part(m, 209)}; caught with an open way of less than half the risk {predictor_part(m, 63)}; steps the ways were weighed {predictor_part(m, 64)}, ways left out {predictor_part(m, 65)}")
     put("    the best way's chance said and the steps he lived it out (said, lived): under 0.2 {predictor_part(m, 460)}, {predictor_part(m, 461)}; to 0.5 {predictor_part(m, 462)}, {predictor_part(m, 463)}; to 0.8 {predictor_part(m, 464)}, {predictor_part(m, 465)}; to 0.95 {predictor_part(m, 466)}, {predictor_part(m, 467)}; above {predictor_part(m, 468)}, {predictor_part(m, 469)}")
     put("    caught: the ways not weighed {predictor_part(m, 66)}, by a way not known open {predictor_part(m, 67)}, with the best under a half {predictor_part(m, 68)}, by a way within a tenth of the best {predictor_part(m, 69)}, another {predictor_part(m, 70)}; the chance said of the way summed {predictor_part(m, 71)}, of the best {predictor_part(m, 72)}")
@@ -791,6 +812,18 @@ schedule sweep_on() run_if Train.goals > 0 {
 // guesses.bin, for a look at the guesses of the actions not taken: "PACG",
 // the dimensions, the frames; then four latents a frame (right, down,
 // left, up), f32.
+// see.bin: the see head's rows (a row the latent's weights, then its
+// offset), for check/eyes.py to say what it reads of the held-out frames.
+system dump_see() {
+  let n = predictor_part(Model.handle, 99999) as i32
+  Bytes = []
+  for k in 0..4 { Bytes += { value: ((n >> (8 * k)) & 255) as u8 } }
+  for i in 0..n {
+    let b = bits_of(predictor_part(Model.handle, 100000 + i) as f32)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("see.bin", Bytes) { put("see.bin: {n} numbers of the see head") }
+}
 system dump_guesses() {
   Grads = [{ g: 0.0 }; Frames.count * 4 * Run.classes]
   predictor_guesses(Model.handle, Latents, Actions, Grads)
@@ -828,7 +861,10 @@ system dump_states() {
   if write_file("states.bin", Bytes) { put("states.bin: a state of {Train.state} units a frame") }
 }
 
-schedule written() { dump() }
+schedule written() {
+  dump()
+  dump_see() run_if Data.channels == 7
+}
 schedule states_written() run_if Train.state > 0 { dump_states() }
 schedule guesses_written() run_if Train.goals > 0 || Train.state > 0 { dump_guesses() }
 

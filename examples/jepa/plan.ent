@@ -68,6 +68,7 @@ import network
 import train
 import encoder
 import predictor
+import ahead
 import pacenv
 
 unique Goals {
@@ -112,6 +113,12 @@ buffer Togo { d: i32 } capacity 868
 // The oracle's search: his place, the ghosts' turn and what he has eaten
 // at each depth, the next way to try there; and the four ghosts a depth.
 buffer Seek { col: i32, row: i32, scatter: i32, left: i32, gain: i32, next: i32 } capacity 64
+// For how many of his steps running a ghost has been in his sight, and
+// of the ghosts that caught him how many had been for none to 6 and more.
+buffer Vis { streak: i32 } capacity 4
+buffer Kill { n: i32 } capacity 8
+// The last step planned, for a death's trace.
+buffer Trace { v: f32 } capacity 64
 buffer Haunt { kind: i32, col: i32, row: i32, dir: i32, wait: i32, out: i32 } capacity 256
 
 // Goals.total, history, horizon, budget and Model_.handle set by the
@@ -120,6 +127,7 @@ system plan_begin() {
   Env.radius = Data.radius
   Env.pellets = Goals.pellets
   Env.ghosts = Goals.ghosts
+  Env.chans = if Data.channels == 7 { 7 } else { 3 }
   Env.limit = 0
   Goals.caught = 0
   Goals.eaten = 0
@@ -140,6 +148,8 @@ system plan_begin() {
   Goals.gs_far_hit = 0
   Goals.gs_far_miss = 0
   Goals.gs_frames = 0
+  Kill = [{ n: 0 }; 8]
+  Vis = [{ streak: 0 }; 4]
   Goals.hd_n1 = 0
   Goals.hd_y1 = 0
   Goals.hd_n2 = 0
@@ -659,6 +669,7 @@ system decide() {
     predictor_bar(Model_.handle, if Goals.tried { Goals.barred } else { 0 })
     if Goals.live > 0 {
       predictor_idle(Model_.handle, Goals.steps - Goals.last_ate)
+      predictor_clock(Model_.handle, Goals.steps, (Step.t % 8) as i32)
       // (for the scores of the ghosts on the map alone)
       // (a tile's ghosts by kind, a bit each)
       Haunt = [{ kind: 0, col: 0, row: 0, dir: 0, wait: 0, out: 0 }; 4]
@@ -668,12 +679,19 @@ system decide() {
         Haunt[k].kind = g.kind as i32
         Haunt[k].col = g.col
         Haunt[k].row = g.row
+        Haunt[k].dir = g.dir as i32
         Haunt[k].out = if g.out { 1 } else { 0 }
       }
+      if Goals.steps <= Goals.lead { Vis = [{ streak: 0 }; 4] }
+      for g in 0..4 {
+        let dc = iabs(Haunt[g].col - Pac.col)
+        let dr = iabs(Haunt[g].row - Pac.row)
+        if Haunt[g].out == 1 && min(dc, 28 - dc) <= Env.radius && dr <= Env.radius { Vis[g].streak += 1 } else { Vis[g].streak = 0 }
+      }
       let side = 2 * Env.radius + 1
-      for t in 0..len(Sight) / 3 {
+      for t in 0..len(Sight) / Env.chans {
         var mask = 0
-        if Sight[t * 3 + 2].on as i32 > 0 {
+        if Sight[t * Env.chans + 2].on as i32 > 0 {
           let row = Pac.row + t / side - Env.radius
           let col = wrap(Pac.col + t % side - Env.radius)
           for g in 0..4 {
@@ -684,7 +702,60 @@ system decide() {
         predictor_truth(Model_.handle, t, mask)
       }
     }
-    let way = predictor_plan(Model_.handle, Goals.horizon, Latents)
+    var way = predictor_plan(Model_.handle, Goals.horizon, Latents)
+    if way == -7 {
+      // (the steps ahead of his four ways, each on a thread: ahead.ent)
+      if len(AheadStack) == 0 {
+        AheadStack = [{ w: 0.0 }; 319488]
+        AheadSlots = [{ v: 0 }; 199684]
+        AheadSums = [{ v: 0.0 }; 1200000]
+        for a in 0..4 {
+          spawn { Branch { act: a, stack: a * AHEAD_STACK, slots: a * AHEAD_SLOTS, sums: a * AHEAD_SUMS, live: 0.0 } }
+        }
+      }
+      Lived.right = -1.0
+      Lived.down = -1.0
+      Lived.left = -1.0
+      Lived.up = -1.0
+      if predictor_ahead(Model_.handle, AheadNums, AheadMap, AheadBelief) == 1 {
+        for br: mut Branch, st: mut AheadStack[br.stack, AHEAD_STACK],
+            sl: mut AheadSlots[br.slots, AHEAD_SLOTS], sm: mut AheadSums[br.sums, AHEAD_SUMS] {
+          br.live = weigh(st, sl, sm, AheadNums, AheadMap, AheadBelief, br.act)
+        }
+        for br: Branch {
+          if br.act == 0 { Lived.right = br.live }
+          if br.act == 1 { Lived.down = br.live }
+          if br.act == 2 { Lived.left = br.live }
+          if br.act == 3 { Lived.up = br.live }
+        }
+      }
+      predictor_lived(Model_.handle, Lived.right, Lived.down, Lived.left, Lived.up)
+      way = predictor_plan(Model_.handle, Goals.horizon, Latents)
+    }
+    if Goals.live > 0 {
+      Trace = [{ v: 0.0 }; 64]
+      for k in 0..8 { Trace[k].v = predictor_part(Model_.handle, 700 + k) as f32 }
+      Trace[8].v = way as f32
+      Trace[9].v = Pac.col as f32
+      Trace[10].v = Pac.row as f32
+      let side = 2 * Env.radius + 1
+      for g in 0..4 {
+        Trace[12 + 6 * g].v = (Haunt[g].kind * 10 + Haunt[g].dir) as f32
+        Trace[13 + 6 * g].v = Haunt[g].col as f32
+        Trace[14 + 6 * g].v = Haunt[g].row as f32
+        Trace[15 + 6 * g].v = Haunt[g].out as f32
+        Trace[16 + 6 * g].v = Vis[g].streak as f32
+        var w = -2.0 as f32
+        var dc = Haunt[g].col - Pac.col
+        if dc > 14 { dc -= 28 }
+        if dc < -14 { dc += 28 }
+        let dr = Haunt[g].row - Pac.row
+        if iabs(dc) <= Env.radius && iabs(dr) <= Env.radius {
+          w = predictor_weight(Model_.handle, (dr + Env.radius) * side + dc + Env.radius) as f32
+        }
+        Trace[17 + 6 * g].v = w
+      }
+    }
     Step.action = (max(way, 0)) as Way
     if Goals.live > 0 {
       // How far the nearest pellet is, and in a stall (20 steps and
@@ -694,7 +765,7 @@ system decide() {
         Goals.stall_n += 1
         Goals.stall_far += max(Goals.d_now, 0)
         var pellet = false
-        for k in 0..len(Sight) / 3 { if Sight[k * 3 + 1].on as i32 > 0 { pellet = true } }
+        for k in 0..len(Sight) / Env.chans { if Sight[k * Env.chans + 1].on as i32 > 0 { pellet = true } }
         if pellet { Goals.stall_sees += 1 }
       }
       // The see head as a ghost's place: what it says of each tile in
@@ -706,7 +777,7 @@ system decide() {
         Goals.gs_frames += 1
         for t in 0..side * side {
           let p = predictor_tile(Model_.handle, t, Goals.history - 1, Latents)
-          let is = Sight[t * 3 + 2].on as i32 > 0
+          let is = Sight[t * Env.chans + 2].on as i32 > 0
           if p < 0.1 {
             Goals.gs_n0 += 1
             if is { Goals.gs_y0 += 1 }
@@ -772,7 +843,7 @@ system decide() {
         Goals.c_most = max(Goals.c_most, c)
       }
       var sees = false
-      for k in 0..len(Sight) / 3 { if Sight[k * 3 + 2].on as i32 > 0 { sees = true } }
+      for k in 0..len(Sight) / Env.chans { if Sight[k * Env.chans + 2].on as i32 > 0 { sees = true } }
       Goals.saw = sees
       // The nearest ghost after him, and how far it is along his way.
       Goals.g_dist = 1000
@@ -812,6 +883,31 @@ system shift() {
   }
   Goals.steps += 1
   if Goals.live > 0 && !Goals.random && !Goals.straight && Goals.steps > Goals.lead { predictor_outcome(Model_.handle, if Step.caught { 1 } else { 0 }) }
+  if Goals.live > 0 && !Goals.random && !Goals.straight && Goals.steps > Goals.lead && Step.caught {
+    // (the ghost that caught him: the nearest, on his tile or next to it)
+    // (by where the ghosts were when he chose and where he went)
+    let (hc, hr) = step_to(Trace[9].v as i32, Trace[10].v as i32, (Trace[8].v as i32) as Way)
+    var least = 1000
+    var who = 0
+    for g in 0..4 {
+      let dc = iabs(Trace[13 + 6 * g].v as i32 - hc)
+      let d = min(dc, 28 - dc) + iabs(Trace[14 + 6 * g].v as i32 - hr)
+      if Trace[15 + 6 * g].v > 0.5 && d < least {
+        least = d
+        who = g
+      }
+    }
+    Kill[min(Vis[who].streak, 6)].n += 1
+    if Goals.n < 12 {
+      put("  death {Goals.n} step {Goals.steps}: he at {Trace[9].v} {Trace[10].v} went {Trace[8].v}; to live on {Trace[0].v} {Trace[1].v} {Trace[2].v} {Trace[3].v}, best {Trace[4].v}, left out {Trace[5].v} of {Trace[6].v}, weight near {Trace[7].v}; by ghost {who}")
+      for g in 0..4 {
+        put("    ghost {g} kind and way {Trace[12 + 6 * g].v} at {Trace[13 + 6 * g].v} {Trace[14 + 6 * g].v} out {Trace[15 + 6 * g].v} in sight {Trace[16 + 6 * g].v} steps, weight there {Trace[17 + 6 * g].v}")
+      }
+    }
+    var seeing = 0
+    for g in 0..4 { if Vis[g].streak > 0 { seeing += 1 } }
+    if seeing >= 2 { Kill[7].n += 1 }
+  }
   if Goals.live > 0 && !Goals.random && !Goals.straight && Goals.steps > Goals.lead && !Step.caught && Goals.d_now > 0 {
     // (did the step bring him nearer the pellet nearest before it)
     let nearer = Step.ate > 0 || Togo[Pac.row * 28 + Pac.col].d < Goals.d_now
@@ -876,7 +972,7 @@ system shift() {
   }
   if Goals.ghosts {
     var sees = false
-    for k in 0..len(Sight) / 3 { if Sight[k * 3 + 2].on as i32 > 0 { sees = true } }
+    for k in 0..len(Sight) / Env.chans { if Sight[k * Env.chans + 2].on as i32 > 0 { sees = true } }
     if sees { Goals.met += 1 }
   }
 }
@@ -917,7 +1013,7 @@ system judge_goal() {
     var truly = 0
     for y in 0..side {
       for x in 0..side {
-        if iabs(x - r) + iabs(y - r) <= 2 && Sight[(y * side + x) * 3 + 2].on as i32 > 0 { truly += 1 }
+        if iabs(x - r) + iabs(y - r) <= 2 && Sight[(y * side + x) * Env.chans + 2].on as i32 > 0 { truly += 1 }
       }
     }
     let real = predictor_dread(Model_.handle, Goals.history - 1, Latents)
@@ -1025,6 +1121,7 @@ system say_plans() {
     put("the see head as a ghost's place, {Goals.gs_frames} frames: a ghost on {Goals.gs_y0} of the {Goals.gs_n0} tiles it says under 0.1 of, {Goals.gs_y1} of {Goals.gs_n1} at 0.1 to 0.3, {Goals.gs_y2} of {Goals.gs_n2} at 0.3 to 0.7, {Goals.gs_y3} of {Goals.gs_n3} above; of the ghosts within two tiles of him it says a half or more of {Goals.gs_near_hit} and less of {Goals.gs_near_miss}, of those farther {Goals.gs_far_hit} and {Goals.gs_far_miss}")
   }
   if Goals.live > 0 && Goals.dead_n > 0 {
+    put("the ghost that caught him in his sight for so many steps running when he chose: none {Kill[0].n}, one {Kill[1].n}, two {Kill[2].n}, three {Kill[3].n}, four {Kill[4].n}, five {Kill[5].n}, more {Kill[6].n}; two ghosts and more in sight then {Kill[7].n}")
     put("caught how (and the head of that way): walking into it {Goals.dead_k} ({Goals.dead_c0 / max(Goals.dead_k, 1) as f64}), it from the side {Goals.dead_k1} ({Goals.dead_c1 / max(Goals.dead_k1, 1) as f64}), from behind {Goals.dead_k2} ({Goals.dead_c2 / max(Goals.dead_k2, 1) as f64}), into a wall with it next to him {Goals.dead_k3} ({Goals.dead_c3 / max(Goals.dead_k3, 1) as f64}), into a wall otherwise {Goals.dead_k4} ({Goals.dead_c4 / max(Goals.dead_k4, 1) as f64}); the ghost one step from him {Goals.dead_d1}, two {Goals.dead_d2}, more {Goals.dead_d3}; the way chosen the least caught of the open ones in {Goals.dead_best}")
   }
   if Goals.ghosts && Goals.live == 0 {

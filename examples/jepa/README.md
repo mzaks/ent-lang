@@ -1415,6 +1415,136 @@ That is what is left for four: where a ghost goes learned from what he
 sees of it (his place from it, his heading, the step of the life), and
 the ghosts' colours in his sight.
 
+### Where each ghost goes, learned, and the colours in his sight
+
+Both, in two steps: the model of a ghost's ways with the ghosts' tiles
+and kinds given (the measure above), then the same with what the see
+head reads of them from the latent.
+
+**The model** (`predictor_steer`'s bit 16; `go_for`, `go_ways`,
+`go_learn` in `predictor.mojo`). Of a kind's ghost seen on a place of the
+map a step ago and on one next to it now, the way it took is a sample:
+18 numbers of it (his place from it, the way he went, its own place, the
+red one's place from it, and the same again while he is within 8 of
+it), two sums a kind that say what it makes for, across and down, a
+second pair of weights counted by so much as the step of the life has
+(the corners first, then him), and a weight of its own for each way; the
+chances of the ways open to it, not back, are the softmax of what they
+gain towards that, and so much is left on any open way as the way said
+has been wrong. Nothing of the game's rules is given: which kind makes
+for which tile is learned from the moves seen, kept and gone over again
+between lives. With bit 32 the map is mended for it: a way known one way
+is open the other way too (the walk took many one way alone, and a ghost
+comes the other), he is where the way led where no place is near his
+latent, and a tile of his sight without a place takes the one that lies
+there by the columns and rows. The steps ahead (`lives_on`) go by the
+model, he where each step takes him.
+
+Four ghosts, 100 lives of at most 1000 steps, the nearest pellet
+counted, seeds 1 to 3: pellets, steps and mazes of 100.
+
+| | 1 | 2 | 3 |
+|---|---|---|---|
+| the tiles and kinds given, the counts (above; a maze at the most) | 130, 243 | 99, 157 | 118, 199 |
+| the model, 5 steps ahead | 135, 255, 9 | 142, 251, 6 | 137, 265, 12 |
+| 8 steps ahead | 161, 317, 16 | 169, 341, 25 | 168, 344, 21 |
+
+Ten steps ahead took too long to play and were no better in the first
+pass. The walker that knows the game clears 61 with his sight and 5
+steps.
+
+**The colours** (`explore.ent`'s 9th argument: seven channels a tile,
+the last four a ghost of each colour; `pacenv.ent`'s `Env.chans`). The
+see head then has rows a colour (`predictor_colours`), and with bit 64
+the ghosts' tiles and kinds are what it says of the frame's latent, no
+tile given. What it took, in the order found (seed 1, the 5000 held-out
+frames, a ghost in his sight said on its tile):
+
+| | red | pink | cyan | orange |
+|---|---|---|---|---|
+| a row a tile and a colour (channel 3) | about 0.4, as many said on a wrong tile | | | |
+| a colour's column and its row (channel 4) | 0.54 | 0.53 | 0.72 | 0.34 |
+| a tile with the bit counting 300 times | 0.56 | 0.53 | 0.76 | 0.31 |
+| three times the batches | 0.80 | 0.76 | 0.89 | 0.60 |
+| the see term at 1000 | 0.84 | 0.80 | 0.89 | 0.68 |
+| a latent of 64 dimensions | 0.90 | 0.80 | 0.92 | 0.81 |
+| 64 dimensions and the term at 1000 | 0.99 | 0.97 | 0.98 | 0.96 |
+
+Not what was wrong: too few frames (500000 gave the same), a step
+between a frame and its latent (the record before or after fits far
+worse), the weight of a tile with the bit (at 1, 3, 10 and 30 the red
+one is on its tile in 0.03, 0.06, 0.20 and 0.34). `check/eyes.py
+<folder>` says these of latents.bin and see.bin, which learn_map writes.
+
+In a life he read them worse than that, 0.90: one ghost in his sight is
+said on its tile in all of the held-out frames, two in 0.98, three in
+0.85, and four the walk never has, three in one frame of a hundred, for
+it ends caught while the ghosts are still leaving their house; a life
+that goes well has them all about him. `explore.ent`'s 10th argument
+has so many of a hundred episodes begin with the ghosts where they were
+and him alone back at his start: at 90, three in his sight in 9 frames
+of a hundred and four in 2, and in a life a ghost is on the tile said
+in 0.99 of the steps it is in sight (three 0.99 and four 0.98 of the
+held-out frames).
+
+    explore.ent -- 100000 1 1 1 5 30 1000 0 1 90
+    learn_map 4000 seed 10 1 1 0 64 ... see 1000 ... channel 4 ... 3 95 8 123
+
+Pellets, steps and mazes of 100, the nearest pellet counted, 8 steps
+ahead:
+
+| | 1 | 2 | 3 |
+|---|---|---|---|
+| his eyes, the walk as it was (the kinds not kept apart, a fault: see below) | 87, 123, 0 | 94, 133, 0 | 93, 123, 0 |
+| his eyes, the ghosts kept at 90 (the same fault) | 112, 209, 1 | 123, 215, 3 | 139, 265, 6 |
+| his eyes, the kinds apart | 152, 316, 17 | 153, 299, 13 | 149, 296, 14 |
+| and a colour said where it cannot be not believed for a step (bit 128) | 150, 303, 8 | 151, 287, 6 | 160, 329, 13 |
+| the tiles and kinds given, the same data and latent | 165, 352, 23 | | |
+| given, the walk as it was, 64 dimensions and the term at 1000 | 150, 315, 18 | 164, 327, 20 | 166, 327, 15 |
+
+So what he sees of the ghosts, through the spiking encoder's latent,
+plays within ten pellets or so of their tiles given. The fault: the
+kinds were kept apart only with the tiles given (bit 4), so for the
+first rows every ghost his eyes said was of one kind, which is the
+setting of the counts' last row above and plays as it did; a run with
+his eyes that equals one without kinds would have said so sooner. The
+step not believed (seen a step ago and now said on a place no way leads
+to from there, or not said with its place well within his sight) gains
+nothing: such a step is a few in a thousand.
+
+**The steps ahead in ent** (`ahead.ent`; bit 256). Playing was slow, not
+learning: two thirds of a life's time went to `lives_on`, each of his
+sequences of eight ways moving all the ghosts' weights a step by the
+model, on one thread in Mojo. First the same numbers for less there: a
+place's and a kind's two sums made once for where he then is, the way
+he went there, how many steps on and where the red one is taken to be,
+no list made for each, the half of the terms that is nought left out.
+Then the weighing in ent: `predictor_plan` says -7 where the four ways
+are to be weighed, `predictor_ahead` hands over the weights, the map's
+ways and the model's numbers, each of the four ways is an entity with
+rows of its own (the weights a step ahead each, and the sums kept), and
+`predictor_lived` takes their chances before `predictor_plan` goes on.
+The sums are in the same order and e to the x is Mojo's
+(`predictor_exp`): what a run prints is the same to the byte, seven
+passes of five lives. 30 lives a pass, the first two passes, seconds:
+
+| | pass 0 | pass 1 |
+|---|---|---|
+| as it was (other runs on the machine) | 301 | 352 |
+| the same numbers for less, in Mojo (as loaded) | 202 | 303 |
+| in ent, one thread (as loaded) | 166 | 265 |
+| in ent, one thread (the machine nearly idle) | 130 | 154 |
+| in ent, four threads (nearly idle) | 84 | 147 |
+
+The four ways are not as much work each, so four threads are half as
+fast again at best. A `for` of four entities runs on threads only where
+a trace says it pays: built with `--parallel --trace`, run, and built
+again with `--parallel --tune` and that trace (`OMP_NUM_THREADS=4
+OMP_PROC_BIND=false` where it runs, several runs on a machine). It did
+not at first: the compiler took a proc that calls itself for one that
+changes more than the rows it is given
+(`test/Integration/rows_proc_recursive.test`).
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -1435,7 +1565,10 @@ the ghosts' colours in his sight.
    places and a ghost's chance on each: one ghost, half to nearly all
    mazes cleared by the seed, all with the ghost's tile given; four,
    none, where the walker that knows the game clears 61 of 100 with
-   what he sees.
+   what he sees. With where each kind's ghost goes learned from the
+   moves seen and 8 steps ahead, 16 to 25 of 100 with the tiles and
+   kinds given, and 13 to 17 with the ghosts' colours in his sight and
+   read from the latent.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the

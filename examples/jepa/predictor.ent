@@ -280,8 +280,35 @@ extern proc predictor_ghosts(model: i64, on: i32, shift: f32)
 // The ghosts on the map steer: a way known open is left out when he lives
 // `ahead` steps on with less than `keep` of the best way's chance (0:
 // none). predictor_part 64 the steps weighed so, 65 the ways left out.
+// `headed`, a bit each: 1 a weight does not go back the way it came, 2
+// the counts by the step of the life, 4 the ghosts in his sight as they
+// are (a measure: predictor_truth), 8 each ghost's kind with them, 16
+// where a kind's ghost goes learned from the moves seen of it, 32 the
+// map mended for it (a way known one way open the other, a place by
+// where the way led), 64 the ghosts' tiles and kinds as the see head's
+// rows a colour say them (his own eyes, and the kinds with it), 128 a
+// colour said where its ghost cannot have come to not believed for the
+// step, 256 the steps ahead weighed by the program (ahead.ent).
 extern proc predictor_steer(model: i64, keep: f32, ahead: i32, headed: i32)
+// The life's step and the game's, before predictor_plan (used with the
+// ghosts' moves learned, predictor_steer's headed bit 16).
+extern proc predictor_clock(model: i64, steps: i32, tick: i32)
+// A trace: the ghosts' weight on the place at a tile of his sight after
+// the last step planned (-1: no place there).
+extern fn predictor_weight(model: i64, tile: i32) -> f64
 extern proc predictor_truth(model: i64, tile: i32, on: i32)
+// The steps ahead in the program's hands (ahead.ent). predictor_ext: on,
+// predictor_plan says -7 where the four ways are to be weighed, and is
+// called again once predictor_lived has said their chances;
+// predictor_ahead (1: filled) what the weighing reads. predictor_exp:
+// e to the x as predictor.mojo has it, for the same numbers.
+buffer AheadNums { v: f64 } capacity 1374
+buffer AheadMap { to: i32 } capacity 2304
+buffer AheadBelief { w: f64 } capacity 6144
+extern proc predictor_ext(model: i64, on: i32)
+extern proc predictor_ahead(model: i64, nums: mut AheadNums, map: mut AheadMap, belief: mut AheadBelief) -> i32
+extern proc predictor_lived(model: i64, right: f64, down: f64, left: f64, up: f64)
+extern fn predictor_exp(x: f64) -> f64
 extern proc predictor_outcome(model: i64, caught: i32)
 // The second layer of predictor_lives' planner, a map: the places seen
 // (latents one place within a two hundredth of predictor_near's distance) and
@@ -311,6 +338,12 @@ extern proc predictor_see(model: i64, weight: f32, channel: i32)
 // as it was): for what is on few tiles (a ghost), which is else never
 // said.
 extern proc predictor_see_up(model: i64, up: f32)
+// The see head with the ghosts' colours in his sight (`chans` 7 a tile:
+// wall, pellet, any ghost, red, pink, cyan, orange): `kinds` 4, a row a
+// tile and a colour; `side` above 0 (his sight's), a row a colour's
+// column and a row its row, of the record's columns and rows, the
+// tunnel taken across. Before encoder_gpu_join.
+extern proc predictor_colours(model: i64, chans: i32, kinds: i32, side: i32)
 
 // The see term of the guesses too, at this weight (0: not): the head as
 // it is reads the next frame's tiles from the guess of that frame, and
