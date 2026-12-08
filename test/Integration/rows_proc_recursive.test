@@ -1,0 +1,12 @@
+// A proc that calls itself and changes only the rows it is given is such
+// a one too (rows_proc_threads.test): asked whether it is, the lowering
+// went round by its call of itself until it gave up and said no, and the
+// `for` that called it ran on one thread.
+// RUN: env ENT_PARALLEL_MIN=1 %ent run %S/Inputs/rows_proc_recursive.ent > %t.one
+// RUN: env ENT_TRACE=%t.json ENT_PARALLEL_MIN=1 %ent run %S/Inputs/rows_proc_recursive.ent --parallel --trace > %t.all 2> %t.said
+// RUN: diff %t.one %t.all
+// RUN: FileCheck %s --input-file=%t.one
+// RUN: FileCheck %s --check-prefix=SAID --input-file=%t.said
+// CHECK: total 3296.0
+// SAID-NOT: in work (one thread)
+// SAID: in work

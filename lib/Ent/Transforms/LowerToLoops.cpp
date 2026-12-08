@@ -1241,11 +1241,13 @@ static bool isStructuralFor(QueryOp query, ArchetypeOp archetype) {
 /// True if the query body only computes and accesses its own entity's
 /// components, so its iterations are independent of each other.
 /// Whether the function `callee` (called from `from`) is a fn, or a proc
-/// of the program given no buffer but rows, and calls only such ones.
+/// of the program given no buffer but rows, and calls only such ones. (A
+/// proc that calls itself, or one that called it, is asked once: `asked`
+/// has those on the way, and what else they call says the rest.)
 static bool changesOnlyRows(Operation *from, FlatSymbolRefAttr callee,
-                            unsigned depth = 0) {
+                            llvm::SmallPtrSetImpl<Operation *> &asked) {
   auto function = SymbolTable::lookupNearestSymbolFrom<FunctionOp>(from, callee);
-  if (!function || depth > 32)
+  if (!function)
     return false;
   if (!function.getProc())
     return true;
@@ -1253,11 +1255,18 @@ static bool changesOnlyRows(Operation *from, FlatSymbolRefAttr callee,
       llvm::any_of(function.getParams().getAsValueRange<TypeAttr>(),
                    llvm::IsaPred<BufferType>))
     return false;
+  if (!asked.insert(function.getOperation()).second)
+    return true;
   bool only = true;
   function.getBody().walk([&](InvokeOp invoke) {
-    only = only && changesOnlyRows(function, invoke.getCalleeAttr(), depth + 1);
+    only = only && changesOnlyRows(function, invoke.getCalleeAttr(), asked);
   });
   return only;
+}
+
+static bool changesOnlyRows(Operation *from, FlatSymbolRefAttr callee) {
+  llvm::SmallPtrSet<Operation *, 8> asked;
+  return changesOnlyRows(from, callee, asked);
 }
 
 /// The fns and procs of which that holds, by their names: asked while
