@@ -307,7 +307,13 @@ system load() {
   Replay.wanted = 0 - 1
 }
 
-system freshened() { Replay.fresh = false }
+// (The level's time is 0 at its first tic, as it was when the run was
+// made: `look` has counted one on. A tic out, and the floors that hurt
+// hurt a tic sooner, and from there the run is another.)
+system freshened() {
+  Replay.fresh = false
+  Clock.leveltime = 0
+}
 
 // The keys and the mouse; the time; whether a tic is due.
 system pace() {
