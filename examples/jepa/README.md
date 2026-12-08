@@ -1545,6 +1545,34 @@ not at first: the compiler took a proc that calls itself for one that
 changes more than the rows it is given
 (`test/Integration/rows_proc_recursive.test`).
 
+**What is left to the walker that knows the game** (bit 512, a measure).
+Two questions, the same frames, 64 dimensions and 8 steps, seeds 1 to 3,
+the nearest pellet counted, pellets, steps and mazes of 100:
+
+| | seed 1 | seed 2 | seed 3 |
+|---|---|---|---|
+| his eyes | 152, 316, 17 | 153, 299, 13 | 149, 296, 14 |
+| the tiles and kinds given | 165, 352, 23 | 163, 328, 11 | 164, 353, 17 |
+| and the ghosts by the game's rule in the steps ahead | 180, 397, 31 | 179, 400, 33 | 168, 358, 21 |
+
+His eyes cost a dozen pellets a life on each seed, and in mazes nothing
+the seeds do not differ by: the 23 of seed 1 was the seed. With bit 512
+the steps ahead (`ahead.ent`'s `ruled`) send each kind's weight the one
+way pacenv's `target` and `choose` say, by the map's columns and rows,
+the corners' time counted on from the game's (`plan.ent` hands over the
+phase and where the map's columns and rows lie); the cyan one by the
+model while no red one is believed anywhere. All else is as it was: the
+map, the belief of the ghosts seen, the ways left out, the planner. So
+where the ghosts go, known and not learned, is 11 mazes more of a
+hundred (17 to 28 on the mean) and a dozen pellets, a quarter of the
+way to the walker's 61. The rest is not in what was learned of the
+ghosts but in what is done with it, not yet taken apart: the walker
+tries his own sequences and takes one lived through with the most
+pellets, where here a chance a first way only leaves ways out of a
+planner that knows nothing of it; the walker has a ghost's tile while
+it is in his sight, where the belief spreads; and after five steps
+without a pellet the map's way is taken, ghosts or none.
+
 ## Stages
 
 1. The maze alone (`-- 100000 1 0 0`): one episode, every one of the 300
@@ -1568,7 +1596,9 @@ changes more than the rows it is given
    what he sees. With where each kind's ghost goes learned from the
    moves seen and 8 steps ahead, 16 to 25 of 100 with the tiles and
    kinds given, and 13 to 17 with the ghosts' colours in his sight and
-   read from the latent.
+   read from the latent. With the ghosts gone by the game's rule in the
+   steps ahead 21 to 33: most of what is left to the walker's 61 is the
+   planner's.
 4. Learning online; frightened ghosts.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the

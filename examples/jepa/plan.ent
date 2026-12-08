@@ -718,6 +718,15 @@ system decide() {
       Lived.left = -1.0
       Lived.up = -1.0
       if predictor_ahead(Model_.handle, AheadNums, AheadMap, AheadBelief) == 1 {
+        if Ruled.on {
+          let n = AheadNums[0].v as i32
+          let here = AheadNums[2].v as i32
+          AheadNums += { v: 1.0 }
+          AheadNums += { v: if Phase.scatter { 1.0 } else { 0.0 } }
+          AheadNums += { v: Phase.left as f64 }
+          AheadNums += { v: (Pac.col - AheadMap[4 * n + here].to) as f64 }
+          AheadNums += { v: (Pac.row - AheadMap[5 * n + here].to) as f64 }
+        }
         for br: mut Branch, st: mut AheadStack[br.stack, AHEAD_STACK],
             sl: mut AheadSlots[br.slots, AHEAD_SLOTS], sm: mut AheadSums[br.sums, AHEAD_SUMS] {
           br.live = weigh(st, sl, sm, AheadNums, AheadMap, AheadBelief, br.act)

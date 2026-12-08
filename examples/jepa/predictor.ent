@@ -302,7 +302,9 @@ extern proc predictor_truth(model: i64, tile: i32, on: i32)
 // called again once predictor_lived has said their chances;
 // predictor_ahead (1: filled) what the weighing reads. predictor_exp:
 // e to the x as predictor.mojo has it, for the same numbers.
-buffer AheadNums { v: f64 } capacity 1374
+// A measure: the ghosts go by the game's own rule in the steps ahead.
+unique Ruled { on: bool }
+buffer AheadNums { v: f64 } capacity 1380
 buffer AheadMap { to: i32 } capacity 2304
 buffer AheadBelief { w: f64 } capacity 6144
 extern proc predictor_ext(model: i64, on: i32)

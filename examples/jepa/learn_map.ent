@@ -651,6 +651,7 @@ system lives_set() {
     put("    caught: the ways not weighed {predictor_part(m, 66)}, by a way not known open {predictor_part(m, 67)}, with the best under a half {predictor_part(m, 68)}, by a way within a tenth of the best {predictor_part(m, 69)}, another {predictor_part(m, 70)}; the chance said of the way summed {predictor_part(m, 71)}, of the best {predictor_part(m, 72)}")
   }
   predictor_ghosts(Model.handle, Train.haunt, (Train.haunt as f32 - 1.0) * 0.5)
+  Ruled.on = (Train.headed & 512) != 0
   predictor_steer(Model.handle, Train.keep as f32 / 100.0, Train.ahead, Train.headed)
   predictor_bore(Model.handle, Train.bore)
   put("lives, pass {p}: being caught costs {die} pellets; ahead of the last guess the pellets to come count {ahead} and the nearest pellet {near}; mode {mode} (2: no plan, the frame's heads alone)")

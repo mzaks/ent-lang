@@ -148,6 +148,68 @@ fn ways_of(nums: AheadNums[], map: AheadMap[], g: i32, dir: i32, tx: f64, ty: f6
   (p0, p1, p2, p3)
 }
 
+// A measure, not the model: the way the game's own rule has a ghost of
+// `kind` take from place `g`, come by way `dir` (pacenv.ent's target and
+// choose), he at `him` having gone `hway`, the red one at `red`, the
+// ghosts scattering or not; the places' tiles by the map's columns and
+// rows and where he is (`ox`, `oy`). -1: the rule cannot be said (cyan
+// with the red one nowhere).
+fn ruled(map: AheadMap[], n: i32, kind: i32, g: i32, dir: i32, him: i32, hway: i32,
+         red: i32, scatter: bool, ox: i32, oy: i32) -> i32 {
+  let gc = ((map[4 * n + g].to + ox) % 28 + 28) % 28
+  let gr = map[5 * n + g].to + oy
+  let pc = ((map[4 * n + him].to + ox) % 28 + 28) % 28
+  let pr = map[5 * n + him].to + oy
+  var hx = 0
+  var hy = 0
+  if hway == 0 { hx = 1 } else if hway == 2 { hx = -1 } else if hway == 1 { hy = 1 } else { hy = -1 }
+  let corner_col = if kind == 0 || kind == 2 { 26 } else { 1 }
+  let corner_row = if kind == 0 || kind == 1 { 0 } else { 30 }
+  var tc = corner_col
+  var tr = corner_row
+  var known = true
+  if !scatter {
+    if kind == 0 {
+      tc = pc
+      tr = pr
+    } else if kind == 1 {
+      tc = pc + 4 * hx
+      tr = pr + 4 * hy
+    } else if kind == 2 {
+      if red >= 0 && red < n {
+        let bc = ((map[4 * n + red].to + ox) % 28 + 28) % 28
+        let br = map[5 * n + red].to + oy
+        tc = 2 * (pc + 2 * hx) - bc
+        tr = 2 * (pr + 2 * hy) - br
+      } else { known = false }
+    } else if (gc - pc) * (gc - pc) + (gr - pr) * (gr - pr) > 64 {
+      tc = pc
+      tr = pr
+    }
+  }
+  var back = -1
+  if dir >= 0 { back = (dir + 2) % 4 }
+  var best = 1000000
+  var pick = -1
+  if known {
+    for k in 0..4 {
+      let way = 3 - k
+      let to = map[4 * g + way].to
+      if way != back && to >= 0 {
+        let c = ((map[4 * n + to].to + ox) % 28 + 28) % 28
+        let r = map[5 * n + to].to + oy
+        let d = (c - tc) * (c - tc) + (r - tr) * (r - tr)
+        if d < best {
+          best = d
+          pick = way
+        }
+      }
+    }
+    if pick < 0 && back >= 0 { if map[4 * g + back].to >= 0 { pick = back } }
+  }
+  pick
+}
+
 // The ghosts' weight on place `i` of the weights from row `at`.
 fn weight_on(st: AheadStack[], at: i32, kn: i32, i: i32) -> f64 {
   var s: f64 = 0.0
@@ -168,6 +230,24 @@ proc flow(st: mut AheadStack[], sl: mut AheadSlots[], sm: mut AheadSums[],
   let size = 4 * kn * n
   for q in 0..size { st[dst + q].w = 0.0 }
   let step = (tick + when - life + 800) % 8
+  // (the measure with the game's rule: plan.ent adds five rows)
+  let rule = len(nums) >= 1379 && kn == 4
+  var scatter = false
+  var ox = 0
+  var oy = 0
+  if rule {
+    scatter = nums[1375].v > 0.5
+    var togo = nums[1376].v as i32
+    for j in 0..when - life {
+      togo -= 1
+      if togo <= 0 {
+        scatter = !scatter
+        togo = if scatter { 56 } else { 160 }
+      }
+    }
+    ox = nums[1377].v as i32
+    oy = nums[1378].v as i32
+  }
   var red = -1
   if kn == 4 {
     var most: f64 = 0.5
@@ -224,7 +304,21 @@ proc flow(st: mut AheadStack[], sl: mut AheadSlots[], sm: mut AheadSums[],
           }
         }
         st[dst + 4 * kn * i + kn * dir + kind].w += stay * w
-        let (p0, p1, p2, p3) = ways_of(nums, map, i, dir, tx, ty, kind)
+        var p0: f64 = 0.0
+        var p1: f64 = 0.0
+        var p2: f64 = 0.0
+        var p3: f64 = 0.0
+        var pick = -1
+        if rule { pick = ruled(map, n, kind, i, dir, him, hway, red, scatter, ox, oy) }
+        if pick >= 0 {
+          if pick == 0 { p0 = 1.0 } else if pick == 1 { p1 = 1.0 } else if pick == 2 { p2 = 1.0 } else { p3 = 1.0 }
+        } else {
+          let (q0, q1, q2, q3) = ways_of(nums, map, i, dir, tx, ty, kind)
+          p0 = q0
+          p1 = q1
+          p2 = q2
+          p3 = q3
+        }
         var gone = false
         if p0 > 0.0 {
           st[dst + 4 * kn * map[4 * i].to + kind].w += (1.0 - stay) * w * p0
