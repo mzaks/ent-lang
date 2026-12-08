@@ -142,6 +142,97 @@ fn yakopcic_equation(a1: f64, a2: f64, b: f64, ap: f64, an: f64, vp: f64, vn: f6
   (i, g, gw, f, jw, jv, eta * drive * window)
 }
 
+// The BiFeO3 memristor (models/bfo.va): two Schottky contacts back to
+// back and the oxide's resistance between them, solved within the device
+// at its voltage; the state the mean distance of the vacancies.
+//
+// What flows through a contact against its way at `u` volts (u >= 0), and
+// how that grows with u.
+fn bfo_reverse(ir: f64, n: f64, alpha: f64, vt: f64, u: f64) -> (f64, f64) {
+  let root = sqrt64(u + 1e-18)
+  let lift = exp64(alpha * root / vt)
+  let fall = exp64(-u / (n * vt))
+  (ir * lift * (1.0 - fall), ir * lift * (alpha / (2.0 * root * vt) * (1.0 - fall) + fall / (n * vt)))
+}
+
+// The current at v volts across the device in the state q, and how it
+// grows with v: the contact that blocks has `u` of the voltage, the one
+// that conducts n * vt * log(1 + i / ir), the oxide i * rs; u is found
+// between 0 and |v| by Newton's steps, halving where one leaves.
+fn bfo_current(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, ua: f64, utrap: f64, qtrap: f64, wtrap: f64, lamu: f64, kappa: f64, q: f64, v: f64) -> (f64, f64) {
+  let vt = 8.617333262e-5 * temp
+  let pre = area * 1.20173e6 * temp * temp
+  let irt = pre * exp64(-phit * (1.0 + lamt * q) / vt)
+  let irb = pre * exp64(-phib * (1.0 + lamb * q) / vt)
+  let nbq = nb * (1.0 + lamn * q)
+  let rs = length / (sigma * area)
+  let up = v >= 0.0
+  let size = if up { v } else { -v }
+  // (the one that blocks, then the one that conducts)
+  let ir_r = if up { irb } else { irt }
+  let n_r = if up { nbq } else { nt }
+  let a_r = if up { alphab } else { alphat }
+  let ir_f = if up { irt } else { irb }
+  let n_f = if up { nt } else { nbq }
+  var lo: f64 = 0.0
+  var hi = size
+  var u = size
+  var i: f64 = 0.0
+  var slope: f64 = 0.0
+  var grows: f64 = 1.0
+  for round in 0..200 {
+    let (now, d) = bfo_reverse(ir_r, n_r, a_r, vt, u)
+    i = now
+    slope = d
+    let over = u + n_f * vt * log64(1.0 + i / ir_f) + i * rs - size
+    grows = 1.0 + d * (n_f * vt / (ir_f + i) + rs)
+    if over > 0.0 { hi = u } else { lo = u }
+    var next = u - over / grows
+    if !(next > lo && next < hi) { next = 0.5 * (lo + hi) }
+    let moved = if next > u { next - u } else { u - next }
+    u = next
+    if moved <= 1e-15 * (1.0 + size) { break }
+  }
+  let (now, d) = bfo_reverse(ir_r, n_r, a_r, vt, u)
+  let g = d / (1.0 + d * (n_f * vt / (ir_f + now) + rs))
+  (if up { now } else { -now }, g)
+}
+
+fn bfo_equation(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, ua: f64, utrap: f64, qtrap: f64, wtrap: f64, lamu: f64, kappa: f64, w: f64, w_prev: f64, v: f64, h: f64,
+    trap: bool, rate_prev: f64) -> (f64, f64, f64, f64, f64, f64, f64) {
+  let (i, g) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, ua, utrap, qtrap, wtrap, lamu, kappa, w, v)
+  let (above, g1) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, ua, utrap, qtrap, wtrap, lamu, kappa, w + 1e-6, v)
+  let (below, g2) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, ua, utrap, qtrap, wtrap, lamu, kappa, w - 1e-6, v)
+  let gw = (above - below) / 2e-6
+  let vt = 8.617333262e-5 * temp
+  let step = 1.0 / (1.0 + exp64(-(w - qtrap) / wtrap))
+  let size = if v >= 0.0 { v } else { -v }
+  let side = if v >= 0.0 { 1.0 as f64 } else { -1.0 as f64 }
+  let act = ua + utrap * step - lamu * size
+  let (sh, ch) = sinh_cosh64(hop * (v / length - kappa * w) / (2.0 * vt))
+  let front = nu * hop / dr * exp64(-act / vt)
+  let drift = front * 2.0 * sh
+  let drift_v = drift * lamu * side / vt + front * 2.0 * ch * hop / (2.0 * vt * length)
+  let drift_w = -drift * utrap * step * (1.0 - step) / (wtrap * vt) - front * 2.0 * ch * hop * kappa / (2.0 * vt)
+  let qmax = (length - dr) / dr
+  var wall: f64 = 1.0
+  var wall_w: f64 = 0.0
+  if drift > 0.0 && w > 0.0 {
+    wall = 1.0 - pow64(w / qmax, 20.0)
+    wall_w = -20.0 * pow64(w / qmax, 19.0) / qmax
+  } else if drift < 0.0 && w < 0.0 {
+    wall = 1.0 - pow64(-w, 20.0)
+    wall_w = 20.0 * pow64(-w, 19.0)
+  }
+  if wall < 0.0 {
+    wall = 0.0
+    wall_w = 0.0
+  }
+  let (f, jw, jv) = held_state(w, w_prev, h, trap, rate_prev, drift * wall, drift_w * wall + drift * wall_w,
+                               drift_v * wall)
+  (i, g, gw, f, jw, jv, drift * wall)
+}
+
 // The IHP RRAM cell (models/rram.va): the enhanced Stanford-PKU model, its
 // state the filament's gap over its largest, held in [zmin, 1] by the
 // window over `delta`.
@@ -451,6 +542,22 @@ system companions() {
       }
     }
   }
+  for t: Two, m: mut Memristor, k: Bfo, c: mut Companion {
+    if let va = Node(t.a).v {
+      if let vb = Node(t.b).v {
+        let (i, g, gw, f, jw, jv, rate) = bfo_equation(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.ua, k.utrap, k.qtrap, k.wtrap, k.lamu, k.kappa, m.w, m.w_prev,
+                                                 va - vb, Time.h, Time.trap, m.rate_prev)
+        m.i = i
+        m.g = g
+        m.gw = gw
+        m.f = f
+        m.jw = jw
+        m.jv = jv
+        c.g = g
+        c.i0 = i - g * (va - vb)
+      }
+    }
+  }
   for t: Two, m: mut Memristor, k: Rram, c: mut Companion without Inner {
     if let va = Node(t.a).v {
       if let vb = Node(t.b).v {
@@ -592,6 +699,16 @@ system memristor_currents() {
         let (i, g, gw, f, jw, jv, rate) = yakopcic_equation(k.a1, k.a2, k.b, k.ap, k.an, k.vp, k.vn, k.xp,
                                                       k.xn, k.alphap, k.alphan, k.eta, m.w, m.w_prev,
                                                       va - vb, 0.0, false, 0.0)
+        d.i = i
+        m.rate = rate
+      }
+    }
+  }
+  for t: Two, m: mut Memristor, k: Bfo, d: mut Device {
+    if let va = Node(t.a).v {
+      if let vb = Node(t.b).v {
+        let (i, g, gw, f, jw, jv, rate) = bfo_equation(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.ua, k.utrap, k.qtrap, k.wtrap, k.lamu, k.kappa, m.w, m.w_prev,
+                                                 va - vb, 0.0, false, 0.0)
         d.i = i
         m.rate = rate
       }

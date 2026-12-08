@@ -119,7 +119,33 @@ ngspice and with Xyce; the IBM power grids come out as published; and
   (`circuits/rram_ug1`, `rram_ug12`, `rram_ug16`) it sets at 0.63 V and
   gives the figure's model curves at ug 1 and 1.2 V; at 1.6 V the
   figure's low resistance is that of 1 V, which its own formula does
-  not give, and here it is 2.2 times lower. ngspice runs them compiled by OpenVAF
+  not give, and here it is 2.2 times lower. A BiFeO3 memristor
+  (`bfo.va`: Au/BiFeO3/Pt/Ti, an interface-type analog device, after
+  Yarragolla et al., Scientific Reports 12, 20490, 2022): the current is
+  that paper's, two Schottky contacts back to back with the oxide's
+  resistance between them, the bottom contact's barrier and ideality
+  following the state, solved within the device at its voltage (no nodes
+  of its own in the model: `bfo_current`); the state is the paper's too,
+  the mean distance of the oxygen vacancies over its value at rest. How
+  the state moves is not: the paper moves some thousand vacancies in the
+  field Poisson's equation gives, here their mean alone moves by the
+  paper's hopping law, its activation energy rising where the mean comes
+  into the titanium region and lowered by the voltage. Six numbers the
+  paper does not give are fitted to its figures (the two contacts' field
+  lowering to the currents of its figure 4a; four of the state's to the
+  state over a sweep, to how far sweeps to 3, 5 and 7 V take it, and to
+  what is left after hours), the file says which. Swept as the paper
+  (`circuits/memristor_bfo`: 0 to 8.5 V to 0 to -8.5 V to 0 in 8 s),
+  `check/bfo.py` holds the current at ten places against that read off
+  figure 4a: 0.35 to 4 times it (the figure read by eye from a
+  logarithmic axis), 725 times the current at 3 V on the way down as on
+  the way up, 269 times at 8.5 V as at -8.5 V. All three ways are within
+  1.8e-5 of the range of ngspice's of the Verilog-A. What it is not: the
+  paper's scatter from cycle to cycle and device to device is not in it,
+  and the low resistance is kept for hours (as the paper's figure 8
+  shows of its first hours), not for the years a device is said to keep
+  it. The volts and the seconds are a device's of 0.04 mm2 on 600 nm of
+  oxide; a chip's cells will be other. ngspice runs them compiled by OpenVAF
   (`openvaf-r`); `devices.ent` has each by hand, its parameters in the
   order of the file. A state is held at w0 in the operating point; in
   time, way 0 solves for the states with the voltages in each Newton
@@ -299,6 +325,7 @@ examples/analog/check/exact.py
 examples/analog/check/agree.py
 examples/analog/check/spice.py
 examples/analog/check/same.py
+examples/analog/check/bfo.py              # the BiFeO3 device's loop against its paper's
 examples/analog/check/xyce.py             # crossbars of Yakopcic's devices
 examples/analog/fetch.sh && examples/analog/prepare.py ibmpg1 ibmpg2 ibmpg3 ibmpg4 ibmpg5 ibmpg6
 examples/analog/check/grid.py ways=0

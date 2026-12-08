@@ -1,0 +1,7 @@
+A BiFeO3 memristor swept to 8.5 V and back, then to -8.5 V and back, in 8 s
+V1 in 0 PWL(0 0 2 8.5 4 0 6 -8.5 8 0)
+R1 in mid 100
+X1 mid 0 bfo
+.tran 4m 8
+.print tran v(mid) i(V1)
+.end

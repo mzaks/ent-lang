@@ -85,7 +85,8 @@ component Memristor {
 }
 // The models, each with its parameters in the order of its .va file in
 // models/: the HP memristor with Biolek's window, VTEAM, Yakopcic's, IHP's
-// RRAM cell (the enhanced Stanford-PKU model); and the parts of a circuit
+// RRAM cell (the enhanced Stanford-PKU model), a BiFeO3 memristor (two
+// Schottky contacts and the vacancies' mean distance); and the parts of a circuit
 // of axon growth (Jenderny, Ochs, Xue 2024): a Morris-Lecar oscillator's
 // ion channels, a synapse, a memsensor's memristor and its pruning-cue
 // sensor.
@@ -97,6 +98,12 @@ component Vteam {
 component Yakopcic {
   a1: f64, a2: f64, b: f64, ap: f64, an: f64, vp: f64, vn: f64, xp: f64, xn: f64,
   alphap: f64, alphan: f64, eta: f64
+}
+// A BiFeO3 memristor (models/bfo.va).
+component Bfo {
+  area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64,
+  lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64,
+  ua: f64, utrap: f64, qtrap: f64, wtrap: f64, lamu: f64, kappa: f64
 }
 component Ml {
   gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
@@ -313,6 +320,7 @@ system netlist() {
             else if is(Bytes, kind, to, "growth") { model = 7 }
             else if is(Bytes, kind, to, "prune") { model = 8 }
             else if is(Bytes, kind, to, "rram_rs") { model = 9 }
+            else if is(Bytes, kind, to, "bfo") { model = 10 }
             else { Circuit.wrong = wrong(line, Circuit.wrong) }
           } else if is(Bytes, kind, to, "dc") { model = 0 }
           else if is(Bytes, kind, to, "sin") { model = 1 }
@@ -356,7 +364,7 @@ fn wanted(kind: u8, model: i32, given: i32, first: f64) -> bool {
   else if kind == 67 { given == 2 }
   else if kind == 77 {
     given == if model == 1 { 6 } else if model == 2 { 14 } else if model == 3 { 13 }
-             else if model == 4 { 28 } else if model == 9 { 29 } else if model == 5 { 12 } else if model == 6 { 6 }
+             else if model == 4 { 28 } else if model == 9 { 29 } else if model == 10 { 23 } else if model == 5 { 12 } else if model == 6 { 6 }
              else if model == 7 { 9 } else { 13 }
   }
   else if model == 0 { given == 1 }
@@ -498,6 +506,39 @@ system build() {
                                         alphap: number(Lines, Numbers, i, 9),
                                         alphan: number(Lines, Numbers, i, 10),
                                         eta: number(Lines, Numbers, i, 11) } }
+          connect (made)-[Touches]->(a)
+          connect (made)-[Touches]->(b)
+          Devices += { who: made }
+        }
+        if Lines[i].model == 10 {
+          let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
+                             Companion { g: 0.0, i0: 0.0 }, Told { round: 0 }, Gave { i: 0.0 },
+                             Memristor { w: w0, w_prev: w0, index: Circuit.memristors, i: 0.0,
+                                         g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
+                                         rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
+                                         w_round: w0, v_round: 0.0, alone: 0 },
+                             Bfo { area: number(Lines, Numbers, i, 0),
+                        temp: number(Lines, Numbers, i, 1),
+                        phit: number(Lines, Numbers, i, 2),
+                        nt: number(Lines, Numbers, i, 3),
+                        phib: number(Lines, Numbers, i, 4),
+                        nb: number(Lines, Numbers, i, 5),
+                        lamt: number(Lines, Numbers, i, 6),
+                        lamb: number(Lines, Numbers, i, 7),
+                        lamn: number(Lines, Numbers, i, 8),
+                        alphat: number(Lines, Numbers, i, 9),
+                        alphab: number(Lines, Numbers, i, 10),
+                        sigma: number(Lines, Numbers, i, 11),
+                        length: number(Lines, Numbers, i, 12),
+                        nu: number(Lines, Numbers, i, 13),
+                        hop: number(Lines, Numbers, i, 14),
+                        dr: number(Lines, Numbers, i, 15),
+                        ua: number(Lines, Numbers, i, 16),
+                        utrap: number(Lines, Numbers, i, 17),
+                        qtrap: number(Lines, Numbers, i, 18),
+                        wtrap: number(Lines, Numbers, i, 19),
+                        lamu: number(Lines, Numbers, i, 20),
+                        kappa: number(Lines, Numbers, i, 21) } }
           connect (made)-[Touches]->(a)
           connect (made)-[Touches]->(b)
           Devices += { who: made }

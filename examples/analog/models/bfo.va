@@ -1,0 +1,122 @@
+// A BiFeO3 (bismuth ferrite) memristor, Au/BiFeO3/Pt/Ti: an interface-type,
+// analog device, after S. Yarragolla, N. Du, T. Hemke, X. Zhao, Z. Chen,
+// I. Polian and T. Mussenbrock, "Physics inspired compact modelling of
+// BiFeO3 based memristors for hardware security applications", Scientific
+// Reports 12, 20490 (2022). The single source of this model for
+// examples/analog: ngspice runs it compiled by OpenVAF; devices.ent has it
+// by hand, with the parameters in this order (prepare.py reads the order
+// from here), w0 last.
+//
+// The current is that paper's (its equations 3 to 9): two Schottky
+// contacts back to back with the oxide's resistance between them,
+//
+//   V = Vt + I * length / (sigma * area) - Vb,   I = Jt(Vt) = -Jb(Vb)
+//   J(v) = Ir * (exp(v / (n * vt)) - 1)                              v >= 0
+//        = Ir * exp(alpha * sqrt(-v) / vt) * (exp(v / (n * vt)) - 1)   v < 0
+//   Ir = area * A* * temp^2 * exp(-phi / vt),   vt = k * temp
+//
+// (energies in eV, so vt in V), the bottom contact's barrier and ideality
+// following the state q, the top one's barrier hardly:
+//
+//   phib = phib0 * (1 + lamb * q),  nb = nb0 * (1 + lamn * q),
+//   phit = phit0 * (1 + lamt * q)
+//
+// The state q is the paper's (its equation 12): the mean distance of the
+// oxygen vacancies from the top electrode over its value at rest `dr`,
+// less 1; near 0.9 they are at the bottom contact (low resistance).
+//
+// How q moves is NOT the paper's. The paper moves some thousand vacancies
+// one by one in the field Poisson's equation gives; here only their mean
+// moves, by the paper's law of hopping (its equation 10) once:
+//
+//   dq/dt = nu * hop / dr * exp(-u / vt) * 2 * sinh(hop * e / (2 * vt)) * wall
+//   u = ua + utrap / (1 + exp(-(q - qtrap) / wtrap)) - lamu * |V|
+//   e = V / length - kappa * q
+//
+// the activation energy rising by `utrap` where the mean comes into the
+// titanium region at the bottom contact (the paper: 0.55 to 0.75 eV) and
+// lowered by the voltage, the field the device's voltage over the oxide
+// less a pull back to rest; `wall` keeps the mean inside the oxide. The
+// paper gives phi, n, sigma, length, nu, hop, dr, ua and utrap (its
+// tables 1 and 2) and the barrier and ideality at both ends of q (its
+// figure 5b, whence lamb, lamn, lamt). Fitted here, to the paper's
+// figures: alphat and alphab to the currents of its figure 4a; lamu,
+// kappa, qtrap and wtrap to q over a sweep to 8.5 V (figure 4d), to how
+// far q comes by sweeps to 3, 5 and 7 V (figure 7e) and to what is left
+// of the low resistance after hours (figure 8). The fit holds q within
+// 0.1 of the figures' and the currents within a factor of 4; the low
+// resistance is kept for hours, not for years.
+//
+// The state is the voltage of the internal node `x`, held at w0 in the
+// operating point.
+
+`include "constants.vams"
+`include "disciplines.vams"
+
+module bfo(plus, minus);
+  inout plus, minus;
+  electrical plus, minus, n1, n2, x;
+
+  parameter real area = 4e-8 from (0:inf);
+  parameter real temp = 298 from (0:inf);
+  parameter real phit = 0.8 from (0:inf);
+  parameter real nt = 4.2 from (0:inf);
+  parameter real phib = 0.85 from (0:inf);
+  parameter real nb = 4.5 from (0:inf);
+  parameter real lamt = 0.042;
+  parameter real lamb = -0.3;
+  parameter real lamn = -0.296;
+  parameter real alphat = 0.07 from [0:inf);
+  parameter real alphab = 0.077 from [0:inf);
+  parameter real sigma = 7e-4 from (0:inf);
+  parameter real length = 600e-9 from (0:inf);
+  parameter real nu = 1e12 from (0:inf);
+  parameter real hop = 0.56e-9 from (0:inf);
+  parameter real dr = 295.4e-9 from (0:inf);
+  parameter real ua = 0.55 from (0:inf);
+  parameter real utrap = 0.2 from [0:inf);
+  parameter real qtrap = 0.88;
+  parameter real wtrap = 0.157 from (0:inf);
+  parameter real lamu = 0.0063 from [0:inf);
+  parameter real kappa = 4890 from [0:inf);
+  parameter real w0 = 0;
+
+  real q, vt, pre, irt, irb, nbq, u1, u2, v, act, field, drift, wall, qmax, ratio;
+
+  analog begin
+    q = V(x);
+    vt = 8.617333262e-5 * temp;
+    pre = area * 1.20173e6 * temp * temp;
+    irt = pre * exp(-phit * (1 + lamt * q) / vt);
+    irb = pre * exp(-phib * (1 + lamb * q) / vt);
+    nbq = nb * (1 + lamn * q);
+    u1 = V(plus, n1);
+    u2 = V(n2, minus);
+    if (u1 >= 0)
+      I(plus, n1) <+ irt * (exp(u1 / (nt * vt)) - 1);
+    else
+      I(plus, n1) <+ irt * exp(alphat * sqrt(1e-18 - u1) / vt) * (exp(u1 / (nt * vt)) - 1);
+    I(n1, n2) <+ V(n1, n2) * sigma * area / length;
+    if (u2 >= 0)
+      I(n2, minus) <+ irb * exp(alphab * sqrt(1e-18 + u2) / vt) * (1 - exp(-u2 / (nbq * vt)));
+    else
+      I(n2, minus) <+ -irb * (exp(-u2 / (nbq * vt)) - 1);
+    v = V(plus, minus);
+    act = ua + utrap / (1 + exp(-(q - qtrap) / wtrap)) - lamu * abs(v);
+    field = v / length - kappa * q;
+    drift = nu * hop / dr * exp(-act / vt) * 2 * sinh(hop * field / (2 * vt));
+    qmax = (length - dr) / dr;
+    wall = 1;
+    if (drift > 0 && q > 0) begin
+      ratio = q / qmax;
+      wall = 1 - pow(ratio, 20);
+    end else if (drift < 0 && q < 0)
+      wall = 1 - pow(-q, 20);
+    if (wall < 0)
+      wall = 0;
+    if ($abstime <= 0)
+      V(x) <+ w0;
+    else
+      I(x) <+ ddt(V(x)) - drift * wall;
+  end
+endmodule
