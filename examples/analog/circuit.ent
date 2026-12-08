@@ -99,6 +99,9 @@ component Yakopcic {
   a1: f64, a2: f64, b: f64, ap: f64, an: f64, vp: f64, vn: f64, xp: f64, xn: f64,
   alphap: f64, alphan: f64, eta: f64
 }
+// What a BiFeO3 cell's current was last solved at (its voltage and state)
+// and came to: the relaxation asks again only where one of them moved.
+component Solved { v: f64, w: f64, i: f64, g: f64 }
 // A BiFeO3 memristor (models/bfo.va).
 component Bfo {
   area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64,
@@ -518,6 +521,7 @@ system build() {
                                          g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
                                          rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
                                          w_round: w0, v_round: 0.0, alone: 0 },
+                             Solved { v: 1e300, w: 0.0, i: 0.0, g: 0.0 },
                              Bfo { area: number(Lines, Numbers, i, 0),
                         temp: number(Lines, Numbers, i, 1),
                         phit: number(Lines, Numbers, i, 2),

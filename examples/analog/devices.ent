@@ -155,11 +155,12 @@ fn bfo_reverse(ir: f64, n: f64, alpha: f64, vt: f64, u: f64) -> (f64, f64) {
   (ir * lift * (1.0 - fall), ir * lift * (alpha / (2.0 * root * vt) * (1.0 - fall) + fall / (n * vt)))
 }
 
-// The current at v volts across the device in the state q, and how it
-// grows with v: the contact that blocks has `u` of the voltage, the one
+// The current at v volts across the device in the state q, how it grows
+// with v, and how with q (the solved voltage's own change with q taken
+// with it, as the three in series say): the contact that blocks has `u` of the voltage, the one
 // that conducts n * vt * log(1 + i / ir), the oxide i * rs; u is found
 // between 0 and |v| by Newton's steps, halving where one leaves.
-fn bfo_current(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64, q: f64, v: f64) -> (f64, f64) {
+fn bfo_current(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64, q: f64, v: f64) -> (f64, f64, f64) {
   let vt = 8.617333262e-5 * temp
   let pre = area * 1.20173e6 * temp * temp
   let irt = pre * exp64(-phit * (1.0 + lamt * q) / vt)
@@ -188,22 +189,37 @@ fn bfo_current(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lam
     grows = 1.0 + d * (n_f * vt / (ir_f + i) + rs)
     if over > 0.0 { hi = u } else { lo = u }
     var next = u - over / grows
-    if !(next > lo && next < hi) { next = 0.5 * (lo + hi) }
+    // (A step onto the bracket's end is taken: it has come there. Thrown
+    // back to the middle, it took 50 halvings to come again.)
+    if !(next >= lo && next <= hi) { next = 0.5 * (lo + hi) }
     let moved = if next > u { next - u } else { u - next }
     u = next
-    if moved <= 1e-15 * (1.0 + size) { break }
+    if moved <= 1e-15 * (1.0 + size) || hi - lo <= 1e-15 * (1.0 + size) { break }
   }
   let (now, d) = bfo_reverse(ir_r, n_r, a_r, vt, u)
-  let g = d / (1.0 + d * (n_f * vt / (ir_f + now) + rs))
-  (if up { now } else { -now }, g)
+  let series = n_f * vt / (ir_f + now) + rs
+  let g = d / (1.0 + d * series)
+  // (with q: the two contacts' currents at rest, and the bottom one's ideality)
+  let irt_q = -irt * phit * lamt / vt
+  let irb_q = -irb * phib * lamb / vt
+  let ir_r_q = if up { irb_q } else { irt_q }
+  let ir_f_q = if up { irt_q } else { irb_q }
+  let n_r_q = if up { nb * lamn } else { 0.0 as f64 }
+  let n_f_q = if up { 0.0 as f64 } else { nb * lamn }
+  let lift = exp64(a_r * sqrt64(u + 1e-18) / vt)
+  let fall = exp64(-u / (n_r * vt))
+  let held = ir_r_q * now / ir_r - ir_r * lift * fall * u / (n_r * n_r * vt) * n_r_q
+  let other = n_f_q * vt * log64(1.0 + now / ir_f) - n_f * vt * now / (ir_f * (ir_f + now)) * ir_f_q
+  let u_q = -(series * held + other) / (1.0 + d * series)
+  let i_q = d * u_q + held
+  (if up { now } else { -now }, g, if up { i_q } else { -i_q })
 }
 
-fn bfo_equation(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64, w: f64, w_prev: f64, v: f64, h: f64,
-    trap: bool, rate_prev: f64) -> (f64, f64, f64, f64, f64, f64, f64) {
-  let (i, g) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, cup, cdown, udown, lamup, lamdown, kappa, w, v)
-  let (above, g1) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, cup, cdown, udown, lamup, lamdown, kappa, w + 1e-6, v)
-  let (below, g2) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, cup, cdown, udown, lamup, lamdown, kappa, w - 1e-6, v)
-  let gw = (above - below) / 2e-6
+// How the state stands to its law (held_state's f, jw and jv) and its
+// rate: no current is solved for it, so the relaxation, which takes a
+// step of the state before it wants the current, asks this alone.
+fn bfo_state(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64, w: f64, w_prev: f64, v: f64, h: f64,
+    trap: bool, rate_prev: f64) -> (f64, f64, f64, f64) {
   let vt = 8.617333262e-5 * temp
   let size = if v >= 0.0 { v } else { -v }
   let side = if v >= 0.0 { 1.0 as f64 } else { -1.0 as f64 }
@@ -236,7 +252,14 @@ fn bfo_equation(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, la
   }
   let (f, jw, jv) = held_state(w, w_prev, h, trap, rate_prev, drift * wall, drift_w * wall + drift * wall_w,
                                drift_v * wall)
-  (i, g, gw, f, jw, jv, drift * wall)
+  (f, jw, jv, drift * wall)
+}
+
+fn bfo_equation(area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64, lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64, w: f64, w_prev: f64, v: f64, h: f64,
+    trap: bool, rate_prev: f64) -> (f64, f64, f64, f64, f64, f64, f64) {
+  let (i, g, gw) = bfo_current(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, cup, cdown, udown, lamup, lamdown, kappa, w, v)
+  let (f, jw, jv, rate) = bfo_state(area, temp, phit, nt, phib, nb, lamt, lamb, lamn, alphat, alphab, sigma, length, nu, hop, dr, cup, cdown, udown, lamup, lamdown, kappa, w, w_prev, v, h, trap, rate_prev)
+  (i, g, gw, f, jw, jv, rate)
 }
 
 // The IHP RRAM cell (models/rram.va): the enhanced Stanford-PKU model, its
@@ -713,8 +736,9 @@ system memristor_currents() {
   for t: Two, m: mut Memristor, k: Bfo, d: mut Device {
     if let va = Node(t.a).v {
       if let vb = Node(t.b).v {
-        let (i, g, gw, f, jw, jv, rate) = bfo_equation(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w, m.w_prev,
-                                                 va - vb, 0.0, false, 0.0)
+        let (i, g, gw) = bfo_current(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w, va - vb)
+        let (f, jw, jv, rate) = bfo_state(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w, m.w_prev,
+                                          va - vb, 0.0, false, 0.0)
         d.i = i
         m.rate = rate
       }
