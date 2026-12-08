@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning, and why it kept failing</title>
+<meta name="description" content="A planner that imagines with a learned world model reaches 29 goals of 300 and spends its time pushing against a wall. What was wrong, what was tried, what did not help, and the five fixes that took it to 278. Chapter eleven of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>11</b> Chapter eleven</p>
+    <h1>Planning, and why it kept <em>failing</em></h1>
+    <p class="lead">A world model is for imagining before acting. This chapter gives the model of the last two chapters a planner and a goal, and watches it walk into a wall for 38 steps out of 40. Getting from 29 goals in 300 to 278 took five fixes, several things that should have helped and did not, and one test we should have run first.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>How to plan with a guess</h2>
+<p>The test is simple. Pac-Man is put on a tile, looks, and is told: this is the goal. Then he is put 8 to 16 steps away and has 40 steps to get back. No dots, no ghosts. Half the goals lie mostly sideways from the start, half mostly up or down.</p>
+<p>The goal is not a position. It is a <em>latent</em>: the 32 numbers the encoder made of the view from the goal. And the plan is made entirely of guesses.</p>
+<ol>
+  <li><strong>Imagine.</strong> From where he is, the predictor guesses the latent after every sequence of four moves. Four moves, four choices each: 256 imagined futures.</li>
+  <li><strong>Cost.</strong> Each future is scored by how far its guessed latents are from the goal's latent.</li>
+  <li><strong>Act.</strong> He takes the first move of the cheapest future. Only the first.</li>
+  <li><strong>Look, and do it all again.</strong></li>
+</ol>
+<p>Nothing in this loop knows there is a maze. If the latent is a good map and the predictor a good model, the cheapest future is a path towards the goal.</p>
+
+<div class="bars" role="img" aria-label="Goals reached of 300: random moves 4, untrained network 2, trained world model 29">
+  <div><span>Moves at random</span><i class="dim" style="--v:4;--max:300"></i><b>4</b></div>
+  <div><span>Untrained network</span><i class="dim" style="--v:2;--max:300"></i><b>2</b></div>
+  <div><span>Trained world model</span><i style="--v:29;--max:300"></i><b>29</b></div>
+  <p>Goals reached, of 300, within 40 steps. The first attempt.</p>
+</div>
+
+<p>Better than chance, and a failure. On a goal he did not reach, he spent 38 of his 40 steps walking into a wall, and stood on two tiles.</p>
+
+<h2>See it for yourself</h2>
+<p>The panel is that planner, with two stand-ins so that it can run in the page. In place of the learned latent it has a ruler: the cost of a tile is its straight-line distance to the goal, which is what a perfect, flat map would give. In place of the learned predictor it knows the maze, except where you tell it not to.</p>
+
+<div class="play" id="planner">
+  <div class="stage"><canvas width="1296" height="640" aria-label="The maze with Pac-Man, a goal, and the path he has taken"></canvas></div>
+  <div class="bar">
+    <button type="button" name="new">New goal</button>
+    <button type="button" name="many">Try 300 goals</button>
+    <label><input type="checkbox" name="through" checked> he imagines that walls can be walked through</label>
+    <label><input type="checkbox" name="tried"> not the same wall twice</label>
+    <label><input type="checkbox" name="been"> places been at cost extra</label>
+    <label><input type="checkbox" name="way"> cost by the way through the maze, not by the ruler</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Start with the boxes as they are and press "New goal" a few times, then "Try 300 goals". Then work through the boxes in the order of this chapter. Each one is something we did.</p>
+
+<h2>He thought he could walk through walls</h2>
+<p>The first box is the first cause. The walk he learned from almost never bumped into anything: of its 100,000 moves, 2.3% were blocked. It kept going while the way was open and turned where it was not. So the predictor never learned what a wall does. Asked what follows a step into a wall, it guessed a step. The plan through the wall looked excellent, he pushed, nothing happened, and next step he planned the same.</p>
+<p>A model knows only the world it was shown.</p>
+<p>The fix seemed obvious: show it more walls. We made the walk bump into walls six times as often, and we made a blocked move count more in the loss. That worked on its own terms. The guess for a blocked move went from "a whole step away" to "almost exactly where I stand".</p>
+<p>He reached no more goals. And he still stood at a wall for 35 of 40 steps.</p>
+
+<h2>The test we should have run first</h2>
+<p>Untick the first box. Now the panel's planner has a perfect model: it knows every wall. Its map is perfect too. Try 300 goals.</p>
+<p>It still misses about a quarter of them, and on those it stands at a wall for 36 steps of 40. Watch one: the goal is on the other side of a wall, every way round leads further off first, and four steps of looking ahead are not enough to see the way round come back. Standing still, pressed against the wall, is honestly the cheapest plan there is.</p>
+<div class="note">
+  <p><strong>This is the lesson of the chapter.</strong> We had been improving the model to fix a failure that a <em>perfect</em> model has too. Before blaming what was learned, run the same planner with the truth in place of each learned part. It is cheap, and it tells you which part to work on. We did this more than once from here on, and it is the reason the later chapters could say which part failed.</p>
+</div>
+<p>Looking further ahead is the textbook answer, and it did not help either. At six moves instead of four, the learned model reached 7 and 18 goals where it had 6 and 18. A perfect model gains from a longer look. A learned one guesses from its own guesses, and the errors pile up faster than the view improves.</p>
+
+<h2>Fix one: not the same wall twice</h2>
+<p>The second box. If a move did not move him, he does not try it first again until he has moved. This uses no model at all. His own eyes say the view did not change.</p>
+<p>It took the real planner from 27 goals to 95. In the panel, with the wall-walking model, it is the difference between almost nothing and more than half.</p>
+<p>It is also the first of several rules in this story that belong to the program around the network, and not to the network. Chapter 14 counts them.</p>
+
+<h2>Fix two: teach the predictor separately</h2>
+<p>With walls out of the way, the next thing found was that the predictor could not tell the four moves apart well enough. Asked which of the four guesses is nearest to where a move really led, it picked the right one only about half the time for moves sideways.</p>
+<p>Part of the reason is a moving target. Encoder and predictor learn together, so for the whole training the predictor is chasing latents that keep shifting under it. So after the encoder was done, we froze it and trained the predictor alone for much longer, with a separate output for each move and a wider hidden layer.</p>
+
+<div class="bars" role="img" aria-label="Goals of 300: as it was 120, predictor tuned alone 129, a layer per action and wider 158, trained much longer 178">
+  <div><span>As it was</span><i class="dim" style="--v:120;--max:300"></i><b>120</b></div>
+  <div><span>Predictor trained on alone</span><i class="dim" style="--v:129;--max:300"></i><b>129</b></div>
+  <div><span>An output per move, and wider</span><i style="--v:158;--max:300"></i><b>158</b></div>
+  <p>Goals of 300, one training run. A move was then guessed nearest the right tile 85 to 99 times in a hundred.</p>
+</div>
+
+<h2>A learned distance, which lost before it won</h2>
+<p>The ruler in the panel is a bad cost in a maze: near in a straight line can be far on foot. The fourth box shows what the true distance through the maze would do. He was never given that. But the walk knows something close to it: if two views were seen five steps apart, the places are at most five steps apart.</p>
+<p>So a small extra network was trained to turn two latents into "how many steps between them", from the walk alone. Tested with true moves, it was far better than the straight line in the latent: 753 goals of about 960 against 271.</p>
+<p>Put into the planner, it was <em>worse</em> than the straight line: 48 goals against 95.</p>
+<p>The reason is worth remembering. The distance network had only ever seen latents of real views. In the planner it was fed the predictor's <em>guesses</em>, which are near real latents but not among them, and on those it was unreliable. Two learned parts, each good by its own test, and bad together because one was never shown the other's output. Once the predictor's guesses were good enough (the fix above), the learned distance overtook the straight line, 197 against 178.</p>
+
+<h2>Fix three: do not go back to where you have been</h2>
+<p>What was left of a missed goal now looked different: 22 of 40 steps went back the way he had just come. Two tiles forward, two back, to the end.</p>
+<p>The third box. The planner remembers the latents of the places he has been since the goal was set, and an imagined step that lands near one of them costs extra. In the panel, with a perfect model, this alone takes the planner to nearly every goal. With the learned model the gain was real and smaller.</p>
+
+<div class="bars" role="img" aria-label="Goals of 300 on eight training runs: 175 without the charge, 240 with it">
+  <div><span>Without</span><i class="dim" style="--v:175;--max:300"></i><b>175</b></div>
+  <div><span>Places been at cost extra</span><i style="--v:240;--max:300"></i><b>240</b></div>
+  <p>Goals of 300, the mean of eight training runs. Every one of the eight improved, by 32 to 86 goals.</p>
+</div>
+
+<p>How near is "near" had to be tuned, and it has a sweet spot. Too narrow, and nothing is charged. Too wide, and places he has <em>not</em> been are charged as well, and he is pushed off the goal itself.</p>
+
+<h2>Why eight runs</h2>
+<p>That last figure is the mean of eight, and there is a reason. A training run starts from random weights, and runs that differ in nothing else were spread by about 17 goals. Any single comparison smaller than that is noise, and early on we had been reading differences of ten goals as findings.</p>
+<p>Eight runs were affordable only because by then everything that learns or searches had been moved to the laptop's graphics card. A run that took 35 minutes took two.</p>
+
+<h2>Two things that were wrong with the test</h2>
+<ul>
+  <li><strong>Goals nobody could reach.</strong> When every step of every goal was finally traced, one sideways goal in eight turned out to start in the sealed pockets beside the tunnel: open tiles that no game ever enters and no walk had seen. About 19 goals of 300 had been impossible all along.</li>
+  <li><strong>A cost that learned from freed memory.</strong> One check made the distance network suddenly much worse, even with the new feature switched off. Its training data was handed to the graphics card by address, and the list was released before the copy was made. What the network learned from depended on what happened to be allocated next. Until then, by luck, it had still been the data.</li>
+</ul>
+
+<h2>A fix that made it worse, and what it pointed to</h2>
+<p>Half the remaining steps into a wall were ones the predictor had guessed <em>correctly</em>: it said "you will not move", and the planner chose it anyway. So: do not plan a first step that is guessed to leave him where he is.</p>
+
+<div class="bars" role="img" aria-label="Goals of 300 as the rule is made stricter: 240, 235, 219, 188, 139, 92">
+  <div><span>No such rule</span><i style="--v:240;--max:300"></i><b>240</b></div>
+  <div><span>Strict</span><i class="dim" style="--v:188;--max:300"></i><b>188</b></div>
+  <div><span>Stricter</span><i class="dim" style="--v:92;--max:300"></i><b>92</b></div>
+  <p>Goals of 300, eight runs. Fewer walls, and fewer goals.</p>
+</div>
+
+<p>Fewer steps into walls, as intended, and far fewer goals. The walls were not the cause. The cause was in the latent: a step sideways moved it so little that a real step sideways looked like standing still, and was forbidden along with the walls.</p>
+<p>That sent us back to the encoder, and to the term from <a href="latent.html">the last chapter</a> that tells it a step is a step. With it:</p>
+
+<div class="bars" role="img" aria-label="Goals of 300 over the chapter: 29, 95, 178, 240, 278">
+  <div><span>The first attempt</span><i class="dim" style="--v:29;--max:300"></i><b>29</b></div>
+  <div><span>Not the same wall twice</span><i class="dim" style="--v:95;--max:300"></i><b>95</b></div>
+  <div><span>A better predictor</span><i class="dim" style="--v:178;--max:300"></i><b>178</b></div>
+  <div><span>Places been at cost extra</span><i class="dim" style="--v:240;--max:300"></i><b>240</b></div>
+  <div><span>A step is a step</span><i style="--v:278;--max:300"></i><b>278</b></div>
+  <p>Goals of 300. The first three are single runs and the last two the mean of eight, and the test itself was mended along the way, so read it as a staircase and not as a measurement.</p>
+</div>
+
+<p>Goals up or down were now reached 99 times in a hundred, and sideways 86.</p>
+
+<h2>What we took from this</h2>
+<div class="note">
+  <ul>
+    <li><strong>Test the planner with the truth before blaming the model.</strong> Much of the early failure was the planner's own.</li>
+    <li><strong>A model knows only the world it was shown.</strong> No walls in the walk, no walls in the model.</li>
+    <li><strong>Knowing more is not the same as doing better.</strong> The model that had learned about walls reached no more goals.</li>
+    <li><strong>Learned parts must be shown each other's output.</strong> A cost trained on real latents and fed guessed ones lost to a ruler.</li>
+    <li><strong>What he sees beats what he imagines.</strong> The single largest step came from a rule that reads his own eyes.</li>
+    <li><strong>One run tells you nothing smaller than the spread between runs.</strong> Measure the spread first.</li>
+  </ul>
+</div>
+<p>So he can walk to a place he has been shown. That is not yet a game. Put the dots back, tell him to eat them all, and this planner clears between 72 and 136 of the 244 and then paces between two tiles for hundreds of steps with a dot in plain sight, six steps away. <a href="layer.html">The next chapter</a> is about what was missing.</p>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The planner's search is a kernel on the graphics card: the tree of 256 futures a level at a time, then every guess costed at once. The game and the spiking encoder run a view at a time in ent-lang; the search, the predictor and the distance network are Mojo. Each of them was checked against a slow, plain version on the processor before it was trusted: the cheapest plan's cost agreed to less than a millionth, and it chose the same move.</p>
+    <p>The test with the truth in place of the learned parts is a short Python script over the maze. The panel on this page is the same idea in JavaScript.</p>
+    <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>, in the write-up's sections from "Planning to a tile" to "Frames he moved between, apart".</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>With only the first box ticked, find a goal he reaches. What do those goals have in common?</li>
+  <li>Untick everything. Press "New goal" until he gets stuck. Trace by eye the way he would have to go. How many steps does it lead <em>away</em> from the goal before it leads back? Compare with four.</li>
+  <li>Tick "places been at cost extra" alone and try 300 goals. Then tick the first box as well. Why does a memory of where he has been not rescue a model that believes in walking through walls?</li>
+  <li>With the true way as the cost, every goal is reached, and the other boxes stop mattering. What does that say about where the difficulty of planning lives: in the search, or in the cost?</li>
+  <li>The learned distance lost to the ruler because it had never seen guessed latents. How would you train it so that it has?</li>
+</ol>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All fourteen chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">A world model: predict, but not the pixels</a></li>
+    <li><span>10</span><a href="latent.html">What the latent knows</a></li>
+    <li class="here"><span>11</span>Planning, and why it kept failing</li>
+    <li><span>12</span><a href="layer.html">A map on top</a></li>
+    <li><span>13</span><a href="ghosts.html">Ghosts</a></li>
+    <li><span>14</span><a href="count.html">What was learned, what was programmed, what it cost</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Ren, Wang, Hoang, Kuang and LeCun, <a href="https://arxiv.org/abs/2611.35007">"The content-geometry tradeoff in world models: when JEPA learns latent maps"</a> (2026), for the planner this one follows. The learned distance is trained by expectile regression towards the shortest time seen, after Kostrikov, Nair and Levine, "Offline reinforcement learning with implicit Q-learning" (2021).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// A planner in the page: every sequence of four moves from where he is,
+// each costed by how far its tiles are from the goal, the first move of
+// the cheapest taken. The maze is the game's. The cost is a ruler (or the
+// way through the maze); the moves imagined are the maze's, or with the
+// first box pass through walls. Not the network: what a planner like its
+// own does with a perfect map.
+(function () {
+  var MAZE = ["############################", "#............##............#", "#.####.#####.##.#####.####.#", "#o####.#####.##.#####.####o#", "#.####.#####.##.#####.####.#", "#..........................#", "#.####.##.########.##.####.#", "#.####.##.########.##.####.#", "#......##....##....##......#", "######.##### ## #####.######", "     #.##### ## #####.#     ", "     #.##          ##.#     ", "     #.## ###--### ##.#     ", "######.## #      # ##.######", "      .   #      #   .      ", "######.## #      # ##.######", "     #.## ######## ##.#     ", "     #.##          ##.#     ", "     #.## ######## ##.#     ", "######.## ######## ##.######", "#............##............#", "#.####.#####.##.#####.####.#", "#.####.#####.##.#####.####.#", "#o..##.......  .......##..o#", "###.##.##.########.##.##.###", "###.##.##.########.##.##.###", "#......##....##....##......#", "#.##########.##.##########.#", "#.##########.##.##########.#", "#..........................#", "############################"];
+  var W = 28, H = MAZE.length, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  function wall(c, r) { if (r < 0 || r >= H) return 1; var t = MAZE[r][((c % W) + W) % W]; return t == "#" || t == "-" ? 1 : 0; }
+  function go(at, a) { var c = ((at[0] + DIRS[a][0]) % W + W) % W, r = at[1] + DIRS[a][1]; return wall(c, r) ? at : [c, r]; }
+  function thru(at, a) { var r = at[1] + DIRS[a][1]; return r < 0 || r >= H ? at : [((at[0] + DIRS[a][0]) % W + W) % W, r]; }
+  function key(at) { return at[1] * W + at[0]; }
+  function flood(from) { var d = {}, q = [from], i = 0; d[key(from)] = 0; while (i < q.length) { var at = q[i++]; for (var a = 0; a < 4; a++) { var to = go(at, a); if (d[key(to)] === undefined) { d[key(to)] = d[key(at)] + 1; q.push(to); } } } return d; }
+  var HOME = [13, 23], REACH = flood(HOME), OPEN = [];
+  for (var r0 = 0; r0 < H; r0++) for (var c0 = 0; c0 < W; c0++) if (REACH[r0 * W + c0] !== undefined) OPEN.push([c0, r0]);
+  var seed = 12345; function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  // a goal: a start and a tile 8 to 16 steps from it through the maze
+  function task() { for (;;) { var s = OPEN[Math.floor(rnd() * OPEN.length)], g = OPEN[Math.floor(rnd() * OPEN.length)], d = flood(g)[key(s)]; if (d >= 8 && d <= 16) return { at: s, goal: g, far: flood(g), been: {}, barred: -1, steps: 0, path: [s] }; } }
+  // one step of the planner: every sequence of four moves, each costed by
+  // how far its tiles are from the goal (a ruler, or the way through the
+  // maze) and by the places been at; the first move of the cheapest
+  function plan(t, opt) {
+    var best = 1e18, pick = 0;
+    function cost(at) { var c; if (opt.ruler) { var dx = at[0] - t.goal[0], dy = at[1] - t.goal[1]; c = Math.sqrt(dx * dx + dy * dy); } else c = t.far[key(at)] === undefined ? 99 : t.far[key(at)]; return c + (opt.been ? 1 * (t.been[key(at)] || 0) : 0); }
+    for (var s = 0; s < 256; s++) {
+      var at = t.at, sum = 0, first = s & 3;
+      if (opt.tried && first == t.barred) continue;
+      for (var k = 0; k < 4; k++) { at = opt.through ? thru(at, (s >> (2 * k)) & 3) : go(at, (s >> (2 * k)) & 3); sum += cost(at); }
+      if (sum < best - 1e-9) { best = sum; pick = first; }
+    }
+    return pick;
+  }
+  function advance(t, opt) {
+    var a = plan(t, opt), to = go(t.at, a);
+    t.barred = key(to) == key(t.at) ? a : -1;
+    t.at = to; t.been[key(to)] = (t.been[key(to)] || 0) + 1; t.steps++; t.path.push(to);
+    return key(to) == key(t.goal);
+  }
+
+  var root = document.getElementById("planner"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d");
+  function box(n) { return root.querySelector("[name=" + n + "]").checked; }
+  function opts() { return { through: box("through"), tried: box("tried"), been: box("been"), ruler: !box("way") }; }
+  var t = task(), done = false, bumps = 0, tally = "";
+  function draw() {
+    var s = 19, x0 = (1296 - W * s) / 2, y0 = (640 - H * s) / 2;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 640);
+    for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) { g.fillStyle = wall(c, r) ? "#2c4d7c" : "#16263d"; g.fillRect(x0 + c * s, y0 + r * s, s - 1, s - 1); }
+    g.fillStyle = "rgba(63,193,201,0.45)";
+    t.path.forEach(function (p) { g.fillRect(x0 + p[0] * s + 4, y0 + p[1] * s + 4, s - 9, s - 9); });
+    g.fillStyle = "#F2A541"; g.fillRect(x0 + t.goal[0] * s + 2, y0 + t.goal[1] * s + 2, s - 5, s - 5);
+    g.fillStyle = "#ffe066"; g.beginPath(); g.arc(x0 + (t.at[0] + 0.5) * s, y0 + (t.at[1] + 0.5) * s, s * 0.42, 0, 7); g.fill();
+    say.textContent = (done ? "Reached in " + t.steps + " steps." : t.steps >= 40 ? "Not reached in 40 steps; " + bumps + " of them were into a wall." : "Step " + t.steps + " of 40.") + " The goal is the amber tile." + tally;
+  }
+  function begin() { t = task(); done = false; bumps = 0; draw(); }
+  setInterval(function () {
+    if (done || t.steps >= 40) return;
+    var before = key(t.at); done = advance(t, opts()); if (key(t.at) == before) bumps++;
+    draw();
+  }, 180);
+  root.querySelector("[name=new]").addEventListener("click", function () { tally = ""; begin(); });
+  root.querySelector("[name=many]").addEventListener("click", function () {
+    var o = opts(), hit = 0, missed = 0, walls = 0;
+    for (var n = 0; n < 300; n++) { var x = task(), ok = false, b = 0; for (var k = 0; k < 40 && !ok; k++) { var was = key(x.at); ok = advance(x, o); if (key(x.at) == was) b++; } if (ok) hit++; else { missed++; walls += b; } }
+    tally = " Of 300 goals just tried with these boxes: " + hit + " reached" + (missed ? "; on the others " + (walls / missed).toFixed(0) + " of 40 steps were into a wall." : ".");
+    begin();
+  });
+  ["through", "tried", "been", "way"].forEach(function (n) { root.querySelector("[name=" + n + "]").addEventListener("change", function () { tally = ""; begin(); }); });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

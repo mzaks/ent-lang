@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A map on top</title>
+<meta name="description" content="A planner that looks four steps ahead paces between two tiles with a dot in plain sight. What fixed it was not a better imagination but a memory: a map of places and ways, built from the learned latent, that cleared every maze. Chapter twelve of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>12</b> Chapter twelve</p>
+    <h1>A <em>map</em> on top</h1>
+    <p class="lead">The planner of the last chapter can walk to a place it is shown. Told to play the game, to eat every dot, it clears a third of the maze and then paces between two tiles for hundreds of steps. This chapter is about why imagining harder did not help, and about the plain thing that did: remembering where he has been.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>A game, not a goal</h2>
+<p>Until now he was shown a tile and asked to reach it. A game has no such tile. So the test changes: he gets a <strong>life</strong>. It starts as a game starts, with all 244 dots laid out and him at home, and it ends when he is caught, when the maze is cleared, or after 1,000 steps. We count the dots he eats and the steps he lives.</p>
+<p>With no goal's latent to steer by, the planner needs something else to prefer one imagined future over another. It gets it from more <em>heads</em>, like the one that read the dots in <a href="latent.html">chapter 10</a>. Each is a small readout of the latent, trained on what happened next in the walk he learned from:</p>
+<ul>
+  <li><strong>Does this move eat a dot?</strong> Right 97 times in a hundred.</li>
+  <li><strong>Does this move get me caught?</strong></li>
+  <li><strong>How many dots lie ahead on this way?</strong> And how near is the nearest?</li>
+  <li><strong>Is this move into a wall?</strong> Right 99 times in a hundred.</li>
+</ul>
+<p>The planner imagines its 256 futures as before, and scores each by the dots its steps are said to eat, less a price for being caught. The model itself wants nothing. It reads off what each step is likely to come to, and the program around it adds that up.</p>
+<p>To know what the scores mean, three players that are no model at all took the same test.</p>
+
+<div class="bars" role="img" aria-label="Dots a life against one ghost: random 16, shortest way blind to the ghost 143, shortest way knowing the ghost 244">
+  <div><span>Moves at random</span><i class="dim" style="--v:16;--max:244"></i><b>16</b></div>
+  <div><span>Shortest way to the nearest dot, blind to the ghost</span><i class="dim" style="--v:143;--max:244"></i><b>143</b></div>
+  <div><span>The same, stepping round the ghost</span><i style="--v:244;--max:244"></i><b>244</b></div>
+  <p>Dots eaten in a life against one ghost, of 244. These players are given the maze and the rules.</p>
+</div>
+
+<h2>Pacing</h2>
+<p>First with no ghost at all, so that nothing can end a life early. He should clear the maze. He cleared none: 72 dots of 244, or 136 once the "places been at cost extra" rule of the last chapter was switched off.</p>
+<p>What he did instead was pace. Two tiles forward, two back, for hundreds of steps. We traced it:</p>
+<ul>
+  <li><strong>A dot was in sight</strong> in nine of ten of those wasted steps. On average it was six steps away.</li>
+  <li><strong>With a dot within three steps</strong>, 94 of a hundred moves took him nearer to it.</li>
+  <li><strong>With a dot four to eight steps away</strong>, 50 of a hundred did. A coin.</li>
+</ul>
+<p>The plan is four steps long. A dot five steps off is not in any imagined future, so all 256 futures score the same, and he drifts.</p>
+
+<div class="play" id="dots">
+  <div class="stage"><canvas width="1296" height="640" aria-label="The maze with its dots, Pac-Man, and the tiles he has been on"></canvas></div>
+  <div class="bar">
+    <button type="button" name="again">From the start</button>
+    <button type="button" name="fast">Faster</button>
+    <label><input type="checkbox" name="map"> a map of where he has been</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>The panel is a stand-in that can run in the page: he goes for the nearest dot if one is within four steps on foot, and otherwise takes the open way that ends nearest a dot by the ruler. Leave the box unticked and watch where he ends up. Then tick it.</p>
+
+<h2>What did not fix it</h2>
+<p>We tried to make him see further, four ways.</p>
+<ul>
+  <li><strong>A head that says which way the nearest dot is.</strong> We trained one. It was right 99 times in a hundred when the dot was within three steps and 50 times in a hundred beyond, which is exactly where it was needed. One view of the tiles around him does not say which corridor leads to a dot round two corners. Counting it in the plan gained nothing.</li>
+  <li><strong>A longer plan.</strong> Five steps instead of four: 173 dots where 151, at four times the work. Six was too slow to wait for. And the dots were six steps away on average.</li>
+  <li><strong>Charging for places been at, but only when he is stuck.</strong> After five steps without a dot, the last chapter's rule comes back on. 151 dots where 136. He paces less and wanders more, and wandering is not finding.</li>
+  <li><strong>Sending the goal planner.</strong> The last chapter built a planner that walks to a shown place. So: pick a place from the walk where he has not been in this life, and send him. He arrived at 2 of 58. The heads for dots and ghosts had been added to the latent since, and the goal planner had paid for them: on its own test it was down from 278 goals to 121.</li>
+</ul>
+<p>Every one of these asks the imagination to reach further. The trouble is that it gets worse with every step it reaches, as the last chapter found.</p>
+
+<h2>Remember, do not imagine</h2>
+<p>He has walked this maze for thousands of steps. He does not need to imagine what is round the corner. He has been there. What he lacks is any record of it.</p>
+<p>So the second layer is a record. It is a <strong>map</strong> in the plainest sense:</p>
+<ul>
+  <li><strong>Places.</strong> A list of the distinct places he has stood.</li>
+  <li><strong>Ways.</strong> For each place and each of the four moves, where it led. A move that left him standing is a wall.</li>
+  <li><strong>Marks.</strong> Which places he has been to in this life.</li>
+</ul>
+<p>When he has gone five steps without a dot, he stops planning. He looks up the shortest way on the map to a place he has not been in this life, and takes its first step. When no such place is left, he goes to the nearest place that still has a move nobody has tried, and tries it.</p>
+<p>The search over the map is the oldest algorithm in this guide, the one the wave did in <a href="pacman.html">chapter 6</a>. Nothing about it is learned.</p>
+
+<h2>What is a place?</h2>
+<p>Here is the part that <em>is</em> learned, and it is the dividend of an earlier chapter. To keep a list of places, he has to know when he is back at one. Nobody tells him his position. All he has is a latent.</p>
+<p><a href="latent.html">Chapter 10</a> split the encoder so that half of the latent comes from neurons that see only walls. That half turns out to be a perfect name for a tile:</p>
+<ul>
+  <li><strong>It is the same every time.</strong> Stand on a tile twice, and those 16 numbers agree to the last digit, whatever the dots and ghosts are doing.</li>
+  <li><strong>It is different everywhere else.</strong> No two tiles are closer than 0.15 in it. A single step moves it by 18.</li>
+</ul>
+<p>So "the same place" is simply "the wall half of the latent is within a hair of one on the list". Getting that hair right took four tries.</p>
+
+<div class="bars" role="img" aria-label="Dots of 244 without a ghost: no map 151, every view a place 229, places too wide 197, a place a tile 234, untried ways tried 244">
+  <div><span>No map</span><i class="dim" style="--v:151;--max:244"></i><b>151</b></div>
+  <div><span>Every view its own place (a bug)</span><i class="dim" style="--v:229;--max:244"></i><b>229</b></div>
+  <div><span>Places too wide: neighbours merge</span><i class="dim" style="--v:197;--max:244"></i><b>197</b></div>
+  <div><span>A place is a tile</span><i class="dim" style="--v:234;--max:244"></i><b>234</b></div>
+  <div><span>And untried ways are tried</span><i style="--v:244;--max:244"></i><b>244</b></div>
+  <p>Dots eaten of 244, no ghost, 30 lives. The last row cleared all 30 mazes, in 486 steps on average.</p>
+</div>
+
+<p>The first version worked better than it should have, because of a bug: the width of a place had not been set yet when the map was first filled, so every view became a place of its own. Fixed, with places a little too wide, neighbouring tiles merged and it got worse. Narrow enough to tell every tile apart, it missed exactly seven dots. They lay on tiles that no walk and no life had ever stood on, so the map did not know those tiles existed. Hence the last rule: when everywhere known has been visited, try a move nobody has tried.</p>
+<p>Every maze cleared. A third of his steps were the map's.</p>
+
+<h2>One wrong wall</h2>
+<p>Before that last row held, something else had to be found. With a price on being caught, the same setup cleared only 6 to 13 mazes of 30, and nothing in the averages said why.</p>
+<p>It was the head that says "this move is into a wall". It was right 99.75% of the time. Of 42,410 open ways it called 106 walls, and they were the same 106 every time. One of them lay on a way the map wanted to take. The map said go; the head said wall; the rule that trusts the head left the step out; and he stood there for the rest of his life.</p>
+<p>The map <em>knew</em> the way was open. He had walked it. So now what the map has seen goes before what a head believes. All 30 mazes again.</p>
+<div class="note">
+  <p><strong>A rule that is right 99.75% of the time and wrong in the same place every time is not a small error.</strong> An average hides it completely. It was found by following one stuck life step by step, which is also how the pacing, the walls and the sealed pockets of the last chapter were found. Nearly every real cause in this experiment came from a trace and not from a score.</p>
+</div>
+
+<h2>With a ghost</h2>
+<p>Now one ghost, hunting him by the game's rules.</p>
+
+<div class="bars" role="img" aria-label="Mazes cleared of 100 against one ghost: without the map none on three runs; with it 1, 58 and 20">
+  <div><span>No map: mazes cleared</span><i class="dim" style="--v:0;--max:100"></i><b>0, 0, 0</b></div>
+  <div><span>With the map</span><i style="--v:58;--max:100"></i><b>1, 58, 20</b></div>
+  <p>Mazes cleared of 100 lives, on three training runs. Dots a life went from 108, 91 and 116 to 165, 211 and 183.</p>
+</div>
+
+<p>He clears mazes against a ghost, which he never had. And look at the three numbers: 1, 58 and 20. Three runs of the same program, differing only in their random start. We do not know why they differ so much. It is the largest spread in the whole experiment, and it is the reason the next chapter reports three runs for everything.</p>
+<p>Against all four ghosts the map changed nothing. He was caught after about 120 steps, before the dots near him had run out, so the map was hardly ever asked. Its ways are the shortest ways, and they know nothing of ghosts. That is <a href="ghosts.html">the next chapter</a>.</p>
+
+<h2>Is this still a world model?</h2>
+<div class="note">
+  <p>It is fair to ask. The map is a list and a breadth-first search. An ordinary program keeps it and an ordinary program searches it.</p>
+  <ul>
+    <li><strong>What is learned:</strong> knowing a place again from what he sees. Without the latent of chapters 9 and 10 there would be nothing to key the list by. Nobody ever gave him a coordinate.</li>
+    <li><strong>What is programmed:</strong> keeping the list, marking it, and searching it.</li>
+    <li><strong>What it replaced:</strong> not the model, but the model's worst use. He still imagines four steps ahead for everything near him. He no longer tries to imagine his way across the maze.</li>
+  </ul>
+  <p>There is a pleasing circle in it. Chapters 6 and 7 had a circuit that searched a map by a wave, and were handed the map. Here a network has learned to recognise its own places, and a plain search runs over them. A wave over a learned map is the obvious next machine. We have not built it.</p>
+</div>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The map lives beside the predictor in Mojo: two arrays, the places' latents and four ways for each. Looking a place up is a nearest-neighbour search over at most a few hundred rows. It starts from the 5,000 views held out of training (236 places and 455 ways) and grows with every step he takes, across lives.</p>
+    <p>The three reference players are a few lines each in the game's own program. They cost almost nothing to write and they are what every number in this chapter is measured against.</p>
+    <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>, in the write-up's sections "The game's own aim: lives", "What catches him, and what he cannot reach" and "A second layer".</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>Without the map, watch where he gets stuck. Is a dot within sight? How many steps away on foot? Why does the ruler point him at a wall?</li>
+  <li>With the map, he sometimes walks past dots that are five steps off to visit a nearer tile he has not been on. Is that a fault? What would you mark instead of "places been at"?</li>
+  <li>The wall half of the latent names a tile exactly. What would happen to the map in a maze with two regions that look identical for many steps around?</li>
+  <li>The "into a wall" head was wrong on 106 ways of 42,410, always the same ones. Why would a network be wrong consistently instead of at random? Where in the maze would you look for those ways?</li>
+  <li>The map's ways are shortest ways. Sketch the smallest change that would make them avoid a ghost whose tile he knows. Then ask what you would do if he had only seen the ghost three steps ago.</li>
+</ol>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All fourteen chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">A world model: predict, but not the pixels</a></li>
+    <li><span>10</span><a href="latent.html">What the latent knows</a></li>
+    <li><span>11</span><a href="planning.html">Planning, and why it kept failing</a></li>
+    <li class="here"><span>12</span>A map on top</li>
+    <li><span>13</span><a href="ghosts.html">Ghosts</a></li>
+    <li><span>14</span><a href="count.html">What was learned, what was programmed, what it cost</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>The idea of a learned recogniser of places under a plain graph search is old in robotics; see Savinov, Dosovitskiy and Koltun, "Semi-parametric topological memory for navigation" (2018). Ours differs in where the places come from: one half of a spiking JEPA's latent.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// Eating the dots with four steps of looking, and with a map. A stand-in
+// that runs in the page, not the network: he goes for the nearest dot
+// within four steps on foot; with none, the open way that ends nearest a
+// dot by the ruler; with the map ticked, after five steps without a dot
+// the shortest way to a tile he has not been on in this life.
+(function () {
+  var MAZE = ["############################", "#............##............#", "#.####.#####.##.#####.####.#", "#o####.#####.##.#####.####o#", "#.####.#####.##.#####.####.#", "#..........................#", "#.####.##.########.##.####.#", "#.####.##.########.##.####.#", "#......##....##....##......#", "######.##### ## #####.######", "     #.##### ## #####.#     ", "     #.##          ##.#     ", "     #.## ###--### ##.#     ", "######.## #      # ##.######", "      .   #      #   .      ", "######.## #      # ##.######", "     #.## ######## ##.#     ", "     #.##          ##.#     ", "     #.## ######## ##.#     ", "######.## ######## ##.######", "#............##............#", "#.####.#####.##.#####.####.#", "#.####.#####.##.#####.####.#", "#o..##.......  .......##..o#", "###.##.##.########.##.##.###", "###.##.##.########.##.##.###", "#......##....##....##......#", "#.##########.##.##########.#", "#.##########.##.##########.#", "#..........................#", "############################"];
+  var W = 28, H = MAZE.length, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  function wall(c, r) { if (r < 0 || r >= H) return 1; var t = MAZE[r][((c % W) + W) % W]; return t == "#" || t == "-" ? 1 : 0; }
+  function go(at, a) { var c = ((at[0] + DIRS[a][0]) % W + W) % W, r = at[1] + DIRS[a][1]; return wall(c, r) ? at : [c, r]; }
+  function key(at) { return at[1] * W + at[0]; }
+  var seed = 99; function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  function life() { var dots = {}, n = 0; for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) if (MAZE[r][c] == "." || MAZE[r][c] == "o") { dots[r * W + c] = 1; n++; } return { at: [13, 23], dots: dots, left: n, all: n, been: {}, steps: 0, last: -1, idle: 0, byMap: 0 }; }
+  // the first move of the shortest way to a tile that `wanted` says yes to, no farther than `reach` steps (-1: none)
+  function toward(l, wanted, reach) {
+    var from = {}, q = [l.at], i = 0, d = {}; d[key(l.at)] = 0;
+    while (i < q.length) {
+      var at = q[i++];
+      if (d[key(at)] > 0 && wanted(at)) { var k = key(at); while (from[k][0] != key(l.at)) k = from[k][0]; return from[k][1]; }
+      if (d[key(at)] >= reach) continue;
+      for (var a = 0; a < 4; a++) { var to = go(at, a); if (d[key(to)] === undefined) { d[key(to)] = d[key(at)] + 1; from[key(to)] = [key(at), a]; q.push(to); } }
+    }
+    return -1;
+  }
+  function advance(l, map) {
+    var a = toward(l, function (t) { return l.dots[key(t)]; }, 4), how = 0;
+    if (a < 0 && map && l.idle >= 5) { a = toward(l, function (t) { return !l.been[key(t)]; }, 1000); how = 1; }
+    if (a < 0) { // no dot within four steps: the open way that ends nearest a dot by the ruler
+      var best = 1e9; how = 2;
+      for (var k = 0; k < 4; k++) { var to = go(l.at, k); if (key(to) == key(l.at)) continue; for (var d in l.dots) { var dx = (d % W) - to[0], dy = Math.floor(d / W) - to[1], far = dx * dx + dy * dy; if (far < best) { best = far; a = k; } } }
+    }
+    l.at = go(l.at, a); l.last = a; l.steps++; l.been[key(l.at)] = 1; l.idle++;
+    if (how == 1) l.byMap++;
+    if (l.dots[key(l.at)]) { delete l.dots[key(l.at)]; l.left--; l.idle = 0; }
+    return how;
+  }
+
+  var root = document.getElementById("dots"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d"), mapBox = root.querySelector("[name=map]");
+  var l = life(), fast = 1, lastHow = 0;
+  function draw() {
+    var s = 19, x0 = (1296 - W * s) / 2, y0 = (640 - H * s) / 2;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 640);
+    for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) {
+      g.fillStyle = wall(c, r) ? "#2c4d7c" : (mapBox.checked && l.been[r * W + c] ? "#1f3f55" : "#16263d"); g.fillRect(x0 + c * s, y0 + r * s, s - 1, s - 1);
+      if (l.dots[r * W + c]) { g.fillStyle = "#F2A541"; g.fillRect(x0 + c * s + 7, y0 + r * s + 7, 4, 4); }
+    }
+    g.fillStyle = lastHow == 1 ? "#3FC1C9" : "#ffe066"; g.beginPath(); g.arc(x0 + (l.at[0] + 0.5) * s, y0 + (l.at[1] + 0.5) * s, s * 0.42, 0, 7); g.fill();
+    say.textContent = "Dots eaten: " + (l.all - l.left) + " of " + l.all + ". Steps: " + l.steps + " of at most 1000." + (mapBox.checked ? " Steps taken by the map (he is teal then): " + l.byMap + "." : "") + (l.left == 0 ? " Cleared." : l.steps >= 1000 ? " The life is over." : "");
+  }
+  setInterval(function () { for (var k = 0; k < fast; k++) if (l.left > 0 && l.steps < 1000) lastHow = advance(l, mapBox.checked); draw(); }, 90);
+  root.querySelector("[name=again]").addEventListener("click", function () { l = life(); draw(); });
+  root.querySelector("[name=fast]").addEventListener("click", function () { fast = fast == 1 ? 4 : fast == 4 ? 16 : 1; this.textContent = fast == 1 ? "Faster" : fast == 4 ? "Faster still" : "Slower"; });
+  mapBox.addEventListener("change", function () { l = life(); draw(); });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>

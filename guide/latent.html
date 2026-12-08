@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the latent knows</title>
+<meta name="description" content="Asking 32 numbers what they hold: a map of the rows but not the columns, a map that nearly vanishes when dots are added, a memory that does not remember, and the fix that worked. Chapter ten of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>10</b> Chapter ten</p>
+    <h1>What the <em>latent</em> knows</h1>
+    <p class="lead">A latent is 32 numbers nobody designed. This chapter is about asking it questions: what it holds of the maze, why it held only half, and what happened when a second thing, the dots, had to fit in beside the map. Most of what we tried here did not work, and the reasons are the useful part.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>How to question 32 numbers</h2>
+<p><a href="worldmodel.html">The last chapter</a> ended with a network that was never told where Pac-Man is, and a claim that his position can be read from its latent anyway. "Can be read" hides a method, and the method is worth having. It is called a <strong>probe</strong>.</p>
+<ul>
+  <li><strong>Train the network first, then freeze it.</strong> The probe never teaches the network anything. It only looks.</li>
+  <li><strong>Use views the network never trained on.</strong> Here, the last 5,000 steps of the walk are kept aside.</li>
+  <li><strong>Keep the probe simple.</strong> A powerful probe can dig out anything, including things the network makes no use of. Ours are two: a straight-line fit, and a look at the nearest neighbour.</li>
+  <li><strong>Always probe an untrained network too.</strong> A random network already holds some of everything: 0.28 of his position, in our case.</li>
+</ul>
+<p>The nearest-neighbour probe turned out to be the more honest of the two, so here it is in full. Take a held-out view and its latent. Find the latent closest to it among the others. Is that one from the same tile? If "close in the latent" means "close in the maze", it usually will be. This is exactly what a planner will lean on in the next chapter, when it asks which of its imagined futures ends nearest the goal.</p>
+
+<h2>Half a map</h2>
+<p>The straight-line probe said 0.74 of his position. Split into row and column, that number falls apart.</p>
+
+<div class="bars" role="img" aria-label="In the two strongest directions of the latent, his row is read at 0.92 and his column at nothing">
+  <div><span>His row</span><i style="--v:0.92;--max:1"></i><b>0.92</b></div>
+  <div><span>His column</span><i class="dim" style="--v:0.01;--max:1"></i><b>none</b></div>
+  <p>Read from the two strongest directions of the latent. With all 32 directions the column reaches 0.59.</p>
+</div>
+
+<p>The map is of the <em>rows</em>. A step up or down moves the latent 2.1; a step sideways, 0.6. The network has laid the maze out as one long curve ordered by height, with the columns as a faint wobble along it.</p>
+<p>Why would it? The panel shows what the network is given to work with. Every tile he can stand on is shaded by how many bits of his view change when he takes one step from it.</p>
+
+<div class="play" id="change">
+  <div class="stage"><canvas width="1296" height="600" aria-label="The maze, each open tile shaded by how many bits of the view change with one step from it"></canvas></div>
+  <div class="bar">
+    <button type="button" name="across">A step across</button>
+    <button type="button" name="down">A step up or down</button>
+    <label><input type="checkbox" name="far"> see five tiles, not three</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>Walk your eye along the long corridors with "a step across" chosen. A step along a corridor slides the same two walls past; little changes. A step up or down crosses those corridors and changes more. The view simply says less about the column, and a loss that only wants the next latent to be predictable has no reason to make more of it.</p>
+<p>Seeing five tiles instead of three helps, as the tick box shows, and the network trained that way does hold the column. But still only at a small scale: the big directions of the latent stay rows.</p>
+
+<h2>Telling it that a step is a step</h2>
+<p>What fixed it was not clever. We added one more term to the loss: two views he actually <em>moved</em> between must be at least a set distance apart in the latent. He knows he moved, because his view changed. No positions are involved.</p>
+<ul>
+  <li><strong>A step sideways now moves the latent 1.6</strong> where it moved 0.6. Up or down stays at 2.</li>
+  <li><strong>Planning across the maze works</strong>, where before it mostly failed. With the next chapter's planner, goals to the side were reached 86 times in a hundred, up from 67.</li>
+</ul>
+<div class="note">
+  <p><strong>This is a step away from the pure idea.</strong> A JEPA is supposed to find its own geometry from prediction alone. Here the geometry it found was lopsided, and we corrected it by hand with a term that says what we wanted. It is a small term, and it uses nothing he could not know. But it is ours, not the method's, and there will be more of these.</p>
+</div>
+
+<h2>Then came the dots</h2>
+<p>An empty maze is a simple world: the only thing that changes is where he is. Now put the 244 dots back. He eats them as he walks, so the same tile looks different every time he returns.</p>
+<p>The dots did not go into the latent, and they damaged the map on the way.</p>
+
+<div class="bars" role="img" aria-label="How often the nearest latent is of the same tile: without dots 0.90, with dots 0.63">
+  <div><span>Maze without dots</span><i style="--v:0.90;--max:1"></i><b>0.90</b></div>
+  <div><span>Maze with dots</span><i class="dim" style="--v:0.63;--max:1"></i><b>0.63</b></div>
+  <p>How often the nearest latent belongs to the same tile.</p>
+</div>
+
+<p>Of everything that varied in the latent, the tile he stood on explained 97%. The dots in sight explained less than 1% more. And yet that little was enough to blur the map.</p>
+<p>The reason took a while to see. Think of a dot that comes into view at the edge of his sight as he steps forward. Is it there, or did he eat it ten minutes ago? One view cannot know. A predictor that sees three views cannot know. To the loss, that dot is pure noise, and the cheapest way to deal with noise you cannot predict is not to encode it. What leaked in anyway was as large as a step sideways.</p>
+
+<h2>A fix by accident</h2>
+<p>The first thing that helped was found while testing something else. We made the batches larger, about a thousand views at a time instead of a hundred, for reasons that had to do with the next section.</p>
+
+<div class="bars" role="img" aria-label="Nearest latent of the same tile: batches of 96 views 0.62, batches of 1024 views 0.87">
+  <div><span>Batches of 96 views</span><i class="dim" style="--v:0.62;--max:1"></i><b>0.62</b></div>
+  <div><span>Batches of 1,024 views</span><i style="--v:0.87;--max:1"></i><b>0.87</b></div>
+  <p>The same network and data, with dots. Nearest latent of the same tile.</p>
+</div>
+
+<p>The map came back. And the dots were now gone from the latent completely: their number could no longer be read from it at all. Our best reading is that small batches are noisy enough to let a little of the dots in, and that this little was what did the harm. We had not planned to learn that, and for a while it was confused with the effect of the thing we <em>were</em> testing. It is the reason every comparison after this one keeps the batch size fixed.</p>
+
+<h2>A memory that did not remember</h2>
+<p>If a dot is unpredictable only because nobody remembers eating it, give the predictor a memory. We added one: a small recurrent network that reads every latent as it comes and carries a state from step to step, through whole games.</p>
+<p>How much could a memory know? We counted. Of the dot tiles that come into view with a step, he saw 12% in the last 3 steps, 51% in the last 16, and 87% in the last 256. So a good memory would turn most of the noise into something predictable.</p>
+<p>What the memory did:</p>
+<ul>
+  <li><strong>It made the guesses better.</strong> The error of a one-step guess fell to less than half.</li>
+  <li><strong>It made the plans better.</strong> 160 goals of 300 where 122, on every one of three training runs.</li>
+  <li><strong>It did not remember the dots.</strong> Whether a dot out of sight is still there could be read from the memory at 0.63, where a coin gets 0.50, and where simply counting how long the game has lasted gets 0.69.</li>
+</ul>
+<p>The last line is the lesson of the chapter. The memory is trained to help predict the latent. The latent holds no dots. So nothing ever asks the memory about dots, and it does not keep them. <strong>A network keeps what its loss asks for and nothing else</strong>, however much room you give it.</p>
+<p>Before the recurrent memory we had tried the cheap version: let the predictor see 8, 16 or 32 past latents instead of 3. The guesses improved and the map did not. A window is not a memory.</p>
+
+<h2>So, ask</h2>
+<p>Then ask for the dots. We added a <em>head</em>: a second, small readout that must say, from the latent alone, whether there is a dot on each tile in sight. Its misses are added to the loss, so the encoder now has a reason to put dots into the latent.</p>
+<p>It worked exactly as asked, and the map paid for it. The panel has the measured outcomes of this and the two attempts that followed.</p>
+
+<div class="play" id="kept">
+  <div class="stage"><canvas width="1296" height="520" aria-label="Three bars for the chosen setup: how well the place is kept, how well the dots are kept, and goals reached"></canvas></div>
+  <div class="bar">
+    <button type="button" name="s0">Nobody asks</button>
+    <button type="button" name="s1">Ask a little</button>
+    <button type="button" name="s2">Ask a lot</button>
+    <button type="button" name="s3">Split the latent</button>
+    <button type="button" name="s4">Split the encoder</button>
+    <button type="button" name="s5">Split, nobody asks</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>These are numbers from training runs, not a simulation in the page. "Place" is the nearest-neighbour probe. "Dots" is how often a tile with a dot is said to have one. "Goals" is the next chapter's planner, of 300.</p>
+<ul>
+  <li><strong>Ask a lot, and the dots are kept</strong> (0.72 where 0.09). The place falls to 0.56 and planning to 10 goals of 300. Dots or map, not both.</li>
+  <li><strong>A wider latent did not buy both.</strong> With 64 numbers the dots were kept better and the place no better.</li>
+</ul>
+
+<h2>Two halves of a latent: no</h2>
+<p>The obvious idea: give each its own room. The first 16 numbers of the latent are for the place, and only they are held apart by the "a step is a step" term. The dots head may read only the other 16.</p>
+<p>It did not hold. The place half was a little better than before (0.65) and nowhere near the 0.90 of a network without the head. The dots showed up in the place half too, and the place in the dots half.</p>
+<p>The cause is in what was <em>not</em> split. The prediction loss and the floor against collapse run over all 32 numbers together, and one and the same set of neurons produces both halves. Whatever those neurons learn for one half is there for the other. Naming the halves is not the same as separating them.</p>
+
+<h2>Two encoders in one: yes</h2>
+<p>So we separated them where it counts. Half of the 256 neurons are allowed to see only the walls, and to listen only to each other. The place half of the latent is read from them and from nothing else. The other half of the neurons see everything, and the dots half of the latent is read from them.</p>
+<p>This is a mask, not a new network: some connections are fixed at zero and never learn. But it is a guarantee where the split latent was only a request. Whatever the losses ask for, the place numbers <em>cannot</em> contain a dot, because no dot ever reaches the neurons they are read from.</p>
+<ul>
+  <li><strong>Both are there.</strong> The place half is as good a map as this walk ever gave (0.91), with no dots in it. The other half has the dots.</li>
+  <li><strong>He plans with it</strong>: 181 goals of 300 with the dots kept, where the single encoder managed 10.</li>
+  <li><strong>Without the head it is the best of all</strong>: 271 goals. Neurons that can see only walls have nothing else to talk about.</li>
+</ul>
+<p>Keeping the dots still costs something, 181 against 271, and that cost is in the predictor, which still guesses both halves with one network. We split the predictor as well. It did not give the goals back, on three runs out of three. The place, it turns out, is guessed better with the whole latent and the memory to draw on than from the place numbers alone.</p>
+
+<h2>What we took from this</h2>
+<div class="note">
+  <ul>
+    <li><strong>A probe tells you what is there, not what is usable.</strong> 0.74 looked like a map. The nearest-neighbour probe, which asks the planner's question, was the one that tracked whether planning worked.</li>
+    <li><strong>What a loss does not ask for is not kept.</strong> Not by a wider latent, not by a memory. If you want something in there, something must be graded on it.</li>
+    <li><strong>What cannot be predicted is pushed out</strong>, and can do damage while leaving.</li>
+    <li><strong>To keep two things apart, cut the wires between them.</strong> Separate names, separate numbers and separate loss terms were not enough while the same neurons fed both.</li>
+    <li><strong>Change one thing.</strong> The batch size nearly got the credit for a memory's work, and a memory nearly got the credit for the batch size's.</li>
+  </ul>
+</div>
+<p>And one thing this chapter did not deliver: the memory still does not know which dots he has eaten. That turned out not to matter as much as we feared, because the eventual answer to "where are the dots I have not eaten" came from a different place altogether, a second layer on top of the latent. That is <a href="layer.html">two chapters on</a>. First, <a href="planning.html">the planner</a>.</p>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The heads, the memory (a GRU) and the masks are a few hundred lines of Mojo beside the predictor, with the encoder's side in ent-lang. Each new loss term got its own check against plain differences before any run was trusted.</p>
+    <p>One of those checks found a bug worth passing on. The graphics-card routine that hands the encoder its gradient had grown to 33 arguments, and from then on trained wrongly, without any error, even with the new term switched off. Split in two, it was right again. We have not found that limit written down anywhere; it is now a note to ourselves.</p>
+    <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>, in the write-up's sections from "With pellets" to "Two encoders in one".</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the first panel, find the tiles where a step across changes the fewest bits. Would you expect the network to confuse those tiles with their neighbours? What else could tell them apart, if not the view?</li>
+  <li>The "a step is a step" term pushes apart two views he moved between. What would go wrong if it pushed apart <em>any</em> two different views?</li>
+  <li>The memory read "is the dot still there" worse than a count of the steps played. What does the count know? Why is it a fair baseline, and what would beat it?</li>
+  <li>In the last panel, compare "Split the latent" with "Split the encoder". Both name 16 numbers for the place. Say in one sentence what the second has that the first lacks.</li>
+  <li>The dots were pushed out of the latent because they could not be predicted. Ghosts move by rules. Would you expect them to be kept without asking? (<a href="ghosts.html">Chapter 13</a> has the answer.)</li>
+</ol>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All fourteen chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">A world model: predict, but not the pixels</a></li>
+    <li class="here"><span>10</span>What the latent knows</li>
+    <li><span>11</span><a href="planning.html">Planning, and why it kept failing</a></li>
+    <li><span>12</span><a href="layer.html">A map on top</a></li>
+    <li><span>13</span><a href="ghosts.html">Ghosts</a></li>
+    <li><span>14</span><a href="count.html">What was learned, what was programmed, what it cost</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Ren, Wang, Hoang, Kuang and LeCun, <a href="https://arxiv.org/abs/2611.35007">"The content-geometry tradeoff in world models: when JEPA learns latent maps"</a> (2026), for the method and for the tradeoff this chapter ran into. Alain and Bengio, "Understanding intermediate layers using linear classifier probes" (2016), for probing.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// What a step changes: the maze (examples/pacman.ent's), each open tile
+// shaded by how many of the view's wall bits differ after one step from
+// it. Counted here, in the page.
+(function () {
+  var MAZE = ["############################", "#............##............#", "#.####.#####.##.#####.####.#", "#o####.#####.##.#####.####o#", "#.####.#####.##.#####.####.#", "#..........................#", "#.####.##.########.##.####.#", "#.####.##.########.##.####.#", "#......##....##....##......#", "######.##### ## #####.######", "     #.##### ## #####.#     ", "     #.##          ##.#     ", "     #.## ###--### ##.#     ", "######.## #      # ##.######", "      .   #      #   .      ", "######.## #      # ##.######", "     #.## ######## ##.#     ", "     #.##          ##.#     ", "     #.## ######## ##.#     ", "######.## ######## ##.######", "#............##............#", "#.####.#####.##.#####.####.#", "#.####.#####.##.#####.####.#", "#o..##.......  .......##..o#", "###.##.##.########.##.##.###", "###.##.##.########.##.##.###", "#......##....##....##......#", "#.##########.##.##########.#", "#.##########.##.##########.#", "#..........................#", "############################"];
+  var W = 28, H = MAZE.length;
+  function wall(c, r) { if (r < 0 || r >= H) return 1; var t = MAZE[r][((c % W) + W) % W]; return t == "#" || t == "-" ? 1 : 0; }
+  function diff(c, r, dc, dr, R) { var n = 0; for (var y = -R; y <= R; y++) for (var x = -R; x <= R; x++) if (wall(c + x, r + y) != wall(c + dc + x, r + dr + y)) n++; return n; }
+  var root = document.getElementById("change"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d"), far = root.querySelector("[name=far]"), across = true;
+  function count(c, r, R, sideways) {
+    var sum = 0, n = 0;
+    (sideways ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1]]).forEach(function (d) { if (r + d[1] >= 0 && r + d[1] < H && !wall(c + d[0], r + d[1])) { sum += diff(c, r, d[0], d[1], R); n++; } });
+    return n ? sum / n : -1;
+  }
+  // (the 300 tiles he can come to)
+  var can = {}, queue = [[13, 23]]; can["13,23"] = 1;
+  while (queue.length) {
+    var at = queue.pop();
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var c = ((at[0] + d[0]) % W + W) % W, r = at[1] + d[1];
+      if (r < 0 || r >= H || wall(c, r) || can[c + "," + r]) return;
+      can[c + "," + r] = 1; queue.push([c, r]);
+    });
+  }
+  function mean(R, sideways) { var s = 0, n = 0; for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) if (can[c + "," + r]) { var v = count(c, r, R, sideways); if (v >= 0) { s += v; n++; } } return s / n; }
+  function draw() {
+    var R = far.checked ? 5 : 3, t = 19, x0 = (1296 - W * t) / 2, y0 = (600 - H * t) / 2, top = far.checked ? 70 : 28;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 600);
+    for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) {
+      if (wall(c, r)) { g.fillStyle = "#2c4d7c"; g.fillRect(x0 + c * t, y0 + r * t, t - 1, t - 1); continue; }
+      var v = can[c + "," + r] ? count(c, r, R, across) : -1;
+      if (v < 0) { g.fillStyle = "#16263d"; } else { var k = Math.min(1, v / top); g.fillStyle = "rgb(" + Math.round(22 + 220 * k) + "," + Math.round(38 + 127 * k) + "," + Math.round(61 + 4 * k) + ")"; }
+      g.fillRect(x0 + c * t, y0 + r * t, t - 1, t - 1);
+    }
+    say.textContent = "Bits of the view that change with one step, on average: across " + mean(R, true).toFixed(1) + ", up or down " + mean(R, false).toFixed(1) + ", of " + (2 * R + 1) * (2 * R + 1) + " wall bits in sight. Shown: " + (across ? "a step across" : "a step up or down") + "; brighter is more, dark tiles cannot step that way.";
+  }
+  root.querySelector("[name=across]").addEventListener("click", function () { across = true; draw(); });
+  root.querySelector("[name=down]").addEventListener("click", function () { across = false; draw(); });
+  far.addEventListener("change", draw);
+  draw();
+})();
+
+// What was kept: measured outcomes of six setups (examples/jepa's
+// write-up; the walk with dots, batches of 1,024 views, a memory).
+(function () {
+  var SETS = [
+    ["Nobody asks", "One encoder, no head for the dots. Three runs.", 0.90, 0.09, 160],
+    ["Ask a little", "One encoder, the dots head at a low weight. One run.", 0.61, 0.38, 100],
+    ["Ask a lot", "One encoder, the dots head at ten times that weight. Three runs.", 0.56, 0.72, 10],
+    ["Split the latent", "One encoder, 16 numbers named for the place and 16 for the dots. One run; the bars are each half's own job.", 0.65, 0.49, 14],
+    ["Split the encoder", "Half the neurons see walls only; the place is read from them alone. Three runs; the dots bar is of the whole latent.", 0.91, 0.58, 181],
+    ["Split, nobody asks", "The split encoder without the dots head. Three runs.", 0.91, 0.09, 271]
+  ];
+  var root = document.getElementById("kept"), say = root.querySelector(".say"), canvas = root.querySelector("canvas"), g = canvas.getContext("2d"), pick = 0;
+  function draw() {
+    var s = SETS[pick];
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 520);
+    g.textBaseline = "middle";
+    [["The place", s[2], 1, "#3FC1C9", s[2].toFixed(2)], ["The dots", s[3], 1, "#F2A541", s[3].toFixed(2)], ["Goals reached", s[4], 300, "#ffe066", s[4] + " of 300"]].forEach(function (b, k) {
+      var y = 110 + k * 130;
+      g.fillStyle = "#c9d6e8"; g.font = "600 28px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(b[0], 70, y);
+      g.fillStyle = "#16263d"; g.fillRect(330, y - 26, 700, 52);
+      g.fillStyle = b[3]; g.fillRect(330, y - 26, 700 * b[1] / b[2], 52);
+      g.fillStyle = "#ffffff"; g.font = "600 30px system-ui, sans-serif"; g.fillText(b[4], 1056, y);
+    });
+    g.fillStyle = "#ffffff"; g.font = "600 30px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(s[0], 70, 40);
+    say.textContent = s[0] + ". " + s[1];
+    SETS.forEach(function (x, k) { root.querySelector("[name=s" + k + "]").setAttribute("aria-pressed", k == pick ? "true" : "false"); });
+  }
+  SETS.forEach(function (x, k) { root.querySelector("[name=s" + k + "]").addEventListener("click", function () { pick = k; draw(); }); });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>
