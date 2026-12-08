@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghosts</title>
+<meta name="description" content="Dots stand still; ghosts hunt. Imagining them failed, reading them from one view was not enough, and treating all four alike got him nowhere. What worked: a belief on the map, each colour's habits learned from watching, and the colours read through the spiking latent. Chapter thirteen of a guide to neuromorphic computing for programmers.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>13</b> Chapter thirteen</p>
+    <h1><em>Ghosts</em></h1>
+    <p class="lead">Dots stand still. Ghosts hunt, each in its own way, and most of the time he cannot see them. This is the longest chapter because it had the most wrong turns: imagined ghosts that politely stayed out of his plans, a death he walked into three times in four, a belief that was honest and useless, and a bug that cost many hours of runs. At the end he clears a maze against four ghosts about one life in six, on his own eyesight.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>What is different about a ghost</h2>
+<ul>
+  <li><strong>It is rarely there.</strong> In the walk he learned from, a ghost was in sight in 18 views of a hundred, and on 6 tiles in a thousand of those he could see.</li>
+  <li><strong>It moves nearly every step.</strong> Of the tiles with a ghost in the next view, 87 in a hundred had none in this one.</li>
+  <li><strong>It ends the walk.</strong> With four ghosts, a wandering Pac-Man lasts 87 steps. So the walk he learns from is mostly the middle of the maze, and mostly the first minute of a game.</li>
+  <li><strong>Each of the four has its own habit.</strong> Red comes straight at him. Pink aims ahead of him. Cyan aims at a point that depends on where red is. Orange comes at him from afar and turns away when close. And at fixed times they all give up and make for their corners.</li>
+</ul>
+<p><a href="latent.html">Chapter 10</a> ended with a question: dots were pushed out of the latent because they could not be predicted, and ghosts move by rules, so would ghosts be kept without asking? They were not. A ghost in sight could be read from the latent at 0.57, where a coin gives 0.50. A thing that touches so few tiles in so few views is a rounding error in the loss, rules or no rules.</p>
+<p>Asked for, with the same kind of head as the dots and with a tile that has a ghost counting a hundred times one that has none, it was read at 0.95.</p>
+
+<h2>Imagined ghosts keep out of the way</h2>
+<p>The first plan was the natural one for a world model. The predictor guesses the next latent. The head reads ghosts from a latent. So read the ghosts from each <em>imagined</em> latent, and make a future that has a ghost near him cost extra.</p>
+<p>It did nothing. Reached 34 goals where 42, with four ghosts on his heels; whatever the price.</p>
+<p>The trace showed something almost funny. With a real ghost within two steps, the head counted 0.73 ghost tiles in the view he saw, 0.41 in the guess of the next view, and 0.09 in the guess along the plan he chose. Among 256 imagined futures there is always one whose guess happens to have no ghost in it, and that is the one the planner picks. The imagined ghosts were not tied to what he did. He was not avoiding ghosts. He was selecting the daydream in which there were none.</p>
+<p>We trained the predictor to guess ghosts better, and it did (0.84 where 0.76). When the encoder learned from that too, the map lost two thirds of its goals. When only the predictor did, nothing changed.</p>
+<div class="note">
+  <p><strong>A planner that searches over a model's guesses will find the model's mistakes and exploit them.</strong> The better the search, the more reliably it finds the future where the model is wrong in his favour. This is the same disease as walking through walls in chapter 11, and the cure was the same: trust what he sees over what he imagines.</p>
+</div>
+
+<h2>The death he walked into</h2>
+<p>With lives in place of goals (the last chapter), every death could be sorted by how it happened. Against one ghost, 75 deaths in a hundred were the same death: the ghost on the next tile, and he takes a step <em>into a wall</em>. He stands still. It arrives.</p>
+<p>The head that says "this move gets me caught" rated that step at 0.03. It had never seen it. The walk he learned from keeps moving; it almost never stands at a wall beside a ghost. Once again, a model of the walk and not of the world.</p>
+<p>Three rules came out of this, each from a trace:</p>
+<ul>
+  <li><strong>No first step into a wall.</strong> The wall head is right 99 times in a hundred, so use it. Deaths at a wall: none. But he was caught just as soon, now by walking into the ghost.</li>
+  <li><strong>Let him turn back.</strong> The rule from chapter 11 that makes places he has been cost extra was keeping him from the way he came, which is usually the way <em>away</em> from a ghost ahead. Switched off while ghosts are about.</li>
+  <li><strong>Believe the view.</strong> In more than half the remaining deaths there was an open way that the caught head, reading the view in front of him, rated safer than the one he took. The imagined steps after the first had outvoted it. So: a first step the head rates above a small threshold is never planned.</li>
+</ul>
+
+<div class="bars" role="img" aria-label="Dots a life against one ghost on three runs: before 59 to 64, after the three rules 106 to 109, with no planning at all 32 to 46">
+  <div><span>Before</span><i class="dim" style="--v:62;--max:244"></i><b>59 to 64</b></div>
+  <div><span>With the three rules</span><i style="--v:107;--max:244"></i><b>106 to 109</b></div>
+  <div><span>The rules, and no imagining at all</span><i class="dim" style="--v:37;--max:244"></i><b>32 to 46</b></div>
+  <p>Dots a life against one ghost, three training runs.</p>
+</div>
+
+<p>The last bar matters. Take the planner away and keep only the heads reading the view, and he does far worse. The imagining earns its place. It just must not be trusted about ghosts.</p>
+<p>Then came the map of the last chapter, and with it the first mazes cleared against a ghost: 1, 58 and 20 of a hundred on three runs.</p>
+
+<h2>A ghost you cannot see is still somewhere</h2>
+<p>The map knew the maze and nothing of ghosts. A ghost that left his sight two steps ago is, to a planner that reads one view, gone. To anyone who has played, it is just round the corner.</p>
+<p>So every place on the map got a number: the chance that a ghost is there now. Each step it is updated twice.</p>
+<ul>
+  <li><strong>By what he sees.</strong> Where the head says a ghost, the chance goes up. Tiles in sight with no ghost go to nothing.</li>
+  <li><strong>By how ghosts move.</strong> The chance on a place flows to its neighbours. In which proportions was not given. He counted: of ghosts seen two steps running, how many stood, how many came nearer to him along the map's ways, how many did not.</li>
+</ul>
+<p>Then, for each of his four moves, the program works out the best chance of living the next five steps, and leaves out any move that does much worse than the best.</p>
+
+<div class="play" id="belief">
+  <div class="stage"><canvas width="1296" height="640" aria-label="The maze, Pac-Man with the square he can see, and amber shading where he believes the ghost may be"></canvas></div>
+  <div class="bar">
+    <span class="pad"><button type="button" name="left" aria-label="left">←</button><button type="button" name="up" aria-label="up">↑</button><button type="button" name="down" aria-label="down">↓</button><button type="button" name="right" aria-label="right">→</button></span>
+    <button type="button" name="again">Again</button>
+    <button type="button" name="m0">No idea how it moves</button>
+    <button type="button" name="m1">Its habit, nine times in ten</button>
+    <button type="button" name="m2">Its habit, exactly</button>
+    <label><input type="checkbox" name="show"> show the ghost</label>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+
+<p>You are Pac-Man, and the red ghost is after you by the game's own rule. You see the teal square and nothing else. The amber is your belief: brighter is likelier. Move with the buttons or the arrow keys (after a click on the panel); the ghost moves when you do. This is a simulation in the page of the mechanism, not of the network.</p>
+<ul>
+  <li><strong>"No idea how it moves"</strong>: lose sight of it and the amber spreads down every corridor. After ten steps it is a fog.</li>
+  <li><strong>"Its habit, exactly"</strong>: the amber stays one tile. You know where it is without seeing it, because you know what it wants.</li>
+  <li><strong>"Nine times in ten"</strong> is roughly what was learned. Mostly a tile, with a thin trail of doubt.</li>
+</ul>
+
+<h2>One ghost: solved, and by which part</h2>
+
+<div class="bars" role="img" aria-label="Mazes cleared of 100 against one ghost: the map alone 1, 58, 20; with the belief 45, 99, 74; with the ghost's true tile 100, 100, 100">
+  <div><span>The map alone</span><i class="dim" style="--v:26;--max:100"></i><b>1, 58, 20</b></div>
+  <div><span>With the belief</span><i style="--v:73;--max:100"></i><b>45, 99, 74</b></div>
+  <div><span>The belief, fed the ghost's true tile</span><i style="--v:100;--max:100"></i><b>100, 100, 100</b></div>
+  <p>Mazes cleared of 100 lives against one ghost, three training runs.</p>
+</div>
+
+<p>The third bar is a test, not a result: in place of what the head reads from the latent, the belief is told the true tile of a ghost in sight. He then clears every maze on every run and is never caught. So the map, the counting and the five-step look are enough for one ghost, and everything still lost is in the <em>seeing</em>. That is the chapter 11 lesson paying off: put the truth in place of one learned part and you know what the others are worth.</p>
+
+<h2>Four ghosts: honest and useless</h2>
+<p>Against four, the belief changed nothing. 75 to 91 dots a life and no maze, the same as without it. Even with the true tiles of every ghost in sight: a maze in a hundred at best.</p>
+<p>And yet the belief was <em>right</em>. When it said the best way was 95% safe, he lived the five steps 99 times in a hundred. When it said under 20%, he lived them 14 to 26 times. It was honest. It was also hopeless: in 84 to 93 of a hundred deaths, it had rated no way better than a coin toss. He was not surprised by his deaths. He saw them coming and had nowhere to go.</p>
+<p>Could anyone survive this? A reference player answered that. It is given the game's rules, tries every sequence of his own moves five steps ahead with the ghosts moving exactly as they will, and takes one it survives.</p>
+
+<div class="bars" role="img" aria-label="Mazes cleared of 100 against four ghosts by a player that knows the rules: 61; if it takes every ghost for the red one: 5">
+  <div><span>Knows each ghost's rule</span><i style="--v:61;--max:100"></i><b>61</b></div>
+  <div><span>Takes all four for the red one</span><i class="dim" style="--v:5;--max:100"></i><b>5</b></div>
+  <p>Mazes cleared of 100 against four ghosts by a player given the rules, seeing only what he sees, looking five steps ahead.</p>
+</div>
+
+<p>So it can be done with his eyes and five steps. And the second bar says what it takes. "Nearer to me or not" describes the red ghost well. It says nothing of the pink one that is making for the tile ahead of him, or the cyan one closing the other end of the corridor. They do not chase. They cut him off. A model that treats all four alike is a model of red.</p>
+
+<h2>Each colour's habit, learned</h2>
+<p>Two things were needed: to tell the ghosts apart, and to learn where each kind goes. We took them one at a time, the second first, by <em>giving</em> him the true tile and colour of ghosts in sight. That is the same trick again: make one part perfect to see what the other is worth.</p>
+<p>The movement model is small. Each time a ghost of some colour is seen on two steps running, that is one example: where it was, which way it went. For each colour the model learns a target, a point the ghost seems to be making for, as a weighted sum of 18 numbers he can know: where he is from the ghost, which way he is heading, where the red one is, and the same again for when he is close. A second set of weights is scaled by how long the life has lasted, so the target can change over time. The ghost is then expected to take the open way that gains most towards its target.</p>
+<p>Nothing of the game's rules is in it. That pink aims ahead of him is something the weights on "which way he is heading" have to find.</p>
+
+<div class="bars" role="img" aria-label="How often the learned model names the way a ghost takes at a junction: red 96, pink 90, cyan 83, orange 77 in a hundred">
+  <div><span>Red</span><i style="--v:96;--max:100"></i><b>96</b></div>
+  <div><span>Pink</span><i style="--v:90;--max:100"></i><b>90</b></div>
+  <div><span>Cyan</span><i style="--v:83;--max:100"></i><b>83</b></div>
+  <div><span>Orange</span><i style="--v:77;--max:100"></i><b>77</b></div>
+  <p>Of a hundred moves where a ghost had a choice, how often the learned model named the way it took. One run.</p>
+</div>
+
+<p>The order is what you would guess. Red's rule is one line. Orange's has a switch in it, and cyan's depends on a ghost he often cannot see.</p>
+
+<div class="bars" role="img" aria-label="Mazes cleared of 100 against four ghosts, true tiles and colours given: counting nearer or not 0 to 1; learned habits five steps ahead 6 to 12; eight steps ahead 16 to 25">
+  <div><span>Counting "nearer or not"</span><i class="dim" style="--v:1;--max:100"></i><b>0 to 1</b></div>
+  <div><span>Learned habits, five steps ahead</span><i class="dim" style="--v:9;--max:100"></i><b>6 to 12</b></div>
+  <div><span>Learned habits, eight steps ahead</span><i style="--v:21;--max:100"></i><b>16 to 25</b></div>
+  <p>Mazes cleared of 100 against four ghosts, three runs, with the true tile and colour of ghosts in sight given.</p>
+</div>
+
+<p>From nothing to a maze in five. Looking further ahead now paid, which it never had before: with a model that knows where ghosts are going, eight steps of belief are worth more than five. Ten were too slow to run.</p>
+
+<h2>Seeing colours through a spiking latent</h2>
+<p>Now take the gift away. He has to read each ghost's tile and colour from his own latent. The view got four more channels, one for each colour, and the head was asked for each colour's place. This took six attempts, and most of what we suspected was wrong.</p>
+
+<div class="bars" role="img" aria-label="How often a ghost in sight was read on its right tile: first attempt about 40; a column and a row for each colour 53; three times the training 76; ten times the weight 80; a latent twice as wide 86; both 98">
+  <div><span>A yes or no for each tile and colour</span><i class="dim" style="--v:40;--max:100"></i><b>40</b></div>
+  <div><span>A column and a row for each colour</span><i class="dim" style="--v:53;--max:100"></i><b>53</b></div>
+  <div><span>Three times the training</span><i class="dim" style="--v:76;--max:100"></i><b>76</b></div>
+  <div><span>Or the head's weight tenfold</span><i class="dim" style="--v:80;--max:100"></i><b>80</b></div>
+  <div><span>Or a latent twice as wide</span><i class="dim" style="--v:86;--max:100"></i><b>86</b></div>
+  <div><span>Wider latent and tenfold weight</span><i style="--v:98;--max:100"></i><b>98</b></div>
+  <p>Of a hundred ghosts in sight, how many were read on their own tile, the mean of the four colours. Views held out of training, one run.</p>
+</div>
+
+<ul>
+  <li><strong>The form of the question mattered first.</strong> "Is there a red ghost on this tile?", asked 121 times for each colour, is nearly always answered no, and the head learned to say no. "Which column is red in, and which row?" is two questions with one right answer each.</li>
+  <li><strong>What it was not.</strong> Not too little data: five times as many views gave the same. Not a step's offset between view and latent: we checked the view before and the view after. Not the extra weight on tiles with a ghost.</li>
+  <li><strong>What it was: room.</strong> Thirty-two numbers, half of them reserved for the place, were not enough for four ghosts' whereabouts. Chapter 9 said that a wider latent changed nothing. For a map of an empty maze that was true.</li>
+</ul>
+<p>At 98 on held-out views he should have played well. He read them at 90 in a real life, and played badly. The held-out views were from the walk, and broken down by how many ghosts were in sight they said: one ghost, read right every time; two, 98; three, 85. Four, the walk had almost never seen. A wandering Pac-Man is caught while the ghosts are still leaving their house. A Pac-Man who plays <em>well</em> lives long enough to have all four around him. The better he got, the further he went from what he had been trained on.</p>
+<p>The fix was to the walk: nine times in ten, when he is caught, he alone goes back to the start and the ghosts stay where they are. Three ghosts in sight went from one view in a hundred to nine. In a life he then read a ghost's tile right 99 times in a hundred.</p>
+
+<h2>Hours lost to one condition</h2>
+<p>With the reading at 99%, he still played as if he could not tell the ghosts apart: 87 to 139 dots, hardly a maze. Many hours of runs went into it. We suspected the remaining 1%. We built a filter that refuses to believe a ghost has jumped to a tile it cannot have reached.</p>
+<p>The cause was one line. The code that keeps a separate model for each colour was switched on by the option "true tiles given" together with "colours given". On his own eyesight the first of those is off. So every run on his own eyes had been reading four colours perfectly and then pouring them into a single model for all of them: the "takes all four for red" player of a few sections ago.</p>
+<p>The clue was there from the first run and we did not read it. His scores on his own eyes were the same as the scores of the setup <em>without</em> colours. When a new, better input changes nothing at all, the likeliest explanation is that it is not connected.</p>
+
+<h2>Where it stands</h2>
+
+<div class="bars" role="img" aria-label="Mazes cleared of 100 against four ghosts: before 0; on his own eyesight 13 to 17; with true tiles and colours 11 to 23; a player given the rules 61">
+  <div><span>Before this chapter's last two steps</span><i class="dim" style="--v:0;--max:100"></i><b>0</b></div>
+  <div><span>On his own eyesight</span><i style="--v:15;--max:100"></i><b>13 to 17</b></div>
+  <div><span>Given true tiles and colours</span><i class="dim" style="--v:17;--max:100"></i><b>11 to 23</b></div>
+  <div><span>A player given the game's rules</span><i class="dim" style="--v:61;--max:100"></i><b>61</b></div>
+  <p>Mazes cleared of 100 lives against four ghosts. Three runs each, on the same data; the reference player one.</p>
+</div>
+
+<p>He eats about 150 of the 244 dots in a life and lives about 300 steps. The filter against impossible jumps, once the real bug was fixed, gained nothing and is off.</p>
+<p>Two gaps are left, and they are not the same size. Between his own eyes and being given the truth: small, a dozen dots a life and no clear difference in mazes. Between that and a player who knows the rules: large. <a href="count.html">The last chapter</a> asks which part that large gap belongs to, and adds up what all of this was.</p>
+
+<div class="note">
+  <ul>
+    <li><strong>A search over a model's guesses finds the guesses that flatter it.</strong> Imagined ghosts kept out of his way.</li>
+    <li><strong>An honest estimate is not a useful one.</strong> The first belief knew he was about to die and could not say which way to run.</li>
+    <li><strong>Getting better changes what you see.</strong> Training data from a poor player does not cover what a good player meets.</li>
+    <li><strong>If a better input changes nothing, check that it is plugged in.</strong></li>
+    <li><strong>Make one part perfect to price the others.</strong> Three times in this chapter that said where to work next.</li>
+  </ul>
+</div>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The belief is an array beside the map: for each place, each way a ghost could have come, and each colour, a chance. The look ahead tries his moves eight deep, moving all four beliefs a step at each level by the learned habits. It took two thirds of a life's computing time, so it was rewritten twice: first to compute each colour's target once per position instead of once per branch, then moved from Mojo into ent-lang, where his four first moves run on four threads. The output of the three versions is the same to the byte.</p>
+    <p>Moving it to threads turned up a compiler bug of our own: a recursive procedure was taken for one that might write outside its own rows, so the loop calling it quietly ran on one thread while three others waited. Fixed, with a test.</p>
+    <p>Source and every number of this chapter: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>, in the write-up's sections from "With ghosts" to "Where each ghost goes, learned, and the colours in his sight".</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>In the panel, choose "No idea how it moves", lose the ghost round a corner, and walk ten steps. How many tiles are amber? Now do the same with "Its habit, exactly". What did knowing its habit replace?</li>
+  <li>With "nine times in ten", find a moment when the brightest amber tile is wrong (tick "show the ghost"). How long does the belief take to recover once you see the ghost again?</li>
+  <li>The imagined ghosts kept out of his plans. Suppose you forced every imagined future to contain the ghosts the belief predicts. What have you just built?</li>
+  <li>Pink aims four tiles ahead of him. Which of the 18 numbers must carry a large weight for the model to learn that? What would the model do with a ghost whose rule depends on something he cannot see?</li>
+  <li>The walk was changed so that ghosts stay where they are when he is caught. What does that do to the <em>dots</em> in the training data? Is there a price?</li>
+</ol>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All fourteen chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">A world model: predict, but not the pixels</a></li>
+    <li><span>10</span><a href="latent.html">What the latent knows</a></li>
+    <li><span>11</span><a href="planning.html">Planning, and why it kept failing</a></li>
+    <li><span>12</span><a href="layer.html">A map on top</a></li>
+    <li class="here"><span>13</span>Ghosts</li>
+    <li><span>14</span><a href="count.html">What was learned, what was programmed, what it cost</a></li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>The rules of the ghosts are those of the arcade game, as described in Pittman, The Pac-Man dossier (2009). Keeping a chance for each place and moving it by a model of motion and by what is seen is a Bayes filter; see Thrun, Burgard and Fox, Probabilistic robotics (2005).</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// A belief about one ghost, in the page: the red ghost goes by the game's
+// rule; he sees a square of five tiles each way; the chance on each tile
+// is moved a step by what he takes the ghost to do, and by what he sees.
+// The mechanism of the chapter, not the network.
+(function () {
+  var MAZE = ["############################", "#............##............#", "#.####.#####.##.#####.####.#", "#o####.#####.##.#####.####o#", "#.####.#####.##.#####.####.#", "#..........................#", "#.####.##.########.##.####.#", "#.####.##.########.##.####.#", "#......##....##....##......#", "######.##### ## #####.######", "     #.##### ## #####.#     ", "     #.##          ##.#     ", "     #.## ###--### ##.#     ", "######.## #      # ##.######", "      .   #      #   .      ", "######.## #      # ##.######", "     #.## ######## ##.#     ", "     #.##          ##.#     ", "     #.## ######## ##.#     ", "######.## ######## ##.######", "#............##............#", "#.####.#####.##.#####.####.#", "#.####.#####.##.#####.####.#", "#o..##.......  .......##..o#", "###.##.##.########.##.##.###", "###.##.##.########.##.##.###", "#......##....##....##......#", "#.##########.##.##########.#", "#.##########.##.##########.#", "#..........................#", "############################"];
+  var W = 28, H = MAZE.length, DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]], R = 5;
+  function wall(c, r) { if (r < 0 || r >= H) return 1; var t = MAZE[r][((c % W) + W) % W]; return t == "#" || t == "-" ? 1 : 0; }
+  function go(at, a) { var c = ((at[0] + DIRS[a][0]) % W + W) % W, r = at[1] + DIRS[a][1]; return wall(c, r) ? at : [c, r]; }
+  function key(at) { return at[1] * W + at[0]; }
+  // the red ghost's rule: the open way, not back, that ends nearest him; up before left before down before right
+  function ways(g, dir) { var out = []; [3, 2, 1, 0].forEach(function (a) { if (a != (dir + 2) % 4 && key(go(g, a)) != key(g)) out.push(a); }); if (!out.length) out.push((dir + 2) % 4); return out; }
+  function ruled(g, dir, him) { var best = 1e9, pick = -1; ways(g, dir).forEach(function (a) { var to = go(g, a), d = (to[0] - him[0]) * (to[0] - him[0]) + (to[1] - him[1]) * (to[1] - him[1]); if (d < best) { best = d; pick = a; } }); return pick; }
+  function sees(him, t) { var dx = Math.abs(t[0] - him[0]); dx = Math.min(dx, W - dx); return dx <= R && Math.abs(t[1] - him[1]) <= R; }
+  function fresh() { return { him: [13, 23], ghost: [13, 11], gdir: 2, belief: point([13, 11], 2), steps: 0, caught: false, seen: 0 }; }
+  // his belief: a chance for each tile and the way the ghost came to it
+  function point(g, dir) { var b = {}; b[key(g) * 4 + dir] = 1; return b; }
+  // a step of the belief by what he thinks the ghost does: sure 0 any open way not back, 1 its rule exactly, between a share of each
+  function flow(b, him, sure) {
+    var out = {};
+    for (var k in b) {
+      var t = Math.floor(k / 4), dir = k % 4, g = [t % W, Math.floor(t / W)], w = ways(g, dir), pick = ruled(g, dir, him);
+      w.forEach(function (a) { var p = (1 - sure) / w.length + (a == pick ? sure : 0), q = key(go(g, a)) * 4 + a; if (p > 0) out[q] = (out[q] || 0) + b[k] * p; });
+    }
+    return out;
+  }
+  // what he sees: the ghost's tile if it is in his sight, else that no tile in sight has it
+  function look(s, sure) {
+    if (sees(s.him, s.ghost)) { s.belief = point(s.ghost, s.gdir); s.seen++; return; }
+    var sum = 0, k, t;
+    for (k in s.belief) { t = Math.floor(k / 4); if (sees(s.him, [t % W, Math.floor(t / W)])) delete s.belief[k]; else sum += s.belief[k]; }
+    if (sum <= 0) { s.belief = {}; return; }
+    for (k in s.belief) s.belief[k] /= sum;
+  }
+  function step(s, a, sure) {
+    var was = s.him; s.him = go(s.him, a);
+    var gw = s.ghost, stands = s.steps % 8 == 7; // (it stands one step in eight, and he has learned that)
+    if (!stands) { s.gdir = ruled(s.ghost, s.gdir, s.him); s.ghost = go(s.ghost, s.gdir); }
+    s.steps++;
+    if (key(s.ghost) == key(s.him) || (key(s.ghost) == key(was) && key(gw) == key(s.him))) s.caught = true;
+    if (!stands) s.belief = flow(s.belief, s.him, sure);
+    look(s, sure);
+  }
+  function weight(s, t) { var w = 0; for (var d = 0; d < 4; d++) w += s.belief[key(t) * 4 + d] || 0; return w; }
+
+  var root = document.getElementById("belief"), say = root.querySelector(".say");
+  var canvas = root.querySelector("canvas"), g = canvas.getContext("2d"), show = root.querySelector("[name=show]");
+  var SURE = [0, 0.9, 1], mode = 0, s = fresh();
+  function draw() {
+    var q = 19, x0 = (1296 - W * q) / 2, y0 = (640 - H * q) / 2, most = 0, lit = 0, r, c, w;
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 640);
+    for (r = 0; r < H; r++) for (c = 0; c < W; c++) { g.fillStyle = wall(c, r) ? "#2c4d7c" : "#16263d"; g.fillRect(x0 + c * q, y0 + r * q, q - 1, q - 1); }
+    for (r = 0; r < H; r++) for (c = 0; c < W; c++) { w = weight(s, [c, r]); if (w > 0.002) { lit++; most = Math.max(most, w); g.fillStyle = "rgba(242,165,65," + Math.min(1, 0.25 + 0.75 * Math.sqrt(w)) + ")"; g.fillRect(x0 + c * q + 2, y0 + r * q + 2, q - 5, q - 5); } }
+    g.strokeStyle = "#3FC1C9"; g.lineWidth = 2; g.strokeRect(x0 + (s.him[0] - R) * q, y0 + (s.him[1] - R) * q, (2 * R + 1) * q, (2 * R + 1) * q);
+    var seen = sees(s.him, s.ghost);
+    if (seen || show.checked || s.caught) { g.fillStyle = "#ff5a5a"; g.beginPath(); g.arc(x0 + (s.ghost[0] + 0.5) * q, y0 + (s.ghost[1] + 0.5) * q, q * 0.42, 0, 7); g.fill(); }
+    g.fillStyle = "#ffe066"; g.beginPath(); g.arc(x0 + (s.him[0] + 0.5) * q, y0 + (s.him[1] + 0.5) * q, q * 0.38, 0, 7); g.fill();
+    say.textContent = s.caught ? "Caught after " + s.steps + " steps. Press Again." :
+      "Step " + s.steps + ". " + (seen ? "The ghost is in sight." : "The ghost is out of sight: " + lit + (lit == 1 ? " tile is" : " tiles are") + " amber, the likeliest at " + Math.round(100 * most) + " in a hundred" + (show.checked ? ", and the ghost's own tile at " + Math.round(100 * weight(s, s.ghost)) : "") + ".");
+    [0, 1, 2].forEach(function (k) { root.querySelector("[name=m" + k + "]").setAttribute("aria-pressed", k == mode ? "true" : "false"); });
+  }
+  function move(a) { if (!s.caught) step(s, a, SURE[mode]); draw(); }
+  [["right", 0], ["down", 1], ["left", 2], ["up", 3]].forEach(function (b) { root.querySelector("[name=" + b[0] + "]").addEventListener("click", function () { move(b[1]); }); });
+  root.querySelector("[name=again]").addEventListener("click", function () { s = fresh(); draw(); });
+  [0, 1, 2].forEach(function (k) { root.querySelector("[name=m" + k + "]").addEventListener("click", function () { mode = k; s = fresh(); draw(); }); });
+  show.addEventListener("change", draw);
+  root.tabIndex = 0;
+  root.addEventListener("keydown", function (e) { var a = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 }[e.key]; if (a !== undefined) { e.preventDefault(); move(a); } });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>
