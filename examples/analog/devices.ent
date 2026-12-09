@@ -699,12 +699,16 @@ system companions() {
 }
 
 // The BiFeO3 cells' rows as their cells ask (Solved.ask 1: at the state
-// and voltage in Solved), and the current of the asked solved eight
-// cells at once, an eight where one of it is asked: bfo_current's steps,
-// each lane its own until it is done and standing from then, so what a
-// cell comes to is what it comes to alone, to the bit; the loop over the
-// eight lanes is one on vectors.
+// and voltage in Solved), and the current of the asked, solved in eight
+// lanes: bfo_current's steps, a lane's cell its own until it is done, so
+// what a cell comes to is what it comes to alone, to the bit; a lane
+// whose cell is done takes the next one asked, so no lane steps for
+// nothing while another's cell goes on (letting the eight end together
+// took twice the steps). The loop over the eight lanes is one on
+// vectors; what the solve is given and what the current comes to are
+// made of the rows by eights, an eight where one of it is asked.
 system bfo_together() {
+  BfoOrder = []
   for r in 0..len(BfoAsks) {
     if BfoAsks[r].ask >= 0 {
       var ask = 0
@@ -712,12 +716,14 @@ system bfo_together() {
       if ask == 1 {
         if let w = Solved(BfoAsks[r].who).w { BfoAsks[r].q = w }
         if let v = Solved(BfoAsks[r].who).v { BfoAsks[r].v = v }
+        BfoOrder += { row: r }
       }
       BfoAsks[r].ask = ask
     }
   }
   let cells = len(BfoAsks)
-  if cells > 0 {
+  let asked = len(BfoOrder)
+  if asked > 0 {
     // (Whole eights: the last row again, never asked.)
     for more in 0..7 {
       if len(BfoAsks) % 8 != 0 {
@@ -725,19 +731,22 @@ system bfo_together() {
                      pre: BfoAsks[cells - 1].pre, phit: BfoAsks[cells - 1].phit, lamt: BfoAsks[cells - 1].lamt,
                      phib: BfoAsks[cells - 1].phib, lamb: BfoAsks[cells - 1].lamb, nb: BfoAsks[cells - 1].nb,
                      lamn: BfoAsks[cells - 1].lamn, nt: BfoAsks[cells - 1].nt, alphat: BfoAsks[cells - 1].alphat,
-                     alphab: BfoAsks[cells - 1].alphab, rs: BfoAsks[cells - 1].rs, i: 0.0, g: 0.0, ask: -1,
+                     alphab: BfoAsks[cells - 1].alphab, rs: BfoAsks[cells - 1].rs, i: 0.0, g: 0.0,
+                     irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, u: 0.0, ask: -1,
                      who: BfoAsks[cells - 1].who }
       }
     }
     if len(BfoLanes) < 8 {
       BfoLanes += [{ irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, vt: 0.0, rs: 0.0,
-                     lo: 0.0, hi: 0.0, u: 0.0, done: 0.0 }; 8]
+                     lo: 0.0, hi: 0.0, u: 0.0, done: 1.0, steps: 0.0, row: -1 }; 8]
     }
     let eights = len(BfoAsks) / 8
+    // What the solve is given: the contact that blocks, then the one that
+    // conducts.
     for e in 0..eights {
-      var asked: i32 = 0
-      for l in 0..8 { asked += if BfoAsks[e * 8 + l].ask == 1 { 1 } else { 0 } }
-      if asked == 0 { continue }
+      var any: i32 = 0
+      for l in 0..8 { any += if BfoAsks[e * 8 + l].ask == 1 { 1 } else { 0 } }
+      if any == 0 { continue }
       for l in 0..8 {
         let q = BfoAsks[e * 8 + l].q
         let v = BfoAsks[e * 8 + l].v
@@ -746,57 +755,92 @@ system bfo_together() {
         let irb = BfoAsks[e * 8 + l].pre * exp64(-BfoAsks[e * 8 + l].phib * (1.0 + BfoAsks[e * 8 + l].lamb * q) / vt)
         let nbq = BfoAsks[e * 8 + l].nb * (1.0 + BfoAsks[e * 8 + l].lamn * q)
         let up = v >= 0.0
-        let size = if up { v } else { -v }
-        BfoLanes[l].irr = if up { irb } else { irt }
-        BfoLanes[l].nr = if up { nbq } else { BfoAsks[e * 8 + l].nt }
-        BfoLanes[l].ar = if up { BfoAsks[e * 8 + l].alphab } else { BfoAsks[e * 8 + l].alphat }
-        BfoLanes[l].irf = if up { irt } else { irb }
-        BfoLanes[l].nf = if up { BfoAsks[e * 8 + l].nt } else { nbq }
-        BfoLanes[l].size = size
-        BfoLanes[l].vt = vt
-        BfoLanes[l].rs = BfoAsks[e * 8 + l].rs
-        BfoLanes[l].lo = 0.0
-        BfoLanes[l].hi = size
-        BfoLanes[l].u = size
-        BfoLanes[l].done = 0.0
+        BfoAsks[e * 8 + l].irr = if up { irb } else { irt }
+        BfoAsks[e * 8 + l].nr = if up { nbq } else { BfoAsks[e * 8 + l].nt }
+        BfoAsks[e * 8 + l].ar = if up { BfoAsks[e * 8 + l].alphab } else { BfoAsks[e * 8 + l].alphat }
+        BfoAsks[e * 8 + l].irf = if up { irt } else { irb }
+        BfoAsks[e * 8 + l].nf = if up { BfoAsks[e * 8 + l].nt } else { nbq }
+        BfoAsks[e * 8 + l].size = if up { v } else { -v }
       }
-      for round in 0..200 {
-        var open: i32 = 0
-        for l in 0..8 {
-          let u = BfoLanes[l].u
-          let vt = BfoLanes[l].vt
-          let root = sqrt64(u + 1e-18)
-          let lift = exp64(BfoLanes[l].ar * root / vt)
-          let fall = exp64(-u / (BfoLanes[l].nr * vt))
-          let i = BfoLanes[l].irr * lift * (1.0 - fall)
-          let d = BfoLanes[l].irr * lift * (BfoLanes[l].ar / (2.0 * root * vt) * (1.0 - fall) + fall / (BfoLanes[l].nr * vt))
-          let over = u + BfoLanes[l].nf * vt * log64(1.0 + i / BfoLanes[l].irf) + i * BfoLanes[l].rs - BfoLanes[l].size
-          let grows = 1.0 + d * (BfoLanes[l].nf * vt / (BfoLanes[l].irf + i) + BfoLanes[l].rs)
-          let hi = if over > 0.0 { u } else { BfoLanes[l].hi }
-          let lo = if over > 0.0 { BfoLanes[l].lo } else { u }
-          let step = u - over / grows
-          let next = if step >= lo && step <= hi { step } else { 0.5 * (lo + hi) }
-          let moved = if next > u { next - u } else { u - next }
-          let near = 1e-15 * (1.0 + BfoLanes[l].size)
-          let was = BfoLanes[l].done != 0.0
-          BfoLanes[l].lo = if was { BfoLanes[l].lo } else { lo }
-          BfoLanes[l].hi = if was { BfoLanes[l].hi } else { hi }
-          BfoLanes[l].u = if was { u } else { next }
-          let done = if was || moved <= near || hi - lo <= near { 1.0 as f64 } else { 0.0 as f64 }
-          BfoLanes[l].done = done
-          open += if done != 0.0 { 0 } else { 1 }
+    }
+    // The steps. (A cell takes 200 at most, as alone.)
+    for l in 0..8 {
+      BfoLanes[l].done = 1.0
+      BfoLanes[l].row = -1
+    }
+    var next = 0
+    for round in 0..asked * 200 + 16 {
+      var open = 0
+      for l in 0..8 {
+        if BfoLanes[l].done != 0.0 {
+          let had = BfoLanes[l].row
+          if had >= 0 {
+            BfoAsks[had].u = BfoLanes[l].u
+            BfoLanes[l].row = -1
+          }
+          if next < asked {
+            let r = BfoOrder[next].row
+            next += 1
+            open += 1
+            BfoLanes[l].row = r
+            BfoLanes[l].irr = BfoAsks[r].irr
+            BfoLanes[l].nr = BfoAsks[r].nr
+            BfoLanes[l].ar = BfoAsks[r].ar
+            BfoLanes[l].irf = BfoAsks[r].irf
+            BfoLanes[l].nf = BfoAsks[r].nf
+            BfoLanes[l].size = BfoAsks[r].size
+            BfoLanes[l].vt = BfoAsks[r].vt
+            BfoLanes[l].rs = BfoAsks[r].rs
+            BfoLanes[l].lo = 0.0
+            BfoLanes[l].hi = BfoAsks[r].size
+            BfoLanes[l].u = BfoAsks[r].size
+            BfoLanes[l].done = 0.0
+            BfoLanes[l].steps = 0.0
+          }
+        } else {
+          open += 1
         }
-        if open == 0 { break }
       }
+      if open == 0 { break }
       for l in 0..8 {
         let u = BfoLanes[l].u
         let vt = BfoLanes[l].vt
         let root = sqrt64(u + 1e-18)
         let lift = exp64(BfoLanes[l].ar * root / vt)
         let fall = exp64(-u / (BfoLanes[l].nr * vt))
-        let now = BfoLanes[l].irr * lift * (1.0 - fall)
+        let i = BfoLanes[l].irr * lift * (1.0 - fall)
         let d = BfoLanes[l].irr * lift * (BfoLanes[l].ar / (2.0 * root * vt) * (1.0 - fall) + fall / (BfoLanes[l].nr * vt))
-        let series = BfoLanes[l].nf * vt / (BfoLanes[l].irf + now) + BfoLanes[l].rs
+        let over = u + BfoLanes[l].nf * vt * log64(1.0 + i / BfoLanes[l].irf) + i * BfoLanes[l].rs - BfoLanes[l].size
+        let grows = 1.0 + d * (BfoLanes[l].nf * vt / (BfoLanes[l].irf + i) + BfoLanes[l].rs)
+        let hi = if over > 0.0 { u } else { BfoLanes[l].hi }
+        let lo = if over > 0.0 { BfoLanes[l].lo } else { u }
+        let step = u - over / grows
+        let next_u = if step >= lo && step <= hi { step } else { 0.5 * (lo + hi) }
+        let moved = if next_u > u { next_u - u } else { u - next_u }
+        let near = 1e-15 * (1.0 + BfoLanes[l].size)
+        let was = BfoLanes[l].done != 0.0
+        let steps = BfoLanes[l].steps + 1.0
+        BfoLanes[l].lo = if was { BfoLanes[l].lo } else { lo }
+        BfoLanes[l].hi = if was { BfoLanes[l].hi } else { hi }
+        BfoLanes[l].u = if was { u } else { next_u }
+        BfoLanes[l].steps = steps
+        BfoLanes[l].done = if was || moved <= near || hi - lo <= near || steps >= 200.0 { 1.0 as f64 } else { 0.0 as f64 }
+      }
+    }
+    // The current at the voltage found, and how it grows.
+    for e in 0..eights {
+      var any: i32 = 0
+      for l in 0..8 { any += if BfoAsks[e * 8 + l].ask == 1 { 1 } else { 0 } }
+      if any == 0 { continue }
+      for l in 0..8 {
+        let u = BfoAsks[e * 8 + l].u
+        let vt = BfoAsks[e * 8 + l].vt
+        let root = sqrt64(u + 1e-18)
+        let lift = exp64(BfoAsks[e * 8 + l].ar * root / vt)
+        let fall = exp64(-u / (BfoAsks[e * 8 + l].nr * vt))
+        let now = BfoAsks[e * 8 + l].irr * lift * (1.0 - fall)
+        let d = BfoAsks[e * 8 + l].irr * lift * (BfoAsks[e * 8 + l].ar / (2.0 * root * vt) * (1.0 - fall) + fall / (BfoAsks[e * 8 + l].nr * vt))
+        let series = BfoAsks[e * 8 + l].nf * vt / (BfoAsks[e * 8 + l].irf + now) + BfoAsks[e * 8 + l].rs
         BfoAsks[e * 8 + l].i = if BfoAsks[e * 8 + l].v >= 0.0 { now } else { -now }
         BfoAsks[e * 8 + l].g = d / (1.0 + d * series)
       }

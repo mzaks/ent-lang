@@ -106,16 +106,20 @@ component Yakopcic {
 component Solved { v: f64, w: f64, i: f64, g: f64, row: i32, ask: i32 }
 // A row a BiFeO3 cell, with what the solve of its current needs of its
 // model, the state and voltage it is asked at (`ask` 1: this round; -1:
-// a row that only fills the last eight) and what the current came to; and the eight of them solved at once
-// (relax.ent's states_told): rows, so that the solve's step is one on
-// vectors.
+// a row that only fills the last eight), what the solve is given of
+// those (`irr` to `size`), the voltage it finds (`u`) and what the
+// current comes to; the rows asked this round, in their order; and the
+// eight lanes they are solved in (devices.ent's bfo_together), each with
+// the row it has (-1: none) and the steps it has taken for it.
 buffer BfoAsks {
   q: f64, v: f64, vt: f64, pre: f64, phit: f64, lamt: f64, phib: f64, lamb: f64, nb: f64,
-  lamn: f64, nt: f64, alphat: f64, alphab: f64, rs: f64, i: f64, g: f64, ask: i32, who: entity
+  lamn: f64, nt: f64, alphat: f64, alphab: f64, rs: f64, i: f64, g: f64,
+  irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, u: f64, ask: i32, who: entity
 } capacity 16
+buffer BfoOrder { row: i32 } capacity 16
 buffer BfoLanes {
   irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, vt: f64, rs: f64,
-  lo: f64, hi: f64, u: f64, done: f64
+  lo: f64, hi: f64, u: f64, done: f64, steps: f64, row: i32
 } capacity 8
 // A BiFeO3 memristor (models/bfo.va).
 component Bfo {
@@ -571,7 +575,8 @@ system build() {
                        nt: number(Lines, Numbers, i, 3), alphat: number(Lines, Numbers, i, 9),
                        alphab: number(Lines, Numbers, i, 10),
                        rs: number(Lines, Numbers, i, 12) / (number(Lines, Numbers, i, 11) * area),
-                       i: 0.0, g: 0.0, ask: 0, who: made }
+                       i: 0.0, g: 0.0, irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, u: 0.0,
+                       ask: 0, who: made }
         }
         if Lines[i].model == 9 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
