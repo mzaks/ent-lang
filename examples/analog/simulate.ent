@@ -56,6 +56,11 @@ capacity BfoAsks 3300008
 capacity BfoOrder 3300008
 capacity MlAsks 3300008
 capacity SynAsks 3300008
+capacity BfoLanes 420000
+capacity BfoEight 420000
+capacity MlEight 420000
+capacity SynEight 420000
+capacity BfoGroup 52000
 capacity Solution 2300000
 capacity Port 6600000
 capacity Out 16000000

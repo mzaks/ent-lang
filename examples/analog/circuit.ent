@@ -123,20 +123,25 @@ buffer BfoAsks {
   // the step comes to and whether that is far.)
   length: f64, kappa: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, hop: f64,
   front: f64, qmax: f64, w: f64, w_prev: f64, rate_prev: f64, told: f64, wall: f64, wall_w: f64,
-  w_new: f64, far: i32, ask: i32, who: entity
+  w_new: f64, far: f64, ask: i32, who: entity
 } capacity 16
-buffer BfoOrder { row: i32 } capacity 16
-// (The eight lanes of the state's step: what a row gives it, and what
-// comes of it.)
-buffer BfoSteps {
-  w: f64, v: f64, vt: f64, length: f64, kappa: f64, hop: f64, cup: f64, cdown: f64, udown: f64,
-  lamup: f64, lamdown: f64, qmax: f64, front: f64, wall: f64, wall_w: f64, w_prev: f64,
-  rate_prev: f64, w_new: f64, far: f64
-} capacity 8
+// (`u`: the voltage the solve found for the row, put in the row after.)
+buffer BfoOrder { row: i32, u: f64 } capacity 16
+// (A lane has the place in BfoOrder of the row it has, -1: none.)
 buffer BfoLanes {
   irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, vt: f64, rs: f64,
-  lo: f64, hi: f64, u: f64, done: f64, steps: f64, row: i32
+  lo: f64, hi: f64, u: f64, done: f64, steps: f64, at: i32
 } capacity 8
+// An eight of the rows of BfoAsks, of MlAsks, of SynAsks: what is made
+// of the rows by eights is made in a `for` of these, each through a
+// window of its eight, so on threads where the program is built for
+// them. And a group of eight lanes of the solve with the part of
+// BfoOrder it solves this round (GROUP rows asked at most, from `from`).
+component BfoEight { start: i32 }
+component MlEight { start: i32 }
+component SynEight { start: i32 }
+component BfoGroup { number: i32, lanes: i32, from: i32, count: i32 }
+const GROUP: i32 = 64
 // A BiFeO3 memristor (models/bfo.va).
 component Bfo {
   area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64,
@@ -151,17 +156,12 @@ component MlRow { told: f64, row: i32, ask: i32 }
 // voltage told, the state, the one before and its rate then), and what
 // comes of it (the state, the current and how it grows there, whether
 // the step is far); `ask` 1: told this round, 0: not, -1: a row that
-// only fills the last eight. And the eight lanes of the step.
+// only fills the last eight.
 buffer MlAsks {
   gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
   uk2: f64, fk: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, i: f64, g: f64,
-  far: i32, ask: i32, who: entity
+  far: f64, ask: i32, who: entity
 } capacity 16
-buffer MlSteps {
-  gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
-  uk2: f64, fk: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, i: f64, g: f64,
-  far: f64
-} capacity 8
 component Ml {
   gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
   uk2: f64, fk: f64
@@ -169,15 +169,11 @@ component Ml {
 component Synapse { gs1: f64, gs0: f64, us1: f64, us2: f64, fs: f64 }
 // A synapse's row of SynAsks, as an oscillator's MlRow; a row a synapse:
 // its model's numbers, what the step is given and the state it comes to;
-// and the step's eight lanes.
 component SynRow { told: f64, row: i32, ask: i32 }
 buffer SynAsks {
   us1: f64, us2: f64, fs: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64,
-  far: i32, ask: i32, who: entity
+  far: f64, ask: i32, who: entity
 } capacity 16
-buffer SynSteps {
-  us1: f64, us2: f64, fs: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, far: f64
-} capacity 8
 component Growth {
   m0: f64, m1: f64, s: f64, sr: f64, uplus: f64, uminus: f64, width: f64, delta: f64
 }
@@ -629,7 +625,7 @@ system build() {
                        front: number(Lines, Numbers, i, 13) * number(Lines, Numbers, i, 14) / number(Lines, Numbers, i, 15),
                        qmax: (number(Lines, Numbers, i, 12) - number(Lines, Numbers, i, 15)) / number(Lines, Numbers, i, 15),
                        w: 0.0, w_prev: 0.0, rate_prev: 0.0, told: 0.0, wall: 1.0, wall_w: 0.0, w_new: 0.0,
-                       far: 0, ask: 0, who: made }
+                       far: 0.0, ask: 0, who: made }
         }
         if Lines[i].model == 9 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -738,7 +734,7 @@ system build() {
                       gk: number(Lines, Numbers, i, 6), ek: number(Lines, Numbers, i, 7),
                       uk1: number(Lines, Numbers, i, 8), uk2: number(Lines, Numbers, i, 9),
                       fk: number(Lines, Numbers, i, 10), v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
-                      w_new: 0.0, i: 0.0, g: 0.0, far: 0, ask: 0, who: made }
+                      w_new: 0.0, i: 0.0, g: 0.0, far: 0.0, ask: 0, who: made }
         }
         if Lines[i].model == 6 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -758,7 +754,7 @@ system build() {
           Devices += { who: made }
           SynAsks += { us1: number(Lines, Numbers, i, 2), us2: number(Lines, Numbers, i, 3),
                        fs: number(Lines, Numbers, i, 4), v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
-                       w_new: 0.0, far: 0, ask: 0, who: made }
+                       w_new: 0.0, far: 0.0, ask: 0, who: made }
         }
         if Lines[i].model == 7 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -857,7 +853,7 @@ system build() {
                      BfoAsks[cells - 1].rate_prev, told: BfoAsks[cells - 1].told, wall:
                      BfoAsks[cells - 1].wall, wall_w: BfoAsks[cells - 1].wall_w, w_new:
                      BfoAsks[cells - 1].w_new,
-                     far: 0, ask: -1, who: BfoAsks[cells - 1].who }
+                     far: 0.0, ask: -1, who: BfoAsks[cells - 1].who }
       }
     }
   }
@@ -868,7 +864,7 @@ system build() {
       if len(MlAsks) % 8 != 0 {
         MlAsks += { gl: 0.0, el: 0.0, gna: 0.0, ena: 0.0, una1: 0.0, una2: 1.0, gk: 0.0, ek: 0.0,
                     uk1: 0.0, uk2: 1.0, fk: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
-                    w_new: 0.0, i: 0.0, g: 0.0, far: 0, ask: -1, who: MlAsks[mls - 1].who }
+                    w_new: 0.0, i: 0.0, g: 0.0, far: 0.0, ask: -1, who: MlAsks[mls - 1].who }
       }
     }
   }
@@ -878,8 +874,19 @@ system build() {
     for more in 0..7 {
       if len(SynAsks) % 8 != 0 {
         SynAsks += { us1: 0.0, us2: 1.0, fs: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
-                     w_new: 0.0, far: 0, ask: -1, who: SynAsks[syns - 1].who }
+                     w_new: 0.0, far: 0.0, ask: -1, who: SynAsks[syns - 1].who }
       }
+    }
+  }
+  // (An entity an eight of each, and the groups of lanes.)
+  for e in 0..len(BfoAsks) / 8 { spawn { BfoEight { start: e * 8 } } }
+  for e in 0..len(MlAsks) / 8 { spawn { MlEight { start: e * 8 } } }
+  for e in 0..len(SynAsks) / 8 { spawn { SynEight { start: e * 8 } } }
+  if len(BfoAsks) > 0 {
+    for g in 0..(len(BfoAsks) + GROUP - 1) / GROUP {
+      spawn { BfoGroup { number: g, lanes: g * 8, from: 0, count: 0 } }
+      BfoLanes += [{ irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, vt: 0.0, rs: 0.0,
+                     lo: 0.0, hi: 0.0, u: 0.0, done: 1.0, steps: 0.0, at: -1 }; 8]
     }
   }
 }

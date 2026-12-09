@@ -389,71 +389,44 @@ system states_told() {
   let trap = Time.trap
   let reltol = Time.reltol * Relax.scale
   let vntol = Time.vntol * Relax.scale
-  if len(BfoSteps) < 8 && len(BfoAsks) > 0 {
-    BfoSteps += [{ w: 0.0, v: 0.0, vt: 0.0, length: 0.0, kappa: 0.0, hop: 0.0, cup: 0.0, cdown: 0.0, udown: 0.0,
-                   lamup: 0.0, lamdown: 0.0, qmax: 0.0, front: 0.0, wall: 0.0, wall_w: 0.0, w_prev: 0.0,
-                   rate_prev: 0.0, w_new: 0.0, far: 0.0 }; 8]
-  }
-  let eights = len(BfoAsks) / 8
-  for e in 0..eights {
-    // (Through eight lanes of their own: of a loop that reads the rows'
-    // twenty columns and writes two LLVM makes no vectors.)
+  for e: BfoEight, rows: mut BfoAsks[e.start, 8] {
     for l in 0..8 {
-      BfoSteps[l].w = BfoAsks[e * 8 + l].w
-      BfoSteps[l].vt = BfoAsks[e * 8 + l].vt
-      BfoSteps[l].length = BfoAsks[e * 8 + l].length
-      BfoSteps[l].kappa = BfoAsks[e * 8 + l].kappa
-      BfoSteps[l].hop = BfoAsks[e * 8 + l].hop
-      BfoSteps[l].cup = BfoAsks[e * 8 + l].cup
-      BfoSteps[l].cdown = BfoAsks[e * 8 + l].cdown
-      BfoSteps[l].udown = BfoAsks[e * 8 + l].udown
-      BfoSteps[l].lamup = BfoAsks[e * 8 + l].lamup
-      BfoSteps[l].lamdown = BfoAsks[e * 8 + l].lamdown
-      BfoSteps[l].qmax = BfoAsks[e * 8 + l].qmax
-      BfoSteps[l].front = BfoAsks[e * 8 + l].front
-      BfoSteps[l].wall = BfoAsks[e * 8 + l].wall
-      BfoSteps[l].wall_w = BfoAsks[e * 8 + l].wall_w
-      BfoSteps[l].w_prev = BfoAsks[e * 8 + l].w_prev
-      BfoSteps[l].rate_prev = BfoAsks[e * 8 + l].rate_prev
-      BfoSteps[l].v = BfoAsks[e * 8 + l].told
-    }
-    for l in 0..8 {
-      let w = BfoSteps[l].w
-      let v = BfoSteps[l].v
-      let vt = BfoSteps[l].vt
-      let length = BfoSteps[l].length
-      let kappa = BfoSteps[l].kappa
-      let hop = BfoSteps[l].hop
+      let w = rows[l].w
+      let v = rows[l].told
+      let vt = rows[l].vt
+      let length = rows[l].length
+      let kappa = rows[l].kappa
+      let hop = rows[l].hop
       let size = if v >= 0.0 { v } else { -v }
       let side = if v >= 0.0 { 1.0 as f64 } else { -1.0 as f64 }
       let field = v / length - kappa * w
       let up = field >= 0.0
-      let act = if up { BfoSteps[l].cup * (w + 1.0) - BfoSteps[l].lamup * size }
-                else { BfoSteps[l].udown + BfoSteps[l].cdown * (BfoSteps[l].qmax - w) - BfoSteps[l].lamdown * size }
-      let act_w = if up { BfoSteps[l].cup } else { -BfoSteps[l].cdown }
-      let act_v = if up { -BfoSteps[l].lamup * side } else { -BfoSteps[l].lamdown * side }
+      let act = if up { rows[l].cup * (w + 1.0) - rows[l].lamup * size }
+                else { rows[l].udown + rows[l].cdown * (rows[l].qmax - w) - rows[l].lamdown * size }
+      let act_w = if up { rows[l].cup } else { -rows[l].cdown }
+      let act_v = if up { -rows[l].lamup * side } else { -rows[l].lamdown * side }
       let free = act <= 0.0
       let grown = exp64(hop * field / (2.0 * vt))
       let shrunk = 1.0 / grown
       let sh = (grown - shrunk) / 2.0
       let ch = (grown + shrunk) / 2.0
       let over = exp64(-act / vt)
-      let front = BfoSteps[l].front * (if free { 1.0 as f64 } else { over })
+      let front = rows[l].front * (if free { 1.0 as f64 } else { over })
       let drift = front * 2.0 * sh
       let drift_v = (if free { 0.0 as f64 } else { -drift * act_v / vt }) + front * 2.0 * ch * hop / (2.0 * vt * length)
       let drift_w = (if free { 0.0 as f64 } else { -drift * act_w / vt }) - front * 2.0 * ch * hop * kappa / (2.0 * vt)
       // (The wall where bfo_state has one, and none below 0.)
       let walled = (drift > 0.0 && w > 0.0) || (drift < 0.0 && w < 0.0)
-      let wall0 = if walled { BfoSteps[l].wall } else { 1.0 as f64 }
-      let wall_w0 = if walled { BfoSteps[l].wall_w } else { 0.0 as f64 }
+      let wall0 = if walled { rows[l].wall } else { 1.0 as f64 }
+      let wall_w0 = if walled { rows[l].wall_w } else { 0.0 as f64 }
       let wall = if wall0 < 0.0 { 0.0 as f64 } else { wall0 }
       let wall_w = if wall0 < 0.0 { 0.0 as f64 } else { wall_w0 }
       let rate = drift * wall
       let rate_w = drift_w * wall + drift * wall_w
       // (held_state's.)
-      let w_prev = BfoSteps[l].w_prev
+      let w_prev = rows[l].w_prev
       let f = if h <= 0.0 { w - w_prev }
-              else { if trap { w - w_prev - h / 2.0 * (rate + BfoSteps[l].rate_prev) } else { w - w_prev - h * rate } }
+              else { if trap { w - w_prev - h / 2.0 * (rate + rows[l].rate_prev) } else { w - w_prev - h * rate } }
       let jw = if h <= 0.0 { 1.0 as f64 } else { if trap { 1.0 - h / 2.0 * rate_w } else { 1.0 - h * rate_w } }
       let w_new = w - f / jw
       let step = w_new - w
@@ -461,18 +434,14 @@ system states_told() {
       let a = if w_new >= -w_new { w_new } else { -w_new }
       let b = if w >= -w { w } else { -w }
       let most = if a >= b { a } else { b }
-      BfoSteps[l].w_new = w_new
-      BfoSteps[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
-    }
-    for l in 0..8 {
-      BfoAsks[e * 8 + l].w_new = BfoSteps[l].w_new
-      BfoAsks[e * 8 + l].far = if BfoSteps[l].far != 0.0 { 1 } else { 0 }
+      rows[l].w_new = w_new
+      rows[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
     }
   }
   for m: mut Memristor, s: mut Solved with Bfo {
     if s.ask == 0 {
       let w = BfoAsks[s.row].w_new
-      if BfoAsks[s.row].far == 1 { Relax.unsettled += 1 }
+      if BfoAsks[s.row].far != 0.0 { Relax.unsettled += 1 }
       m.w = w
       s.ask = if s.v != s.told || s.w != w { 1 } else { 0 }
       s.v = s.told
@@ -547,50 +516,28 @@ system states_told() {
       }
     }
   }
-  if len(MlSteps) < 8 && len(MlAsks) > 0 {
-    MlSteps += [{ gl: 0.0, el: 0.0, gna: 0.0, ena: 0.0, una1: 0.0, una2: 1.0, gk: 0.0, ek: 0.0, uk1: 0.0,
-                  uk2: 1.0, fk: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0, w_new: 0.0, i: 0.0,
-                  g: 0.0, far: 0.0 }; 8]
-  }
-  for e in 0..len(MlAsks) / 8 {
+  for e: MlEight, rows: mut MlAsks[e.start, 8] {
     for l in 0..8 {
-      MlSteps[l].gl = MlAsks[e * 8 + l].gl
-      MlSteps[l].el = MlAsks[e * 8 + l].el
-      MlSteps[l].gna = MlAsks[e * 8 + l].gna
-      MlSteps[l].ena = MlAsks[e * 8 + l].ena
-      MlSteps[l].una1 = MlAsks[e * 8 + l].una1
-      MlSteps[l].una2 = MlAsks[e * 8 + l].una2
-      MlSteps[l].gk = MlAsks[e * 8 + l].gk
-      MlSteps[l].ek = MlAsks[e * 8 + l].ek
-      MlSteps[l].uk1 = MlAsks[e * 8 + l].uk1
-      MlSteps[l].uk2 = MlAsks[e * 8 + l].uk2
-      MlSteps[l].fk = MlAsks[e * 8 + l].fk
-      MlSteps[l].v = MlAsks[e * 8 + l].v
-      MlSteps[l].w = MlAsks[e * 8 + l].w
-      MlSteps[l].w_prev = MlAsks[e * 8 + l].w_prev
-      MlSteps[l].rate_prev = MlAsks[e * 8 + l].rate_prev
-    }
-    for l in 0..8 {
-      let v = MlSteps[l].v
-      let w = MlSteps[l].w
-      let gna = MlSteps[l].gna
-      let una2 = MlSteps[l].una2
-      let uk2 = MlSteps[l].uk2
-      let xn = (v - MlSteps[l].una1) / una2
+      let v = rows[l].v
+      let w = rows[l].w
+      let gna = rows[l].gna
+      let una2 = rows[l].una2
+      let uk2 = rows[l].uk2
+      let xn = (v - rows[l].una1) / una2
       let en = exp64(-2.0 * (if xn >= 0.0 { xn } else { -xn }))
       let tn = if xn >= 0.0 { (1.0 - en) / (1.0 + en) } else { (en - 1.0) / (1.0 + en) }
       let gn = gna / 2.0 * (1.0 + tn)
-      let x = (v - MlSteps[l].uk1) / (2.0 * uk2)
-      let speed = MlSteps[l].fk * ((exp64(x) + exp64(-x)) / 2.0)
-      let xk = (v - MlSteps[l].uk1) / uk2
+      let x = (v - rows[l].uk1) / (2.0 * uk2)
+      let speed = rows[l].fk * ((exp64(x) + exp64(-x)) / 2.0)
+      let xk = (v - rows[l].uk1) / uk2
       let ek = exp64(-2.0 * (if xk >= 0.0 { xk } else { -xk }))
       let tk = if xk >= 0.0 { (1.0 - ek) / (1.0 + ek) } else { (ek - 1.0) / (1.0 + ek) }
       let open = (1.0 + tk) / 2.0
       let rate = speed * (open - w)
       // (held_state's, the rate growing with the state by -speed.)
-      let w_prev = MlSteps[l].w_prev
+      let w_prev = rows[l].w_prev
       let f = if h <= 0.0 { w - w_prev }
-              else { if trap { w - w_prev - h / 2.0 * (rate + MlSteps[l].rate_prev) } else { w - w_prev - h * rate } }
+              else { if trap { w - w_prev - h / 2.0 * (rate + rows[l].rate_prev) } else { w - w_prev - h * rate } }
       let jw = if h <= 0.0 { 1.0 as f64 } else { if trap { 1.0 - h / 2.0 * -speed } else { 1.0 - h * -speed } }
       let w_new = w - f / jw
       let step = w_new - w
@@ -598,21 +545,15 @@ system states_told() {
       let a = if w_new >= -w_new { w_new } else { -w_new }
       let b = if w >= -w { w } else { -w }
       let most = if a >= b { a } else { b }
-      MlSteps[l].w_new = w_new
-      MlSteps[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
-      MlSteps[l].i = MlSteps[l].gl * (v - MlSteps[l].el) + gn * (v - MlSteps[l].ena) + w_new * MlSteps[l].gk * (v - MlSteps[l].ek)
-      MlSteps[l].g = MlSteps[l].gl + gn + gna / 2.0 * (1.0 - tn * tn) / una2 * (v - MlSteps[l].ena) + w_new * MlSteps[l].gk
-    }
-    for l in 0..8 {
-      MlAsks[e * 8 + l].w_new = MlSteps[l].w_new
-      MlAsks[e * 8 + l].i = MlSteps[l].i
-      MlAsks[e * 8 + l].g = MlSteps[l].g
-      MlAsks[e * 8 + l].far = if MlSteps[l].far != 0.0 { 1 } else { 0 }
+      rows[l].w_new = w_new
+      rows[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
+      rows[l].i = rows[l].gl * (v - rows[l].el) + gn * (v - rows[l].ena) + w_new * rows[l].gk * (v - rows[l].ek)
+      rows[l].g = rows[l].gl + gn + gna / 2.0 * (1.0 - tn * tn) / una2 * (v - rows[l].ena) + w_new * rows[l].gk
     }
   }
   for m: mut Memristor, c: mut Companion, a: MlRow {
     if a.ask == 0 {
-      if MlAsks[a.row].far == 1 { Relax.unsettled += 1 }
+      if MlAsks[a.row].far != 0.0 { Relax.unsettled += 1 }
       m.w = MlAsks[a.row].w_new
       m.i = MlAsks[a.row].i
       c.g = MlAsks[a.row].g
@@ -644,30 +585,17 @@ system states_told() {
       }
     }
   }
-  if len(SynSteps) < 8 && len(SynAsks) > 0 {
-    SynSteps += [{ us1: 0.0, us2: 1.0, fs: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0, w_new: 0.0,
-                   far: 0.0 }; 8]
-  }
-  for e in 0..len(SynAsks) / 8 {
+  for e: SynEight, rows: mut SynAsks[e.start, 8] {
     for l in 0..8 {
-      SynSteps[l].us1 = SynAsks[e * 8 + l].us1
-      SynSteps[l].us2 = SynAsks[e * 8 + l].us2
-      SynSteps[l].fs = SynAsks[e * 8 + l].fs
-      SynSteps[l].v = SynAsks[e * 8 + l].v
-      SynSteps[l].w = SynAsks[e * 8 + l].w
-      SynSteps[l].w_prev = SynAsks[e * 8 + l].w_prev
-      SynSteps[l].rate_prev = SynAsks[e * 8 + l].rate_prev
-    }
-    for l in 0..8 {
-      let w = SynSteps[l].w
-      let fs = SynSteps[l].fs
-      let x = (SynSteps[l].v - SynSteps[l].us1) / SynSteps[l].us2
+      let w = rows[l].w
+      let fs = rows[l].fs
+      let x = (rows[l].v - rows[l].us1) / rows[l].us2
       let ex = exp64(-2.0 * (if x >= 0.0 { x } else { -x }))
       let ts = if x >= 0.0 { (1.0 - ex) / (1.0 + ex) } else { (ex - 1.0) / (1.0 + ex) }
       let rate = fs * ((1.0 + ts) / 2.0 - w)
-      let w_prev = SynSteps[l].w_prev
+      let w_prev = rows[l].w_prev
       let f = if h <= 0.0 { w - w_prev }
-              else { if trap { w - w_prev - h / 2.0 * (rate + SynSteps[l].rate_prev) } else { w - w_prev - h * rate } }
+              else { if trap { w - w_prev - h / 2.0 * (rate + rows[l].rate_prev) } else { w - w_prev - h * rate } }
       let jw = if h <= 0.0 { 1.0 as f64 } else { if trap { 1.0 - h / 2.0 * -fs } else { 1.0 - h * -fs } }
       let w_new = w - f / jw
       let step = w_new - w
@@ -675,17 +603,13 @@ system states_told() {
       let a = if w_new >= -w_new { w_new } else { -w_new }
       let b = if w >= -w { w } else { -w }
       let most = if a >= b { a } else { b }
-      SynSteps[l].w_new = w_new
-      SynSteps[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
-    }
-    for l in 0..8 {
-      SynAsks[e * 8 + l].w_new = SynSteps[l].w_new
-      SynAsks[e * 8 + l].far = if SynSteps[l].far != 0.0 { 1 } else { 0 }
+      rows[l].w_new = w_new
+      rows[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
     }
   }
   for m: mut Memristor, k: Synapse, c: mut Companion, a: SynRow {
     if a.ask == 0 {
-      if SynAsks[a.row].far == 1 { Relax.unsettled += 1 }
+      if SynAsks[a.row].far != 0.0 { Relax.unsettled += 1 }
       let w = SynAsks[a.row].w_new
       let g = k.gs1 * w + k.gs0
       let i = g * a.told
