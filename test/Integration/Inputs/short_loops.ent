@@ -1,0 +1,36 @@
+// Rows taken eight at a time through eight lanes: loops of a constant
+// number of turns all the way out, with a call in the lanes' own.
+import math
+import console
+
+buffer Rows { x: f64, one: f64, eight: f64 } capacity 80
+buffer Lanes { v: f64 } capacity 8
+unique Said { differ: i32, sum: f64 }
+
+system fill() {
+  for r in 0..80 { Rows += { x: (r as f64) * 0.125 - 3.0, one: 0.0, eight: 0.0 } }
+  Lanes += [{ v: 0.0 }; 8]
+}
+system singly() {
+  for r in 0..80 { Rows[r].one = exp64(Rows[r].x) * 0.5 }
+}
+system together() {
+  for e in 0..10 {
+    for l in 0..8 { Lanes[l].v = Rows[e * 8 + l].x }
+    for l in 0..8 { Lanes[l].v = exp64(Lanes[l].v) * 0.5 }
+    for l in 0..8 { Rows[e * 8 + l].eight = Lanes[l].v }
+  }
+}
+system said() {
+  var differ = 0
+  var sum: f64 = 0.0
+  for r in 0..80 {
+    if bits_of(Rows[r].one) != bits_of(Rows[r].eight) { differ += 1 }
+    sum += Rows[r].eight
+  }
+  Said.differ = differ
+  Said.sum = sum
+  put("{Said.differ} of 80 differ, sum {Said.sum}")
+}
+schedule all() { fill()  singly()  together()  said() }
+main { all() }

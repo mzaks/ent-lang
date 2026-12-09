@@ -698,6 +698,112 @@ system companions() {
   }
 }
 
+// The BiFeO3 cells' rows as their cells ask (Solved.ask 1: at the state
+// and voltage in Solved), and the current of the asked solved eight
+// cells at once, an eight where one of it is asked: bfo_current's steps,
+// each lane its own until it is done and standing from then, so what a
+// cell comes to is what it comes to alone, to the bit; the loop over the
+// eight lanes is one on vectors.
+system bfo_together() {
+  for r in 0..len(BfoAsks) {
+    if BfoAsks[r].ask >= 0 {
+      var ask = 0
+      if let asked = Solved(BfoAsks[r].who).ask { if asked == 1 { ask = 1 } }
+      if ask == 1 {
+        if let w = Solved(BfoAsks[r].who).w { BfoAsks[r].q = w }
+        if let v = Solved(BfoAsks[r].who).v { BfoAsks[r].v = v }
+      }
+      BfoAsks[r].ask = ask
+    }
+  }
+  let cells = len(BfoAsks)
+  if cells > 0 {
+    // (Whole eights: the last row again, never asked.)
+    for more in 0..7 {
+      if len(BfoAsks) % 8 != 0 {
+        BfoAsks += { q: BfoAsks[cells - 1].q, v: BfoAsks[cells - 1].v, vt: BfoAsks[cells - 1].vt,
+                     pre: BfoAsks[cells - 1].pre, phit: BfoAsks[cells - 1].phit, lamt: BfoAsks[cells - 1].lamt,
+                     phib: BfoAsks[cells - 1].phib, lamb: BfoAsks[cells - 1].lamb, nb: BfoAsks[cells - 1].nb,
+                     lamn: BfoAsks[cells - 1].lamn, nt: BfoAsks[cells - 1].nt, alphat: BfoAsks[cells - 1].alphat,
+                     alphab: BfoAsks[cells - 1].alphab, rs: BfoAsks[cells - 1].rs, i: 0.0, g: 0.0, ask: -1,
+                     who: BfoAsks[cells - 1].who }
+      }
+    }
+    if len(BfoLanes) < 8 {
+      BfoLanes += [{ irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, vt: 0.0, rs: 0.0,
+                     lo: 0.0, hi: 0.0, u: 0.0, done: 0.0 }; 8]
+    }
+    let eights = len(BfoAsks) / 8
+    for e in 0..eights {
+      var asked: i32 = 0
+      for l in 0..8 { asked += if BfoAsks[e * 8 + l].ask == 1 { 1 } else { 0 } }
+      if asked == 0 { continue }
+      for l in 0..8 {
+        let q = BfoAsks[e * 8 + l].q
+        let v = BfoAsks[e * 8 + l].v
+        let vt = BfoAsks[e * 8 + l].vt
+        let irt = BfoAsks[e * 8 + l].pre * exp64(-BfoAsks[e * 8 + l].phit * (1.0 + BfoAsks[e * 8 + l].lamt * q) / vt)
+        let irb = BfoAsks[e * 8 + l].pre * exp64(-BfoAsks[e * 8 + l].phib * (1.0 + BfoAsks[e * 8 + l].lamb * q) / vt)
+        let nbq = BfoAsks[e * 8 + l].nb * (1.0 + BfoAsks[e * 8 + l].lamn * q)
+        let up = v >= 0.0
+        let size = if up { v } else { -v }
+        BfoLanes[l].irr = if up { irb } else { irt }
+        BfoLanes[l].nr = if up { nbq } else { BfoAsks[e * 8 + l].nt }
+        BfoLanes[l].ar = if up { BfoAsks[e * 8 + l].alphab } else { BfoAsks[e * 8 + l].alphat }
+        BfoLanes[l].irf = if up { irt } else { irb }
+        BfoLanes[l].nf = if up { BfoAsks[e * 8 + l].nt } else { nbq }
+        BfoLanes[l].size = size
+        BfoLanes[l].vt = vt
+        BfoLanes[l].rs = BfoAsks[e * 8 + l].rs
+        BfoLanes[l].lo = 0.0
+        BfoLanes[l].hi = size
+        BfoLanes[l].u = size
+        BfoLanes[l].done = 0.0
+      }
+      for round in 0..200 {
+        var open: i32 = 0
+        for l in 0..8 {
+          let u = BfoLanes[l].u
+          let vt = BfoLanes[l].vt
+          let root = sqrt64(u + 1e-18)
+          let lift = exp64(BfoLanes[l].ar * root / vt)
+          let fall = exp64(-u / (BfoLanes[l].nr * vt))
+          let i = BfoLanes[l].irr * lift * (1.0 - fall)
+          let d = BfoLanes[l].irr * lift * (BfoLanes[l].ar / (2.0 * root * vt) * (1.0 - fall) + fall / (BfoLanes[l].nr * vt))
+          let over = u + BfoLanes[l].nf * vt * log64(1.0 + i / BfoLanes[l].irf) + i * BfoLanes[l].rs - BfoLanes[l].size
+          let grows = 1.0 + d * (BfoLanes[l].nf * vt / (BfoLanes[l].irf + i) + BfoLanes[l].rs)
+          let hi = if over > 0.0 { u } else { BfoLanes[l].hi }
+          let lo = if over > 0.0 { BfoLanes[l].lo } else { u }
+          let step = u - over / grows
+          let next = if step >= lo && step <= hi { step } else { 0.5 * (lo + hi) }
+          let moved = if next > u { next - u } else { u - next }
+          let near = 1e-15 * (1.0 + BfoLanes[l].size)
+          let was = BfoLanes[l].done != 0.0
+          BfoLanes[l].lo = if was { BfoLanes[l].lo } else { lo }
+          BfoLanes[l].hi = if was { BfoLanes[l].hi } else { hi }
+          BfoLanes[l].u = if was { u } else { next }
+          let done = if was || moved <= near || hi - lo <= near { 1.0 as f64 } else { 0.0 as f64 }
+          BfoLanes[l].done = done
+          open += if done != 0.0 { 0 } else { 1 }
+        }
+        if open == 0 { break }
+      }
+      for l in 0..8 {
+        let u = BfoLanes[l].u
+        let vt = BfoLanes[l].vt
+        let root = sqrt64(u + 1e-18)
+        let lift = exp64(BfoLanes[l].ar * root / vt)
+        let fall = exp64(-u / (BfoLanes[l].nr * vt))
+        let now = BfoLanes[l].irr * lift * (1.0 - fall)
+        let d = BfoLanes[l].irr * lift * (BfoLanes[l].ar / (2.0 * root * vt) * (1.0 - fall) + fall / (BfoLanes[l].nr * vt))
+        let series = BfoLanes[l].nf * vt / (BfoLanes[l].irf + now) + BfoLanes[l].rs
+        BfoAsks[e * 8 + l].i = if BfoAsks[e * 8 + l].v >= 0.0 { now } else { -now }
+        BfoAsks[e * 8 + l].g = d / (1.0 + d * series)
+      }
+    }
+  }
+}
+
 // The current through every memristor from a to b, at its nodes' voltages
 // and its state now, for the probes; and how fast its state moves there.
 system memristor_currents() {
@@ -733,14 +839,18 @@ system memristor_currents() {
       }
     }
   }
-  for t: Two, m: mut Memristor, k: Bfo, d: mut Device {
+  // (Its current by bfo_together, taken in bfo_currents: asked here at
+  // the nodes' voltages, which Solved then holds in place of the told.)
+  for t: Two, m: mut Memristor, k: Bfo, s: mut Solved {
+    s.ask = -1
     if let va = Node(t.a).v {
       if let vb = Node(t.b).v {
-        let (i, g, gw) = bfo_current(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w, va - vb)
         let (f, jw, jv, rate) = bfo_state(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w, m.w_prev,
                                           va - vb, 0.0, false, 0.0)
-        d.i = i
         m.rate = rate
+        s.ask = 1
+        s.v = va - vb
+        s.w = m.w
       }
     }
   }
@@ -812,6 +922,19 @@ system memristor_currents() {
           }
         }
       }
+    }
+  }
+}
+
+// The BiFeO3 cells' currents asked in `memristor_currents`. (What Solved
+// holds is then of the nodes' voltages: the relaxation's next round asks
+// anew where the told differ, as it should.)
+system bfo_currents() {
+  for d: mut Device, k: Bfo, s: mut Solved {
+    if s.ask == 1 {
+      s.i = BfoAsks[s.row].i
+      s.g = BfoAsks[s.row].g
+      d.i = s.i
     }
   }
 }

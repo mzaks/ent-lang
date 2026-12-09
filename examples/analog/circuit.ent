@@ -101,7 +101,22 @@ component Yakopcic {
 }
 // What a BiFeO3 cell's current was last solved at (its voltage and state)
 // and came to: the relaxation asks again only where one of them moved.
-component Solved { v: f64, w: f64, i: f64, g: f64 }
+// (`row`: its row of BfoAsks; `ask`: 1 where its current is asked this
+// round, 0 where it stands as solved, -1 where its nodes were not told.)
+component Solved { v: f64, w: f64, i: f64, g: f64, row: i32, ask: i32 }
+// A row a BiFeO3 cell, with what the solve of its current needs of its
+// model, the state and voltage it is asked at (`ask` 1: this round; -1:
+// a row that only fills the last eight) and what the current came to; and the eight of them solved at once
+// (relax.ent's states_told): rows, so that the solve's step is one on
+// vectors.
+buffer BfoAsks {
+  q: f64, v: f64, vt: f64, pre: f64, phit: f64, lamt: f64, phib: f64, lamb: f64, nb: f64,
+  lamn: f64, nt: f64, alphat: f64, alphab: f64, rs: f64, i: f64, g: f64, ask: i32, who: entity
+} capacity 16
+buffer BfoLanes {
+  irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, vt: f64, rs: f64,
+  lo: f64, hi: f64, u: f64, done: f64
+} capacity 8
 // A BiFeO3 memristor (models/bfo.va).
 component Bfo {
   area: f64, temp: f64, phit: f64, nt: f64, phib: f64, nb: f64, lamt: f64, lamb: f64,
@@ -521,7 +536,7 @@ system build() {
                                          g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
                                          rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
                                          w_round: w0, v_round: 0.0, alone: 0 },
-                             Solved { v: 1e300, w: 0.0, i: 0.0, g: 0.0 },
+                             Solved { v: 1e300, w: 0.0, i: 0.0, g: 0.0, row: len(BfoAsks), ask: -1 },
                              Bfo { area: number(Lines, Numbers, i, 0),
                         temp: number(Lines, Numbers, i, 1),
                         phit: number(Lines, Numbers, i, 2),
@@ -547,6 +562,16 @@ system build() {
           connect (made)-[Touches]->(a)
           connect (made)-[Touches]->(b)
           Devices += { who: made }
+          let temp = number(Lines, Numbers, i, 1)
+          let area = number(Lines, Numbers, i, 0)
+          BfoAsks += { q: 0.0, v: 0.0, vt: 8.617333262e-5 * temp, pre: area * 1.20173e6 * temp * temp,
+                       phit: number(Lines, Numbers, i, 2), lamt: number(Lines, Numbers, i, 6),
+                       phib: number(Lines, Numbers, i, 4), lamb: number(Lines, Numbers, i, 7),
+                       nb: number(Lines, Numbers, i, 5), lamn: number(Lines, Numbers, i, 8),
+                       nt: number(Lines, Numbers, i, 3), alphat: number(Lines, Numbers, i, 9),
+                       alphab: number(Lines, Numbers, i, 10),
+                       rs: number(Lines, Numbers, i, 12) / (number(Lines, Numbers, i, 11) * area),
+                       i: 0.0, g: 0.0, ask: 0, who: made }
         }
         if Lines[i].model == 9 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },

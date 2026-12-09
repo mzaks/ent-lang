@@ -15,6 +15,11 @@
 
 #include "llvm/ADT/SmallPtrSet.h"
 #include "llvm/ADT/StringSet.h"
+#include "llvm/Analysis/AssumptionCache.h"
+#include "llvm/Analysis/LoopInfo.h"
+#include "llvm/Analysis/ScalarEvolution.h"
+#include "llvm/Analysis/TargetLibraryInfo.h"
+#include "llvm/IR/Dominators.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/InstIterator.h"
@@ -25,6 +30,7 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/raw_ostream.h"
+#include "llvm/Transforms/Utils/Cloning.h"
 
 namespace {
 /// The module, which is all of the LLVM dialect by now, as LLVM bitcode in
@@ -118,6 +124,86 @@ static void declareAsC(llvm::Module &module, unsigned bits) {
     }
     if (old->use_empty())
       old->eraseFromParent();
+  }
+}
+
+/// A loop of a few turns, as many as the program says (`for l in 0..8`),
+/// is one that LLVM can make a single turn on vectors of, but not around
+/// a call. So the calls in such a loop of functions of values alone (no
+/// address given: an `fn` of numbers, as `exp64`) are taken in here,
+/// whatever their size, and the calls of such functions in them likewise
+/// (`exp64` is three functions deep), up to `room` instructions a call.
+/// The functions themselves stay as they were for whoever else calls
+/// them, which marking them would not leave so.
+static void inlineInShortLoops(llvm::Module &module) {
+  const unsigned most = 16, room = 4000;
+  auto ofValues = [](llvm::CallBase *call) -> llvm::Function * {
+    llvm::Function *callee = call->getCalledFunction();
+    if (!callee || callee->isDeclaration() ||
+        callee->hasFnAttribute(llvm::Attribute::NoInline) ||
+        callee->getReturnType()->isPointerTy() ||
+        llvm::any_of(callee->args(), [](llvm::Argument &argument) {
+          return argument.getType()->isPointerTy();
+        }))
+      return nullptr;
+    return callee;
+  };
+  llvm::TargetLibraryInfoImpl libraryImpl(module.getTargetTriple());
+  llvm::TargetLibraryInfo library(libraryImpl);
+  llvm::SmallVector<llvm::CallBase *> calls;
+  for (llvm::Function &function : module) {
+    if (function.isDeclaration())
+      continue;
+    bool any = false;
+    for (llvm::Instruction &instruction : llvm::instructions(function))
+      if (auto *call = llvm::dyn_cast<llvm::CallInst>(&instruction))
+        any |= ofValues(call) != nullptr;
+    if (!any)
+      continue;
+    llvm::DominatorTree dominators(function);
+    llvm::LoopInfo loops(dominators);
+    if (loops.empty())
+      continue;
+    llvm::AssumptionCache assumptions(function);
+    llvm::ScalarEvolution evolution(function, library, assumptions,
+                                    dominators, loops);
+    for (llvm::Loop *loop : loops.getLoopsInPreorder()) {
+      unsigned turns = evolution.getSmallConstantMaxTripCount(loop);
+      if (turns == 0 || turns > most)
+        continue;
+      for (llvm::BasicBlock *block : loop->blocks())
+        if (loops.getLoopFor(block) == loop)
+          for (llvm::Instruction &instruction : *block)
+            if (auto *call = llvm::dyn_cast<llvm::CallInst>(&instruction))
+              if (ofValues(call))
+                calls.push_back(call);
+    }
+  }
+  for (llvm::CallBase *first : calls) {
+    unsigned left = room;
+    llvm::SmallVector<llvm::CallBase *> todo{first};
+    llvm::SmallPtrSet<llvm::Function *, 8> within{first->getFunction()};
+    while (!todo.empty()) {
+      llvm::CallBase *call = todo.pop_back_val();
+      llvm::Function *callee = ofValues(call);
+      // (Not one that calls itself, by whatever way.)
+      if (!callee || within.count(callee))
+        continue;
+      unsigned size = callee->getInstructionCount();
+      if (size > left)
+        continue;
+      bool again = false;
+      for (llvm::Instruction &instruction : llvm::instructions(*callee))
+        if (auto *inner = llvm::dyn_cast<llvm::CallBase>(&instruction))
+          again |= inner->getCalledFunction() == callee;
+      if (again)
+        continue;
+      llvm::InlineFunctionInfo info;
+      if (!llvm::InlineFunction(*call, info).isSuccess())
+        continue;
+      left -= size;
+      todo.append(info.InlinedCallSites.begin(), info.InlinedCallSites.end());
+    }
   }
 }
 
@@ -228,6 +314,7 @@ struct EmitLLVM : mlir::PassWrapper<EmitLLVM, mlir::OperationPass<mlir::ModuleOp
       function->addFnAttr(llvm::Attribute::OptimizeNone);
       function->addFnAttr(llvm::Attribute::NoInline);
     }
+    inlineInShortLoops(*translated);
     // A function's own features are all it has, not more than the
     // machine's: these, and no gathers. (The parts of it that run on
     // many threads, made into functions of their own later, have what it

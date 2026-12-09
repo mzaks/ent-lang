@@ -52,6 +52,7 @@ capacity Points 1000000
 capacity Probes 2200000
 capacity Initial 2200000
 capacity Entries 24000000
+capacity BfoAsks 3300008
 capacity Solution 2300000
 capacity Port 6600000
 capacity Out 16000000
@@ -241,6 +242,8 @@ schedule rounded() {
   moved() run_if Run.way == 2
   retold() run_if Run.way == 2
   states_told() run_if Run.way == 2
+  bfo_together() run_if Run.way == 2
+  bfo_told() run_if Run.way == 2
   alone_told() run_if Run.way == 2
   told_states() run_if Run.way == 2
   cells_failed() run_if Run.way != 0
@@ -255,6 +258,8 @@ schedule ended() {
   told() run_if Run.way != 0 && Step.taken
   relaxed_currents() run_if Run.way != 0 && Step.taken
   memristor_currents() run_if Step.taken
+  bfo_together() run_if Step.taken
+  bfo_currents() run_if Step.taken
   written() run_if Step.taken
   accepted() run_if Step.taken
   restored() run_if !Step.taken

@@ -505,7 +505,7 @@ static std::optional<Counted> countedLoop(Operation *op) {
 ///
 /// The loops are the innermost that have such checks, but not one of a
 /// constant number of turns (whose counter is a range in the loop around
-/// it).
+/// it) unless no counted loop is around it.
 static unsigned checkOnce(ModuleOp module) {
   struct Chosen {
     Counted counted;
@@ -518,9 +518,15 @@ static unsigned checkOnce(ModuleOp module) {
     if (!isa<scf::ForOp, scf::WhileOp>(op) || insideParallel(op))
       return;
     auto counted = countedLoop(op);
-    if (!counted || !counted->lower.getType().isIndex() ||
-        isConstantAtLeast(counted->upper, INT64_MIN))
+    if (!counted || !counted->lower.getType().isIndex())
       return;
+    // (One of a constant number of turns only where no counted loop is
+    // around it to take its checks: the outermost of such a nest.)
+    if (isConstantAtLeast(counted->upper, INT64_MIN))
+      for (Operation *parent = op->getParentOp(); parent;
+           parent = parent->getParentOp())
+        if (isa<scf::ForOp, scf::WhileOp>(parent) && countedLoop(parent))
+          return;
     bool inner = false;
     op->walk([&](Operation *inside) {
       inner |= inside != op && chosen.contains(inside);

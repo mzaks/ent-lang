@@ -1,0 +1,36 @@
+// Loops of a constant number of turns (Inputs/short_loops.ent: rows taken
+// eight at a time through eight lanes), which LLVM can make one turn on
+// vectors of where nothing in them is in its way.
+// RUN: %ent run %S/Inputs/short_loops.ent | FileCheck %s
+// RUN: env ENT_LOOP_CHECKS=0 %ent run %S/Inputs/short_loops.ent | FileCheck %s
+
+// CHECK:      0 of 80 differ, sum 4117.897528
+// CHECK-NOT:  {{.}}
+
+// The rows' checks once before the outermost of the nest, though every
+// loop of it has a constant number of turns (--ent-loop-checks took such
+// a loop only by the loop around it): the copy without them, then the
+// loops as they were.
+// RUN: %ent build %S/Inputs/short_loops.ent -o %t.exe --keep %t.dir
+// RUN: ent-opt %t.dir/short_loops.mlir --ent-lower-to-loops=fuse-systems=1 --symbol-dce --ent-loop-checks | FileCheck %s --check-prefix=IR
+
+// IR-LABEL: func.func private @together
+// IR:         scf.if
+// IR:           scf.for
+// IR-NOT:         arith.cmpi ult
+// IR:         } else {
+// IR:           scf.for
+// IR:             arith.cmpi ult
+// IR-LABEL: func.func
+
+// A call of a function of numbers in a loop of up to 16 turns is taken
+// in before LLVM sees it, and the calls in it likewise (exp64 is three
+// functions deep, and more than LLVM takes in by itself); in a loop of
+// 80 turns it stays a call.
+// RUN: llvm-dis %t.dir/short_loops.bc -o - | FileCheck %s --check-prefix=LL
+
+// LL-LABEL: define internal void @singly
+// LL:         call double @ent_math_exp64
+// LL-LABEL: define internal void @together
+// LL-NOT:     call double @ent_math_exp
+// LL-LABEL: define

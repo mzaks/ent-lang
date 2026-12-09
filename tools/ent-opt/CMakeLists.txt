@@ -2,7 +2,7 @@ get_property(dialect_libs GLOBAL PROPERTY MLIR_DIALECT_LIBS)
 get_property(conversion_libs GLOBAL PROPERTY MLIR_CONVERSION_LIBS)
 get_property(extension_libs GLOBAL PROPERTY MLIR_EXTENSION_LIBS)
 
-set(LLVM_LINK_COMPONENTS BitWriter Core Support)
+set(LLVM_LINK_COMPONENTS Analysis BitWriter Core Support TransformUtils)
 add_llvm_executable(ent-opt ent-opt.cpp)
 llvm_update_compile_flags(ent-opt)
 target_link_libraries(ent-opt PRIVATE
