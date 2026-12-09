@@ -103,7 +103,9 @@ component Yakopcic {
 // and came to: the relaxation asks again only where one of them moved.
 // (`row`: its row of BfoAsks; `ask`: 1 where its current is asked this
 // round, 0 where it stands as solved, -1 where its nodes were not told.)
-component Solved { v: f64, w: f64, i: f64, g: f64, row: i32, ask: i32 }
+// (`told`: the voltage across it as its nodes were told this round.)
+// (`gw`: how the current grows with the state, which way 0 alone asks.)
+component Solved { v: f64, w: f64, i: f64, g: f64, gw: f64, told: f64, row: i32, ask: i32 }
 // A row a BiFeO3 cell, with what the solve of its current needs of its
 // model, the state and voltage it is asked at (`ask` 1: this round; -1:
 // a row that only fills the last eight), what the solve is given of
@@ -113,10 +115,24 @@ component Solved { v: f64, w: f64, i: f64, g: f64, row: i32, ask: i32 }
 // the row it has (-1: none) and the steps it has taken for it.
 buffer BfoAsks {
   q: f64, v: f64, vt: f64, pre: f64, phit: f64, lamt: f64, phib: f64, lamb: f64, nb: f64,
-  lamn: f64, nt: f64, alphat: f64, alphab: f64, rs: f64, i: f64, g: f64,
-  irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, u: f64, ask: i32, who: entity
+  lamn: f64, nt: f64, alphat: f64, alphab: f64, rs: f64, i: f64, g: f64, gw: f64,
+  irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, u: f64,
+  // (For the state's step, relax.ent's states_told: of the model; the
+  // state, the one before, its rate then and the voltage told; the wall
+  // and how it grows with the state where there may be one; the state
+  // the step comes to and whether that is far.)
+  length: f64, kappa: f64, cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, hop: f64,
+  front: f64, qmax: f64, w: f64, w_prev: f64, rate_prev: f64, told: f64, wall: f64, wall_w: f64,
+  w_new: f64, far: i32, ask: i32, who: entity
 } capacity 16
 buffer BfoOrder { row: i32 } capacity 16
+// (The eight lanes of the state's step: what a row gives it, and what
+// comes of it.)
+buffer BfoSteps {
+  w: f64, v: f64, vt: f64, length: f64, kappa: f64, hop: f64, cup: f64, cdown: f64, udown: f64,
+  lamup: f64, lamdown: f64, qmax: f64, front: f64, wall: f64, wall_w: f64, w_prev: f64,
+  rate_prev: f64, w_new: f64, far: f64
+} capacity 8
 buffer BfoLanes {
   irr: f64, nr: f64, ar: f64, irf: f64, nf: f64, size: f64, vt: f64, rs: f64,
   lo: f64, hi: f64, u: f64, done: f64, steps: f64, row: i32
@@ -540,7 +556,7 @@ system build() {
                                          g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
                                          rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
                                          w_round: w0, v_round: 0.0, alone: 0 },
-                             Solved { v: 1e300, w: 0.0, i: 0.0, g: 0.0, row: len(BfoAsks), ask: -1 },
+                             Solved { v: 1e300, w: 0.0, i: 0.0, g: 0.0, gw: 0.0, told: 0.0, row: len(BfoAsks), ask: -1 },
                              Bfo { area: number(Lines, Numbers, i, 0),
                         temp: number(Lines, Numbers, i, 1),
                         phit: number(Lines, Numbers, i, 2),
@@ -575,8 +591,15 @@ system build() {
                        nt: number(Lines, Numbers, i, 3), alphat: number(Lines, Numbers, i, 9),
                        alphab: number(Lines, Numbers, i, 10),
                        rs: number(Lines, Numbers, i, 12) / (number(Lines, Numbers, i, 11) * area),
-                       i: 0.0, g: 0.0, irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, u: 0.0,
-                       ask: 0, who: made }
+                       i: 0.0, g: 0.0, gw: 0.0, irr: 0.0, nr: 0.0, ar: 0.0, irf: 0.0, nf: 0.0, size: 0.0, u: 0.0,
+                       length: number(Lines, Numbers, i, 12), kappa: number(Lines, Numbers, i, 21),
+                       cup: number(Lines, Numbers, i, 16), cdown: number(Lines, Numbers, i, 17),
+                       udown: number(Lines, Numbers, i, 18), lamup: number(Lines, Numbers, i, 19),
+                       lamdown: number(Lines, Numbers, i, 20), hop: number(Lines, Numbers, i, 14),
+                       front: number(Lines, Numbers, i, 13) * number(Lines, Numbers, i, 14) / number(Lines, Numbers, i, 15),
+                       qmax: (number(Lines, Numbers, i, 12) - number(Lines, Numbers, i, 15)) / number(Lines, Numbers, i, 15),
+                       w: 0.0, w_prev: 0.0, rate_prev: 0.0, told: 0.0, wall: 1.0, wall_w: 0.0, w_new: 0.0,
+                       far: 0, ask: 0, who: made }
         }
         if Lines[i].model == 9 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -765,6 +788,34 @@ system build() {
         connect (made)-[Touches]->(a)
         connect (made)-[Touches]->(b)
         Devices += { who: made }
+      }
+    }
+  }
+  // (The BiFeO3 cells' rows in whole eights: the last row again, never
+  // asked.)
+  let cells = len(BfoAsks)
+  if cells > 0 {
+    for more in 0..7 {
+      if len(BfoAsks) % 8 != 0 {
+        BfoAsks += { q: BfoAsks[cells - 1].q, v: BfoAsks[cells - 1].v, vt: BfoAsks[cells -
+                     1].vt, pre: BfoAsks[cells - 1].pre, phit: BfoAsks[cells - 1].phit, lamt:
+                     BfoAsks[cells - 1].lamt, phib: BfoAsks[cells - 1].phib, lamb: BfoAsks[cells
+                     - 1].lamb, nb: BfoAsks[cells - 1].nb, lamn: BfoAsks[cells - 1].lamn, nt:
+                     BfoAsks[cells - 1].nt, alphat: BfoAsks[cells - 1].alphat, alphab:
+                     BfoAsks[cells - 1].alphab, rs: BfoAsks[cells - 1].rs, i: BfoAsks[cells -
+                     1].i, g: BfoAsks[cells - 1].g, gw: 0.0, irr: BfoAsks[cells - 1].irr, nr:
+                     BfoAsks[cells - 1].nr, ar: BfoAsks[cells - 1].ar, irf: BfoAsks[cells -
+                     1].irf, nf: BfoAsks[cells - 1].nf, size: BfoAsks[cells - 1].size, u:
+                     BfoAsks[cells - 1].u, length: BfoAsks[cells - 1].length, kappa:
+                     BfoAsks[cells - 1].kappa, cup: BfoAsks[cells - 1].cup, cdown: BfoAsks[cells
+                     - 1].cdown, udown: BfoAsks[cells - 1].udown, lamup: BfoAsks[cells -
+                     1].lamup, lamdown: BfoAsks[cells - 1].lamdown, hop: BfoAsks[cells - 1].hop,
+                     front: BfoAsks[cells - 1].front, qmax: BfoAsks[cells - 1].qmax, w:
+                     BfoAsks[cells - 1].w, w_prev: BfoAsks[cells - 1].w_prev, rate_prev:
+                     BfoAsks[cells - 1].rate_prev, told: BfoAsks[cells - 1].told, wall:
+                     BfoAsks[cells - 1].wall, wall_w: BfoAsks[cells - 1].wall_w, w_new:
+                     BfoAsks[cells - 1].w_new,
+                     far: 0, ask: -1, who: BfoAsks[cells - 1].who }
       }
     }
   }

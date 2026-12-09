@@ -344,22 +344,139 @@ system states_told() {
   }
   // (The state's step needs no current: the current once, at the new
   // state, and only of the cells whose voltage or state moved: asked
-  // here, solved by devices.ent's bfo_together, taken in bfo_told.)
-  for t: Two, m: mut Memristor, k: Bfo, s: mut Solved {
+  // here, solved by devices.ent's bfo_together, taken in bfo_taken. The
+  // step itself is bfo_state's, made of the cells' rows eight at a time
+  // with no branch, so the loop over the eight is one on vectors: what
+  // it is given is put in the rows first, and the wall, which is a power
+  // and wanted of few, one at a time where the field's way says there
+  // may be one.)
+  for t: Two, s: mut Solved with Bfo {
     s.ask = -1
     if let va = Node(t.a).told {
       if let vb = Node(t.b).told {
-        let (f, jw, jv, rate) = bfo_state(k.area, k.temp, k.phit, k.nt, k.phib, k.nb, k.lamt, k.lamb, k.lamn, k.alphat, k.alphab, k.sigma, k.length, k.nu, k.hop, k.dr, k.cup, k.cdown, k.udown, k.lamup, k.lamdown, k.kappa, m.w,
-                                          m.w_prev, va - vb, Time.h, Time.trap, m.rate_prev)
-        let w = m.w - f / jw
-        if far(w - m.w, w, m.w, Time.reltol * Relax.scale, Time.vntol * Relax.scale) {
-          Relax.unsettled += 1
-        }
-        m.w = w
-        s.ask = if s.v != va - vb || s.w != w { 1 } else { 0 }
-        s.v = va - vb
-        s.w = w
+        s.told = va - vb
+        s.ask = 0
       }
+    }
+  }
+  for r in 0..len(BfoAsks) {
+    if BfoAsks[r].ask >= 0 {
+      var live = 0
+      if let ask = Solved(BfoAsks[r].who).ask { if ask >= 0 { live = 1 } }
+      BfoAsks[r].ask = live
+      if live == 1 {
+        if let told = Solved(BfoAsks[r].who).told { BfoAsks[r].told = told }
+        if let w = Memristor(BfoAsks[r].who).w { BfoAsks[r].w = w }
+        if let w_prev = Memristor(BfoAsks[r].who).w_prev { BfoAsks[r].w_prev = w_prev }
+        if let rate_prev = Memristor(BfoAsks[r].who).rate_prev { BfoAsks[r].rate_prev = rate_prev }
+        let w = BfoAsks[r].w
+        let field = BfoAsks[r].told / BfoAsks[r].length - BfoAsks[r].kappa * w
+        var wall: f64 = 1.0
+        var wall_w: f64 = 0.0
+        if field > 0.0 && w > 0.0 {
+          wall = 1.0 - pow64(w / BfoAsks[r].qmax, 20.0)
+          wall_w = -20.0 * pow64(w / BfoAsks[r].qmax, 19.0) / BfoAsks[r].qmax
+        } else if field < 0.0 && w < 0.0 {
+          wall = 1.0 - pow64(-w, 20.0)
+          wall_w = 20.0 * pow64(-w, 19.0)
+        }
+        BfoAsks[r].wall = wall
+        BfoAsks[r].wall_w = wall_w
+      }
+    }
+  }
+  let h = Time.h
+  let trap = Time.trap
+  let reltol = Time.reltol * Relax.scale
+  let vntol = Time.vntol * Relax.scale
+  if len(BfoSteps) < 8 && len(BfoAsks) > 0 {
+    BfoSteps += [{ w: 0.0, v: 0.0, vt: 0.0, length: 0.0, kappa: 0.0, hop: 0.0, cup: 0.0, cdown: 0.0, udown: 0.0,
+                   lamup: 0.0, lamdown: 0.0, qmax: 0.0, front: 0.0, wall: 0.0, wall_w: 0.0, w_prev: 0.0,
+                   rate_prev: 0.0, w_new: 0.0, far: 0.0 }; 8]
+  }
+  let eights = len(BfoAsks) / 8
+  for e in 0..eights {
+    // (Through eight lanes of their own: of a loop that reads the rows'
+    // twenty columns and writes two LLVM makes no vectors.)
+    for l in 0..8 {
+      BfoSteps[l].w = BfoAsks[e * 8 + l].w
+      BfoSteps[l].vt = BfoAsks[e * 8 + l].vt
+      BfoSteps[l].length = BfoAsks[e * 8 + l].length
+      BfoSteps[l].kappa = BfoAsks[e * 8 + l].kappa
+      BfoSteps[l].hop = BfoAsks[e * 8 + l].hop
+      BfoSteps[l].cup = BfoAsks[e * 8 + l].cup
+      BfoSteps[l].cdown = BfoAsks[e * 8 + l].cdown
+      BfoSteps[l].udown = BfoAsks[e * 8 + l].udown
+      BfoSteps[l].lamup = BfoAsks[e * 8 + l].lamup
+      BfoSteps[l].lamdown = BfoAsks[e * 8 + l].lamdown
+      BfoSteps[l].qmax = BfoAsks[e * 8 + l].qmax
+      BfoSteps[l].front = BfoAsks[e * 8 + l].front
+      BfoSteps[l].wall = BfoAsks[e * 8 + l].wall
+      BfoSteps[l].wall_w = BfoAsks[e * 8 + l].wall_w
+      BfoSteps[l].w_prev = BfoAsks[e * 8 + l].w_prev
+      BfoSteps[l].rate_prev = BfoAsks[e * 8 + l].rate_prev
+      BfoSteps[l].v = BfoAsks[e * 8 + l].told
+    }
+    for l in 0..8 {
+      let w = BfoSteps[l].w
+      let v = BfoSteps[l].v
+      let vt = BfoSteps[l].vt
+      let length = BfoSteps[l].length
+      let kappa = BfoSteps[l].kappa
+      let hop = BfoSteps[l].hop
+      let size = if v >= 0.0 { v } else { -v }
+      let side = if v >= 0.0 { 1.0 as f64 } else { -1.0 as f64 }
+      let field = v / length - kappa * w
+      let up = field >= 0.0
+      let act = if up { BfoSteps[l].cup * (w + 1.0) - BfoSteps[l].lamup * size }
+                else { BfoSteps[l].udown + BfoSteps[l].cdown * (BfoSteps[l].qmax - w) - BfoSteps[l].lamdown * size }
+      let act_w = if up { BfoSteps[l].cup } else { -BfoSteps[l].cdown }
+      let act_v = if up { -BfoSteps[l].lamup * side } else { -BfoSteps[l].lamdown * side }
+      let free = act <= 0.0
+      let grown = exp64(hop * field / (2.0 * vt))
+      let shrunk = 1.0 / grown
+      let sh = (grown - shrunk) / 2.0
+      let ch = (grown + shrunk) / 2.0
+      let over = exp64(-act / vt)
+      let front = BfoSteps[l].front * (if free { 1.0 as f64 } else { over })
+      let drift = front * 2.0 * sh
+      let drift_v = (if free { 0.0 as f64 } else { -drift * act_v / vt }) + front * 2.0 * ch * hop / (2.0 * vt * length)
+      let drift_w = (if free { 0.0 as f64 } else { -drift * act_w / vt }) - front * 2.0 * ch * hop * kappa / (2.0 * vt)
+      // (The wall where bfo_state has one, and none below 0.)
+      let walled = (drift > 0.0 && w > 0.0) || (drift < 0.0 && w < 0.0)
+      let wall0 = if walled { BfoSteps[l].wall } else { 1.0 as f64 }
+      let wall_w0 = if walled { BfoSteps[l].wall_w } else { 0.0 as f64 }
+      let wall = if wall0 < 0.0 { 0.0 as f64 } else { wall0 }
+      let wall_w = if wall0 < 0.0 { 0.0 as f64 } else { wall_w0 }
+      let rate = drift * wall
+      let rate_w = drift_w * wall + drift * wall_w
+      // (held_state's.)
+      let w_prev = BfoSteps[l].w_prev
+      let f = if h <= 0.0 { w - w_prev }
+              else { if trap { w - w_prev - h / 2.0 * (rate + BfoSteps[l].rate_prev) } else { w - w_prev - h * rate } }
+      let jw = if h <= 0.0 { 1.0 as f64 } else { if trap { 1.0 - h / 2.0 * rate_w } else { 1.0 - h * rate_w } }
+      let w_new = w - f / jw
+      let step = w_new - w
+      let step_size = if step >= -step { step } else { -step }
+      let a = if w_new >= -w_new { w_new } else { -w_new }
+      let b = if w >= -w { w } else { -w }
+      let most = if a >= b { a } else { b }
+      BfoSteps[l].w_new = w_new
+      BfoSteps[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
+    }
+    for l in 0..8 {
+      BfoAsks[e * 8 + l].w_new = BfoSteps[l].w_new
+      BfoAsks[e * 8 + l].far = if BfoSteps[l].far != 0.0 { 1 } else { 0 }
+    }
+  }
+  for m: mut Memristor, s: mut Solved with Bfo {
+    if s.ask == 0 {
+      let w = BfoAsks[s.row].w_new
+      if BfoAsks[s.row].far == 1 { Relax.unsettled += 1 }
+      m.w = w
+      s.ask = if s.v != s.told || s.w != w { 1 } else { 0 }
+      s.v = s.told
+      s.w = w
     }
   }
   // (A cell with its series resistance is solved through at its told
@@ -500,21 +617,6 @@ fn alone_round(alone: i32, w: f64, w_round: f64, v: f64, v_round: f64, reltol: f
     alone + 1
   } else { 0 }
 }
-// Way 2: what the BiFeO3 cells asked in `states_told` came to.
-system bfo_told() {
-  for m: mut Memristor, k: Bfo, c: mut Companion, s: mut Solved {
-    if s.ask == 1 {
-      s.i = BfoAsks[s.row].i
-      s.g = BfoAsks[s.row].g
-    }
-    if s.ask >= 0 {
-      m.i = s.i
-      c.g = s.g
-      c.i0 = s.i - s.g * s.v
-    }
-  }
-}
-
 
 system alone() {
   Relax.alone = 0

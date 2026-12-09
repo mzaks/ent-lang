@@ -224,6 +224,10 @@ schedule begun() {
   relax_started() run_if Run.way != 0
   held() run_if Run.way != 0
   companions()
+  bfo_laws() run_if Run.way != 2
+  bfo_together()
+  bfo_grown() run_if Run.way == 0
+  bfo_taken()
   gathered() run_if Run.way == 2
   told() run_if Run.way == 2
   pivots() run_if Run.way == 2
@@ -231,6 +235,10 @@ schedule begun() {
 }
 schedule rounded() {
   companions() run_if Run.way != 2
+  bfo_laws() run_if Run.way != 2
+  bfo_together() run_if Run.way != 2
+  bfo_grown() run_if Run.way == 0
+  bfo_taken() run_if Run.way != 2
   stamp() run_if Run.way == 0
   solved() run_if Run.way == 0
   taken() run_if Run.way == 0
@@ -244,7 +252,7 @@ schedule rounded() {
   retold() run_if Run.way == 2
   states_told() run_if Run.way == 2
   bfo_together() run_if Run.way == 2
-  bfo_told() run_if Run.way == 2
+  bfo_taken() run_if Run.way == 2
   alone_told() run_if Run.way == 2
   told_states() run_if Run.way == 2
   cells_failed() run_if Run.way != 0
@@ -260,6 +268,7 @@ schedule ended() {
   relaxed_currents() run_if Run.way != 0 && Step.taken
   memristor_currents() run_if Step.taken
   bfo_together() run_if Step.taken
+  bfo_grown() run_if Run.way == 0 && Step.taken
   bfo_currents() run_if Step.taken
   written() run_if Step.taken
   accepted() run_if Step.taken
