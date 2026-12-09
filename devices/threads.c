@@ -20,7 +20,9 @@
 // after it, which a loop that leaves its rows in other cores' caches
 // makes slower), and then runs on the number that was fastest (on one it
 // is called as it stands; nothing shared is written), now and then on
-// another. ENT_THREADS_ARM=n: every loop on n.
+// another. ENT_THREADS_PROFILE=file, where the program runs: what its
+// loops ran on most is written there, and `ent build --tune file`
+// builds the program with those numbers, nothing tried. ENT_THREADS_ARM=n: every loop on n.
 //
 // What the program computes is the same whichever thread takes which
 // piece, and with any number of pieces: the compiler's parallel loops
@@ -136,8 +138,12 @@ static _Thread_local ent_at ent_mine;
 typedef struct {
   ent_micro body;
   int64_t took[ENT_ARMS], tried[ENT_ARMS], spent[ENT_ARMS];
+  // (At which of its calls each was timed last, and how many calls old
+  // its time must be before it is tried again for looking better.)
+  int64_t when[ENT_ARMS], wait[ENT_ARMS];
   int64_t work, calls, shared;
   int chosen;  // the number it runs on, from 1 (0: none yet)
+  int fixed;   // or the one a profile gave it, from 1 (0: none)
 } ent_site;
 static ent_site ent_sites[ENT_SITES];
 static int ent_arms[ENT_ARMS], ent_arm_count;
@@ -146,6 +152,12 @@ static ent_site *ent_before;
 static int ent_before_arm, ent_before_alone;
 static int64_t ent_before_began;
 
+// The numbers of threads a profile of the program gave its loops, those
+// with numbers (ent_loop_many's): pairs of a loop and its threads (0:
+// all), ended by -1; what `ent build --tune` puts in the program from a
+// file a run wrote (ENT_THREADS_PROFILE). None unless built so.
+__attribute__((weak)) const int *ent_threads_tuned(void) { return 0; }
+
 static ent_site *ent_site_of(ent_micro body) {
   uint64_t at = ((uintptr_t)body * 0x9E3779B97F4A7C15ull) >> 52;
   for (int tried = 0; tried < ENT_SITES; tried++) {
@@ -153,6 +165,15 @@ static ent_site *ent_site_of(ent_micro body) {
     if (site->body == body) return site;
     if (!site->body) {
       site->body = body;
+      const int *tuned = (uintptr_t)body & 1 ? ent_threads_tuned() : 0;
+      for (; tuned && tuned[0] >= 0; tuned += 2) {
+        if ((uintptr_t)(2 * (int64_t)tuned[0] + 1) != (uintptr_t)body) continue;
+        // (The most threads there are that are no more than it had.)
+        int arm = ent_arm_count - 1;
+        while (tuned[1] > 0 && arm > 0 && ent_arms[arm] > tuned[1]) arm--;
+        site->fixed = arm + 1;
+        break;
+      }
       return site;
     }
   }
@@ -217,6 +238,37 @@ static void *ent_worker(void *given) {
   return 0;
 }
 
+// What the loops with numbers ran on most, for `ent build --tune`:
+// a line a loop, its number, its threads (0: all), how often it ran; and
+// how often the loops without numbers ran, which a profile does not hold.
+static void ent_threads_written(void) {
+  const char *path = getenv("ENT_THREADS_PROFILE");
+  FILE *out = path ? fopen(path, "w") : 0;
+  if (!out) return;
+  fprintf(out, "ent threads profile 1\nthreads %d\n", ent_threads);
+  int64_t others = 0;
+  for (int at = 0; at < ENT_SITES; at++) {
+    const ent_site *site = &ent_sites[at];
+    if (!site->body) continue;
+    if (!((uintptr_t)site->body & 1)) {
+      others += site->calls;
+      continue;
+    }
+    // (The number it ran on most often: the one it ended on is the one
+    // for the end of the run, and a loop's work is not the same all
+    // through it.)
+    int arm = ent_arm_count - 1;
+    for (int at = ent_arm_count - 2; at >= 0; at--)
+      if (site->tried[at] > site->tried[arm]) arm = at;
+    if (site->fixed) arm = site->fixed - 1;
+    fprintf(out, "loop %lld threads %d calls %lld\n",
+            (long long)((uintptr_t)site->body / 2),
+            arm == ent_arm_count - 1 ? 0 : ent_arms[arm], (long long)site->calls);
+  }
+  fprintf(out, "others %lld\n", (long long)others);
+  fclose(out);
+}
+
 static void ent_threads_said(void) {
   if (!ent_say) return;
   int64_t on[ENT_ARMS] = {0}, spent[ENT_ARMS] = {0};
@@ -266,6 +318,7 @@ static void ent_threads_started(void) {
     sscanf(getenv("ENT_THREADS_PLAIN"), "%lld,%lld", (long long *)&ent_plain_from,
            (long long *)&ent_plain_to);
   if (ent_say) atexit(ent_threads_said);
+  if (getenv("ENT_THREADS_PROFILE")) atexit(ent_threads_written);
   // The CPUs, one a thread, of OMP_PLACES as tools/ent writes it.
   int cpus[ENT_THREADS_MOST], known = 0;
   const char *places = getenv("OMP_PLACES");
@@ -337,6 +390,7 @@ static void ent_before_noted(int64_t now) {
                     : took < known                             ? (known + took) / 2
                                                                : (known * 7 + took) / 8;
   site->tried[arm]++;
+  site->when[arm] = site->calls;
   site->spent[arm] += took;
   // (One the program ran itself, ent_loop_many: its work is all it took.)
   if (ent_before_alone)
@@ -351,6 +405,7 @@ static void ent_before_noted(int64_t now) {
 // another, since loops change.
 static int ent_arm_of(ent_site *site) {
   if (ent_forced >= 0) return ent_forced;
+  if (site && site->fixed) return site->fixed - 1;
   if (ent_flip == 1 && site) return site->calls & 1 ? 0 : ent_arm_count - 1;
   if (ent_flip == 2 && site) return (int)(site->calls % ent_arm_count);
   if (ent_flip == 3 && site) return 1 + (int)(site->calls % (ent_arm_count - 1));
@@ -365,9 +420,22 @@ static int ent_arm_of(ent_site *site) {
   // less: what is within that is the times' noise, a loop's work not
   // being the same each time.)
   int held = site->chosen ? site->chosen - 1 : ent_arm_count - 1;
-  if (best != held && site->tried[held] &&
-      site->took[best] > site->took[held] - site->took[held] / 10)
-    best = held;
+  if (best != held && site->tried[held]) {
+    if (site->took[best] > site->took[held] - site->took[held] / 10) {
+      best = held;
+    } else if (site->calls - site->when[best] > 4) {
+      // (And only by a time as new as its own: a loop whose work grows
+      // as the program runs took less on any number it was tried on
+      // long ago. An old time that looks better is taken anew, after 16
+      // calls the first time and twice as many each time after.)
+      if (!site->wait[best]) site->wait[best] = 16;
+      if (site->calls - site->when[best] >= site->wait[best]) {
+        site->wait[best] *= 2;
+        return best;
+      }
+      best = held;
+    }
+  }
   site->chosen = best + 1;
   arm = best;
   // (From all down, each once, as long as the one before was not slower
@@ -440,6 +508,11 @@ int64_t ent_loop_many(int64_t site_number) {
   pthread_mutex_unlock(&ent_pool_lock);
   return many;
 }
+// The number of the loop this thread begins next (LowerToLoops says it
+// before every loop for many threads): what is kept of the loop is kept
+// by it, not by where its function is, which another build moves.
+static _Thread_local int64_t ent_site_number = -1;
+void ent_loop_site(int64_t number) { ent_site_number = number; }
 // (The loops asked about are done: the loops after are their own.)
 void ent_loop_done(void) { ent_query_arm = -1; }
 
@@ -458,6 +531,8 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
   // (One of the loops ent_loop_many was asked about: on the threads it
   // said, timed there with the others of its query.)
   int asked_before = ent_query_arm;
+  int64_t numbered = ent_site_number;
+  ent_site_number = -1;
   ent_site *site = 0;
   int arm = asked_before;
   // In a loop already, or another thread of the program has the pool (a
@@ -475,7 +550,8 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
   int64_t began_all = ent_now();
   if (asked_before < 0) {
     ent_before_noted(began_all);
-    site = ent_site_of(micro);
+    site = ent_site_of(numbered >= 0 ? (ent_micro)(uintptr_t)(2 * numbered + 1)
+                                     : micro);
     arm = ent_arm_of(site);
   }
   int asked = ent_arms[arm];

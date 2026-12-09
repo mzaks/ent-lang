@@ -30213,6 +30213,41 @@ struct EntLowerToLoops
     compactGpuLoops(module);
     mapGpuLoops(module);
 
+    // (With threads of our own: each loop for many threads says its
+    // number before it begins, by which the threads keep what they find
+    // of it, and a profile of a run gives it its threads in the next
+    // build, devices/threads.c. From a million on; a query's are asked
+    // about by the numbers below that, ent_loop_many.)
+    if (loopThreadsOwn) {
+      SmallVector<scf::ParallelOp> loops;
+      // (Not the GPU's, nor one in a loop of the GPU's: a kernel calls
+      // nothing of the program's.)
+      module.walk([&](scf::ParallelOp loop) {
+        for (Operation *op = loop; op; op = op->getParentOp())
+          if (op->hasAttr(kGpuLoopAttr) ||
+              op->hasAttr(gpu::getMappingAttrName()))
+            return;
+        loops.push_back(loop);
+      });
+      IRRewriter rewriter(module.getContext());
+      Type i64 = rewriter.getI64Type();
+      if (!loops.empty() && !SymbolTable::lookupSymbolIn(module, "ent_loop_site")) {
+        rewriter.setInsertionPointToStart(module.getBody());
+        auto func = func::FuncOp::create(rewriter, module.getLoc(),
+                                         "ent_loop_site",
+                                         rewriter.getFunctionType({i64}, {}));
+        func.setPrivate();
+      }
+      int64_t number = 1000000;
+      for (scf::ParallelOp loop : loops) {
+        rewriter.setInsertionPoint(loop);
+        func::CallOp::create(
+            rewriter, loop.getLoc(), "ent_loop_site", TypeRange{},
+            ValueRange{arith::ConstantIntOp::create(rewriter, loop.getLoc(),
+                                                    number++, 64)});
+      }
+    }
+
     // A function with a `near` by blocks in it prefers no gathers (see
     // kNoGatherAttr).
     module.walk([](func::FuncOp func) {

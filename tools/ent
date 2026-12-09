@@ -463,8 +463,17 @@ def cache_key(arguments):
     if arguments.trace:
         note_file(os.path.join(ROOT, "devices", "trace.c"))
     note("instrument", arguments.instrument and instrumented(arguments))
+    # (--tune with what a run on our threads wrote: its loops' numbers of
+    # threads, put in the program; not a trace.)
+    arguments.tuned_threads = (threads_profile(arguments.tune)
+                               if arguments.tune else None)
     if arguments.tune:
         note_file(arguments.tune)
+    if arguments.tuned_threads is not None:
+        if not (arguments.parallel and arguments.threads == "ent"):
+            sys.exit("ent: --tune with a threads profile: only with "
+                     "--parallel --threads=ent")
+        arguments.tune = None
     if arguments.profile:
         for path in profiles(arguments.profile):
             note_file(path)
@@ -880,6 +889,22 @@ def loop_times(path, output):
     with open(output, "w") as out:
         json.dump({"run": (last - first) if first is not None else 0,
                    "places": places}, out)
+
+
+def threads_profile(path):
+    """What a run on our threads wrote of its loops (ENT_THREADS_PROFILE,
+    devices/threads.c): [(loop, threads)], or None where `path` is not
+    such a file (a trace, then)."""
+    with open(path, "rb") as file:
+        if not file.read(19) == b"ent threads profile":
+            return None
+    loops = []
+    with open(path) as file:
+        for line in file:
+            words = line.split()
+            if len(words) >= 4 and words[0] == "loop":
+                loops.append((int(words[1]), int(words[3])))
+    return loops
 
 
 def tuned_loops(path):
@@ -2134,6 +2159,13 @@ def build(arguments, output, directory):
     with open(written, "w") as source:
         source.write("const char ent_program_folders[] = %s;\n"
                      % json.dumps(os.pathsep.join(folders)))
+        # (What devices/threads.c runs each numbered loop on, of a
+        # profile: --tune.)
+        if getattr(arguments, "tuned_threads", None) is not None:
+            pairs = "".join("%d, %d, " % pair for pair in arguments.tuned_threads)
+            source.write("const int *ent_threads_tuned(void) {\n"
+                         "  static const int tuned[] = {%s-1, -1};\n"
+                         "  return tuned;\n}\n" % pairs)
         # With --embed, also the files it declares, by the names it
         # knows them by. Their bytes the assembler takes from the files
         # as they are, however many they are.
@@ -2889,7 +2921,11 @@ def main():
                         help="choose for each loop over entities whether it "
                         "runs on many threads, and how it shares its pieces "
                         "out, by how it ran in a trace of the program "
-                        "(program.trace.json of a build with --trace)")
+                        "(program.trace.json of a build with --trace); or, "
+                        "with --threads=ent, give each loop the number of "
+                        "threads it ended on in a run of the program built "
+                        "the same way (the file ENT_THREADS_PROFILE named "
+                        "there), so that none is tried as it runs")
     parser.add_argument("--infer-indexes", action="store_true",
                         help="make the indexes the compiler finds would "
                         "serve the program's `for`s, as if it declared "
