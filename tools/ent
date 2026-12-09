@@ -477,6 +477,8 @@ def cache_key(arguments):
         note("ranks", mpi_flags(),
              arguments.ranks if arguments.partitions else 0)
         note_file(os.path.join(ROOT, "devices", "ranks.c"))
+    note("threads", arguments.threads)
+    note_file(os.path.join(ROOT, "devices", "threads.c"))
     note("parallel", arguments.parallel, os.environ.get("ENT_CFLAGS", ""),
          os.environ.get("ENT_PIECES", ""), os.environ.get("ENT_SPLIT", ""),
          os.environ.get("ENT_PARALLEL_MIN", ""), os.cpu_count(),
@@ -1831,6 +1833,10 @@ def build(arguments, output, directory):
         library = os.path.join(os.path.dirname(os.path.dirname(clang)), "lib")
         runtime = "libomp.dylib" if sys.platform == "darwin" else "libomp.so"
         link = [os.path.join(library, runtime), "-Wl,-rpath," + library]
+        # (--threads=ent: devices/threads.c in OpenMP's place, which
+        # defines what the program calls of it.)
+        if arguments.threads == "ent":
+            link = ["-lpthread"]
         # (For Windows, MinGW's: llvm-mingw has one.)
         if arguments.windows:
             link = ["-lomp"]
@@ -1852,6 +1858,8 @@ def build(arguments, output, directory):
     # the edges it connects there are kept by C that comes with the
     # compiler.
     given.append(os.path.join(ROOT, "devices", "sends.c"))
+    if arguments.parallel and arguments.threads == "ent":
+        given.append(os.path.join(ROOT, "devices", "threads.c"))
     # And where the world lives (in a file, with ENT_WORLD_DIR).
     given.append(os.path.join(ROOT, "devices", "memory.c"))
     # (And what keeps a relation's edges in order where few change.)
@@ -2830,6 +2838,13 @@ def main():
     parser.add_argument("--parallel", action="store_true",
                         help="stage and fuse systems and run them on all "
                         "cores (OpenMP)")
+    parser.add_argument("--threads", choices=["openmp", "ent"],
+                        default=os.environ.get("ENT_THREADS", "openmp"),
+                        help="whose threads run a --parallel program's "
+                        "loops: OpenMP's (the default) or ent's own "
+                        "(devices/threads.c: pieces taken by whichever "
+                        "thread is free, as many threads a loop as its "
+                        "work measured as it runs is worth)")
     parser.add_argument("--gpu", action="store_true",
                         help="run the `for`s of `gpu system`s on the "
                         "machine's NVIDIA GPU")

@@ -1,0 +1,507 @@
+// The threads of a program built with --parallel --threads=ent: what the
+// compiled program calls for a loop on many threads (the OpenMP runtime's
+// entry points, which the compiler's lowering still names), done by a pool
+// of our own in place of libomp.
+//
+// What is different from OpenMP's, and why:
+//
+// A parallel loop is cut in pieces (as many as threads are asked to it),
+// and a piece is not any thread's: whoever comes first takes the next.
+// The thread that began the loop takes pieces at once and never waits for
+// another to arrive; when no piece is left it waits only for those being
+// worked on. So a loop of a few microseconds is done by the one thread
+// before the others have seen it, where OpenMP has every thread of the
+// team come, take its share and meet at the end.
+//
+// And how many threads are asked to a loop is found as the program
+// runs: each loop (by its outlined function) is tried on all threads, 8,
+// 4, 2 and 1 (down while fewer are not much slower), timed from its beginning to the beginning of
+// the next loop on threads (so with what the program does on one thread
+// after it, which a loop that leaves its rows in other cores' caches
+// makes slower), and then runs on the number that was fastest (on one it
+// is called as it stands; nothing shared is written), every 64th time on
+// another. ENT_THREADS_ARM=n: every loop on n.
+//
+// What the program computes is the same whichever thread takes which
+// piece, and with any number of pieces: the compiler's parallel loops
+// write each row on one piece, keep what is sent on lists of slices read
+// in the slices' order (devices/sends.c), and reduce only whole numbers
+// by sums.
+//
+// A thread without work looks for more for KMP_BLOCKTIME milliseconds
+// (what tools/ent sets: 5, or 0), then sleeps; OMP_NUM_THREADS and
+// OMP_PLACES ("{0},{1},..", a CPU each, as tools/ent writes it) say how
+// many and where, as for OpenMP.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <pthread.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#ifdef __linux__
+#include <sched.h>
+#endif
+#if defined(__x86_64__) || defined(__i386__)
+#include <immintrin.h>
+#define ENT_PAUSE() _mm_pause()
+#elif defined(__aarch64__)
+#define ENT_PAUSE() __asm__ __volatile__("yield")
+#else
+#define ENT_PAUSE() ((void)0)
+#endif
+
+typedef void (*ent_micro)(int32_t *, int32_t *, void *);
+
+#define ENT_THREADS_MOST 1024
+#define ENT_LOOPS 4
+#define ENT_SITES 4096
+
+static int64_t ent_now(void) {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (int64_t)now.tv_sec * 1000000000 + now.tv_nsec;
+}
+
+// The loop being run on many threads: one at a time. `epoch` is odd while
+// it is open; a thread counts itself in (`inside`) before it takes a piece
+// and looks at the epoch again, so the one that began the loop, having
+// closed it, knows when the last has left.
+typedef struct {
+  _Alignas(64) _Atomic uint64_t epoch;
+  _Atomic int32_t asked;       // threads asked to it (workers below this)
+  int32_t pieces;
+  ent_micro body;
+  void *given;
+  _Alignas(64) _Atomic int32_t next;  // the next piece
+  _Alignas(64) _Atomic int32_t inside;
+  _Atomic int64_t work;        // the pieces' time together, ns
+  // (A loop that deals its turns out as they are asked for,
+  // __kmpc_dispatch_*: where it is, for all its pieces.)
+  struct {
+    _Alignas(64) _Atomic int32_t made;  // 0 no, 1 being made, 2 made
+    uint64_t upper, chunk;
+    _Alignas(64) _Atomic uint64_t at;
+  } dealt[ENT_LOOPS];
+} ent_region;
+
+static ent_region ent_shared_region;
+static pthread_mutex_t ent_pool_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t ent_sleep_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t ent_sleep_woken = PTHREAD_COND_INITIALIZER;
+static _Atomic int32_t ent_sleepers;
+static _Atomic int ent_reduce_lock;
+static int ent_threads = 0;  // 0: not started
+static int ent_threads_set = 0;
+static int64_t ent_blocktime = 5000000;
+static int ent_forced = -1;  // ENT_THREADS_ARM: every loop on that number
+static int ent_say = 0;
+
+// (What a thread is at: which piece of how many, and how many loops of
+// the piece dealt their turns out so far. `pieces` 0: not in a loop.)
+typedef struct {
+  int32_t number, piece, pieces, dealt;
+} ent_at;
+static _Thread_local ent_at ent_mine;
+
+// What a loop took the last times, by its function: on each number of
+// threads tried (ent_arms: 1, 2, 4, 8 and all), from its beginning to its
+// end, and its pieces' work together.
+#define ENT_ARMS 5
+typedef struct {
+  ent_micro body;
+  int64_t took[ENT_ARMS], tried[ENT_ARMS], spent[ENT_ARMS];
+  int64_t work, calls, shared;
+} ent_site;
+static ent_site ent_sites[ENT_SITES];
+static int ent_arms[ENT_ARMS], ent_arm_count;
+
+static ent_site *ent_before;
+static int ent_before_arm;
+static int64_t ent_before_began;
+
+static ent_site *ent_site_of(ent_micro body) {
+  uint64_t at = ((uintptr_t)body * 0x9E3779B97F4A7C15ull) >> 52;
+  for (int tried = 0; tried < ENT_SITES; tried++) {
+    ent_site *site = &ent_sites[(at + tried) & (ENT_SITES - 1)];
+    if (site->body == body) return site;
+    if (!site->body) {
+      site->body = body;
+      return site;
+    }
+  }
+  return 0;
+}
+
+static void ent_pieces_taken(ent_region *region) {
+  ent_at before = ent_mine;
+  for (;;) {
+    int32_t piece = atomic_fetch_add(&region->next, 1);
+    if (piece >= region->pieces) break;
+    ent_mine.piece = piece;
+    ent_mine.pieces = region->pieces;
+    ent_mine.dealt = 0;
+    int32_t number = before.number, zero = 0;
+    int64_t began = ent_now();
+    region->body(&number, &zero, region->given);
+    atomic_fetch_add(&region->work, ent_now() - began);
+  }
+  ent_mine = before;
+}
+
+static void *ent_worker(void *given) {
+  int number = (int)(intptr_t)given;
+  ent_mine.number = number;
+  ent_region *region = &ent_shared_region;
+  uint64_t seen = 0;
+  int64_t idle_since = ent_now();
+  int turns = 0;
+  for (;;) {
+    uint64_t epoch = atomic_load_explicit(&region->epoch, memory_order_acquire);
+    if ((epoch & 1) && epoch != seen) {
+      seen = epoch;
+      if (number < atomic_load(&region->asked)) {
+        atomic_fetch_add(&region->inside, 1);
+        if (atomic_load(&region->epoch) == epoch) ent_pieces_taken(region);
+        atomic_fetch_sub(&region->inside, 1);
+        idle_since = ent_now();
+        turns = 0;
+        continue;
+      }
+    }
+    ENT_PAUSE();
+    if (++turns < 64) continue;
+    turns = 0;
+    if (ent_now() - idle_since < ent_blocktime) continue;
+    // Asleep until a loop that wants the sleepers begins.
+    pthread_mutex_lock(&ent_sleep_lock);
+    atomic_fetch_add(&ent_sleepers, 1);
+    for (;;) {
+      uint64_t now = atomic_load(&region->epoch);
+      if ((now & 1) && now != seen && number < atomic_load(&region->asked)) break;
+      pthread_cond_wait(&ent_sleep_woken, &ent_sleep_lock);
+    }
+    atomic_fetch_sub(&ent_sleepers, 1);
+    pthread_mutex_unlock(&ent_sleep_lock);
+    idle_since = ent_now();
+  }
+  return 0;
+}
+
+static void ent_threads_said(void) {
+  if (!ent_say) return;
+  int64_t on[ENT_ARMS] = {0}, spent[ENT_ARMS] = {0};
+  for (int at = 0; at < ENT_SITES; at++)
+    for (int arm = 0; ent_sites[at].body && arm < ent_arm_count; arm++) {
+      on[arm] += ent_sites[at].tried[arm];
+      spent[arm] += ent_sites[at].spent[arm];
+    }
+  fprintf(stderr, "ent threads: loops begun");
+  for (int arm = 0; arm < ent_arm_count; arm++)
+    fprintf(stderr, "%s on %d: %lld (%.3f s)", arm ? "," : "", ent_arms[arm],
+            (long long)on[arm], spent[arm] / 1e9);
+  fprintf(stderr, "\n");
+}
+
+static void ent_threads_started(void) {
+  const char *said = getenv("OMP_NUM_THREADS");
+  int count = ent_threads_set ? ent_threads_set : said ? atoi(said) : 0;
+  if (count <= 0) {
+#ifdef __linux__
+    cpu_set_t mask;
+    count = sched_getaffinity(0, sizeof mask, &mask) == 0 ? CPU_COUNT(&mask) : 1;
+#else
+    count = 4;
+#endif
+  }
+  if (count > ENT_THREADS_MOST) count = ENT_THREADS_MOST;
+  const char *wait = getenv("KMP_BLOCKTIME");
+  if (getenv("OMP_WAIT_POLICY") && !strcmp(getenv("OMP_WAIT_POLICY"), "passive"))
+    ent_blocktime = 0;
+  else if (wait)
+    ent_blocktime = !strcmp(wait, "infinite") ? INT64_MAX / 2
+                                              : (int64_t)atoi(wait) * 1000000;
+  ent_say = getenv("ENT_THREADS_SAY") != 0;
+  if (ent_say) atexit(ent_threads_said);
+  // The CPUs, one a thread, of OMP_PLACES as tools/ent writes it.
+  int cpus[ENT_THREADS_MOST], known = 0;
+  const char *places = getenv("OMP_PLACES");
+  if (places && places[0] == '{') {
+    for (const char *at = places; *at && known < ENT_THREADS_MOST; at++)
+      if (*at == '{') cpus[known++] = atoi(at + 1);
+  }
+  ent_threads = count;
+  for (int threads = 1; threads < count && ent_arm_count < ENT_ARMS - 1;
+       threads *= 2)
+    ent_arms[ent_arm_count++] = threads;
+  ent_arms[ent_arm_count++] = count;
+  if (getenv("ENT_THREADS_ARM")) {
+    int wanted = atoi(getenv("ENT_THREADS_ARM"));
+    ent_forced = 0;
+    for (int at = 0; at < ent_arm_count; at++)
+      if (ent_arms[at] <= wanted) ent_forced = at;
+  }
+#ifdef __linux__
+  if (known >= count) {
+    cpu_set_t one;
+    CPU_ZERO(&one);
+    CPU_SET(cpus[0], &one);
+    pthread_setaffinity_np(pthread_self(), sizeof one, &one);
+  }
+#endif
+  for (int number = 1; number < count; number++) {
+    pthread_t thread;
+    pthread_attr_t how;
+    pthread_attr_init(&how);
+    pthread_attr_setstacksize(&how, 64u << 20);
+    if (pthread_create(&thread, &how, ent_worker, (void *)(intptr_t)number) != 0) {
+      ent_threads = number;
+      break;
+    }
+#ifdef __linux__
+    if (known >= count) {
+      cpu_set_t one;
+      CPU_ZERO(&one);
+      CPU_SET(cpus[number], &one);
+      pthread_setaffinity_np(thread, sizeof one, &one);
+    }
+#endif
+    pthread_detach(thread);
+  }
+}
+
+void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
+  (void)where;
+  va_list rest;
+  va_start(rest, body);
+  void *given = count > 0 ? va_arg(rest, void *) : 0;
+  va_end(rest);
+  if (count > 1) {
+    fprintf(stderr, "ent threads: a loop given %d things\n", count);
+    abort();
+  }
+  ent_micro micro = (ent_micro)body;
+  int32_t number = ent_mine.number, zero = 0;
+  // In a loop already, or another thread of the program has the pool (a
+  // partition's): here, on this thread.
+  if (ent_mine.pieces || pthread_mutex_trylock(&ent_pool_lock) != 0) {
+    ent_at before = ent_mine;
+    ent_mine.piece = 0;
+    ent_mine.pieces = 1;
+    ent_mine.dealt = 0;
+    micro(&number, &zero, given);
+    ent_mine = before;
+    return;
+  }
+  if (!ent_threads) ent_threads_started();
+  // (The loop before this one took, on the threads it had, until now:
+  // with what the program did on one thread after it, which is slower
+  // where the loop's rows are left in other cores' caches.)
+  int64_t began_all = ent_now();
+  if (ent_before) {
+    ent_site *site = ent_before;
+    int arm = ent_before_arm;
+    int64_t took = began_all - ent_before_began;
+    site->took[arm] =
+        site->tried[arm] ? (site->took[arm] * 7 + took) / 8 : took;
+    site->tried[arm]++;
+    site->spent[arm] += took;
+    ent_before = 0;
+  }
+  ent_site *site = ent_site_of(micro);
+  // How many threads: all the first time; then fewer, each number once
+  // (and only where the loop's work on them would not take many times
+  // what it took on the best so far: a loop of seconds is not tried on
+  // one), then the number it was fastest on, and every 64th time
+  // another, since loops change.
+  int arm = ent_arm_count - 1;
+  if (site && ent_forced < 0) {
+    int best = -1;
+    for (int at = 0; at < ent_arm_count; at++)
+      if (site->tried[at] && (best < 0 || site->took[at] < site->took[best]))
+        best = at;
+    if (best >= 0) {
+      arm = best;
+      int other = -1;
+      // (From all down, each once, as long as fewer were not much
+      // slower: a loop that wants all its threads is not tried on one.)
+      for (int at = ent_arm_count - 2; at >= 0 && site->tried[at + 1]; at--) {
+        if (site->took[at + 1] > site->took[best] + site->took[best] / 2) break;
+        if (!site->tried[at]) {
+          other = at;
+          break;
+        }
+      }
+      if (other < 0 && site->calls % 64 == 0)
+        other = (int)(site->calls / 64 % ent_arm_count);
+      if (other >= 0 &&
+          (site->took[best] < 20000000 ||
+           site->work / ent_arms[other] < 4 * site->took[best]))
+        arm = other;
+    }
+  } else if (ent_forced >= 0) {
+    arm = ent_forced;
+  }
+  int asked = ent_arms[arm];
+  int64_t work;
+  if (asked == 1) {
+    ent_mine.piece = 0;
+    ent_mine.pieces = 1;
+    ent_mine.dealt = 0;
+    int64_t began = ent_now();
+    micro(&number, &zero, given);
+    work = ent_now() - began;
+    ent_mine.pieces = 0;
+  } else {
+    ent_region *region = &ent_shared_region;
+    region->body = micro;
+    region->given = given;
+    region->pieces = asked;
+    atomic_store(&region->next, 0);
+    atomic_store(&region->work, 0);
+    for (int loop = 0; loop < ENT_LOOPS; loop++)
+      atomic_store(&region->dealt[loop].made, 0);
+    atomic_store(&region->asked, asked);
+    uint64_t epoch = atomic_load(&region->epoch) + 1;
+    atomic_store(&region->epoch, epoch);
+    if (atomic_load(&ent_sleepers) > 0) {
+      pthread_mutex_lock(&ent_sleep_lock);
+      pthread_cond_broadcast(&ent_sleep_woken);
+      pthread_mutex_unlock(&ent_sleep_lock);
+    }
+    ent_pieces_taken(region);
+    atomic_store(&region->epoch, epoch + 1);
+    while (atomic_load(&region->inside) > 0) ENT_PAUSE();
+    work = atomic_load(&region->work);
+  }
+  if (site) {
+    site->calls++;
+    site->work = site->calls == 1 ? work : (site->work * 7 + work) / 8;
+    ent_before = site;
+    ent_before_arm = arm;
+    ent_before_began = began_all;
+  }
+  pthread_mutex_unlock(&ent_pool_lock);
+}
+
+int32_t __kmpc_global_thread_num(void *where) {
+  (void)where;
+  return ent_mine.number;
+}
+
+// A piece's share of a loop's turns, `lower` to `upper` with both: the
+// turns in as many equal stretches as pieces, the first ones a turn
+// longer where they do not divide.
+void __kmpc_for_static_init_8u(void *where, int32_t thread, int32_t schedule,
+                               int32_t *last, uint64_t *lower, uint64_t *upper,
+                               uint64_t *stride, int64_t step, int64_t chunk) {
+  (void)where, (void)thread, (void)chunk;
+  if (schedule != 34 || step != 1) {
+    fprintf(stderr, "ent threads: a loop's schedule %d by %lld\n", schedule,
+            (long long)step);
+    abort();
+  }
+  uint64_t pieces = ent_mine.pieces ? ent_mine.pieces : 1, piece = ent_mine.piece;
+  uint64_t turns = *upper - *lower + 1;
+  uint64_t each = turns / pieces, more = turns % pieces;
+  uint64_t from = *lower + piece * each + (piece < more ? piece : more);
+  *lower = from;
+  *upper = from + each - (piece < more ? 0 : 1);
+  *stride = turns;
+  if (last) *last = piece == (turns < pieces ? turns : pieces) - 1;
+}
+
+void __kmpc_for_static_fini(void *where, int32_t thread) {
+  (void)where, (void)thread;
+}
+
+static _Thread_local uint64_t ent_alone_at[ENT_LOOPS], ent_alone_upper[ENT_LOOPS],
+    ent_alone_chunk[ENT_LOOPS];
+
+// A loop whose turns are dealt out as its pieces ask: `chunk` at a time
+// from one count for all of them.
+void __kmpc_dispatch_init_8u(void *where, int32_t thread, int32_t schedule,
+                             uint64_t lower, uint64_t upper, int64_t step,
+                             int64_t chunk) {
+  (void)where, (void)thread, (void)schedule;
+  if (step != 1 || ent_mine.dealt >= ENT_LOOPS) {
+    fprintf(stderr, "ent threads: a dealt loop by %lld, the %d. of its region\n",
+            (long long)step, ent_mine.dealt + 1);
+    abort();
+  }
+  if (ent_mine.pieces <= 1) {
+    // (One piece: a count of its own, since a loop begun in a loop comes
+    // here while the shared one is another's.)
+    ent_alone_at[ent_mine.dealt] = lower;
+    ent_alone_upper[ent_mine.dealt] = upper;
+    ent_alone_chunk[ent_mine.dealt] = chunk < 1 ? 1 : chunk;
+    return;
+  }
+  __typeof__(&ent_shared_region.dealt[0]) loop =
+      &ent_shared_region.dealt[ent_mine.dealt];
+  int32_t none = 0;
+  if (atomic_compare_exchange_strong(&loop->made, &none, 1)) {
+    loop->upper = upper;
+    loop->chunk = chunk < 1 ? 1 : chunk;
+    atomic_store(&loop->at, lower);
+    atomic_store(&loop->made, 2);
+  } else {
+    while (atomic_load(&loop->made) != 2) ENT_PAUSE();
+  }
+}
+
+int32_t __kmpc_dispatch_next_8u(void *where, int32_t thread, int32_t *last,
+                                uint64_t *lower, uint64_t *upper, uint64_t *stride) {
+  (void)where, (void)thread;
+  __typeof__(&ent_shared_region.dealt[0]) loop =
+      &ent_shared_region.dealt[ent_mine.dealt];
+  uint64_t from, most, chunk;
+  if (ent_mine.pieces > 1) {
+    chunk = loop->chunk;
+    most = loop->upper;
+    from = atomic_fetch_add(&loop->at, chunk);
+  } else {
+    chunk = ent_alone_chunk[ent_mine.dealt];
+    most = ent_alone_upper[ent_mine.dealt];
+    from = ent_alone_at[ent_mine.dealt];
+    ent_alone_at[ent_mine.dealt] = from + chunk;
+  }
+  if (from > most || from + chunk < from) {
+    ent_mine.dealt++;
+    return 0;
+  }
+  *lower = from;
+  *upper = from + chunk - 1 > most ? most : from + chunk - 1;
+  if (stride) *stride = 1;
+  if (last) *last = *upper == most;
+  return 1;
+}
+
+void __kmpc_barrier(void *where, int32_t thread) { (void)where, (void)thread; }
+
+// What the pieces reduce is put together one piece at a time.
+int32_t __kmpc_reduce(void *where, int32_t thread, int32_t count, size_t size,
+                      void *data, void *how, void *lock) {
+  (void)where, (void)thread, (void)count, (void)size, (void)data, (void)how,
+      (void)lock;
+  int free = 0;
+  while (!atomic_compare_exchange_weak(&ent_reduce_lock, &free, 1)) {
+    free = 0;
+    ENT_PAUSE();
+  }
+  return 1;
+}
+
+void __kmpc_end_reduce(void *where, int32_t thread, void *lock) {
+  (void)where, (void)thread, (void)lock;
+  atomic_store(&ent_reduce_lock, 0);
+}
+
+int omp_in_parallel(void) { return ent_mine.pieces > 1; }
+void omp_set_num_threads(int count) { ent_threads_set = count; }
+int omp_get_max_threads(void) { return ent_threads ? ent_threads : 1; }
+int omp_get_thread_num(void) { return ent_mine.number; }

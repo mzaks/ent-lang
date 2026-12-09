@@ -19,7 +19,7 @@ llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
 # (CUDA_PATH too: the tests marked `gpu` are run where it says CUDA is
 # (see below), and their builds must find cuda.h there, not in /opt/cuda;
 # on a machine with CUDA in /usr/local/cuda gpu.test failed.)
-llvm_config.with_system_environment(["ENT_WORLD_DIR", "CUDA_PATH"])
+llvm_config.with_system_environment(["ENT_WORLD_DIR", "CUDA_PATH", "ENT_THREADS"])
 # The machine's keyring, only where asked for (ENT_TEST_KEYRING=1): a test
 # should neither write to the user's keyring nor ask to unlock it.
 if os.environ.get("ENT_TEST_KEYRING") == "1":

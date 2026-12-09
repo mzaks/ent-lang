@@ -7388,8 +7388,10 @@ static void combineAtRow(IRRewriter &rewriter, Location loc,
     // come.)
     memref::AtomicRMWOp::create(
         rewriter, loc,
-        isa<FloatType>(value.getType()) && rule == "add"
-            ? arith::AtomicRMWKind::addf
+        isa<FloatType>(value.getType())
+            ? (rule == "max"   ? arith::AtomicRMWKind::maximumf
+               : rule == "min" ? arith::AtomicRMWKind::minimumf
+                               : arith::AtomicRMWKind::addf)
             : atomicKind(rule,
                          hasNoSign(target.find(component, fieldName)->type)),
         value, field, ValueRange{row});
@@ -16100,6 +16102,23 @@ static void lowerStateAccess(IRRewriter &rewriter, SaAccumulateOp accumulate,
             rewriter, loc, atomicKind(accumulate.getRule(), false),
             orderedBits(rewriter, loc, bits),
             world.ownResourceBits(resource, accumulate.getFieldAttr()),
+            ValueRange{zero});
+      } else if (stored.getType().isInteger(1)) {
+        // (A truth, which no atomic combine takes: stored where it is the
+        // one that wins, by whichever threads; all store the same.)
+        bool falseWins =
+            accumulate.getRule() == "and" || accumulate.getRule() == "min";
+        Value wins = stored;
+        if (falseWins)
+          wins = arith::XOrIOp::create(
+              rewriter, loc, stored,
+              arith::ConstantIntOp::create(rewriter, loc, stored.getType(), 1));
+        auto ifWins = scf::IfOp::create(rewriter, loc, wins);
+        OpBuilder::InsertionGuard guard(rewriter);
+        rewriter.setInsertionPointToStart(ifWins.thenBlock());
+        memref::StoreOp::create(
+            rewriter, loc, stored,
+            world.ownResourceField(resource, accumulate.getFieldAttr()),
             ValueRange{zero});
       } else {
         memref::AtomicRMWOp::create(
