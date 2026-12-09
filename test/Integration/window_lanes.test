@@ -1,0 +1,47 @@
+// A window's rows in a loop of a constant number of turns
+// (Inputs/window_lanes.ent: an entity an eight of the rows, `for l in
+// 0..8` over its window), which LLVM is to make one turn on vectors of,
+// on one core and in the threads' loop.
+// RUN: %ent run %S/Inputs/window_lanes.ent | FileCheck %s
+// RUN: env ENT_LOOP_CHECKS=0 %ent run %S/Inputs/window_lanes.ent | FileCheck %s
+// RUN: env ENT_PARALLEL_MIN=1 %ent build %S/Inputs/window_lanes.ent --parallel -o %t.all
+// RUN: %t.all | FileCheck %s
+
+// CHECK:      0 of 80 differ, sum 4117.897528
+// CHECK-NOT:  {{.}}
+
+// A window's row is `0 <= i < count ? start + i : -1`, held to the
+// buffer's count again where it is read or written. Once before the
+// loop of eight, though it is in the entities' loop, where the window's
+// start is read and has no range: whether all its rows are in the window
+// and the window in the buffer. Then the copy with neither check, the
+// row `start + i` as an index (said not to go round: as an i32 made an
+// index LLVM takes it for rows that may, and makes no vectors), and the
+// loop as it was.
+// RUN: %ent build %S/Inputs/window_lanes.ent -o %t.exe --keep %t.dir
+// RUN: ent-opt %t.dir/window_lanes.mlir --ent-lower-to-loops=fuse-systems=1 --symbol-dce --ent-loop-checks | FileCheck %s --check-prefix=IR
+
+// IR-LABEL: func.func private @together
+// IR-NOT:           arith.cmpi ult
+// IR:               overflow<nsw> : i64
+// IR-NOT:           arith.cmpi ult
+// IR:           } else {
+// IR-NEXT:        scf.for
+// IR:               arith.cmpi ult
+// IR-LABEL: func.func
+
+// In the threads' loop likewise (before, no loop in one was looked at),
+// and a column's address is made in it of the world's: each given to the
+// threads' function as it is was an address of its own there, which LLVM
+// could not tell apart from the next column's.
+// RUN: ent-opt %t.dir/window_lanes.mlir --ent-schedule "--ent-lower-to-loops=fuse-systems=1 parallel-entities=1 parallel-stages=1 parallel-min-entities=1 parallel-min-events=1" --symbol-dce --convert-scf-to-openmp --canonicalize --ent-omp-nowait --ent-loop-checks --cse --ent-lower-views | FileCheck %s --check-prefix=PAR
+
+// PAR-LABEL: func.func private @together
+// PAR:         omp.parallel {
+// PAR-NEXT:      llvm.getelementptr
+// PAR:           omp.loop_nest
+// PAR:               overflow<nsw> : index
+// PAR:             } else {
+// PAR-NEXT:          scf.for
+// PAR:                 arith.cmpi ult
+// PAR-LABEL: func.func

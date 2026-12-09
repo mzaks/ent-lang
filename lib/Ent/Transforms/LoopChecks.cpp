@@ -337,6 +337,12 @@ public:
   }
 
   SmallVector<Value> fits;
+  /// The conditions of selects that hold in every turn where `fits` do
+  /// (a window's row: `0 <= i < count ? start + i : -1`).
+  SmallVector<Value> truths;
+  /// The sums, differences and products with ranges: where `fits` do,
+  /// none of them wraps.
+  SmallVector<Operation *> whole;
 
 private:
   Operation *loop;
@@ -370,6 +376,51 @@ private:
         arith::CmpIOp::create(*build, loc, arith::CmpIPredicate::sle, most,
                               constant(INT32_MAX))));
     return Range{least, most};
+  }
+
+  /// A select whose condition is `x >= a` and `x < b`, all with ranges:
+  /// where x's is within them (asked before the loop) it is what it
+  /// gives when so, in every turn.
+  std::optional<Range> chosen(arith::SelectOp select) {
+    SmallVector<Value> conjuncts{select.getCondition()};
+    SmallVector<std::pair<arith::CmpIOp, std::pair<Range, Range>>> compares;
+    while (!conjuncts.empty()) {
+      Value value = conjuncts.pop_back_val();
+      if (before(value))
+        return std::nullopt;
+      if (auto both = value.getDefiningOp<arith::AndIOp>()) {
+        conjuncts.push_back(both.getLhs());
+        conjuncts.push_back(both.getRhs());
+        continue;
+      }
+      auto compare = value.getDefiningOp<arith::CmpIOp>();
+      if (!compare ||
+          (compare.getPredicate() != arith::CmpIPredicate::sge &&
+           compare.getPredicate() != arith::CmpIPredicate::slt))
+        return std::nullopt;
+      auto left = of(compare.getLhs());
+      if (!left)
+        return std::nullopt;
+      auto right = of(compare.getRhs());
+      if (!right)
+        return std::nullopt;
+      compares.push_back({compare, {*left, *right}});
+    }
+    auto range = of(select.getTrueValue());
+    if (!range)
+      return std::nullopt;
+    if (build)
+      for (auto &[compare, sides] : compares)
+        fits.push_back(
+            compare.getPredicate() == arith::CmpIPredicate::sge
+                ? arith::CmpIOp::create(*build, loop->getLoc(),
+                                        arith::CmpIPredicate::sge,
+                                        sides.first.least, sides.second.most)
+                : arith::CmpIOp::create(*build, loop->getLoc(),
+                                        arith::CmpIPredicate::slt,
+                                        sides.first.most, sides.second.least));
+    truths.push_back(select.getCondition());
+    return range;
   }
 
   std::optional<Range> compute(Value value) {
@@ -424,6 +475,8 @@ private:
             constant(0)));
       return from;
     }
+    if (auto select = dyn_cast<arith::SelectOp>(op))
+      return chosen(select);
     if (!isa<arith::AddIOp, arith::SubIOp, arith::MulIOp>(op))
       return std::nullopt;
     auto left = of(op->getOperand(0));
@@ -432,6 +485,7 @@ private:
     auto right = of(op->getOperand(1));
     if (!right)
       return std::nullopt;
+    whole.push_back(op);
     if (!build)
       return Range{};
     Location loc = loop->getLoc();
@@ -515,28 +569,37 @@ static unsigned checkOnce(ModuleOp module) {
   SmallVector<Chosen> loops;
   DenseSet<Operation *> chosen;
   module.walk([&](Operation *op) {
-    if (!isa<scf::ForOp, scf::WhileOp>(op) || insideParallel(op))
+    if (!isa<scf::ForOp, scf::WhileOp>(op))
       return;
     auto counted = countedLoop(op);
     if (!counted || !counted->lower.getType().isIndex())
       return;
-    // (One of a constant number of turns only where no counted loop is
-    // around it to take its checks: the outermost of such a nest.)
+    auto guards = rangedGuards(op);
+    // (One of a constant number of turns only where no counted loop
+    // around it takes its checks: the outermost of such a nest, or one
+    // whose rows have no range out there, as a window's of a start read
+    // in the loop around.)
     if (isConstantAtLeast(counted->upper, INT64_MIN))
       for (Operation *parent = op->getParentOp(); parent;
            parent = parent->getParentOp())
-        if (isa<scf::ForOp, scf::WhileOp>(parent) && countedLoop(parent))
-          return;
+        if (isa<scf::ForOp, scf::WhileOp>(parent) && countedLoop(parent)) {
+          auto outer = rangedGuards(parent);
+          if (llvm::all_of(guards, [&](arith::CmpIOp guard) {
+                return llvm::is_contained(outer, guard);
+              }))
+            return;
+        }
     bool inner = false;
     op->walk([&](Operation *inside) {
       inner |= inside != op && chosen.contains(inside);
     });
     if (inner)
       return;
-    auto appends = appendsOf(op);
+    // (In a loop on threads only the reads: an append there is not one
+    // of this thread's alone. A count only grows there.)
+    auto appends = insideParallel(op) ? std::nullopt : appendsOf(op);
     if (!appends)
       appends = Appends{};
-    auto guards = rangedGuards(op);
     if (appends->checks.empty() && guards.empty())
       return;
     chosen.insert(op);
@@ -641,6 +704,52 @@ static unsigned checkOnce(ModuleOp module) {
           arith::ConstantIntOp::create(at, loc, 1, 1)->getResults());
       copied->erase();
     }
+    for (Value truth : ranges.truths)
+      if (Value copied = mapping.lookupOrNull(truth)) {
+        // (A select by it is what it gives when so.)
+        for (Operation *user : llvm::make_early_inc_range(copied.getUsers()))
+          if (auto select = dyn_cast<arith::SelectOp>(user))
+            if (select.getCondition() == copied)
+              select.getResult().replaceAllUsesWith(select.getTrueValue());
+        OpBuilder at(copied.getDefiningOp());
+        copied.replaceAllUsesWith(
+            arith::ConstantIntOp::create(at, loc, 1, 1).getResult());
+      }
+    // (Said to LLVM, which else takes `start + i` made an index for
+    // rows that may go round, and makes no vectors of them.)
+    for (Operation *op : ranges.whole)
+      if (Operation *copied = mapping.lookupOrNull(op)) {
+        auto nsw = arith::IntegerOverflowFlags::nsw;
+        if (auto sum = dyn_cast<arith::AddIOp>(copied)) {
+          sum.setOverflowFlags(sum.getOverflowFlags() | nsw);
+          // (And where it is made wider, a sum of the wider: LLVM does
+          // not always see that the narrow one cannot go round.)
+          for (Operation *user :
+               llvm::make_early_inc_range(sum.getResult().getUsers()))
+            if (auto wider = dyn_cast<arith::ExtSIOp>(user)) {
+              OpBuilder at(wider);
+              Type type = wider.getType();
+              wider.getResult().replaceAllUsesWith(arith::AddIOp::create(
+                  at, loc,
+                  arith::ExtSIOp::create(at, loc, type, sum.getLhs()),
+                  arith::ExtSIOp::create(at, loc, type, sum.getRhs()), nsw));
+            } else if (auto index = dyn_cast<arith::IndexCastOp>(user)) {
+              if (!index.getType().isIndex())
+                continue;
+              OpBuilder at(index);
+              Type type = index.getType();
+              index.getResult().replaceAllUsesWith(arith::AddIOp::create(
+                  at, loc,
+                  arith::IndexCastOp::create(at, loc, type, sum.getLhs()),
+                  arith::IndexCastOp::create(at, loc, type, sum.getRhs()),
+                  nsw));
+            }
+        }
+        if (auto difference = dyn_cast<arith::SubIOp>(copied))
+          difference.setOverflowFlags(difference.getOverflowFlags() | nsw);
+        else if (auto product = dyn_cast<arith::MulIOp>(copied))
+          product.setOverflowFlags(product.getOverflowFlags() | nsw);
+      }
     // Where not: the loop as it was.
     auto yield = yieldIn(choice.elseBlock(), loop->getResults());
     for (auto [result, picked] :

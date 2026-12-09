@@ -4,6 +4,7 @@
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
+#include "mlir/Dialect/OpenMP/OpenMPDialect.h"
 #include "mlir/IR/Matchers.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/STLExtras.h"
@@ -183,7 +184,32 @@ struct EntLowerViews : public mlir::ent::impl::EntLowerViewsBase<EntLowerViews> 
       Value column = LLVM::GEPOp::create(
           builder, loc, pointer, i8, block,
           ArrayRef<LLVM::GEPArg>{asI64(loc, view.getByteShift())});
+      // (In a loop on threads the column's address is made again, of the
+      // block's: given to the threads' function as it is, each column is
+      // an address of its own there, and LLVM cannot tell that two of
+      // them are apart, which it needs for one turn on vectors.)
+      Value shift = asI64(loc, view.getByteShift());
+      llvm::DenseMap<Operation *, Value> inThreads;
+      auto columnAt = [&](Operation *user) -> Value {
+        Operation *threads = nullptr;
+        for (Operation *parent = user->getParentOp();
+             parent && !parent->isAncestor(view); parent = parent->getParentOp())
+          if (isa<omp::ParallelOp>(parent)) {
+            threads = parent;
+            break;
+          }
+        if (!threads)
+          return column;
+        Value &made = inThreads[threads];
+        if (!made) {
+          builder.setInsertionPointToStart(&threads->getRegion(0).front());
+          made = LLVM::GEPOp::create(builder, loc, pointer, i8, block,
+                                     ArrayRef<LLVM::GEPArg>{shift});
+        }
+        return made;
+      };
       for (Operation *user : users) {
+        Value column = columnAt(user);
         builder.setInsertionPoint(user);
         Location at = user->getLoc();
         if (auto load = dyn_cast<memref::LoadOp>(user)) {

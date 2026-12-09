@@ -1,0 +1,35 @@
+// Rows taken eight at a time through windows of them: an entity an
+// eight, its loop over the eight of a constant number of turns, with a
+// call in it.
+import math
+import console
+
+buffer Rows { x: f64, one: f64, eight: f64 } capacity 80
+component Eight { start: i32 } capacity 10
+unique Said { differ: i32, sum: f64 }
+
+system fill() {
+  for r in 0..80 { Rows += { x: (r as f64) * 0.125 - 3.0, one: 0.0, eight: 0.0 } }
+  for e in 0..10 { spawn { Eight { start: e * 8 } } }
+}
+system singly() {
+  for r in 0..80 { Rows[r].one = exp64(Rows[r].x) * 0.5 }
+}
+system together() {
+  for e: Eight, w: mut Rows[e.start, 8] {
+    for l in 0..8 { w[l].eight = exp64(w[l].x) * 0.5 }
+  }
+}
+system said() {
+  var differ = 0
+  var sum: f64 = 0.0
+  for r in 0..80 {
+    if bits_of(Rows[r].one) != bits_of(Rows[r].eight) { differ += 1 }
+    sum += Rows[r].eight
+  }
+  Said.differ = differ
+  Said.sum = sum
+  put("{Said.differ} of 80 differ, sum {Said.sum}")
+}
+schedule all() { fill()  singly()  together()  said() }
+main { all() }
