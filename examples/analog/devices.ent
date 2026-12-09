@@ -702,18 +702,19 @@ system companions() {
 // group of eight lanes with its part of the rows asked), so on threads
 // where built for them, each cell to the same bits.
 system bfo_together() {
+  // (Each cell says so in its own row, through a window of the one, a
+  // `for` of entities; the rows asked are then listed in their order.)
+  for s: Solved, row: mut BfoAsks[s.row, 1] with Bfo {
+    let ask = if s.ask == 1 { 1 } else { 0 }
+    if ask == 1 {
+      row[0].q = s.w
+      row[0].v = s.v
+    }
+    row[0].ask = ask
+  }
   BfoOrder = []
   for r in 0..len(BfoAsks) {
-    if BfoAsks[r].ask >= 0 {
-      var ask = 0
-      if let asked = Solved(BfoAsks[r].who).ask { if asked == 1 { ask = 1 } }
-      if ask == 1 {
-        if let w = Solved(BfoAsks[r].who).w { BfoAsks[r].q = w }
-        if let v = Solved(BfoAsks[r].who).v { BfoAsks[r].v = v }
-        BfoOrder += { row: r, u: 0.0 }
-      }
-      BfoAsks[r].ask = ask
-    }
+    if BfoAsks[r].ask == 1 { BfoOrder += { row: r, u: 0.0 } }
   }
   let asked = len(BfoOrder)
   // What the solve is given: the contact that blocks, then the one that

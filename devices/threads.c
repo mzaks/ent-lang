@@ -19,7 +19,7 @@
 // the next loop on threads (so with what the program does on one thread
 // after it, which a loop that leaves its rows in other cores' caches
 // makes slower), and then runs on the number that was fastest (on one it
-// is called as it stands; nothing shared is written), every 64th time on
+// is called as it stands; nothing shared is written), now and then on
 // another. ENT_THREADS_ARM=n: every loop on n.
 //
 // What the program computes is the same whichever thread takes which
@@ -116,6 +116,9 @@ static _Atomic int ent_reduce_lock;
 static int ent_threads = 0;  // 0: not started
 static int ent_threads_set = 0;
 static int64_t ent_blocktime = 5;  // milliseconds
+static int64_t ent_plain_from, ent_plain_to;
+static int ent_flip_of = 2, ent_flip_is;
+static int ent_flip;  // ENT_THREADS_FLIP: 1 plain and all in turn, 2 every number in turn
 static int ent_forced = -1;  // ENT_THREADS_ARM: every loop on that number
 static int ent_say = 0;
 
@@ -255,6 +258,12 @@ static void ent_threads_started(void) {
     ent_blocktime = !strcmp(wait, "infinite") ? INT64_MAX / 2 / ent_ticks_ms
                                               : (int64_t)atoi(wait);
   ent_say = getenv("ENT_THREADS_SAY") != 0;
+  if (getenv("ENT_THREADS_FLIP"))
+    sscanf(getenv("ENT_THREADS_FLIP"), "%d,%d,%d", &ent_flip, &ent_flip_of,
+           &ent_flip_is);
+  if (getenv("ENT_THREADS_PLAIN"))
+    sscanf(getenv("ENT_THREADS_PLAIN"), "%lld,%lld", (long long *)&ent_plain_from,
+           (long long *)&ent_plain_to);
   if (ent_say) atexit(ent_threads_said);
   // The CPUs, one a thread, of OMP_PLACES as tools/ent writes it.
   int cpus[ENT_THREADS_MOST], known = 0;
@@ -333,6 +342,9 @@ static void ent_before_noted(int64_t now) {
 // another, since loops change.
 static int ent_arm_of(const ent_site *site) {
   if (ent_forced >= 0) return ent_forced;
+  if (ent_flip == 1 && site) return site->calls & 1 ? 0 : ent_arm_count - 1;
+  if (ent_flip == 2 && site) return (int)(site->calls % ent_arm_count);
+  if (ent_flip == 3 && site) return 1 + (int)(site->calls % (ent_arm_count - 1));
   int arm = ent_arm_count - 1;
   if (!site) return arm;
   int best = -1;
@@ -340,6 +352,11 @@ static int ent_arm_of(const ent_site *site) {
     if (site->tried[at] && (best < 0 || site->took[at] < site->took[best]))
       best = at;
   if (best < 0) return arm;
+  // (More threads only where they take a tenth less than one: what is
+  // within that is the times' noise, and the other cores' work for it.)
+  if (best > 0 && site->tried[0] &&
+      site->took[best] > site->took[0] - site->took[0] / 10)
+    best = 0;
   arm = best;
   int other = -1;
   // (From all down, each once, as long as fewer were not much slower: a
@@ -351,8 +368,11 @@ static int ent_arm_of(const ent_site *site) {
       break;
     }
   }
-  if (other < 0 && site->calls % 64 == 0)
-    other = (int)(site->calls / 64 % ent_arm_count);
+  // (Another number now and then: every 64th time at first, every
+  // 1024th once the loop has run some thousand times.)
+  int64_t every = site->calls < 4096 ? 64 : 1024;
+  if (other < 0 && site->calls % every == 0)
+    other = (int)(site->calls / every % ent_arm_count);
   if (other >= 0 && (site->took[best] < 20 * ent_ticks_ms ||
                      site->work / ent_arms[other] < 4 * site->took[best]))
     arm = other;
@@ -360,8 +380,7 @@ static int ent_arm_of(const ent_site *site) {
 }
 
 // (What ent_loop_many chose for the loop this thread begins next.)
-static _Thread_local ent_site *ent_next_site;
-static _Thread_local int ent_next_arm;
+static _Thread_local int ent_query_arm = -1;
 
 // Asked by the program before a loop it has two ways (LowerToLoops,
 // own-threads: on many threads, what it sends kept on lists; or as a
@@ -377,22 +396,30 @@ int64_t ent_loop_many(int64_t site_number) {
   ent_before_noted(now);
   ent_site *site = ent_site_of((ent_micro)(uintptr_t)(2 * site_number + 1));
   int arm = ent_arm_of(site);
+  // (ENT_THREADS_PLAIN=from,to: the loops of those numbers as plain
+  // loops, the others on all threads; to find one that is not the same
+  // both ways.)
+  // (ENT_THREADS_FLIP=4,m,r: the loops whose number is r of m plain.)
+  if (ent_flip == 4)
+    arm = site_number % ent_flip_of == ent_flip_is ? 0 : ent_arm_count - 1;
+  if (ent_plain_to > ent_plain_from)
+    arm = site_number >= ent_plain_from && site_number < ent_plain_to
+              ? 0
+              : ent_arm_count - 1;
   int many = ent_arms[arm] > 1;
   if (site) {
-    if (many) {
-      ent_next_site = site;
-      ent_next_arm = arm;
-    } else {
-      site->calls++;
-      ent_before = site;
-      ent_before_arm = arm;
-      ent_before_began = now;
-      ent_before_alone = 1;
-    }
+    site->calls++;
+    ent_before = site;
+    ent_before_arm = arm;
+    ent_before_began = now;
+    ent_before_alone = 1;
   }
+  ent_query_arm = many ? arm : -1;
   pthread_mutex_unlock(&ent_pool_lock);
   return many;
 }
+// (The loops asked about are done: the loops after are their own.)
+void ent_loop_done(void) { ent_query_arm = -1; }
 
 void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
   (void)where;
@@ -406,9 +433,11 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
   }
   ent_micro micro = (ent_micro)body;
   int32_t number = ent_mine.number, zero = 0;
-  ent_site *site = ent_next_site;
-  int arm = ent_next_arm;
-  ent_next_site = 0;
+  // (One of the loops ent_loop_many was asked about: on the threads it
+  // said, timed there with the others of its query.)
+  int asked_before = ent_query_arm;
+  ent_site *site = 0;
+  int arm = asked_before;
   // In a loop already, or another thread of the program has the pool (a
   // partition's): here, on this thread.
   if (ent_mine.pieces || pthread_mutex_trylock(&ent_pool_lock) != 0) {
@@ -422,8 +451,8 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
   }
   if (!ent_threads) ent_threads_started();
   int64_t began_all = ent_now();
-  ent_before_noted(began_all);
-  if (!site) {
+  if (asked_before < 0) {
+    ent_before_noted(began_all);
     site = ent_site_of(micro);
     arm = ent_arm_of(site);
   }

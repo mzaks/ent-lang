@@ -350,39 +350,37 @@ system states_told() {
   // it is given is put in the rows first, and the wall, which is a power
   // and wanted of few, one at a time where the field's way says there
   // may be one.)
-  for t: Two, s: mut Solved with Bfo {
+  // (Each cell puts them in its own row, through a window of the one:
+  // a `for` of entities, so on threads where built for them.)
+  for t: Two, m: Memristor, s: mut Solved, row: mut BfoAsks[s.row, 1] with Bfo {
     s.ask = -1
+    var live = 0
     if let va = Node(t.a).told {
       if let vb = Node(t.b).told {
         s.told = va - vb
         s.ask = 0
+        live = 1
       }
     }
-  }
-  for r in 0..len(BfoAsks) {
-    if BfoAsks[r].ask >= 0 {
-      var live = 0
-      if let ask = Solved(BfoAsks[r].who).ask { if ask >= 0 { live = 1 } }
-      BfoAsks[r].ask = live
-      if live == 1 {
-        if let told = Solved(BfoAsks[r].who).told { BfoAsks[r].told = told }
-        if let w = Memristor(BfoAsks[r].who).w { BfoAsks[r].w = w }
-        if let w_prev = Memristor(BfoAsks[r].who).w_prev { BfoAsks[r].w_prev = w_prev }
-        if let rate_prev = Memristor(BfoAsks[r].who).rate_prev { BfoAsks[r].rate_prev = rate_prev }
-        let w = BfoAsks[r].w
-        let field = BfoAsks[r].told / BfoAsks[r].length - BfoAsks[r].kappa * w
-        var wall: f64 = 1.0
-        var wall_w: f64 = 0.0
-        if field > 0.0 && w > 0.0 {
-          wall = 1.0 - pow64(w / BfoAsks[r].qmax, 20.0)
-          wall_w = -20.0 * pow64(w / BfoAsks[r].qmax, 19.0) / BfoAsks[r].qmax
-        } else if field < 0.0 && w < 0.0 {
-          wall = 1.0 - pow64(-w, 20.0)
-          wall_w = 20.0 * pow64(-w, 19.0)
-        }
-        BfoAsks[r].wall = wall
-        BfoAsks[r].wall_w = wall_w
+    row[0].ask = live
+    if live == 1 {
+      let w = m.w
+      row[0].told = s.told
+      row[0].w = w
+      row[0].w_prev = m.w_prev
+      row[0].rate_prev = m.rate_prev
+      let field = s.told / row[0].length - row[0].kappa * w
+      var wall: f64 = 1.0
+      var wall_w: f64 = 0.0
+      if field > 0.0 && w > 0.0 {
+        wall = 1.0 - pow64(w / row[0].qmax, 20.0)
+        wall_w = -20.0 * pow64(w / row[0].qmax, 19.0) / row[0].qmax
+      } else if field < 0.0 && w < 0.0 {
+        wall = 1.0 - pow64(-w, 20.0)
+        wall_w = 20.0 * pow64(-w, 19.0)
       }
+      row[0].wall = wall
+      row[0].wall_w = wall_w
     }
   }
   let h = Time.h
@@ -494,26 +492,22 @@ system states_told() {
   // (The oscillators' step by eights as the BiFeO3 cells': ml_equation
   // with no branch on the rows, its exponentials each once; the current
   // at the new state needs none again, the state is in it as a factor.)
-  for t: Two, a: mut MlRow {
+  for t: Two, m: Memristor, a: mut MlRow, row: mut MlAsks[a.row, 1] {
     a.ask = -1
+    var live = 0
     if let va = Node(t.a).told {
       if let vb = Node(t.b).told {
         a.told = va - vb
         a.ask = 0
+        live = 1
       }
     }
-  }
-  for r in 0..len(MlAsks) {
-    if MlAsks[r].ask >= 0 {
-      var live = 0
-      if let ask = MlRow(MlAsks[r].who).ask { if ask >= 0 { live = 1 } }
-      MlAsks[r].ask = live
-      if live == 1 {
-        if let told = MlRow(MlAsks[r].who).told { MlAsks[r].v = told }
-        if let w = Memristor(MlAsks[r].who).w { MlAsks[r].w = w }
-        if let w_prev = Memristor(MlAsks[r].who).w_prev { MlAsks[r].w_prev = w_prev }
-        if let rate_prev = Memristor(MlAsks[r].who).rate_prev { MlAsks[r].rate_prev = rate_prev }
-      }
+    row[0].ask = live
+    if live == 1 {
+      row[0].v = a.told
+      row[0].w = m.w
+      row[0].w_prev = m.w_prev
+      row[0].rate_prev = m.rate_prev
     }
   }
   for e: MlEight, rows: mut MlAsks[e.start, 8] {
@@ -563,26 +557,22 @@ system states_told() {
   // (The synapses' step likewise: synapse_equation's, one exponential;
   // the current at the new state is the conductance there times the
   // voltage.)
-  for t: Two, a: mut SynRow {
+  for t: Two, m: Memristor, a: mut SynRow, row: mut SynAsks[a.row, 1] {
     a.ask = -1
+    var live = 0
     if let va = Node(t.a).told {
       if let vb = Node(t.b).told {
         a.told = va - vb
         a.ask = 0
+        live = 1
       }
     }
-  }
-  for r in 0..len(SynAsks) {
-    if SynAsks[r].ask >= 0 {
-      var live = 0
-      if let ask = SynRow(SynAsks[r].who).ask { if ask >= 0 { live = 1 } }
-      SynAsks[r].ask = live
-      if live == 1 {
-        if let told = SynRow(SynAsks[r].who).told { SynAsks[r].v = told }
-        if let w = Memristor(SynAsks[r].who).w { SynAsks[r].w = w }
-        if let w_prev = Memristor(SynAsks[r].who).w_prev { SynAsks[r].w_prev = w_prev }
-        if let rate_prev = Memristor(SynAsks[r].who).rate_prev { SynAsks[r].rate_prev = rate_prev }
-      }
+    row[0].ask = live
+    if live == 1 {
+      row[0].v = a.told
+      row[0].w = m.w
+      row[0].w_prev = m.w_prev
+      row[0].rate_prev = m.rate_prev
     }
   }
   for e: SynEight, rows: mut SynAsks[e.start, 8] {

@@ -1421,6 +1421,9 @@ static constexpr int64_t kSendSegments = 256;
 /// (own-threads, see Passes.td; and the number of the next loop that asks.)
 static bool loopThreadsOwn = false;
 static int64_t nextLoopSite = 0;
+/// (Where a query's loops are being made with own-threads: whether its
+/// threads said many, once it was asked; see emitEntityLoops.)
+static Value *queryAsks = nullptr;
 static Value sendSegment;
 
 /// Each loop over the entities of an archetype has a site: the place of
@@ -1968,14 +1971,10 @@ emitEntityLoops(IRRewriter &rewriter, Location loc,
   // they time the loop both ways as the program runs. The plain loop
   // puts what it sends where it goes, with no lists, and gives the same.)
   if (loopThreadsOwn) {
-    auto asked = scf::IfOp::create(rewriter, loc,
-                                   TypeRange{rewriter.getI1Type()}, large,
-                                   /*withElseRegion=*/true);
-    {
-      OpBuilder::InsertionGuard guard(rewriter);
-      rewriter.setInsertionPointToStart(asked.thenBlock());
-      Type i64 = rewriter.getI64Type();
-      auto module = asked->getParentOfType<ModuleOp>();
+    Type i64 = rewriter.getI64Type();
+    auto module =
+        rewriter.getInsertionBlock()->getParentOp()->getParentOfType<ModuleOp>();
+    auto ask = [&]() -> Value {
       if (!SymbolTable::lookupSymbolIn(module, "ent_loop_many")) {
         OpBuilder::InsertionGuard top(rewriter);
         rewriter.setInsertionPointToStart(module.getBody());
@@ -1988,17 +1987,33 @@ emitEntityLoops(IRRewriter &rewriter, Location loc,
           rewriter, loc, "ent_loop_many", TypeRange{i64},
           ValueRange{arith::ConstantIntOp::create(rewriter, loc,
                                                   nextLoopSite++, 64)});
-      scf::YieldOp::create(
-          rewriter, loc,
-          ValueRange{arith::CmpIOp::create(
-              rewriter, loc, arith::CmpIPredicate::ne, many.getResult(0),
-              arith::ConstantIntOp::create(rewriter, loc, 0, 64))});
+      return arith::CmpIOp::create(
+          rewriter, loc, arith::CmpIPredicate::ne, many.getResult(0),
+          arith::ConstantIntOp::create(rewriter, loc, 0, 64));
+    };
+    if (queryAsks) {
+      // (A query's loops, one an archetype, all the same way, asked
+      // once, however many entities each has: what one puts where it
+      // goes as a plain loop would land before what another keeps on
+      // its lists, which are read when all have run, and a fraction
+      // summed in another order is another.)
+      if (!*queryAsks)
+        *queryAsks = ask();
+      large = *queryAsks;
+    } else {
+      auto asked = scf::IfOp::create(rewriter, loc,
+                                     TypeRange{rewriter.getI1Type()}, large,
+                                     /*withElseRegion=*/true);
+      OpBuilder::InsertionGuard guard(rewriter);
+      rewriter.setInsertionPointToStart(asked.thenBlock());
+      Value many = ask();
+      scf::YieldOp::create(rewriter, loc, ValueRange{many});
       rewriter.setInsertionPointToStart(asked.elseBlock());
       scf::YieldOp::create(
           rewriter, loc,
           ValueRange{arith::ConstantIntOp::create(rewriter, loc, 0, 1)});
+      large = asked.getResult(0);
     }
-    large = asked.getResult(0);
   }
   auto branch = scf::IfOp::create(rewriter, loc, large,
                                   /*withElseRegion=*/true);
@@ -23212,6 +23227,9 @@ static void lowerQuery(IRRewriter &rewriter, QueryOp query,
       if (matches(archetype, query))
         startCounts[&archetype] = world.count(loc, archetype);
   }
+  Value queryMany;
+  llvm::SaveAndRestore<Value *> asking(queryAsks,
+                                       loopThreadsOwn ? &queryMany : nullptr);
   for (const WorldArchetype &archetype : layout.archetypes) {
     if (!matches(archetype, query))
       continue;
@@ -23321,6 +23339,21 @@ static void lowerQuery(IRRewriter &rewriter, QueryOp query,
     }
   }
 
+  // (Its threads told that the loops they were asked about are done.)
+  if (queryMany) {
+    rewriter.setInsertionPoint(anchor);
+    if (!SymbolTable::lookupSymbolIn(module, "ent_loop_done")) {
+      OpBuilder::InsertionGuard top(rewriter);
+      rewriter.setInsertionPointToStart(module.getBody());
+      auto func = func::FuncOp::create(rewriter, module.getLoc(),
+                                       "ent_loop_done",
+                                       rewriter.getFunctionType({}, {}));
+      func.setPrivate();
+    }
+    func::CallOp::create(rewriter, loc, "ent_loop_done", TypeRange{},
+                         ValueRange{});
+  }
+  queryAsks = nullptr;
   if (useLogs) {
     rewriter.setInsertionPoint(scanOrWalk.elseBlock()->getTerminator());
     // A walk only pays for a parallel region beyond some number of entries;
