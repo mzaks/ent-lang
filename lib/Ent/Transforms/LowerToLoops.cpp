@@ -1418,6 +1418,9 @@ static constexpr llvm::StringLiteral kParallelMinAttr =
 /// of a query that sends from a loop of its body (see kLoopedAttr); and
 /// the slice the body being lowered runs for (an index), in such a loop.
 static constexpr int64_t kSendSegments = 256;
+/// (own-threads, see Passes.td; and the number of the next loop that asks.)
+static bool loopThreadsOwn = false;
+static int64_t nextLoopSite = 0;
 static Value sendSegment;
 
 /// Each loop over the entities of an archetype has a site: the place of
@@ -1797,8 +1800,21 @@ emitEntityLoops(IRRewriter &rewriter, Location loc,
     // (For a body that sends from a loop: over the slices of the rows,
     // each one after another on a thread, see kLoopedAttr.)
     if (sliced) {
-      Value slices = arith::ConstantIndexOp::create(rewriter, loc,
-                                                    kSendSegments);
+      // (As many slices as there are 64 rows, 256 at most and one at
+      // least: a slice's lists are asked for where it starts, which for
+      // a few rows a slice took more than the rows did. What is sent is
+      // read in the slices' order, the rows' with any number of them.)
+      Value slices = arith::MaxUIOp::create(
+          rewriter, loc, one,
+          arith::MinUIOp::create(
+              rewriter, loc,
+              arith::ConstantIndexOp::create(rewriter, loc, kSendSegments),
+              arith::DivUIOp::create(
+                  rewriter, loc,
+                  arith::SubIOp::create(
+                      rewriter, loc,
+                      arith::MaxUIOp::create(rewriter, loc, count, zero), zero),
+                  arith::ConstantIndexOp::create(rewriter, loc, 64))));
       auto loop = scf::ParallelOp::create(
           rewriter, sited,
           ValueRange{arith::ConstantIndexOp::create(rewriter, loc, 0)},
@@ -1948,6 +1964,42 @@ emitEntityLoops(IRRewriter &rewriter, Location loc,
         arith::ConstantIndexOp::create(rewriter, loc, options.bodyWeight));
   Value large = arith::CmpIOp::create(rewriter, loc, arith::CmpIPredicate::sge,
                                       work, threshold);
+  // (With threads of our own, they are asked, where there are so many:
+  // they time the loop both ways as the program runs. The plain loop
+  // puts what it sends where it goes, with no lists, and gives the same.)
+  if (loopThreadsOwn) {
+    auto asked = scf::IfOp::create(rewriter, loc,
+                                   TypeRange{rewriter.getI1Type()}, large,
+                                   /*withElseRegion=*/true);
+    {
+      OpBuilder::InsertionGuard guard(rewriter);
+      rewriter.setInsertionPointToStart(asked.thenBlock());
+      Type i64 = rewriter.getI64Type();
+      auto module = asked->getParentOfType<ModuleOp>();
+      if (!SymbolTable::lookupSymbolIn(module, "ent_loop_many")) {
+        OpBuilder::InsertionGuard top(rewriter);
+        rewriter.setInsertionPointToStart(module.getBody());
+        auto func = func::FuncOp::create(
+            rewriter, module.getLoc(), "ent_loop_many",
+            rewriter.getFunctionType({i64}, {i64}));
+        func.setPrivate();
+      }
+      auto many = func::CallOp::create(
+          rewriter, loc, "ent_loop_many", TypeRange{i64},
+          ValueRange{arith::ConstantIntOp::create(rewriter, loc,
+                                                  nextLoopSite++, 64)});
+      scf::YieldOp::create(
+          rewriter, loc,
+          ValueRange{arith::CmpIOp::create(
+              rewriter, loc, arith::CmpIPredicate::ne, many.getResult(0),
+              arith::ConstantIntOp::create(rewriter, loc, 0, 64))});
+      rewriter.setInsertionPointToStart(asked.elseBlock());
+      scf::YieldOp::create(
+          rewriter, loc,
+          ValueRange{arith::ConstantIntOp::create(rewriter, loc, 0, 1)});
+    }
+    large = asked.getResult(0);
+  }
   auto branch = scf::IfOp::create(rewriter, loc, large,
                                   /*withElseRegion=*/true);
   rewriter.setInsertionPointToStart(branch.thenBlock());
@@ -15288,8 +15340,19 @@ static void putOnSlice(IRRewriter &rewriter, Location loc, WorldAccess &world,
         cast<BlockArgument>(sendSegment).getOwner());
     Value slice = arith::IndexCastOp::create(rewriter, loc, i64, sendSegment);
     if (!grouped) {
-      slices = callSends(rewriter, loc, world, "ent_sends_slice_list",
-                         {constant(list), slice, constant(width)}, true);
+      // (The place's lists asked for once, before the loop of slices; a
+      // slice's is 64 bytes after the one before, devices/sends.c.)
+      Value first;
+      {
+        OpBuilder::InsertionGuard before(rewriter);
+        rewriter.setInsertionPoint(
+            cast<BlockArgument>(sendSegment).getOwner()->getParentOp());
+        first = callSends(rewriter, loc, world, "ent_sends_slice_list",
+                          {constant(list), constant(0), constant(width)}, true);
+      }
+      slices = arith::AddIOp::create(
+          rewriter, loc, first,
+          arith::MulIOp::create(rewriter, loc, slice, constant(64)));
     } else {
       // (Of grouped lists, where each group's is, kept on the stack.)
       slices = memref::AllocaOp::create(
@@ -29227,6 +29290,8 @@ struct EntLowerToLoops
       if (query && (query.getCascade() || query.hasBy()))
         op->setAttr(kUnobservedAttr, rewriter.getUnitAttr());
     });
+    loopThreadsOwn = ownThreads;
+    nextLoopSite = 0;
     // (atomic-sends, for measurement: what nothing else in a query of
     // many entities at once touches is combined where it is sent,
     // atomically, as a `gpu` system's whole numbers are.)

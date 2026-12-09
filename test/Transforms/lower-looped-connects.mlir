@@ -26,8 +26,8 @@ ent.relation @R (w: i32) capacity 400
 // CHECK:         call @ent_sends_value(
 // CHECK:       call @ent_sends_clear(
 // PAR-LABEL: func.func private @s(
+// PAR:       call @ent_sends_slice_list(
 // PAR:       scf.parallel
-// PAR:         func.call @ent_sends_slice_list(
 // PAR:           llvm.store
 // PAR:       %[[SENT:.*]] = call @ent_sends_count(
 // PAR:       scf.if

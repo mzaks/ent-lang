@@ -58,11 +58,15 @@ typedef struct {
   ent_send_block *block;
   uint64_t at;
   int64_t before;
+  // (Which of its place's slices it is: ent_sends_used.)
+  int64_t index;
 } ent_send_slice;
 
 // (Where the compiler reads a slice's list where it puts on it without a
 // call, ent_sends_slice_list: its last block 8 bytes in.)
 _Static_assert(offsetof(ent_send_slice, last) == 8, "a slice's last block");
+// (And a slice's list from the first one's: 64 bytes each.)
+_Static_assert(sizeof(ent_send_slice) == 64, "a slice's size");
 
 // What combining took, each way (0: one after another, 1: in groups),
 // for each value, so far: and from which call on the way that lost is
@@ -76,6 +80,11 @@ typedef struct {
 // The lists of one sending place, and where the reading of them is.
 typedef struct {
   ent_send_slice slices[ENT_SEND_SLICES];
+  // The slices that have anything (a bit each; one that has not has no
+  // last block): counting, reading and clearing go through these alone,
+  // where a loop on one thread, or one that sent little, left most of
+  // the 256 empty, each a line of the cache to look at otherwise.
+  uint64_t used[ENT_SEND_SLICES / 64];
   // The words of an entry: 2, or what ent_sends_put_wide said (the same
   // every time for a place).
   int64_t width;
@@ -101,9 +110,12 @@ __attribute__((weak)) int ent_partition_of(int64_t world) {
   (void)world;
   return 0;
 }
+// (Whether a process may run more than one at all: devices/ranks.c says
+// 1 where it is linked, and no call is made for the partition otherwise.)
+__attribute__((weak)) int ent_partitions_many = 0;
 static ent_send_lists **ent_sends_by[ENT_PARTITIONS];
 static ent_send_lists **ent_sends_table(int64_t world) {
-  int p = ent_partition_of(world);
+  int p = ent_partitions_many ? ent_partition_of(world) : 0;
   ent_send_lists **table = __atomic_load_n(&ent_sends_by[p], __ATOMIC_ACQUIRE);
   if (table)
     return table;
@@ -155,7 +167,9 @@ static ent_send_lists *ent_sends_of(int64_t world, int64_t number) {
   }
   ent_send_lists *made = ent_sends_take(sizeof(ent_send_lists));
   for (int slice = 0; slice < ENT_SEND_SLICES; ++slice)
-    made->slices[slice].first = made->slices[slice].last = 0;
+    made->slices[slice].first = made->slices[slice].last = 0,
+    made->slices[slice].index = slice;
+  memset(made->used, 0, sizeof made->used);
   made->slice = ENT_SEND_SLICES;
   made->block = 0;
   made->at = 0;
@@ -168,6 +182,23 @@ static ent_send_lists *ent_sends_of(int64_t world, int64_t number) {
     return made;
   ent_sends_give(made);
   return lists;
+}
+
+// A slice has something from now (its first block this time is taken).
+static void ent_sends_used(ent_send_slice *list) {
+  ent_send_lists *lists = (ent_send_lists *)(list - list->index);
+  __atomic_fetch_or(&lists->used[list->index >> 6], 1ull << (list->index & 63),
+                    __ATOMIC_RELAXED);
+}
+// The first slice after `slice` that has something (ENT_SEND_SLICES: none).
+static int64_t ent_sends_after(const ent_send_lists *lists, int64_t slice) {
+  for (int64_t next = slice + 1; next < ENT_SEND_SLICES;) {
+    uint64_t bits = lists->used[next >> 6] >> (next & 63);
+    if (bits)
+      return next + __builtin_ctzll(bits);
+    next = (next | 63) + 1;
+  }
+  return ENT_SEND_SLICES;
 }
 
 void ent_sends_put(int64_t world, int64_t number, int64_t slice, int64_t id,
@@ -185,6 +216,8 @@ void ent_sends_put(int64_t world, int64_t number, int64_t slice, int64_t id,
       else
         list->first = next;
     }
+    if (!block)
+      ent_sends_used(list);
     next->count = 0;
     list->last = block = next;
   }
@@ -206,6 +239,8 @@ static ent_send_block *ent_sends_grow(ent_send_slice *list) {
     else
       list->first = next;
   }
+  if (!block)
+    ent_sends_used(list);
   next->count = 0;
   list->last = next;
   return next;
@@ -260,7 +295,8 @@ int64_t ent_sends_count(int64_t world, int64_t number) {
   if (!lists)
     return 0;
   int64_t count = 0;
-  for (int slice = 0; slice < ENT_SEND_SLICES; ++slice) {
+  for (int64_t slice = ent_sends_after(lists, -1); slice < ENT_SEND_SLICES;
+       slice = ent_sends_after(lists, slice)) {
     ent_send_slice *list = &lists->slices[slice];
     // (One with no last block is empty: its blocks are from before.)
     for (ent_send_block *block = list->last ? list->first : 0; block;
@@ -283,7 +319,7 @@ static ent_send_block *ent_sends_at(ent_send_lists *lists) {
     if (block && block != lists->slices[lists->slice].last) {
       lists->block = block->next;
     } else {
-      lists->slice += 1;
+      lists->slice = ent_sends_after(lists, lists->slice);
       lists->block = lists->slices[lists->slice].last
                          ? lists->slices[lists->slice].first
                          : 0;
@@ -305,7 +341,7 @@ int64_t ent_sends_next_block(int64_t world, int64_t number) {
       block = block->next;
     } else {
       do
-        lists->slice += 1;
+        lists->slice = ent_sends_after(lists, lists->slice);
       while (lists->slice < ENT_SEND_SLICES &&
              !lists->slices[lists->slice].last);
       if (lists->slice >= ENT_SEND_SLICES)
@@ -495,8 +531,10 @@ void ent_sends_clear(int64_t world, int64_t number) {
   ent_send_lists *lists = __atomic_load_n(&ent_sends[number], __ATOMIC_ACQUIRE);
   if (!lists)
     return;
-  for (int slice = 0; slice < ENT_SEND_SLICES; ++slice)
+  for (int64_t slice = ent_sends_after(lists, -1); slice < ENT_SEND_SLICES;
+       slice = ent_sends_after(lists, slice))
     lists->slices[slice].last = 0;
+  memset(lists->used, 0, sizeof lists->used);
 }
 
 // The rows a reactive `for` visits where what it sends is combined as it
@@ -511,7 +549,7 @@ typedef struct {
 
 static ent_rows_list *ent_rows_by[ENT_PARTITIONS];
 static ent_rows_list *ent_rows_table(int64_t world) {
-  int p = ent_partition_of(world);
+  int p = ent_partitions_many ? ent_partition_of(world) : 0;
   ent_rows_list *table = __atomic_load_n(&ent_rows_by[p], __ATOMIC_ACQUIRE);
   if (table)
     return table;

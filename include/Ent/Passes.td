@@ -107,6 +107,11 @@ def EntLowerToLoops : Pass<"ent-lower-to-loops", "ModuleOp"> {
            "Emit a remark for each state and access op (ent.sa) where it "
            "is lowered: how it was resolved, and the facts it was "
            "resolved from">,
+    Option<"ownThreads", "own-threads", "bool", /*default=*/"false",
+           "The program's threads are devices/threads.c's (ent build "
+           "--threads=ent): a loop that runs on many threads only from so "
+           "many entities on asks it, where there are so many, whether to "
+           "(ent_loop_many), and runs as the plain loop otherwise">,
     Option<"atomicSends", "atomic-sends", "bool", /*default=*/"false",
            "For measuring what the order of sends costs, never for "
            "programs: what a query sends or accumulates, where nothing else "

@@ -1358,6 +1358,8 @@ FILE *ent_stdout(void) { return ent_capturing ? ent_capturing : stdout; }
 int ent_partition_index(void) { return ent_local; }
 int ent_partitions_here(void) { return ent_locals; }
 
+// (devices/sends.c asks which partition only where this says so.)
+int ent_partitions_many = 1;
 // Which of the process's partitions the world at `world` is: a thread of
 // a parallel loop runs for the partition whose world it is given, though
 // it is none of the partitions' own (devices/sends.c). The last one asked

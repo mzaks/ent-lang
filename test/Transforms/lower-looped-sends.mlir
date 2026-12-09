@@ -20,8 +20,14 @@ ent.archetype @A (@H) capacity 100000
 ent.resource @Score (points: f32)
 
 // CHECK-LABEL: func.func private @sends(
-// CHECK:       scf.parallel (%[[SLICE:.*]]) = (%{{.*}}) to (%c256)
-// CHECK:         %[[SECOND:.*]] = func.call @ent_sends_slice_list(%{{.*}}, %c64_i64{{.*}}, %{{.*}}, %c2_i64{{.*}}) : (i64, i64, i64, i64) -> i64
+// (As many slices as there are 64 rows, 256 at most and one at least;
+// the place's lists asked for once before them, a slice's 64 bytes on.)
+// CHECK:       %[[MOST:.*]] = arith.minui %c256, %{{.*}} : index
+// CHECK:       %[[SLICES:.*]] = arith.maxui %{{.*}}, %[[MOST]] : index
+// CHECK:       %[[LISTS:.*]] = call @ent_sends_slice_list(%{{.*}}, %c64_i64{{.*}}, %c0_i64{{.*}}, %c2_i64{{.*}}) : (i64, i64, i64, i64) -> i64
+// CHECK:       scf.parallel (%[[SLICE:.*]]) = (%{{.*}}) to (%[[SLICES]])
+// CHECK:         %[[OFFSET:.*]] = arith.muli %{{.*}}, %c64_i64
+// CHECK:         %[[SECOND:.*]] = arith.addi %[[LISTS]], %[[OFFSET]] : i64
 // CHECK:         %[[GROUPS:.*]] = memref.alloca() : memref<64xi64>
 // CHECK:         scf.for %[[GROUP:.*]] = %{{.*}} to %c64
 // CHECK:           %[[LIST:.*]] = func.call @ent_sends_slice_list(

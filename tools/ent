@@ -1822,6 +1822,8 @@ def build(arguments, output, directory):
         # is sent, to measure what the order costs; not the same bytes.)
         if os.environ.get("ENT_ATOMIC_SENDS") == "1":
             least += " atomic-sends=1"
+        if arguments.threads == "ent":
+            least += " own-threads=1"
         passes = ["--ent-schedule",
                   lowering + "=fuse-systems=1 parallel-entities=1 "
                   "parallel-stages=1" + least + gpu + ranks + tuning,
