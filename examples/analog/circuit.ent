@@ -167,6 +167,17 @@ component Ml {
   uk2: f64, fk: f64
 }
 component Synapse { gs1: f64, gs0: f64, us1: f64, us2: f64, fs: f64 }
+// A synapse's row of SynAsks, as an oscillator's MlRow; a row a synapse:
+// its model's numbers, what the step is given and the state it comes to;
+// and the step's eight lanes.
+component SynRow { told: f64, row: i32, ask: i32 }
+buffer SynAsks {
+  us1: f64, us2: f64, fs: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64,
+  far: i32, ask: i32, who: entity
+} capacity 16
+buffer SynSteps {
+  us1: f64, us2: f64, fs: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, far: f64
+} capacity 8
 component Growth {
   m0: f64, m1: f64, s: f64, sr: f64, uplus: f64, uminus: f64, width: f64, delta: f64
 }
@@ -736,6 +747,7 @@ system build() {
                                          g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
                                          rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
                                          w_round: w0, v_round: 0.0, alone: 0 },
+                             SynRow { told: 0.0, row: len(SynAsks), ask: -1 },
                              Synapse { gs1: number(Lines, Numbers, i, 0),
                                     gs0: number(Lines, Numbers, i, 1),
                                     us1: number(Lines, Numbers, i, 2),
@@ -744,6 +756,9 @@ system build() {
           connect (made)-[Touches]->(a)
           connect (made)-[Touches]->(b)
           Devices += { who: made }
+          SynAsks += { us1: number(Lines, Numbers, i, 2), us2: number(Lines, Numbers, i, 3),
+                       fs: number(Lines, Numbers, i, 4), v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
+                       w_new: 0.0, far: 0, ask: 0, who: made }
         }
         if Lines[i].model == 7 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -854,6 +869,16 @@ system build() {
         MlAsks += { gl: 0.0, el: 0.0, gna: 0.0, ena: 0.0, una1: 0.0, una2: 1.0, gk: 0.0, ek: 0.0,
                     uk1: 0.0, uk2: 1.0, fk: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
                     w_new: 0.0, i: 0.0, g: 0.0, far: 0, ask: -1, who: MlAsks[mls - 1].who }
+      }
+    }
+  }
+  // (And the synapses'.)
+  let syns = len(SynAsks)
+  if syns > 0 {
+    for more in 0..7 {
+      if len(SynAsks) % 8 != 0 {
+        SynAsks += { us1: 0.0, us2: 1.0, fs: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
+                     w_new: 0.0, far: 0, ask: -1, who: SynAsks[syns - 1].who }
       }
     }
   }

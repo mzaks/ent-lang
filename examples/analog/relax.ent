@@ -619,22 +619,80 @@ system states_told() {
       c.i0 = MlAsks[a.row].i - MlAsks[a.row].g * a.told
     }
   }
-  for t: Two, m: mut Memristor, k: Synapse, c: mut Companion {
+  // (The synapses' step likewise: synapse_equation's, one exponential;
+  // the current at the new state is the conductance there times the
+  // voltage.)
+  for t: Two, a: mut SynRow {
+    a.ask = -1
     if let va = Node(t.a).told {
       if let vb = Node(t.b).told {
-        let (i, g, gw, f, jw, jv, rate) = synapse_equation(k.gs1, k.gs0, k.us1, k.us2, k.fs,
-                                                 m.w, m.w_prev, va - vb, Time.h, Time.trap, m.rate_prev)
-        let w = m.w - f / jw
-        if far(w - m.w, w, m.w, Time.reltol * Relax.scale, Time.vntol * Relax.scale) {
-          Relax.unsettled += 1
-        }
-        let (i2, g2, gw2, f2, jw2, jv2, rate2) = synapse_equation(k.gs1, k.gs0, k.us1, k.us2, k.fs,
-                                                 w, m.w_prev, va - vb, Time.h, Time.trap, m.rate_prev)
-        m.w = w
-        m.i = i2
-        c.g = g2
-        c.i0 = i2 - g2 * (va - vb)
+        a.told = va - vb
+        a.ask = 0
       }
+    }
+  }
+  for r in 0..len(SynAsks) {
+    if SynAsks[r].ask >= 0 {
+      var live = 0
+      if let ask = SynRow(SynAsks[r].who).ask { if ask >= 0 { live = 1 } }
+      SynAsks[r].ask = live
+      if live == 1 {
+        if let told = SynRow(SynAsks[r].who).told { SynAsks[r].v = told }
+        if let w = Memristor(SynAsks[r].who).w { SynAsks[r].w = w }
+        if let w_prev = Memristor(SynAsks[r].who).w_prev { SynAsks[r].w_prev = w_prev }
+        if let rate_prev = Memristor(SynAsks[r].who).rate_prev { SynAsks[r].rate_prev = rate_prev }
+      }
+    }
+  }
+  if len(SynSteps) < 8 && len(SynAsks) > 0 {
+    SynSteps += [{ us1: 0.0, us2: 1.0, fs: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0, w_new: 0.0,
+                   far: 0.0 }; 8]
+  }
+  for e in 0..len(SynAsks) / 8 {
+    for l in 0..8 {
+      SynSteps[l].us1 = SynAsks[e * 8 + l].us1
+      SynSteps[l].us2 = SynAsks[e * 8 + l].us2
+      SynSteps[l].fs = SynAsks[e * 8 + l].fs
+      SynSteps[l].v = SynAsks[e * 8 + l].v
+      SynSteps[l].w = SynAsks[e * 8 + l].w
+      SynSteps[l].w_prev = SynAsks[e * 8 + l].w_prev
+      SynSteps[l].rate_prev = SynAsks[e * 8 + l].rate_prev
+    }
+    for l in 0..8 {
+      let w = SynSteps[l].w
+      let fs = SynSteps[l].fs
+      let x = (SynSteps[l].v - SynSteps[l].us1) / SynSteps[l].us2
+      let ex = exp64(-2.0 * (if x >= 0.0 { x } else { -x }))
+      let ts = if x >= 0.0 { (1.0 - ex) / (1.0 + ex) } else { (ex - 1.0) / (1.0 + ex) }
+      let rate = fs * ((1.0 + ts) / 2.0 - w)
+      let w_prev = SynSteps[l].w_prev
+      let f = if h <= 0.0 { w - w_prev }
+              else { if trap { w - w_prev - h / 2.0 * (rate + SynSteps[l].rate_prev) } else { w - w_prev - h * rate } }
+      let jw = if h <= 0.0 { 1.0 as f64 } else { if trap { 1.0 - h / 2.0 * -fs } else { 1.0 - h * -fs } }
+      let w_new = w - f / jw
+      let step = w_new - w
+      let step_size = if step >= -step { step } else { -step }
+      let a = if w_new >= -w_new { w_new } else { -w_new }
+      let b = if w >= -w { w } else { -w }
+      let most = if a >= b { a } else { b }
+      SynSteps[l].w_new = w_new
+      SynSteps[l].far = if step_size <= reltol * most + vntol { 0.0 as f64 } else { 1.0 as f64 }
+    }
+    for l in 0..8 {
+      SynAsks[e * 8 + l].w_new = SynSteps[l].w_new
+      SynAsks[e * 8 + l].far = if SynSteps[l].far != 0.0 { 1 } else { 0 }
+    }
+  }
+  for m: mut Memristor, k: Synapse, c: mut Companion, a: SynRow {
+    if a.ask == 0 {
+      if SynAsks[a.row].far == 1 { Relax.unsettled += 1 }
+      let w = SynAsks[a.row].w_new
+      let g = k.gs1 * w + k.gs0
+      let i = g * a.told
+      m.w = w
+      m.i = i
+      c.g = g
+      c.i0 = i - g * a.told
     }
   }
   for t: Two, m: mut Memristor, k: Growth, c: mut Companion {
