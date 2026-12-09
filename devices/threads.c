@@ -137,6 +137,7 @@ typedef struct {
   ent_micro body;
   int64_t took[ENT_ARMS], tried[ENT_ARMS], spent[ENT_ARMS];
   int64_t work, calls, shared;
+  int chosen;  // the number it runs on, from 1 (0: none yet)
 } ent_site;
 static ent_site ent_sites[ENT_SITES];
 static int ent_arms[ENT_ARMS], ent_arm_count;
@@ -326,7 +327,15 @@ static void ent_before_noted(int64_t now) {
   ent_site *site = ent_before;
   int arm = ent_before_arm;
   int64_t took = now - ent_before_began;
-  site->took[arm] = site->tried[arm] ? (site->took[arm] * 7 + took) / 8 : took;
+  // (A time can only be longer than what the loop takes, the machine
+  // doing something else meanwhile, and the first on all threads has
+  // their waking in it: the second replaces the first where it is less,
+  // one below what is known counts for half, one above for an eighth.)
+  int64_t known = site->took[arm];
+  site->took[arm] = !site->tried[arm]                          ? took
+                    : site->tried[arm] == 1 && took < known    ? took
+                    : took < known                             ? (known + took) / 2
+                                                               : (known * 7 + took) / 8;
   site->tried[arm]++;
   site->spent[arm] += took;
   // (One the program ran itself, ent_loop_many: its work is all it took.)
@@ -340,7 +349,7 @@ static void ent_before_noted(int64_t now) {
 // many times what it took on the best so far: a loop of seconds is not
 // tried on one), then the number it was fastest on, and every 64th time
 // another, since loops change.
-static int ent_arm_of(const ent_site *site) {
+static int ent_arm_of(ent_site *site) {
   if (ent_forced >= 0) return ent_forced;
   if (ent_flip == 1 && site) return site->calls & 1 ? 0 : ent_arm_count - 1;
   if (ent_flip == 2 && site) return (int)(site->calls % ent_arm_count);
@@ -352,30 +361,43 @@ static int ent_arm_of(const ent_site *site) {
     if (site->tried[at] && (best < 0 || site->took[at] < site->took[best]))
       best = at;
   if (best < 0) return arm;
-  // (More threads only where they take a tenth less than one: what is
-  // within that is the times' noise, and the other cores' work for it.)
-  if (best > 0 && site->tried[0] &&
-      site->took[best] > site->took[0] - site->took[0] / 10)
-    best = 0;
+  // (Another number than the one it runs on only where that takes a tenth
+  // less: what is within that is the times' noise, a loop's work not
+  // being the same each time.)
+  int held = site->chosen ? site->chosen - 1 : ent_arm_count - 1;
+  if (best != held && site->tried[held] &&
+      site->took[best] > site->took[held] - site->took[held] / 10)
+    best = held;
+  site->chosen = best + 1;
   arm = best;
-  int other = -1;
-  // (From all down, each once, as long as fewer were not much slower: a
-  // loop that wants all its threads is not tried on one.)
+  // (From all down, each once, as long as the one before was not slower
+  // than the best by a tenth: a loop that wants all its threads is not
+  // tried on one. And not where the loop's work on so few would take
+  // many times as long, for a loop of some length.)
   for (int at = ent_arm_count - 2; at >= 0 && site->tried[at + 1]; at--) {
-    if (site->took[at + 1] > site->took[best] + site->took[best] / 2) break;
+    if (site->took[at + 1] > site->took[best] + site->took[best] / 10) break;
     if (!site->tried[at]) {
-      other = at;
+      if (site->took[best] < 20 * ent_ticks_ms ||
+          site->work / ent_arms[at] < 4 * site->took[best])
+        return at;
       break;
     }
   }
-  // (Another number now and then: every 64th time at first, every
-  // 1024th once the loop has run some thousand times.)
+  // (All threads once more, the first time having had their waking in
+  // it.)
+  if (site->tried[ent_arm_count - 1] == 1 && best != ent_arm_count - 1)
+    return ent_arm_count - 1;
+  // (Another number now and then, since loops change: every 64th time at
+  // first, every 1024th once the loop has run some thousand times; of a
+  // loop of more than 50 microseconds only one its work would not take
+  // twice as long on.)
   int64_t every = site->calls < 4096 ? 64 : 1024;
-  if (other < 0 && site->calls % every == 0)
-    other = (int)(site->calls / every % ent_arm_count);
-  if (other >= 0 && (site->took[best] < 20 * ent_ticks_ms ||
-                     site->work / ent_arms[other] < 4 * site->took[best]))
-    arm = other;
+  if (site->calls % every == 0) {
+    int other = (int)(site->calls / every % ent_arm_count);
+    if (site->took[best] < ent_ticks_ms / 20 ||
+        site->work / ent_arms[other] < 2 * site->took[best])
+      arm = other;
+  }
   return arm;
 }
 
