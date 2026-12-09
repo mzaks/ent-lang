@@ -143,6 +143,25 @@ component Bfo {
   lamn: f64, alphat: f64, alphab: f64, sigma: f64, length: f64, nu: f64, hop: f64, dr: f64,
   cup: f64, cdown: f64, udown: f64, lamup: f64, lamdown: f64, kappa: f64
 }
+// A Morris-Lecar oscillator's row of MlAsks (relax.ent's states_told
+// takes its step by eights): `told` the voltage across it as its nodes
+// were told this round, `ask` 0 where they were, -1 where not.
+component MlRow { told: f64, row: i32, ask: i32 }
+// A row an oscillator: its model's numbers, what the step is given (the
+// voltage told, the state, the one before and its rate then), and what
+// comes of it (the state, the current and how it grows there, whether
+// the step is far); `ask` 1: told this round, 0: not, -1: a row that
+// only fills the last eight. And the eight lanes of the step.
+buffer MlAsks {
+  gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
+  uk2: f64, fk: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, i: f64, g: f64,
+  far: i32, ask: i32, who: entity
+} capacity 16
+buffer MlSteps {
+  gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
+  uk2: f64, fk: f64, v: f64, w: f64, w_prev: f64, rate_prev: f64, w_new: f64, i: f64, g: f64,
+  far: f64
+} capacity 8
 component Ml {
   gl: f64, el: f64, gna: f64, ena: f64, una1: f64, una2: f64, gk: f64, ek: f64, uk1: f64,
   uk2: f64, fk: f64
@@ -687,6 +706,7 @@ system build() {
                                          g: 0.0, gw: 0.0, f: 0.0, jw: 1.0, jv: 0.0,
                                          rate: 0.0, rate_prev: 0.0, w2: w0, w3: w0,
                                          w_round: w0, v_round: 0.0, alone: 0 },
+                             MlRow { told: 0.0, row: len(MlAsks), ask: -1 },
                              Ml { gl: number(Lines, Numbers, i, 0),
                                el: number(Lines, Numbers, i, 1),
                                gna: number(Lines, Numbers, i, 2),
@@ -701,6 +721,13 @@ system build() {
           connect (made)-[Touches]->(a)
           connect (made)-[Touches]->(b)
           Devices += { who: made }
+          MlAsks += { gl: number(Lines, Numbers, i, 0), el: number(Lines, Numbers, i, 1),
+                      gna: number(Lines, Numbers, i, 2), ena: number(Lines, Numbers, i, 3),
+                      una1: number(Lines, Numbers, i, 4), una2: number(Lines, Numbers, i, 5),
+                      gk: number(Lines, Numbers, i, 6), ek: number(Lines, Numbers, i, 7),
+                      uk1: number(Lines, Numbers, i, 8), uk2: number(Lines, Numbers, i, 9),
+                      fk: number(Lines, Numbers, i, 10), v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
+                      w_new: 0.0, i: 0.0, g: 0.0, far: 0, ask: 0, who: made }
         }
         if Lines[i].model == 6 {
           let made = spawn { Two { a: a, b: b }, Device { index: i, i: 0.0 },
@@ -816,6 +843,17 @@ system build() {
                      BfoAsks[cells - 1].wall, wall_w: BfoAsks[cells - 1].wall_w, w_new:
                      BfoAsks[cells - 1].w_new,
                      far: 0, ask: -1, who: BfoAsks[cells - 1].who }
+      }
+    }
+  }
+  // (The oscillators' rows likewise.)
+  let mls = len(MlAsks)
+  if mls > 0 {
+    for more in 0..7 {
+      if len(MlAsks) % 8 != 0 {
+        MlAsks += { gl: 0.0, el: 0.0, gna: 0.0, ena: 0.0, una1: 0.0, una2: 1.0, gk: 0.0, ek: 0.0,
+                    uk1: 0.0, uk2: 1.0, fk: 0.0, v: 0.0, w: 0.0, w_prev: 0.0, rate_prev: 0.0,
+                    w_new: 0.0, i: 0.0, g: 0.0, far: 0, ask: -1, who: MlAsks[mls - 1].who }
       }
     }
   }

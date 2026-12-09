@@ -54,6 +54,7 @@ capacity Initial 2200000
 capacity Entries 24000000
 capacity BfoAsks 3300008
 capacity BfoOrder 3300008
+capacity MlAsks 3300008
 capacity Solution 2300000
 capacity Port 6600000
 capacity Out 16000000
