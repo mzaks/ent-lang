@@ -25,6 +25,7 @@ points of the figure's.
 """
 import math
 import os
+import shutil
 import subprocess
 import sys
 
@@ -95,6 +96,12 @@ def read_current(program, name, write, tp, dt):
     subprocess.run([sys.executable, os.path.join(common.ANALOG, "prepare.py"), name],
                    check=True, capture_output=True)
     waves, said = common.run(program, name, 0, most=1000000, reltol=1e-4)
+    # (Not left among the circuits check/spice.py goes through: ngspice's
+    # values there are taken in a straight line between its time points,
+    # which on these ramps of 2 tp, the current growing as the voltage's
+    # exponential, is 3 % off what ngspice has with steps of microseconds.)
+    shutil.rmtree(os.path.join(common.CIRCUITS, name), ignore_errors=True)
+    os.remove(path)
     if not waves:
         sys.exit(f"{name} did not run ({said})")
     k = min(range(len(waves)), key=lambda j: abs(waves[j][0] - when))
