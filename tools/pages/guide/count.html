@@ -47,7 +47,7 @@
 <table class="ledger">
   <tr><th></th><th>Learned</th><th>Programmed</th></tr>
   <tr><td>Seeing</td>
-    <td><strong>The spiking network</strong> turns a view into 64 numbers. Small readouts of those numbers say where each ghost is, where the dots are, and whether a move eats, hits a wall or gets him caught.</td>
+    <td><strong>The spiking network</strong> turns a view into 64 numbers. Small readouts of those numbers, the heads, say where each ghost is, where the dots are, and whether a move eats, hits a wall or gets him caught. The network learned from prediction alone. Every head was taught with the game's own answers.</td>
     <td>That half of its neurons may see only walls. Which questions the readouts are asked.</td></tr>
   <tr><td>Knowing where he is</td>
     <td>The wall half of the latent is the same on a tile every time and different on every other tile. Nobody gave him a position.</td>
@@ -59,7 +59,7 @@
     <td></td>
     <td>The list of places and ways, the marks for "been here in this life", and the shortest-way search over them.</td></tr>
   <tr><td>Ghosts out of sight</td>
-    <td>Where each colour tends to go: a small model fitted to the moves he has watched. How often ghosts stand still: counted.</td>
+    <td>Where each colour tends to go: a small model fitted, <em>while he plays</em>, to the moves he has watched. How often ghosts stand still: counted, also while he plays.</td>
     <td>Keeping a chance for every place, moving it by that model, clearing it where he looks and sees nothing. Looking eight steps ahead with it.</td></tr>
   <tr><td>Deciding</td>
     <td></td>
@@ -152,6 +152,34 @@
 </ul>
 <p>None of these raised an error. All of them produced plausible numbers. What caught them was, each time, one of two habits: a check of each new piece against a slow, plain version of itself, or a number that failed to move when it should have.</p>
 
+<h2 id="size">How big it is</h2>
+<p>All of it, counted from the file the trained model is saved in. A "learned number" is one weight: one value that training set.</p>
+<table class="ledger">
+  <tr><th></th><th>What it is</th><th>Learned numbers</th></tr>
+  <tr><td>The spiking encoder</td><td>The view (11 by 11 tiles, 7 yes-or-no facts a tile) into 256 spiking neurons that also feed one another, read out as the 64 numbers of the latent.</td><td>298,816</td></tr>
+  <tr><td>The predictor</td><td>An ordinary network with one hidden layer of 1,024 units. It takes the last three latents and a move, and has an output layer for each move.</td><td>470,376</td></tr>
+  <tr><td>Its memory</td><td>The recurrent state of <a href="latent.html">chapter 10</a>, 256 units, and its wiring into the predictor.</td><td>508,928</td></tr>
+  <tr><td>The heads</td><td>Where each colour's ghost is (5,720). What each move leads to: a dot, a wall, a catch (1,560). How many steps between two places, the only head with hidden layers (about 87,000).</td><td>about 94,000</td></tr>
+  <tr><td>The ghosts' habits</td><td>76 weights a colour and one number for each step of a life. Learned while he plays.</td><td>1,328</td></tr>
+  <tr><td><strong>Together</strong></td><td></td><td><strong>about 1.4 million</strong></td></tr>
+</table>
+<p>That is five and a half megabytes. The spiking network, the part this guide is about, is the smallest of the three networks. The planner, the map and the belief about the ghosts have no weights at all. They are program.</p>
+<p>For a sense of proportion, think of the other way to get a computer to play Pac-Man today: hand a screenshot to a large language model and ask it for a move.</p>
+<div class="bars" role="img" aria-label="Learned numbers: this world model about 1.4 million; a small image classifier about 10 million; a small language model about 1 billion; a large one hundreds of billions">
+  <div><span>This world model</span><i style="--v:1.4;--max:1000"></i><b>1.4 million</b></div>
+  <div><span>A small image classifier</span><i class="dim" style="--v:11;--max:1000"></i><b>~11 million</b></div>
+  <div><span>A small language model</span><i class="dim" style="--v:1000;--max:1000"></i><b>~1 billion</b></div>
+  <div><span>A large language model</span><i class="dim" style="--v:1000;--max:1000"></i><b>hundreds of billions</b></div>
+  <p>Learned numbers. The first bar is drawn to scale against the third and is thinner than a hair. The last would not fit on the page. The middle figures are round ones for well-known kinds of model, not measurements of ours.</p>
+</div>
+<ul>
+  <li><strong>It is about a thousand to a hundred thousand times smaller.</strong> A language model that plays from screenshots brings knowledge of every game ever written about. This one knows one maze and four ghosts, and nothing else.</li>
+  <li><strong>It decides in about a hundredth of a second,</strong> on a laptop, most of that spent in the programmed look ahead and not in the networks. The game's own clock would give him an eighth of a second a step.</li>
+  <li><strong>It was trained in ten minutes on what it saw itself.</strong> 95,000 views from one wandering walk, no text, no examples of good play.</li>
+  <li><strong>And it is much worse at being told things.</strong> You cannot explain a rule to it. Everything it does about ghosts it had to watch happen, and <a href="ghosts.html">chapter 13</a> is the record of how hard that was.</li>
+</ul>
+<p>Neither is the right size for the job in general. The comparison is here because "a world model" can sound like something vast. This one is small enough to read: every weight of the ghosts' habits would fit on this page.</p>
+
 <h2>What it cost</h2>
 <table>
   <tr><th></th><th></th></tr>
@@ -177,7 +205,7 @@
 <h2>What is left</h2>
 <ul>
   <li><strong>Power pellets do nothing yet.</strong> In the real game they turn the hunters into prey. A world model would have to hold a mode that flips.</li>
-  <li><strong>He does not learn while he plays,</strong> apart from the map and the ghosts' habits. The networks are fixed after training.</li>
+  <li><strong>The networks do not learn while he plays.</strong> The map and the ghosts' habits do, and <a href="ghosts.html#learns">chapter 13</a> shows how much that is worth. But the encoder, the predictor and the heads are fixed after training: a maze with other walls would need the walk and the training again.</li>
   <li><strong>A local learning rule.</strong> The whole of it rests on backpropagation.</li>
   <li><strong>A wave over the learned map.</strong> The circuit of chapters 6 and 7 searched a map it was handed. This network learned to know its places. Nobody has joined the two, as far as we know. We certainly have not.</li>
 </ul>
