@@ -76,11 +76,41 @@
   <p>The honest answer is that this experiment does not show that spikes helped.</p>
   <ul>
     <li><strong>The encoder is a spiking network</strong>, and everything he knows of the world passes through its 256 neurons. That part of the claim is true.</li>
-    <li><strong>It was never compared with an ordinary encoder of the same size.</strong> The paper this follows used a conventional vision network and got better maps than ours.</li>
+    <li><strong>Compared with ordinary encoders, it holds its own and no more.</strong> The paper this follows used a conventional vision network. We tried two in the spiking network's place, and <a href="#spikes">the next section</a> has the numbers.</li>
     <li><strong>It was trained by the least neuromorphic method there is.</strong> <a href="synapse.html">Chapter 3</a> promised local rules. The one place in this guide where a local rule was tried on something hard, the culture of <a href="pong.html">chapter 4</a>, it learned little.</li>
     <li><strong>The predictor, the heads and the ghost model are not spiking at all.</strong></li>
   </ul>
   <p>What it does show is narrower: a spiking network <em>can</em> be the eyes of a world model, and a latent it makes can carry a map, four ghosts and their colours well enough to play on. Whether it can learn that without backpropagation is the open question it leaves.</p>
+</div>
+
+<h2 id="spikes">Does it need spikes?</h2>
+<p>We swapped the encoder and left everything else alone: the same views, the same training, the same predictor, heads, planner, map and habits, the same three training runs. Two swaps.</p>
+<ul>
+  <li><strong>The same network without spikes.</strong> Each of the 256 neurons gives out its potential as a number from 0 to 1 at every step, where the spiking neuron gives a 0 or a 1 and is set back when it fires. Same wiring, same 298,816 weights, same eight steps a view. This is an ordinary small recurrent network.</li>
+  <li><strong>A small convolutional network.</strong> The kind the paper used, cut down to our 11 by 11 view: three layers of 3 by 3 filters, then one layer to the latent. A filter is the same few weights slid over every tile, so "a wall beside an open tile" is learned once and not 121 times. No steps: a view goes through once. 242,240 weights.</li>
+</ul>
+<table class="ledger">
+  <tr><th></th><th>Spiking</th><th>Without spikes</th><th>Convolutional</th></tr>
+  <tr><td>Learned numbers</td><td>298,816</td><td>298,816</td><td>242,240</td></tr>
+  <tr><td>Loss when training ends (lower is better)</td><td>45.5, 45.5, 45.8</td><td>47.7, 47.9, 48.0</td><td>41.6, 41.7, 42.7</td></tr>
+  <tr><td>Ghosts in sight that the head puts on the wrong tile or misses</td><td>1.3%</td><td>1.3%</td><td>0.3%</td></tr>
+  <tr><td>Dots a life, second hundred lives</td><td>152, 153, 149</td><td>156, 151, 139</td><td>138, 147, 151</td></tr>
+  <tr><td>Mazes cleared of 100, second hundred lives</td><td>17, 13, 14</td><td>11, 8, 5</td><td>9, 13, 12</td></tr>
+</table>
+<div class="bars" role="img" aria-label="Mazes cleared of 100 in the second hundred lives against four ghosts, mean of three runs: spiking 14.7, without spikes 8.0, convolutional 11.3">
+  <div><span>Spiking</span><i style="--v:14.7;--max:100"></i><b>17, 13, 14</b></div>
+  <div><span>Without spikes</span><i class="dim" style="--v:8;--max:100"></i><b>11, 8, 5</b></div>
+  <div><span>Convolutional</span><i class="teal" style="--v:11.3;--max:100"></i><b>9, 13, 12</b></div>
+  <p>Mazes cleared of 100 in his second hundred lives against four ghosts, three training runs each; the bar is their mean. The ghost row of the table is of the first training run.</p>
+</div>
+<p>Read the table from the top and the convolutional network wins: lower loss with a fifth fewer weights, and a quarter of the mistakes about where a ghost is. Read it from the bottom and it does not: he eats no more dots with it and clears no more mazes.</p>
+<ul>
+  <li><strong>Better eyes did not make a better player.</strong> At one ghost in eighty misplaced, eyesight was already not what held him back. This is the same answer "Where the last gap is" gives below from the other side, by handing him the truth.</li>
+  <li><strong>Spikes cost nothing here.</strong> Taking them out of the same network made training a little worse on every run and play no better. On mazes cleared the spiking network is ahead in all three runs.</li>
+  <li><strong>They are not what makes it work either.</strong> All three encoders give a latent he can play on. Dots a life differ by less than the runs differ among themselves.</li>
+</ul>
+<div class="note">
+  <p>How far to trust it. Three runs each, and mazes cleared swing by several from run to run. Every setting after the encoder was tuned over weeks with the spiking network in place, and the other two were dropped in untuned; that favours the spiking network by an amount we do not know. The convolutional network was tried in one shape only, and it trains about three times slower a batch as we wrote it. What the table supports is the modest reading: spikes are no handicap for this job, and the job's difficulty is somewhere else.</p>
 </div>
 
 <h2>The staircase</h2>
@@ -223,7 +253,7 @@
   <li>Take the quiz again and count the jobs that were learned <em>by the spiking network itself</em>. Then write the one-sentence description of this experiment that you would accept as fair.</li>
   <li>Pick a row of "everything that did not work" and say what result would have made you keep going with it. Was the decision to stop well founded, or was it one run?</li>
   <li>The seven silent errors were caught by two habits. For a project of your own, which of your numbers has no slow, plain version to be checked against?</li>
-  <li>Design the comparison this chapter says is missing: a spiking and an ordinary encoder, the same size. What would you hold fixed? What result would persuade you that spikes cost nothing here, and what result that they help?</li>
+  <li>Before reading "Does it need spikes?", design the comparison yourself: a spiking and an ordinary encoder, the same size. What would you hold fixed? What result would persuade you that spikes cost nothing here, and what result that they help?</li>
 </ol>
 
 <h2>The end, for now</h2>

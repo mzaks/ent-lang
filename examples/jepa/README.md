@@ -1617,6 +1617,35 @@ A run whose folder has a file `replay.on` writes every step of the game
 to `replay.bin` (`pacenv.ent`'s `record`: 13 bytes a step, his tile, what
 came of the step, the four ghosts' tiles), for a replay of the lives.
 
+### Other encoders in the spiking one's place (a measure)
+
+learn_map's 60th argument: 1, the same network without spikes (each
+neuron gives its potential over the threshold, from 0 to 1, every step;
+network.ent's integrate and the GPU's step with gamma below nought);
+2, a small convolutional network (predictor.mojo before GpuEncoder: two
+stacks as the two encoders in one, the walls' and the others', three
+layers of 3 by 3 filters with ReLU and a linear layer to the stack's
+dimensions; arguments 61 and 62 their channels, 16 and 32; its gradient
+checked against the loss's change and its way on the processor against
+the GPU's before the first batch). Four ghosts, the setting of the
+guide's chapter 13, seeds 1 to 3, all else the same:
+
+|  | spiking | without spikes | convolutional |
+|---|---|---|---|
+| weights | 298816 | 298816 | 242240 |
+| loss at batch 6000 | 45.5, 45.5, 45.8 | 47.7, 47.9, 48.0 | 41.6, 41.7, 42.7 |
+| see head, ghosts in sight on another tile or not said (seed 1) | 417 of 32213 | 428 of 31792 | 83 of 26762 |
+| pellets a life, first 100 lives | 121.8, 131.3, 115.8 | 120.1, 138.9, 103.8 | 112.3, 118.6, 106.2 |
+| cleared of 100, first 100 lives | 7, 1, 3 | 8, 6, 0 | 2, 8, 2 |
+| pellets a life, second 100 lives | 152.4, 153.2, 148.7 | 155.8, 150.5, 139.3 | 138.2, 146.6, 150.6 |
+| cleared of 100, second 100 lives | 17, 13, 14 | 11, 8, 5 | 9, 13, 12 |
+
+The convolutional network reads the frame best and he plays no better
+with it; without spikes the same network trains a little worse and
+plays no better. All that comes after the encoder was tuned with the
+spiking one in place. The convolutional batches take about three times
+as long (0.19 s alone).
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the

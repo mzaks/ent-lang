@@ -64,13 +64,21 @@ system traces() {
 system integrate() {
   for n: mut Neuron, u: mut Unit {
     var v = Net.alpha * n.v + n.input
-    let near = 1.0 - abs(v - Net.thr) / Net.thr
-    n.psi = Net.gamma * max(near, 0.0) / Net.thr
-    if v >= Net.thr {
-      u.fired = 1.0
-      v -= Net.thr
+    if Net.gamma < 0.0 {
+      // (A measure, examples/jepa: no spikes. What the neuron gives is
+      // its potential over the threshold, from nought to one, every
+      // step, and psi is that slope itself; nothing is taken off.)
+      u.fired = min(max(v / Net.thr, 0.0), 1.0)
+      n.psi = if v > 0.0 && v < Net.thr { 1.0 / Net.thr } else { 0.0 }
     } else {
-      u.fired = 0.0
+      let near = 1.0 - abs(v - Net.thr) / Net.thr
+      n.psi = Net.gamma * max(near, 0.0) / Net.thr
+      if v >= Net.thr {
+        u.fired = 1.0
+        v -= Net.thr
+      } else {
+        u.fired = 0.0
+      }
     }
     n.v = v
     n.out_trace = Net.kappa * n.out_trace + u.fired

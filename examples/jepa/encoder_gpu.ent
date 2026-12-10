@@ -95,6 +95,11 @@ system fast_learn() {
 
 // The weights from there into the synapses, and the batches here again.
 system fast_back() {
+  if Fast.on && Conv.on {
+    // (the convolutional network's stay in predictor.mojo)
+    if encoder_conv_home(Fast.handle) == 0 { exit_status(1) }
+    Fast.on = false
+  }
   if Fast.on {
     let stride = Run.inputs + Run.hidden
     let outs = Run.hidden * stride

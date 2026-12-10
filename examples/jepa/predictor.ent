@@ -441,6 +441,21 @@ extern proc encoder_gpu_read(encoder: i64, what: i32, into: mut Weights) -> i32
 // same frames encoded here): how far the predictor's gradient is apart,
 // relative to its largest; then predictor_part 0 the loss's, 1 dL/dz's.
 extern proc encoder_gpu_join(encoder: i64, model: i64) -> i32
+// A measure: a small convolutional network in the spiking one's place
+// (predictor.mojo, before GpuEncoder), said after the open and before
+// the join: two stacks of three layers of 3 by 3 filters, `ca` channels
+// for the walls' and `cb` for the others', the latent's first `place`
+// dimensions from the first. How many weights, 0 if not done. `home`
+// brings them to where `see` reads them; `see`: one sight's numbers
+// through it on the processor.
+unique Conv { on: bool, a: i32, b: i32 }
+buffer ConvIn { on: f32 } capacity 4096
+buffer ConvOut { z: f32 } capacity 1024
+extern proc encoder_gpu_conv(encoder: i64, side: i32, chans: i32, ca: i32, cb: i32,
+                             place: i32, seed: i64) -> i32
+extern proc encoder_conv_home(encoder: i64) -> i32
+extern proc encoder_conv_check(encoder: i64) -> i32
+extern proc encoder_conv_see(encoder: i64, x: ConvIn, out: mut ConvOut) -> i32
 extern proc encoder_gpu_step(encoder: i64, model: i64, length: i32, draw: i64,
                              rate: f32, learn: i32, seq: Seq, actions: Actions) -> f64
 extern proc encoder_gpu_home(encoder: i64, model: i64) -> i32

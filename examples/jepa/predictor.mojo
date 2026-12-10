@@ -4537,11 +4537,20 @@ def enc_step_kernel[
     var x = alpha * rebind[Float32](v[tid]) + s
     var near = 1.0 - abs(x - thr) / thr
     var at = (f * Int(steps32) + t) * hid + j
-    psi[at] = rebind[psi.ElementType](gamma * max(near, 0.0) / thr)
     var fired: Float32 = 0.0
-    if x >= thr:
-        fired = 1.0
-        x -= thr
+    if gamma < 0.0:
+        # (a measure: no spikes, network.ent's integrate with Net.gamma
+        # below nought)
+        fired = min(max(x / thr, 0.0), 1.0)
+        var slope: Float32 = 0.0
+        if x > 0.0 and x < thr:
+            slope = 1.0 / thr
+        psi[at] = rebind[psi.ElementType](slope)
+    else:
+        psi[at] = rebind[psi.ElementType](gamma * max(near, 0.0) / thr)
+        if x >= thr:
+            fired = 1.0
+            x -= thr
     z[at] = rebind[z.ElementType](fired)
     v[tid] = rebind[v.ElementType](x)
 
@@ -4708,6 +4717,406 @@ def enc_rate_kernel[
     rates[j] = rebind[rates.ElementType](s)
 
 
+# ---- A measure: the encoder as a small convolutional network ----------
+#
+# In the spiking network's place (encoder_gpu_conv, after the open): two
+# stacks side by side, as the two encoders in one are. The first sees
+# the walls alone (a tile's first channel) and gives the latent's first
+# `place` dimensions, the second sees all of a tile's channels and gives
+# the others. A stack: three layers of 3 by 3 filters over the side by
+# side tiles (nought beyond the edge), ReLU after each, and all of the
+# third layer's tiles and channels into its dimensions, linear. No
+# steps: a frame goes through once. The weights in bw, a stack after the
+# other: filters (out, tap, in) and biases of each layer, then the
+# dimensions' rows and biases.
+
+# A frame's sight as numbers, a row a frame.
+def conv_in_kernel[
+    LT: TensorLayout
+](
+    bytes: ImmTileTensor[.uint8, LT, ImmUntrackedOrigin],
+    seq: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
+    x: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    inputs32: Int32, record_bytes: Int32, frames: Int32,
+):
+    comptime assert x.flat_rank == 1, "rows"
+    var inputs = Int(inputs32)
+    var tid = global_idx.x
+    if tid >= Int(frames) * inputs:
+        return
+    var f = tid // inputs
+    var c = tid % inputs
+    x[tid] = rebind[x.ElementType](
+        sight_bit(bytes, Int(rebind[Int32](seq[f])), c, Int(record_bytes))
+    )
+
+
+# A layer of filters: `cin` of the input's `stride` channels a tile in,
+# `cout` out, ReLU.
+def conv_fwd_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    xin: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    xout: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, side32: Int32, stride32: Int32, cin32: Int32, cout32: Int32,
+    woff32: Int32, boff32: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var side = Int(side32)
+    var stride = Int(stride32)
+    var cin = Int(cin32)
+    var cout = Int(cout32)
+    var tiles = side * side
+    var tid = global_idx.x
+    if tid >= Int(frames) * tiles * cout:
+        return
+    var co = tid % cout
+    var p = (tid // cout) % tiles
+    var f = tid // (cout * tiles)
+    var py = p // side
+    var px = p % side
+    var y = rebind[Float32](w[Int(boff32) + co])
+    for tap in range(9):
+        var qy = py + tap // 3 - 1
+        var qx = px + tap % 3 - 1
+        if qy >= 0 and qy < side and qx >= 0 and qx < side:
+            var src = (f * tiles + qy * side + qx) * stride
+            var row = Int(woff32) + (co * 9 + tap) * cin
+            for ci in range(cin):
+                y += rebind[Float32](w[row + ci]) * rebind[Float32](xin[src + ci])
+    xout[tid] = rebind[xout.ElementType](max(y, 0.0))
+
+
+# The stack's dimensions from its last layer, linear.
+def conv_fc_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    xin: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    lat: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, n32: Int32, dims32: Int32, woff32: Int32, boff32: Int32,
+    loff32: Int32, classes32: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var n = Int(n32)
+    var dims = Int(dims32)
+    var tid = global_idx.x
+    if tid >= Int(frames) * dims:
+        return
+    var f = tid // dims
+    var k = tid % dims
+    var y = rebind[Float32](w[Int(boff32) + k])
+    var row = Int(woff32) + k * n
+    for i in range(n):
+        y += rebind[Float32](w[row + i]) * rebind[Float32](xin[f * n + i])
+    lat[f * Int(classes32) + Int(loff32) + k] = rebind[lat.ElementType](y)
+
+
+# Back: dL/d of the last layer's outputs from dL/dz.
+def conv_fc_back_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    gz: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    a: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    d: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, n32: Int32, dims32: Int32, woff32: Int32,
+    loff32: Int32, classes32: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var n = Int(n32)
+    var tid = global_idx.x
+    if tid >= Int(frames) * n:
+        return
+    var f = tid // n
+    var i = tid % n
+    var s: Float32 = 0.0
+    if rebind[Float32](a[tid]) > 0.0:
+        for k in range(Int(dims32)):
+            s += rebind[Float32](w[Int(woff32) + k * n + i]) * rebind[Float32](
+                gz[f * Int(classes32) + Int(loff32) + k]
+            )
+    d[tid] = rebind[d.ElementType](s)
+
+
+# Back through a layer of filters: dL/d of its inputs (the layer
+# before's outputs `ain`, of `cin` channels) from dL/d of its outputs.
+def conv_back_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    dout: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    ain: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    din: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, side32: Int32, cin32: Int32, cout32: Int32, woff32: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var side = Int(side32)
+    var cin = Int(cin32)
+    var cout = Int(cout32)
+    var tiles = side * side
+    var tid = global_idx.x
+    if tid >= Int(frames) * tiles * cin:
+        return
+    var ci = tid % cin
+    var q = (tid // cin) % tiles
+    var f = tid // (cin * tiles)
+    var qy = q // side
+    var qx = q % side
+    var s: Float32 = 0.0
+    if rebind[Float32](ain[tid]) > 0.0:
+        for tap in range(9):
+            var py = qy - (tap // 3 - 1)
+            var px = qx - (tap % 3 - 1)
+            if py >= 0 and py < side and px >= 0 and px < side:
+                var src = (f * tiles + py * side + px) * cout
+                for co in range(cout):
+                    s += rebind[Float32](
+                        w[Int(woff32) + (co * 9 + tap) * cin + ci]
+                    ) * rebind[Float32](dout[src + co])
+    din[tid] = rebind[din.ElementType](s)
+
+
+# A layer's filters' and biases' gradient, summed over the frames.
+def conv_grad_kernel[
+    LT: TensorLayout
+](
+    xin: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    dout: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    grad: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, side32: Int32, stride32: Int32, cin32: Int32, cout32: Int32,
+    woff32: Int32,
+):
+    comptime assert grad.flat_rank == 1, "rows"
+    var side = Int(side32)
+    var stride = Int(stride32)
+    var cin = Int(cin32)
+    var cout = Int(cout32)
+    var tiles = side * side
+    var i = global_idx.x
+    if i >= cout * 9 * cin + cout:
+        return
+    var g: Float32 = 0.0
+    if i < cout * 9 * cin:
+        var co = i // (9 * cin)
+        var tap = (i // cin) % 9
+        var ci = i % cin
+        var oy = tap // 3 - 1
+        var ox = tap % 3 - 1
+        for f in range(Int(frames)):
+            for p in range(tiles):
+                var qy = p // side + oy
+                var qx = p % side + ox
+                if qy >= 0 and qy < side and qx >= 0 and qx < side:
+                    g += rebind[Float32](dout[(f * tiles + p) * cout + co]) * rebind[
+                        Float32
+                    ](xin[(f * tiles + qy * side + qx) * stride + ci])
+    else:
+        var co = i - cout * 9 * cin
+        for r in range(Int(frames) * tiles):
+            g += rebind[Float32](dout[r * cout + co])
+    grad[Int(woff32) + i] = rebind[grad.ElementType](g)
+
+
+# The dimensions' rows' and biases' gradient.
+def conv_fc_grad_kernel[
+    LT: TensorLayout
+](
+    xin: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    gz: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    grad: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    frames: Int32, n32: Int32, dims32: Int32, woff32: Int32,
+    loff32: Int32, classes32: Int32,
+):
+    comptime assert grad.flat_rank == 1, "rows"
+    var n = Int(n32)
+    var dims = Int(dims32)
+    var i = global_idx.x
+    if i >= dims * n + dims:
+        return
+    var g: Float32 = 0.0
+    if i < dims * n:
+        var k = i // n
+        var j = i % n
+        for f in range(Int(frames)):
+            g += rebind[Float32](gz[f * Int(classes32) + Int(loff32) + k]) * rebind[
+                Float32
+            ](xin[f * n + j])
+    else:
+        var k = i - dims * n
+        for f in range(Int(frames)):
+            g += rebind[Float32](gz[f * Int(classes32) + Int(loff32) + k])
+    grad[Int(woff32) + i] = rebind[grad.ElementType](g)
+
+
+# How many weights a stack has: `cin` channels seen, `c` a layer, `dims`
+# dimensions, `tiles` tiles.
+def conv_stack_size(cin: Int, c: Int, dims: Int, tiles: Int) -> Int:
+    return c * 9 * cin + c + 2 * (c * 9 * c + c) + dims * tiles * c + dims
+
+
+def conv_stack_forward(
+    ctx: DeviceContext, bw: DeviceBuffer[DType.float32], size: Int,
+    bx: DeviceBuffer[DType.float32], nx: Int,
+    b1: DeviceBuffer[DType.float32], b2: DeviceBuffer[DType.float32],
+    b3: DeviceBuffer[DType.float32], na: Int,
+    blat: DeviceBuffer[DType.float32], nlat: Int,
+    frames: Int, side: Int, chans: Int, cin: Int, c: Int, dims: Int, off: Int,
+    loff: Int, classes: Int,
+) raises:
+    var lw = row_major(size)
+    var lx = row_major(nx)
+    var la = row_major(na)
+    var ll = row_major(nlat)
+    comptime fwd = conv_fwd_kernel[type_of(lw)]
+    comptime fc = conv_fc_kernel[type_of(lw)]
+    var tiles = side * side
+    var w1 = off
+    var w2 = w1 + c * 9 * cin + c
+    var w3 = w2 + c * 9 * c + c
+    var wf = w3 + c * 9 * c + c
+    var f32 = Int32(frames)
+    var s32 = Int32(side)
+    var c32 = Int32(c)
+    var grid = ceildiv(frames * tiles * c, GBLOCK)
+    ctx.enqueue_function[fwd](
+        TileTensor(bw, lw).as_imm(), TileTensor(bx, lx).as_imm(), TileTensor(b1, la),
+        f32, s32, Int32(chans), Int32(cin), c32, Int32(w1), Int32(w1 + c * 9 * cin),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[fwd](
+        TileTensor(bw, lw).as_imm(), TileTensor(b1, la).as_imm(), TileTensor(b2, la),
+        f32, s32, c32, c32, c32, Int32(w2), Int32(w2 + c * 9 * c),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[fwd](
+        TileTensor(bw, lw).as_imm(), TileTensor(b2, la).as_imm(), TileTensor(b3, la),
+        f32, s32, c32, c32, c32, Int32(w3), Int32(w3 + c * 9 * c),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[fc](
+        TileTensor(bw, lw).as_imm(), TileTensor(b3, la).as_imm(), TileTensor(blat, ll),
+        f32, Int32(tiles * c), Int32(dims), Int32(wf), Int32(wf + dims * tiles * c),
+        Int32(loff), Int32(classes),
+        grid_dim=ceildiv(frames * dims, GBLOCK), block_dim=GBLOCK,
+    )
+
+
+# (d1 .. d3: dL/d of the layers' outputs)
+def conv_stack_backward(
+    ctx: DeviceContext, bw: DeviceBuffer[DType.float32], size: Int,
+    bg: DeviceBuffer[DType.float32],
+    bx: DeviceBuffer[DType.float32], nx: Int,
+    b1: DeviceBuffer[DType.float32], b2: DeviceBuffer[DType.float32],
+    b3: DeviceBuffer[DType.float32],
+    d1: DeviceBuffer[DType.float32], d2: DeviceBuffer[DType.float32],
+    d3: DeviceBuffer[DType.float32], na: Int,
+    bgz: DeviceBuffer[DType.float32], nlat: Int,
+    frames: Int, side: Int, chans: Int, cin: Int, c: Int, dims: Int, off: Int,
+    loff: Int, classes: Int,
+) raises:
+    var lw = row_major(size)
+    var lx = row_major(nx)
+    var la = row_major(na)
+    var ll = row_major(nlat)
+    comptime fcb = conv_fc_back_kernel[type_of(lw)]
+    comptime back = conv_back_kernel[type_of(lw)]
+    comptime grads = conv_grad_kernel[type_of(lw)]
+    comptime fcg = conv_fc_grad_kernel[type_of(lw)]
+    var tiles = side * side
+    var w1 = off
+    var w2 = w1 + c * 9 * cin + c
+    var w3 = w2 + c * 9 * c + c
+    var wf = w3 + c * 9 * c + c
+    var f32 = Int32(frames)
+    var s32 = Int32(side)
+    var c32 = Int32(c)
+    var n32 = Int32(tiles * c)
+    var grid = ceildiv(frames * tiles * c, GBLOCK)
+    ctx.enqueue_function[fcb](
+        TileTensor(bw, lw).as_imm(), TileTensor(bgz, ll).as_imm(),
+        TileTensor(b3, la).as_imm(), TileTensor(d3, la),
+        f32, n32, Int32(dims), Int32(wf), Int32(loff), Int32(classes),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[back](
+        TileTensor(bw, lw).as_imm(), TileTensor(d3, la).as_imm(),
+        TileTensor(b2, la).as_imm(), TileTensor(d2, la),
+        f32, s32, c32, c32, Int32(w3),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[back](
+        TileTensor(bw, lw).as_imm(), TileTensor(d2, la).as_imm(),
+        TileTensor(b1, la).as_imm(), TileTensor(d1, la),
+        f32, s32, c32, c32, Int32(w2),
+        grid_dim=grid, block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[grads](
+        TileTensor(bx, lx).as_imm(), TileTensor(d1, la).as_imm(), TileTensor(bg, lw),
+        f32, s32, Int32(chans), Int32(cin), c32, Int32(w1),
+        grid_dim=ceildiv(c * 9 * cin + c, GBLOCK), block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[grads](
+        TileTensor(b1, la).as_imm(), TileTensor(d2, la).as_imm(), TileTensor(bg, lw),
+        f32, s32, c32, c32, c32, Int32(w2),
+        grid_dim=ceildiv(c * 9 * c + c, GBLOCK), block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[grads](
+        TileTensor(b2, la).as_imm(), TileTensor(d3, la).as_imm(), TileTensor(bg, lw),
+        f32, s32, c32, c32, c32, Int32(w3),
+        grid_dim=ceildiv(c * 9 * c + c, GBLOCK), block_dim=GBLOCK,
+    )
+    ctx.enqueue_function[fcg](
+        TileTensor(b3, la).as_imm(), TileTensor(bgz, ll).as_imm(), TileTensor(bg, lw),
+        f32, n32, Int32(dims), Int32(wf), Int32(loff), Int32(classes),
+        grid_dim=ceildiv(dims * tiles * c + dims, GBLOCK), block_dim=GBLOCK,
+    )
+
+
+# A stack on the processor, one frame: `x` the sight's numbers, the
+# dimensions into `out` from `loff`.
+def conv_stack_here(
+    w: List[Float32], x: List[Float32], mut out: List[Float32],
+    side: Int, chans: Int, cin: Int, c: Int, dims: Int, off: Int, loff: Int,
+):
+    var tiles = side * side
+    var a = List[Float32](length=tiles * c, fill=0.0)
+    var b = List[Float32](length=tiles * c, fill=0.0)
+    var woff = off
+    for layer in range(3):
+        var stride = chans if layer == 0 else c
+        var n_in = cin if layer == 0 else c
+        var boff = woff + c * 9 * n_in
+        for p in range(tiles):
+            var py = p // side
+            var px = p % side
+            for co in range(c):
+                var y = w[boff + co]
+                for tap in range(9):
+                    var qy = py + tap // 3 - 1
+                    var qx = px + tap % 3 - 1
+                    if qy >= 0 and qy < side and qx >= 0 and qx < side:
+                        var src = (qy * side + qx) * stride
+                        var row = woff + (co * 9 + tap) * n_in
+                        if layer == 0:
+                            for ci in range(n_in):
+                                y += w[row + ci] * x[src + ci]
+                        else:
+                            for ci in range(n_in):
+                                y += w[row + ci] * a[src + ci]
+                b[p * c + co] = max(y, 0.0)
+        for i in range(tiles * c):
+            a[i] = b[i]
+        woff = boff + c
+    var n = tiles * c
+    for k in range(dims):
+        var y = w[woff + dims * n + k]
+        for i in range(n):
+            y += w[woff + k * n + i] * a[i]
+        out[loff + k] = y
+
+
 struct GpuEncoder(Movable):
     var ctx: DeviceContext
     var inputs: Int
@@ -4746,6 +5155,26 @@ struct GpuEncoder(Movable):
     var lat: List[Float32]
     var gz: List[Float32]
     var wf: List[Float32]
+    # the convolutional network in the spiking one's place (conv 1)
+    var conv: Int
+    var side: Int
+    var chans: Int
+    var ca: Int
+    var cb: Int
+    var place: Int
+    var bx0: DeviceBuffer[DType.float32]
+    var ba1: DeviceBuffer[DType.float32]
+    var ba2: DeviceBuffer[DType.float32]
+    var ba3: DeviceBuffer[DType.float32]
+    var bda1: DeviceBuffer[DType.float32]
+    var bda2: DeviceBuffer[DType.float32]
+    var bda3: DeviceBuffer[DType.float32]
+    var bb1: DeviceBuffer[DType.float32]
+    var bb2: DeviceBuffer[DType.float32]
+    var bb3: DeviceBuffer[DType.float32]
+    var bdb1: DeviceBuffer[DType.float32]
+    var bdb2: DeviceBuffer[DType.float32]
+    var bdb3: DeviceBuffer[DType.float32]
 
     def __init__(
         out self, inputs: Int, hid: Int, classes: Int, steps: Int, room: Int,
@@ -4793,6 +5222,136 @@ struct GpuEncoder(Movable):
         self.lat = List[Float32](length=room * classes, fill=0.0)
         self.gz = List[Float32](length=room * classes, fill=0.0)
         self.wf = List[Float32](length=self.size, fill=0.0)
+        self.conv = 0
+        self.side = 0
+        self.chans = 0
+        self.ca = 0
+        self.cb = 0
+        self.place = 0
+        self.bx0 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.ba1 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.ba2 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.ba3 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bda1 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bda2 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bda3 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bb1 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bb2 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bb3 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bdb1 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bdb2 = self.ctx.enqueue_create_buffer[.float32](1)
+        self.bdb3 = self.ctx.enqueue_create_buffer[.float32](1)
+
+    # The convolutional network in the spiking one's place: its buffers,
+    # and weights drawn from `seed` (filters uniform within
+    # sqrt(6 / inputs), the dimensions' rows within sqrt(3 / inputs),
+    # biases nought).
+    def convolve(
+        mut self, side: Int, chans: Int, ca: Int, cb: Int, place: Int, seed: Int
+    ) raises:
+        var tiles = side * side
+        self.conv = 1
+        self.side = side
+        self.chans = chans
+        self.ca = ca
+        self.cb = cb
+        self.place = place
+        var size_a = conv_stack_size(1, ca, place, tiles)
+        self.size = size_a + conv_stack_size(chans, cb, self.classes - place, tiles)
+        self.wf = List[Float32](length=self.size, fill=0.0)
+        var state = UInt64(seed) * 0x9E3779B97F4A7C15 + 0x2545F4914F6CDD1D
+        var off = 0
+        for stack in range(2):
+            var cin = 1 if stack == 0 else chans
+            var c = ca if stack == 0 else cb
+            var dims = place if stack == 0 else self.classes - place
+            for layer in range(4):
+                var fan = 9 * (cin if layer == 0 else c)
+                var count = c * fan
+                var bias = c
+                var reach = sqrt(6.0 / Float32(fan))
+                if layer == 3:
+                    fan = tiles * c
+                    count = dims * fan
+                    bias = dims
+                    reach = sqrt(3.0 / Float32(fan))
+                for i in range(count):
+                    state ^= state << 13
+                    state ^= state >> 7
+                    state ^= state << 17
+                    var u = Float32(Int(state >> 40)) / 16777216.0
+                    self.wf[off + i] = (2.0 * u - 1.0) * reach
+                off += count + bias
+        self.bw = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.bg = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.bm = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.bv = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.bm.enqueue_fill(0.0)
+        self.bv.enqueue_fill(0.0)
+        self.bg.enqueue_fill(0.0)
+        var room = self.room
+        self.bx0 = self.ctx.enqueue_create_buffer[.float32](room * self.inputs)
+        self.ba1 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.ba2 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.ba3 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.bda1 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.bda2 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.bda3 = self.ctx.enqueue_create_buffer[.float32](room * tiles * ca)
+        self.bb1 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.bb2 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.bb3 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.bdb1 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.bdb2 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.bdb3 = self.ctx.enqueue_create_buffer[.float32](room * tiles * cb)
+        self.ctx.enqueue_copy(dst_buf=self.bw, src_ptr=self.wf.unsafe_ptr())
+        self.ctx.synchronize()
+
+    def conv_forward(mut self, frames: Int) raises:
+        var lb = row_major(self.nbytes)
+        var ls = row_major(self.room)
+        var lx = row_major(self.room * self.inputs)
+        comptime first = conv_in_kernel[type_of(lb)]
+        var tiles = self.side * self.side
+        self.frames = frames
+        self.ctx.enqueue_copy(dst_buf=self.bseq, src_ptr=self.seq.unsafe_ptr())
+        self.ctx.enqueue_function[first](
+            TileTensor(self.bbytes, lb).as_imm(), TileTensor(self.bseq, ls).as_imm(),
+            TileTensor(self.bx0, lx), Int32(self.inputs), Int32(self.record_bytes),
+            Int32(frames),
+            grid_dim=ceildiv(frames * self.inputs, GBLOCK), block_dim=GBLOCK,
+        )
+        conv_stack_forward(
+            self.ctx, self.bw, self.size, self.bx0, self.room * self.inputs,
+            self.ba1, self.ba2, self.ba3, self.room * tiles * self.ca,
+            self.blat, self.room * self.classes,
+            frames, self.side, self.chans, 1, self.ca, self.place, 0, 0, self.classes,
+        )
+        conv_stack_forward(
+            self.ctx, self.bw, self.size, self.bx0, self.room * self.inputs,
+            self.bb1, self.bb2, self.bb3, self.room * tiles * self.cb,
+            self.blat, self.room * self.classes,
+            frames, self.side, self.chans, self.chans, self.cb,
+            self.classes - self.place, conv_stack_size(1, self.ca, self.place, tiles),
+            self.place, self.classes,
+        )
+
+    def conv_backward(mut self) raises:
+        var tiles = self.side * self.side
+        var frames = self.frames
+        conv_stack_backward(
+            self.ctx, self.bw, self.size, self.bg, self.bx0, self.room * self.inputs,
+            self.ba1, self.ba2, self.ba3, self.bda1, self.bda2, self.bda3,
+            self.room * tiles * self.ca, self.bgz, self.room * self.classes,
+            frames, self.side, self.chans, 1, self.ca, self.place, 0, 0, self.classes,
+        )
+        conv_stack_backward(
+            self.ctx, self.bw, self.size, self.bg, self.bx0, self.room * self.inputs,
+            self.bb1, self.bb2, self.bb3, self.bdb1, self.bdb2, self.bdb3,
+            self.room * tiles * self.cb, self.bgz, self.room * self.classes,
+            frames, self.side, self.chans, self.chans, self.cb,
+            self.classes - self.place, conv_stack_size(1, self.ca, self.place, tiles),
+            self.place, self.classes,
+        )
 
     # The frames of the records in self.seq forward, their latents into
     # self.lat; the spikes and slopes kept for the way back.
@@ -4802,6 +5361,9 @@ struct GpuEncoder(Movable):
         self.ctx.synchronize()
 
     def forward(mut self, frames: Int) raises:
+        if self.conv == 1:
+            self.conv_forward(frames)
+            return
         var hid = self.hid
         var lb = row_major(self.nbytes)
         var ls = row_major(self.room)
@@ -4871,6 +5433,21 @@ struct GpuEncoder(Movable):
         var c32 = Int32(self.classes)
         var s32 = Int32(self.steps)
         var f32 = Int32(frames)
+        if self.conv == 1:
+            self.conv_backward()
+            if rate == 0.0:
+                return
+            self.p1 *= 0.9
+            self.p2 *= 0.999
+            var lc = row_major(self.size)
+            comptime adam_c = adam_kernel[type_of(lc)]
+            self.ctx.enqueue_function[adam_c](
+                TileTensor(self.bg, lc).as_imm(), TileTensor(self.bw, lc),
+                TileTensor(self.bm, lc), TileTensor(self.bv, lc),
+                Int32(self.size), rate, 1.0 - self.p1, 1.0 - self.p2,
+                grid_dim=ceildiv(self.size, GBLOCK), block_dim=GBLOCK,
+            )
+            return
         for back_t in range(self.steps):
             var t = self.steps - 1 - back_t
             self.ctx.enqueue_function[back](
@@ -4939,6 +5516,174 @@ def encoder_gpu_open(
         except e:
             print("encoder: none on the GPU:", String(e))
             return 0
+
+
+# The convolutional network in the spiking one's place, before the
+# join: how many weights it has, 0 if not done.
+@export("ent_predictor_encoder_gpu_conv")
+def encoder_gpu_conv(
+    handle: Int64, side: Int32, chans: Int32, ca: Int32, cb: Int32, place: Int32,
+    seed: Int64,
+) abi("C") -> Int32:
+    var enc = encoder_at(handle)
+    comptime if not has_accelerator():
+        return 0
+    else:
+        if handle == 0 or Int(side) * Int(side) * Int(chans) != enc[].inputs:
+            return 0
+        if Int(place) < 1 or Int(place) >= enc[].classes:
+            return 0
+        try:
+            enc[].convolve(Int(side), Int(chans), Int(ca), Int(cb), Int(place), Int(seed))
+        except e:
+            print("encoder on the GPU:", String(e))
+            return 0
+        return Int32(enc[].size)
+
+
+# A check of the convolutional network, before any batch: 8 frames
+# (records 0, 37, 74, ..), a loss that is a fixed weight a latent
+# number summed; its gradient from the way back against the loss's
+# change at 40 weights moved by 0.01 each (the network is linear in
+# pieces); and the latents of the GPU against conv_stack_here's. Says
+# both, 1 if within a hundredth.
+@export("ent_predictor_encoder_conv_check")
+def encoder_conv_check(handle: Int64) abi("C") -> Int32:
+    var enc = encoder_at(handle)
+    comptime if not has_accelerator():
+        return 0
+    else:
+        if handle == 0 or enc[].conv != 1 or enc[].room < 8:
+            return 0
+        var frames = 8
+        var classes = enc[].classes
+        var tiles = enc[].side * enc[].side
+        try:
+            for f in range(frames):
+                enc[].seq[f] = Int32(f * 37)
+            enc[].encode(frames)
+            var base = List[Float32](length=frames * classes, fill=0.0)
+            var loss: Float64 = 0.0
+            for i in range(frames * classes):
+                base[i] = enc[].lat[i]
+                enc[].gz[i] = Float32((i * 7919) % 13 - 6) / 6.0
+                loss += Float64(enc[].gz[i]) * Float64(base[i])
+            enc[].learn(0.0)
+            var grad = List[Float32](length=enc[].size, fill=0.0)
+            enc[].ctx.enqueue_copy(dst_ptr=grad.unsafe_ptr(), src_buf=enc[].bg)
+            enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bw)
+            enc[].ctx.synchronize()
+            var worst: Float64 = 0.0
+            var largest: Float64 = 0.0
+            for n in range(40):
+                var i = (n * (enc[].size // 40) + n * 3) % enc[].size
+                var kept = enc[].wf[i]
+                # (the smaller step where the larger crosses a ReLU's bend)
+                var best: Float64 = 1.0e30
+                for step in range(2):
+                    var eps: Float32 = 0.01 if step == 0 else 0.002
+                    enc[].wf[i] = kept + eps
+                    enc[].ctx.enqueue_copy(dst_buf=enc[].bw, src_ptr=enc[].wf.unsafe_ptr())
+                    enc[].encode(frames)
+                    var up: Float64 = 0.0
+                    for k in range(frames * classes):
+                        up += Float64(enc[].gz[k]) * Float64(enc[].lat[k])
+                    enc[].wf[i] = kept - eps
+                    enc[].ctx.enqueue_copy(dst_buf=enc[].bw, src_ptr=enc[].wf.unsafe_ptr())
+                    enc[].encode(frames)
+                    var down: Float64 = 0.0
+                    for k in range(frames * classes):
+                        down += Float64(enc[].gz[k]) * Float64(enc[].lat[k])
+                    var slope = (up - down) / (2.0 * Float64(eps))
+                    best = min(best, abs(slope - Float64(grad[i])))
+                if best > worst:
+                    worst = best
+                if abs(Float64(grad[i])) > largest:
+                    largest = abs(Float64(grad[i]))
+                enc[].wf[i] = kept
+            enc[].ctx.enqueue_copy(dst_buf=enc[].bw, src_ptr=enc[].wf.unsafe_ptr())
+            enc[].ctx.synchronize()
+            # the processor's way against the GPU's, frame by frame
+            var far: Float32 = 0.0
+            var most: Float32 = 0.0
+            var seen = List[Float32](length=enc[].inputs, fill=0.0)
+            var z = List[Float32](length=classes, fill=0.0)
+            with enc[].bx0.map_to_host() as x:
+                for f in range(frames):
+                    for c in range(enc[].inputs):
+                        seen[c] = x[f * enc[].inputs + c]
+                    conv_stack_here(
+                        enc[].wf, seen, z, enc[].side, enc[].chans, 1, enc[].ca,
+                        enc[].place, 0, 0,
+                    )
+                    conv_stack_here(
+                        enc[].wf, seen, z, enc[].side, enc[].chans, enc[].chans,
+                        enc[].cb, classes - enc[].place,
+                        conv_stack_size(1, enc[].ca, enc[].place, tiles), enc[].place,
+                    )
+                    for k in range(classes):
+                        far = max(far, abs(z[k] - base[f * classes + k]))
+                        most = max(most, abs(base[f * classes + k]))
+            print(
+                "the convolutional encoder checked: the gradient of 40 weights apart from the loss's change at most",
+                worst, "of at most", largest, "; the processor's latents apart from the GPU's at most",
+                far, "of at most", most,
+            )
+            if largest == 0.0 or worst > 0.01 * largest or far > 0.01 * most:
+                return 0
+            return 1
+        except e:
+            print("encoder on the GPU:", String(e))
+            return 0
+
+
+# Its weights from the GPU to where conv_see reads them.
+@export("ent_predictor_encoder_conv_home")
+def encoder_conv_home(handle: Int64) abi("C") -> Int32:
+    var enc = encoder_at(handle)
+    comptime if not has_accelerator():
+        return 0
+    else:
+        if handle == 0 or enc[].conv != 1:
+            return 0
+        try:
+            enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bw)
+            enc[].ctx.synchronize()
+        except e:
+            print("encoder on the GPU:", String(e))
+            return 0
+        return Int32(len(enc[].wf))
+
+
+# One sight through it on the processor: `x` its numbers, the latent
+# into `out`.
+@export("ent_predictor_encoder_conv_see")
+def encoder_conv_see(
+    handle: Int64, nx: Int32, x: ImmPointer[Float32, _],
+    nout: MutPointer[Int32, _], capacity: Int32, out_: MutPointer[Float32, _],
+) abi("C") -> Int32:
+    var enc = encoder_at(handle)
+    if handle == 0 or enc[].conv != 1 or Int(nx) != enc[].inputs:
+        return 0
+    if Int(capacity) < enc[].classes:
+        return 0
+    var seen = List[Float32](length=enc[].inputs, fill=0.0)
+    for i in range(enc[].inputs):
+        seen[i] = x[unsafe_offset=i]
+    var z = List[Float32](length=enc[].classes, fill=0.0)
+    var tiles = enc[].side * enc[].side
+    conv_stack_here(
+        enc[].wf, seen, z, enc[].side, enc[].chans, 1, enc[].ca, enc[].place, 0, 0
+    )
+    conv_stack_here(
+        enc[].wf, seen, z, enc[].side, enc[].chans, enc[].chans, enc[].cb,
+        enc[].classes - enc[].place, conv_stack_size(1, enc[].ca, enc[].place, tiles),
+        enc[].place,
+    )
+    for k in range(enc[].classes):
+        out_.unsafe_offset(k).unsafe_write(z[k])
+    nout[] = Int32(enc[].classes)
+    return 1
 
 
 @export("ent_predictor_encoder_gpu_encode")

@@ -287,6 +287,19 @@ system configure() {
   }
   Train.total = Train.batches + (if Train.state > 0 { Train.tune } else { 0 })
   Keep.how = if argument_count() > 58 { number(argument(58)) as i32 } else { 0 }
+  // (The 60th argument, plain 1: a measure, the encoder's neurons give
+  // their potential from nought to one, not spikes: network.ent's
+  // integrate. All else as it is.)
+  // (Plain 2: a measure, a small convolutional network in the spiking
+  // one's place, predictor.ent; then its channels, the walls' stack's
+  // and the other's, 16 and 32.)
+  Conv.a = if argument_count() > 60 { number(argument(60)) as i32 } else { 16 }
+  Conv.b = if argument_count() > 61 { number(argument(61)) as i32 } else { 32 }
+  Conv.on = argument_count() > 59 && number(argument(59)) as i32 == 2
+  if argument_count() > 59 && number(argument(59)) as i32 == 1 {
+    Net.gamma = -1.0
+    put("a measure: the encoder's neurons do not spike, they give their potential over the threshold, from 0 to 1")
+  }
   if Keep.how == 2 {
     Train.batches = 1
     Train.total = 1
@@ -463,6 +476,16 @@ system fast_said() {
   if Fast.on {
     if Train.live > 0 && Train.eat > 0.0 { predictor_heads(Model.handle, if Train.toward > 0.0 { 7 } else if Train.walls != 0 { 6 } else { 5 }) }
     if Data.channels == 7 { predictor_colours(Model.handle, 7, if Train.channel >= 3 { 4 } else { 1 }, if Train.channel == 4 { 2 * Data.radius + 1 } else { 0 }) }
+    if Conv.on {
+      let size = encoder_gpu_conv(Fast.handle, 2 * Data.radius + 1, Data.channels, Conv.a, Conv.b,
+                                  Parts.place, Run.seed as i64)
+      if size == 0 {
+        put("a convolutional encoder: the batches on the GPU, the two parts (place and parts above 0)")
+        exit_status(1)
+      }
+      if encoder_conv_check(Fast.handle) != 1 { exit_status(1) }
+      put("a measure: the encoder is a convolutional network, not the spiking one: two stacks of three layers of 3 by 3 filters, {Conv.a} channels for the walls' and {Conv.b} for the others', {size} weights")
+    }
     if encoder_gpu_join(Fast.handle, Model.handle) != 1 { exit_status(1) }
     predictor_apart(Model.handle, Train.apart, Train.margin)
     predictor_eat(Model.handle, Train.eat)
@@ -473,6 +496,39 @@ system fast_said() {
     predictor_own(Model.handle, Train.own)
     put("the batches on the GPU: the encoder's and the predictor's step; moved frames apart {Train.apart}, margin {Train.margin}")
   }
+}
+
+// The convolutional network's latent of a sight in the readouts' place:
+// what store() then writes (the spiking network has run beside it, its
+// answer is not used).
+system conv_votes() {
+  if encoder_conv_see(Fast.handle, ConvIn, ConvOut) != 1 { exit_status(1) }
+  let steps = Run.steps as f32
+  for r: mut Readout { r.vote = ConvOut[r.class].z * steps }
+}
+
+system conv_frame_in() {
+  ConvIn = [{ on: 0.0 }; Run.inputs]
+  let base = Frame.base
+  for c in 0..Run.inputs {
+    let byte = Bytes[base + (c >> 3)].value as i32
+    ConvIn[c].on = ((byte >> (c & 7)) & 1) as f32
+  }
+}
+
+system conv_live_in() {
+  ConvIn = [{ on: 0.0 }; Run.inputs]
+  for c in 0..Run.inputs { ConvIn[c].on = Sight[c].on as f32 }
+}
+
+schedule conv_frame() run_if Conv.on {
+  conv_frame_in()
+  conv_votes()
+}
+
+schedule conv_live() run_if Conv.on {
+  conv_live_in()
+  conv_votes()
 }
 
 system fast_home() {
@@ -1016,6 +1072,7 @@ main {
   loop {
     frame_start()
     loop { look() } until Clock.step == Run.steps
+    conv_frame()
     frame_end()
   } until Frame.at == Frames.count
   tuned()
@@ -1023,6 +1080,7 @@ main {
   loop {
     frame_start()
     loop { look() } until Clock.step == Run.steps
+    conv_frame()
     frame_end()
   } until Frame.at == Frames.count
   written()
@@ -1040,12 +1098,14 @@ main {
       goal_up()
       live_start()
       loop { look_live() } until Clock.step == Run.steps
+      conv_live()
       live_end()
       start_up()
       loop {
         primed()
         live_start()
         loop { look_live() } until Clock.step == Run.steps
+        conv_live()
         live_end()
       } until Goals.k >= Goals.history || Goals.total == 0
       loop {
@@ -1054,6 +1114,7 @@ main {
         seen()
         live_start()
         loop { look_live() } until Clock.step == Run.steps
+        conv_live()
         live_end()
         judged()
       } until Goals.done
