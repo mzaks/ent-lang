@@ -114,6 +114,17 @@
 // loss, dL/dz), the frames again with their steps written down and
 // backwards, a step of Adam for the encoder.
 //
+// The 59th argument, kept: 0 the model is trained (as it was); 1 trained
+// and what the batches learned written to `model.bin` once the frames
+// are through; 2 not trained: one batch, and then the encoder's weights
+// and the predictor's are those of `model.bin`, which a run with the same
+// arguments before it wrote. Only with the batches on the GPU. What is
+// learned after the batches (the distance head, the map, the ghosts'
+// ways) is made again either way, and comes out the same.
+// model.bin: "ENTM", how many of the encoder's weights and how many of
+// the predictor's numbers (u32 each), then those, f32 (encoder_gpu.ent's
+// Weights; predictor_kept's).
+//
 // latents.bin: "PACZ", the latent's dimensions, the frames (u32 each);
 // then a frame each: his column, his row, the action (a byte each); then
 // the latents, a frame's after another, f32.
@@ -148,6 +159,8 @@ unique Model {
   handle: i64, hidden: i32, history: i32, embed: i32, directions: i32,
   lambda: f32, beta: f32, rate: f32, residual: i32, stop: i32, ceiling: f32
 }
+unique Keep { how: i32, enc: i32, ready: bool }
+buffer KeptEnc { w: f32 } capacity 1048576
 unique Train { headed: i32, keep: i32, ahead: i32, haunt: i32, bank: i32, bore: i32, toward: f32, shy: f32, calm: f32, walls: i32, live: i32, die: f32, lpass: i32, near_w: f32, wary: f32, ghosts: i32, gpass: i32, flee: f32, within: i32, batches: i32, batch: i32, every: i32, held: i32, goals: i32, random: i32, warm: i32, wall: i32, horizon: i32, head: i32, tried: i32, per: i32, tune: i32, tuned: i32, gpu: i32, sweep: i32, pass: i32, near: f32, avoid: f32, wider: f32, still: f32, apart: f32, margin: f32, eat: f32, see: f32, channel: i32, place: i32, own: i32, state: i32, length: i32, total: i32, pellets: i32 }
 // Summed since the last line.
 unique Log { loss: f64, pred: f64, sv: f64, slow: f64, apart: f64, eat: f64, said: f64, none: f64, see: f64, son: f64, snone: f64, batches: i32, frames: i32, spikes: f32, silent: i32 }
@@ -273,6 +286,112 @@ system configure() {
     Model.rate = 0.0
   }
   Train.total = Train.batches + (if Train.state > 0 { Train.tune } else { 0 })
+  Keep.how = if argument_count() > 58 { number(argument(58)) as i32 } else { 0 }
+  if Keep.how == 2 {
+    Train.batches = 1
+    Train.total = 1
+  }
+}
+
+// model.bin read, before the records are (they are read into Bytes too).
+system kept_read() {
+  let size = read_file("model.bin", Bytes)
+  var ok = size >= 12 && Bytes[0].value == 'E' as u8 && Bytes[3].value == 'M' as u8
+  if ok {
+    Keep.enc = u32_at(Bytes[4].value, Bytes[5].value, Bytes[6].value, Bytes[7].value)
+    let n = u32_at(Bytes[8].value, Bytes[9].value, Bytes[10].value, Bytes[11].value)
+    ok = size == 12 + 4 * (Keep.enc + n)
+    if ok {
+      KeptEnc = []
+      Kept = []
+      for i in 0..Keep.enc {
+        let at = 12 + 4 * i
+        KeptEnc += { w: float_of(u32_at(Bytes[at].value, Bytes[at + 1].value, Bytes[at + 2].value, Bytes[at + 3].value) as u32) }
+      }
+      for i in 0..n {
+        let at = 12 + 4 * (Keep.enc + i)
+        Kept += { v: float_of(u32_at(Bytes[at].value, Bytes[at + 1].value, Bytes[at + 2].value, Bytes[at + 3].value) as u32) }
+      }
+    }
+  }
+  if !ok {
+    put_error("model.bin is not here, or not a model this program wrote: run with kept 1 first")
+    exit_status(1)
+  }
+}
+
+// After the batches, the weights home from the GPU: kept for the file
+// (1), or those of the file in their place (2).
+system kept_model() {
+  if !Fast.on {
+    put_error("kept: only with the batches on the GPU")
+    exit_status(1)
+  } else if Keep.how == 1 {
+    if encoder_gpu_read(Fast.handle, 0, Weights) != 1 { exit_status(1) }
+    Keep.enc = len(Weights)
+    KeptEnc = []
+    for i in 0..Keep.enc { KeptEnc += { w: Weights[i].w } }
+    if predictor_kept(Model.handle, 0, Kept) != 1 {
+      put_error("kept: the model has more numbers than Kept has rows")
+      exit_status(1)
+    }
+    Keep.ready = true
+  } else {
+    if predictor_kept(Model.handle, 1, Kept) != 1 {
+      put_error("model.bin is of a model made with other arguments")
+      exit_status(1)
+    }
+  }
+}
+
+// The file's weights into the synapses, as fast_back puts the GPU's.
+system kept_encoder() {
+  let stride = Run.inputs + Run.hidden
+  let outs = Run.hidden * stride
+  let biases = outs + Run.classes * Run.hidden
+  if Keep.enc != biases + Run.classes {
+    put_error("model.bin is of an encoder made with other arguments")
+    exit_status(1)
+  } else {
+    for e, sl: Slot {
+      for (pre)-[mut s: Synapse]->(e) {
+        if let c = Input(pre).channel { s.weight = KeptEnc[sl.i * stride + c].w }
+        if let p = Slot(pre).i { s.weight = KeptEnc[sl.i * stride + Run.inputs + p].w }
+      }
+    }
+    for e, r: mut Readout {
+      r.bias = KeptEnc[biases + r.class].w
+      for (pre)-[mut o: Out]->(e) {
+        if let p = Slot(pre).i { o.weight = KeptEnc[outs + r.class * Run.hidden + p].w }
+      }
+    }
+    put("the model is model.bin's: {Keep.enc} weights of the encoder, {len(Kept)} numbers of the predictor; one batch, not learned from")
+  }
+}
+
+system kept_write() {
+  Bytes = []
+  Bytes += { value: 'E' as u8 }
+  Bytes += { value: 'N' as u8 }
+  Bytes += { value: 'T' as u8 }
+  Bytes += { value: 'M' as u8 }
+  let n = len(Kept)
+  for k in 0..4 { Bytes += { value: ((Keep.enc >> (8 * k)) & 255) as u8 } }
+  for k in 0..4 { Bytes += { value: ((n >> (8 * k)) & 255) as u8 } }
+  for i in 0..Keep.enc {
+    let b = bits_of(KeptEnc[i].w)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  for i in 0..n {
+    let b = bits_of(Kept[i].v)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("model.bin", Bytes) {
+    put("model.bin: {Keep.enc} weights of the encoder, {n} numbers of the predictor")
+  } else {
+    put_error("model.bin could not be written")
+    exit_status(1)
+  }
 }
 
 system hold() {
@@ -540,6 +659,7 @@ system told_near() {
 
 schedule start() {
   configure()
+  kept_read() run_if Keep.how == 2
   load()
   told_near() run_if Train.live > 0
   hold()
@@ -713,7 +833,9 @@ system head() {
 
 schedule tuning_frames() {
   fast_home()
+  kept_model() run_if Keep.how > 0
   fast_back()
+  kept_encoder() run_if Keep.how == 2
   tune_frames()
 }
 schedule tuned() run_if Train.tune > 0 && Train.state == 0 { tune() }
@@ -866,6 +988,7 @@ schedule written() {
   dump()
   dump_see() run_if Data.channels == 7
 }
+schedule model_written() run_if Keep.ready { kept_write() }
 schedule states_written() run_if Train.state > 0 { dump_states() }
 schedule guesses_written() run_if Train.goals > 0 || Train.state > 0 { dump_guesses() }
 
@@ -905,6 +1028,7 @@ main {
   written()
   guesses_written()
   states_written()
+  model_written()
   drifted()
   headed()
   stepped()

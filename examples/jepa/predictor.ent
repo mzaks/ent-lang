@@ -307,6 +307,11 @@ unique Ruled { on: bool }
 buffer AheadNums { v: f64 } capacity 1380
 buffer AheadMap { to: i32 } capacity 2304
 buffer AheadBelief { w: f64 } capacity 6144
+// What the batches learned of the model, as numbers for a file: out of
+// it into `kept` (`put` 0), or from `kept` into it (1). 1, or 0 where
+// `kept` has not the room or is not of a model made as this one.
+buffer Kept { v: f32 } capacity 48000000
+extern proc predictor_kept(model: i64, put: i32, kept: mut Kept) -> i32
 extern proc predictor_ext(model: i64, on: i32)
 extern proc predictor_ahead(model: i64, nums: mut AheadNums, map: mut AheadMap, belief: mut AheadBelief) -> i32
 extern proc predictor_lived(model: i64, right: f64, down: f64, left: f64, up: f64)

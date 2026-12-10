@@ -1601,6 +1601,22 @@ without a pellet the map's way is taken, ghosts or none.
    planner's.
 4. Learning online; frightened ghosts.
 
+What the batches learned is kept or taken from a file by learn_map's
+59th argument: 0 it trains (as always); 1 it trains and writes
+`model.bin` (the encoder's weights, and the predictor's with its carried
+state, the see head's rows and the eat term's heads', with what Adam had
+gathered; 13 MB for the setting of four ghosts); 2 it does one batch and
+takes the weights of `model.bin` in their place, which a run with the
+same arguments and seed wrote. Only with the batches on the GPU. The
+distance head, the map and the ghosts' ways are made again either way.
+Three lives of each of the seven passes, four ghosts, trained and from
+the file: the same lines, in 6 min 16 s where 18 min 42 s (the GPU
+shared with three other runs).
+
+A run whose folder has a file `replay.on` writes every step of the game
+to `replay.bin` (`pacenv.ent`'s `record`: 13 bytes a step, his tile, what
+came of the step, the four ghosts' tiles), for a replay of the lives.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the

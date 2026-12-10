@@ -37,6 +37,8 @@
 // With Env.chans 7: after these a red ghost, a pink, a
 // cyan, an orange one.
 
+import files
+
 // 28 tiles across, 31 down: '#' a wall, '.' a pellet, 'o' a power pellet,
 // '-' the door of the ghosts' house.
 unique Maze: text[868]
@@ -88,6 +90,10 @@ buffer Placed { at: i32, kind: i32 } capacity 4
 unique Placing { n: i32 }
 // What he sees: a row for each tile and channel (above).
 buffer Sight { on: u8 } capacity 3267
+// A recording of the steps for a replay, made where the folder the
+// program runs in has a file `replay.on`: 0 not looked yet, 1 made, 2 not.
+unique Replay { state: i32 }
+buffer Shown { kind: i32, col: i32, row: i32 } capacity 4
 
 //===------------------------------------------------------------------===//
 // The maze
@@ -373,6 +379,50 @@ system observe() {
   }
 }
 
+// The step as it came out, after what `replay.bin` has: 13 bytes. How
+// many steps into the episode (two bytes, the low first; 0 its first),
+// his column and row, a bit each for blocked, ate, caught, cleared and
+// cut, then each ghost's column and row by its kind (255 255: in the
+// house). The pellets are not there: he eats where he stands. The bytes
+// go through the end of `Bytes`, which is the program's still: as many
+// rows more, a step, as are written.
+system record() {
+  if Replay.state == 0 {
+    Replay.state = if file_size("replay.on") >= 0 { 1 } else { 2 }
+  }
+  if Replay.state == 1 {
+    let at = len(Bytes)
+    var flags = 0
+    if Step.blocked { flags = flags | 1 }
+    if Step.ate > 0 { flags = flags | 2 }
+    if Step.caught { flags = flags | 4 }
+    if Step.cleared { flags = flags | 8 }
+    if Step.cut { flags = flags | 16 }
+    Bytes += { value: (Step.since & 255) as u8 }
+    Bytes += { value: ((Step.since >> 8) & 255) as u8 }
+    Bytes += { value: Pac.col as u8 }
+    Bytes += { value: Pac.row as u8 }
+    Bytes += { value: flags as u8 }
+    for k in 0..8 { Bytes += { value: 255 as u8 } }
+    Shown = [{ kind: -1, col: 0, row: 0 }; 4]
+    Placing.n = 0
+    for g: Ghost where g.out {
+      let k = Placing.n += 1
+      Shown[k].kind = g.kind as i32
+      Shown[k].col = g.col
+      Shown[k].row = g.row
+    }
+    for k in 0..4 {
+      let kind = Shown[k].kind
+      if kind >= 0 {
+        Bytes[at + 5 + 2 * kind].value = Shown[k].col as u8
+        Bytes[at + 6 + 2 * kind].value = Shown[k].row as u8
+      }
+    }
+    if !write_bytes("replay.bin", Bytes, at, 13, true) { Replay.state = 2 }
+  }
+}
+
 system advance() {
   Step.t += 1
   Step.since += 1
@@ -402,6 +452,7 @@ schedule step() {
   track() run_if Env.ghosts
   ghosts() run_if Env.ghosts
   judge()
+  record()
   advance()
   reset() run_if Step.over
   observe()

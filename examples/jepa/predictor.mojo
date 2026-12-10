@@ -7891,6 +7891,90 @@ def predictor_weight(handle: Int64, tile: Int32) abi("C") -> Float64:
 # go_s (1024). `map`: the ways (four a place), then the places' columns,
 # then their rows. `belief`: the ghosts' weights (a place, a way come by,
 # a kind).
+# What the batches learned of the model, out (`put` 0) or in (1), for a
+# file: the Adam step count, then the weights with what Adam gathered (w,
+# m, v), the carried state's (rw, rm, rv), the see head's rows and the
+# eat term's heads', each list after its length. As f32: what came home
+# from the GPU is that. 0 where `kept` has not the room, or what is put
+# in is not this model's.
+@export("ent_predictor_predictor_kept")
+def predictor_kept(
+    handle: Int64, put: Int32,
+    kn: MutPointer[Int32, _], kcap: Int32, kv: MutPointer[Float32, _],
+) abi("C") -> Int32:
+    var model = model_at(handle)
+    var size = model[].size
+    var rsize = len(model[].rw)
+    if put == 0:
+        var need = 5 + 3 * size + 3 * rsize + len(model[].sw) + len(model[].ew)
+        if Int(kcap) < need:
+            return 0
+        var at = 0
+        kv[unsafe_offset=at] = Float32(model[].steps)
+        at += 1
+        kv[unsafe_offset=at] = Float32(size)
+        at += 1
+        for i in range(size):
+            kv[unsafe_offset=at + i] = Float32(model[].w[i])
+            kv[unsafe_offset=at + size + i] = Float32(model[].m[i])
+            kv[unsafe_offset=at + 2 * size + i] = Float32(model[].v[i])
+        at += 3 * size
+        kv[unsafe_offset=at] = Float32(rsize)
+        at += 1
+        for i in range(rsize):
+            kv[unsafe_offset=at + i] = Float32(model[].rw[i])
+            kv[unsafe_offset=at + rsize + i] = Float32(model[].rm[i])
+            kv[unsafe_offset=at + 2 * rsize + i] = Float32(model[].rv[i])
+        at += 3 * rsize
+        kv[unsafe_offset=at] = Float32(len(model[].sw))
+        at += 1
+        for i in range(len(model[].sw)):
+            kv[unsafe_offset=at + i] = Float32(model[].sw[i])
+        at += len(model[].sw)
+        kv[unsafe_offset=at] = Float32(len(model[].ew))
+        at += 1
+        for i in range(len(model[].ew)):
+            kv[unsafe_offset=at + i] = Float32(model[].ew[i])
+        at += len(model[].ew)
+        kn[] = Int32(at)
+        return 1
+    var n = Int(kn[])
+    if n < 5 or Int(kv[unsafe_offset=1]) != size or n < 3 + 3 * size:
+        return 0
+    var at = 2
+    if Int(kv[unsafe_offset=at + 3 * size]) != rsize:
+        return 0
+    model[].steps = Int(kv[unsafe_offset=0])
+    for i in range(size):
+        model[].w[i] = Float64(kv[unsafe_offset=at + i])
+        model[].m[i] = Float64(kv[unsafe_offset=at + size + i])
+        model[].v[i] = Float64(kv[unsafe_offset=at + 2 * size + i])
+    at += 3 * size + 1
+    if n < at + 3 * rsize + 2:
+        return 0
+    for i in range(rsize):
+        model[].rw[i] = Float64(kv[unsafe_offset=at + i])
+        model[].rm[i] = Float64(kv[unsafe_offset=at + rsize + i])
+        model[].rv[i] = Float64(kv[unsafe_offset=at + 2 * rsize + i])
+    at += 3 * rsize
+    var sn = Int(kv[unsafe_offset=at])
+    at += 1
+    if n < at + sn + 1:
+        return 0
+    model[].sw = List[Float64](length=sn, fill=0.0)
+    for i in range(sn):
+        model[].sw[i] = Float64(kv[unsafe_offset=at + i])
+    at += sn
+    var en = Int(kv[unsafe_offset=at])
+    at += 1
+    if n < at + en:
+        return 0
+    model[].ew = List[Float64](length=en, fill=0.0)
+    for i in range(en):
+        model[].ew[i] = Float64(kv[unsafe_offset=at + i])
+    return 1
+
+
 @export("ent_predictor_predictor_ext")
 def predictor_ext(handle: Int64, on: Int32) abi("C"):
     var model = model_at(handle)
