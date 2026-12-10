@@ -2925,8 +2925,8 @@ def draw_kernel[
         return
     var r = mix(seed ^ mix(UInt64(Int(step)) * 0x1000000 + UInt64(b)))
     var t = Int(hist) - 1 + Int(r % UInt64(Int(n) - Int(hist)))
-    at[b] = rebind[at.ElementType](Int32(t))
-    act[b] = rebind[act.ElementType](rebind[Int32](a[t]))
+    at[b] = Int32(t)
+    act[b] = a[t]
 
 
 # The hidden layer: before and after GELU.
@@ -2954,24 +2954,22 @@ def hidden_kernel[
         return
     var b = tid // hid
     var u = tid % hid
-    var t = Int(rebind[Int32](at[b]))
-    var action = Int(rebind[Int32](act[b])) & 3
+    var t = Int(at[b])
+    var action = Int(act[b]) & 3
     var nin = hist * d + emb
     var o_e = hid * nin + hid + ACTIONS * d * hid + ACTIONS * d
     var row = u * nin
     var base = (t - hist + 1) * d
-    var s = rebind[Float32](w[hid * nin + u])
+    var s = w[hid * nin + u]
     for j in range(hist * d):
-        s += rebind[Float32](w[row + j]) * rebind[Float32](z[base + j])
+        s += w[row + j] * z[base + j]
     for j in range(emb):
-        s += rebind[Float32](w[row + hist * d + j]) * rebind[Float32](
-            w[o_e + action * emb + j]
-        )
+        s += w[row + hist * d + j] * w[o_e + action * emb + j]
     # (the carried state at the frame, where there is one)
     for j in range(S):
-        s += rebind[Float32](rw[u * S + j]) * rebind[Float32](st[t * S + j])
-    before[tid] = rebind[before.ElementType](s)
-    after[tid] = rebind[after.ElementType](gelu32(s))
+        s += rw[u * S + j] * st[t * S + j]
+    before[tid] = s
+    after[tid] = gelu32(s)
 
 
 # The output layer, the guess and what it is off by: f, dL/dguess, the
@@ -2999,28 +2997,28 @@ def out_kernel[
         return
     var b = tid // d
     var k = tid % d
-    var t = Int(rebind[Int32](at[b]))
-    var raw = Int(rebind[Int32](act[b]))
+    var t = Int(at[b])
+    var raw = Int(act[b])
     var layer = (raw & 3) * d if per != 0 else 0
     var o_w2 = hid * nin + hid
     var o_b2 = o_w2 + ACTIONS * d * hid
     var o_c = o_b2 + ACTIONS * d + ACTIONS * Int(emb32)
-    var s = rebind[Float32](w[o_b2 + layer + k])
+    var s = w[o_b2 + layer + k]
     var row = o_w2 + (layer + k) * hid
     for u in range(hid):
-        s += rebind[Float32](w[row + u]) * rebind[Float32](after[b * hid + u])
+        s += w[row + u] * after[b * hid + u]
     var guess = s
     if residual != 0:
-        guess = rebind[Float32](z[t * d + k]) + rebind[Float32](w[o_c + k]) * s
-    var diff = guess - rebind[Float32](z[(t + 1) * d + k])
+        guess = z[t * d + k] + w[o_c + k] * s
+    var diff = guess - z[(t + 1) * d + k]
     var weight: Float32 = 1.0
     if (raw & 4) != 0:
         weight = wall
     if (raw & 8) != 0:
         weight = 0.0
-    f[tid] = rebind[f.ElementType](s)
-    dz[tid] = rebind[dz.ElementType](2.0 * weight * diff / Float32(Int(batch)))
-    loss[tid] = rebind[loss.ElementType](weight * diff * diff)
+    f[tid] = s
+    dz[tid] = 2.0 * weight * diff / Float32(Int(batch))
+    loss[tid] = weight * diff * diff
 
 
 # Back to the hidden layer: dL/d(before GELU).
@@ -3044,16 +3042,16 @@ def back_kernel[
         return
     var b = tid // hid
     var u = tid % hid
-    var layer = (Int(rebind[Int32](act[b])) & 3) * d if per != 0 else 0
+    var layer = (Int(act[b]) & 3) * d if per != 0 else 0
     var o_w2 = hid * nin + hid
     var o_c = o_w2 + ACTIONS * d * hid + ACTIONS * d + ACTIONS * Int(emb32)
     var s: Float32 = 0.0
     for k in range(d):
-        var g = rebind[Float32](dz[b * d + k])
+        var g = dz[b * d + k]
         if residual != 0:
-            g *= rebind[Float32](w[o_c + k])
-        s += rebind[Float32](w[o_w2 + (layer + k) * hid + u]) * g
-    dh[tid] = rebind[dh.ElementType](s * gelu_slope32(rebind[Float32](before[tid])))
+            g *= w[o_c + k]
+        s += w[o_w2 + (layer + k) * hid + u] * g
+    dh[tid] = s * gelu_slope32(before[tid])
 
 
 # dL/d(the action's embedding as the hidden layer saw it), a row of the
@@ -3077,10 +3075,8 @@ def embed_kernel[
     var j = tid % emb
     var s: Float32 = 0.0
     for u in range(hid):
-        s += rebind[Float32](w[u * nin + Int(hist32) * Int(d32) + j]) * rebind[Float32](
-            dh[b * hid + u]
-        )
-    dx[tid] = rebind[dx.ElementType](s)
+        s += w[u * nin + Int(hist32) * Int(d32) + j] * dh[b * hid + u]
+    dx[tid] = s
 
 
 # A weight's gradient, summed over the batch.
@@ -3121,20 +3117,16 @@ def grad_kernel[
         var j = i % nin
         if j < hist * d:
             for b in range(batch):
-                var t = Int(rebind[Int32](at[b]))
-                g += rebind[Float32](dh[b * hid + u]) * rebind[Float32](
-                    z[(t - hist + 1) * d + j]
-                )
+                var t = Int(at[b])
+                g += dh[b * hid + u] * z[(t - hist + 1) * d + j]
         else:
             for b in range(batch):
-                var action = Int(rebind[Int32](act[b])) & 3
-                g += rebind[Float32](dh[b * hid + u]) * rebind[Float32](
-                    w[o_e + action * emb + j - hist * d]
-                )
+                var action = Int(act[b]) & 3
+                g += dh[b * hid + u] * w[o_e + action * emb + j - hist * d]
     elif i < o_w2:
         var u = i - o_b1
         for b in range(batch):
-            g += rebind[Float32](dh[b * hid + u])
+            g += dh[b * hid + u]
     elif i < o_b2:
         var r = i - o_w2
         var row = r // hid
@@ -3142,36 +3134,36 @@ def grad_kernel[
         var layer = row // d
         var k = row % d
         for b in range(batch):
-            var mine = (Int(rebind[Int32](act[b])) & 3) if per != 0 else 0
+            var mine = (Int(act[b]) & 3) if per != 0 else 0
             if mine == layer:
-                var e = rebind[Float32](dz[b * d + k])
+                var e = dz[b * d + k]
                 if residual != 0:
-                    e *= rebind[Float32](w[o_c + k])
-                g += e * rebind[Float32](after[b * hid + u])
+                    e *= w[o_c + k]
+                g += e * after[b * hid + u]
     elif i < o_e:
         var r = i - o_b2
         var layer = r // d
         var k = r % d
         for b in range(batch):
-            var mine = (Int(rebind[Int32](act[b])) & 3) if per != 0 else 0
+            var mine = (Int(act[b]) & 3) if per != 0 else 0
             if mine == layer:
-                var e = rebind[Float32](dz[b * d + k])
+                var e = dz[b * d + k]
                 if residual != 0:
-                    e *= rebind[Float32](w[o_c + k])
+                    e *= w[o_c + k]
                 g += e
     elif i < o_c:
         var r = i - o_e
         var action = r // emb
         var j = r % emb
         for b in range(batch):
-            if (Int(rebind[Int32](act[b])) & 3) == action:
-                g += rebind[Float32](dx[b * emb + j])
+            if (Int(act[b]) & 3) == action:
+                g += dx[b * emb + j]
     else:
         var k = i - o_c
         if residual != 0:
             for b in range(batch):
-                g += rebind[Float32](dz[b * d + k]) * rebind[Float32](f[b * d + k])
-    grad[i] = rebind[grad.ElementType](g)
+                g += dz[b * d + k] * f[b * d + k]
+    grad[i] = g
 
 
 # A step of Adam, a weight a thread.
@@ -3200,12 +3192,12 @@ def own_mask_kernel[
         var u = i // nin
         var j = i % nin
         if u < Int(own32) and j < Int(hist32) * d and j % d >= Int(place32):
-            w[i] = rebind[w.ElementType](Float32(0.0))
+            w[i] = Float32(0.0)
     elif i >= o_w2:
         var k = ((i - o_w2) // hid) % d
         var u = (i - o_w2) % hid
         if (k < Int(place32)) != (u < Int(own32)):
-            w[i] = rebind[w.ElementType](Float32(0.0))
+            w[i] = Float32(0.0)
 
 
 # And the carried state's weights into the hidden layer: none into the
@@ -3220,7 +3212,7 @@ def own_state_kernel[
     var i = global_idx.x
     if i >= Int(own32) * Int(s32):
         return
-    rw[i] = rebind[rw.ElementType](Float32(0.0))
+    rw[i] = Float32(0.0)
 
 
 def adam_kernel[
@@ -3236,14 +3228,12 @@ def adam_kernel[
     var i = global_idx.x
     if i >= Int(size):
         return
-    var g = rebind[Float32](grad[i])
-    var mi = 0.9 * rebind[Float32](m[i]) + 0.1 * g
-    var vi = 0.999 * rebind[Float32](v[i]) + 0.001 * g * g
-    m[i] = rebind[m.ElementType](mi)
-    v[i] = rebind[v.ElementType](vi)
-    w[i] = rebind[w.ElementType](
-        rebind[Float32](w[i]) - rate * (mi / c1) / (sqrt(vi / c2) + 1.0e-8)
-    )
+    var g = grad[i]
+    var mi = 0.9 * m[i] + 0.1 * g
+    var vi = 0.999 * v[i] + 0.001 * g * g
+    m[i] = mi
+    v[i] = vi
+    w[i] = w[i] - rate * (mi / c1) / (sqrt(vi / c2) + 1.0e-8)
 
 
 # The tuning's kernels: the layers as products of matrices (MAX's
@@ -3273,13 +3263,11 @@ def t_gather_kernel[
     var j = tid % nin
     var v: Float32
     if j < hist * d:
-        v = rebind[Float32](z[(Int(rebind[Int32](at[b])) - hist + 1) * d + j])
+        v = z[(Int(at[b]) - hist + 1) * d + j]
     else:
-        var action = Int(rebind[Int32](act[b])) & 3
-        v = rebind[Float32](
-            rest[Int(hid32) + ACTIONS * d + action * emb + j - hist * d]
-        )
-    x[tid] = rebind[x.ElementType](v)
+        var action = Int(act[b]) & 3
+        v = rest[Int(hid32) + ACTIONS * d + action * emb + j - hist * d]
+    x[tid] = v
 
 
 # before: X W1' in, with b1 out; after: GELU of it.
@@ -3296,9 +3284,9 @@ def t_act_kernel[
     var tid = global_idx.x
     if tid >= Int(batch) * hid:
         return
-    var s = rebind[Float32](before[tid]) + rebind[Float32](rest[tid % hid])
-    before[tid] = rebind[before.ElementType](s)
-    after[tid] = rebind[after.ElementType](gelu32(s))
+    var s = before[tid] + rest[tid % hid]
+    before[tid] = s
+    after[tid] = gelu32(s)
 
 
 # From every action's output (fall = after W2') the row's own: f, the
@@ -3330,29 +3318,29 @@ def t_out_kernel[
         return
     var b = tid // wide
     var row = tid % wide
-    var raw = Int(rebind[Int32](act[b]))
+    var raw = Int(act[b])
     var layer = (raw & 3) if per != 0 else 0
     var e: Float32 = 0.0
     if row // d == layer:
         var k = row % d
-        var t = Int(rebind[Int32](at[b]))
+        var t = Int(at[b])
         var o_c = hid + wide + ACTIONS * Int(emb32)
-        var s = rebind[Float32](fall[tid]) + rebind[Float32](rest[hid + row])
+        var s = fall[tid] + rest[hid + row]
         var guess = s
         if residual != 0:
-            guess = rebind[Float32](z[t * d + k]) + rebind[Float32](rest[o_c + k]) * s
-        var diff = guess - rebind[Float32](z[(t + 1) * d + k])
+            guess = z[t * d + k] + rest[o_c + k] * s
+        var diff = guess - z[(t + 1) * d + k]
         var weight: Float32 = 1.0
         if (raw & 4) != 0:
             weight = wall
         e = 2.0 * weight * diff / Float32(batch)
-        f[b * d + k] = rebind[f.ElementType](s)
-        dz[b * d + k] = rebind[dz.ElementType](e)
-        loss[b * d + k] = rebind[loss.ElementType](weight * diff * diff)
+        f[b * d + k] = s
+        dz[b * d + k] = e
+        loss[b * d + k] = weight * diff * diff
         if residual != 0:
-            e *= rebind[Float32](rest[o_c + k])
-    dall[tid] = rebind[dall.ElementType](e)
-    dallt[row * batch + b] = rebind[dallt.ElementType](e)
+            e *= rest[o_c + k]
+    dall[tid] = e
+    dallt[row * batch + b] = e
 
 
 # dL/d(before GELU) from dg = dall W2, and turned.
@@ -3370,9 +3358,9 @@ def t_slope_kernel[
     var tid = global_idx.x
     if tid >= batch * hid:
         return
-    var s = rebind[Float32](dh[tid]) * gelu_slope32(rebind[Float32](before[tid]))
-    dh[tid] = rebind[dh.ElementType](s)
-    dht[(tid % hid) * batch + tid // hid] = rebind[dht.ElementType](s)
+    var s = dh[tid] * gelu_slope32(before[tid])
+    dh[tid] = s
+    dht[(tid % hid) * batch + tid // hid] = s
 
 
 # dL/d(before GELU) summed over the rows of each action (a hidden unit
@@ -3395,9 +3383,9 @@ def t_sums_kernel[
     var u = tid % hid
     var s: Float32 = 0.0
     for b in range(batch):
-        if (Int(rebind[Int32](act[b])) & 3) == action:
-            s += rebind[Float32](dht[u * batch + b])
-    sums[tid] = rebind[sums.ElementType](s)
+        if (Int(act[b]) & 3) == action:
+            s += dht[u * batch + b]
+    sums[tid] = s
 
 
 # The gradient of the rest: b1, b2, E, c.
@@ -3428,22 +3416,20 @@ def t_rest_kernel[
     var g: Float32 = 0.0
     if i < o_b2:
         for action in range(ACTIONS):
-            g += rebind[Float32](sums[action * hid + i])
+            g += sums[action * hid + i]
     elif i < o_e:
         for b in range(batch):
-            g += rebind[Float32](dallt[(i - o_b2) * batch + b])
+            g += dallt[(i - o_b2) * batch + b]
     elif i < o_c:
         var action = (i - o_e) // emb
         var j = (i - o_e) % emb
         for u in range(hid):
-            g += rebind[Float32](w1[u * nin + Int(hist32) * d + j]) * rebind[Float32](
-                sums[action * hid + u]
-            )
+            g += w1[u * nin + Int(hist32) * d + j] * sums[action * hid + u]
     elif residual != 0:
         var k = i - o_c
         for b in range(batch):
-            g += rebind[Float32](dz[b * d + k]) * rebind[Float32](f[b * d + k])
-    grad[i] = rebind[grad.ElementType](g)
+            g += dz[b * d + k] * f[b * d + k]
+    grad[i] = g
 
 
 # Model.tune on the GPU: `steps` batches of `batch` frames. The weights
@@ -3694,7 +3680,7 @@ def head_draw_kernel[
     var wd = global_idx.x
     if wd >= Int(windows):
         return
-    start[wd] = rebind[start.ElementType](Int32(head_start(key, Int(step), wd, Int(span))))
+    start[wd] = Int32(head_start(key, Int(step), wd, Int(span)))
 
 
 # The first hidden layer, a frame of a window a row.
@@ -3715,11 +3701,11 @@ def head_first_kernel[
         return
     var r = tid // h
     var u = tid % h
-    var frame = Int(rebind[Int32](start[r // Int(length32)])) + r % Int(length32)
-    var s = rebind[Float32](w[h * d + u])
+    var frame = Int(start[r // Int(length32)]) + r % Int(length32)
+    var s = w[h * d + u]
     for j in range(d):
-        s += rebind[Float32](w[u * d + j]) * rebind[Float32](x[frame * d + j])
-    a1[tid] = rebind[a1.ElementType](max(s, 0.0))
+        s += w[u * d + j] * x[frame * d + j]
+    a1[tid] = max(s, 0.0)
 
 
 def head_second_kernel[
@@ -3738,10 +3724,10 @@ def head_second_kernel[
     var r = tid // h
     var u = tid % h
     var o_w2 = h * Int(d32) + h
-    var s = rebind[Float32](w[o_w2 + h * h + u])
+    var s = w[o_w2 + h * h + u]
     for j in range(h):
-        s += rebind[Float32](w[o_w2 + u * h + j]) * rebind[Float32](a1[r * h + j])
-    a2[tid] = rebind[a2.ElementType](max(s, 0.0))
+        s += w[o_w2 + u * h + j] * a1[r * h + j]
+    a2[tid] = max(s, 0.0)
 
 
 def head_out_kernel[
@@ -3761,10 +3747,10 @@ def head_out_kernel[
     var r = tid // e
     var k = tid % e
     var o_w3 = h * Int(d32) + h + h * h + h
-    var s = rebind[Float32](w[o_w3 + e * h + k])
+    var s = w[o_w3 + e * h + k]
     for j in range(h):
-        s += rebind[Float32](w[o_w3 + k * h + j]) * rebind[Float32](a2[r * h + j])
-    o[tid] = rebind[o.ElementType](s)
+        s += w[o_w3 + k * h + j] * a2[r * h + j]
+    o[tid] = s
 
 
 # dL/d(embedding) of a row, from its pairs both ways, and the loss of
@@ -3792,30 +3778,28 @@ def head_pair_kernel[
     var wd = r // length
     var i = r % length
     var base = wd * length
-    var s0 = Int(rebind[Int32](start[wd]))
-    var mine = rebind[Int32](seg[s0 + i])
+    var s0 = Int(start[wd])
+    var mine = seg[s0 + i]
     var g: Float32 = 0.0
     var l: Float32 = 0.0
     for j in range(max(0, i - reach), min(length, i + reach + 1)):
-        if j == i or rebind[Int32](seg[s0 + j]) != mine:
+        if j == i or seg[s0 + j] != mine:
             continue
         var s: Float32 = 1.0e-8
         for q in range(e):
-            var x = rebind[Float32](o[(base + i) * e + q]) - rebind[Float32](
-                o[(base + j) * e + q]
-            )
+            var x = o[(base + i) * e + q] - o[(base + j) * e + q]
             s += x * x
         var far = sqrt(s)
         var err = far - Float32(abs(j - i))
         var weight = 1.0 - tau if err > 0.0 else tau
         g += 2.0 * weight * err / (pairs * far) * (
-            rebind[Float32](o[(base + i) * e + k]) - rebind[Float32](o[(base + j) * e + k])
+            o[(base + i) * e + k] - o[(base + j) * e + k]
         )
         if j > i:
             l += weight * err * err
-    go[tid] = rebind[go.ElementType](g)
+    go[tid] = g
     if k == 0:
-        loss[r] = rebind[loss.ElementType](l)
+        loss[r] = l
 
 
 def head_back2_kernel[
@@ -3837,10 +3821,10 @@ def head_back2_kernel[
     var u = tid % h
     var o_w3 = h * Int(d32) + h + h * h + h
     var s: Float32 = 0.0
-    if rebind[Float32](a2[tid]) > 0.0:
+    if a2[tid] > 0.0:
         for k in range(e):
-            s += rebind[Float32](w[o_w3 + k * h + u]) * rebind[Float32](go[r * e + k])
-    d2[tid] = rebind[d2.ElementType](s)
+            s += w[o_w3 + k * h + u] * go[r * e + k]
+    d2[tid] = s
 
 
 def head_back1_kernel[
@@ -3861,10 +3845,10 @@ def head_back1_kernel[
     var j = tid % h
     var o_w2 = h * Int(d32) + h
     var s: Float32 = 0.0
-    if rebind[Float32](a1[tid]) > 0.0:
+    if a1[tid] > 0.0:
         for u in range(h):
-            s += rebind[Float32](w[o_w2 + u * h + j]) * rebind[Float32](d2[r * h + u])
-    d1[tid] = rebind[d1.ElementType](s)
+            s += w[o_w2 + u * h + j] * d2[r * h + u]
+    d1[tid] = s
 
 
 # A weight's gradient, summed over the rows.
@@ -3900,31 +3884,31 @@ def head_grad_kernel[
         var u = i // d
         var j = i % d
         for r in range(rows):
-            var frame = Int(rebind[Int32](start[r // length])) + r % length
-            g += rebind[Float32](d1[r * h + u]) * rebind[Float32](x[frame * d + j])
+            var frame = Int(start[r // length]) + r % length
+            g += d1[r * h + u] * x[frame * d + j]
     elif i < o_w2:
         var u = i - o_b1
         for r in range(rows):
-            g += rebind[Float32](d1[r * h + u])
+            g += d1[r * h + u]
     elif i < o_b2:
         var u = (i - o_w2) // h
         var j = (i - o_w2) % h
         for r in range(rows):
-            g += rebind[Float32](d2[r * h + u]) * rebind[Float32](a1[r * h + j])
+            g += d2[r * h + u] * a1[r * h + j]
     elif i < o_w3:
         var u = i - o_b2
         for r in range(rows):
-            g += rebind[Float32](d2[r * h + u])
+            g += d2[r * h + u]
     elif i < o_b3:
         var k = (i - o_w3) // h
         var u = (i - o_w3) % h
         for r in range(rows):
-            g += rebind[Float32](go[r * e + k]) * rebind[Float32](a2[r * h + u])
+            g += go[r * e + k] * a2[r * h + u]
     else:
         var k = i - o_b3
         for r in range(rows):
-            g += rebind[Float32](go[r * e + k])
-    grad[i] = rebind[grad.ElementType](g)
+            g += go[r * e + k]
+    grad[i] = g
 
 
 # Head.learn on the GPU: `steps` batches of `windows` windows. The rate
@@ -4144,32 +4128,30 @@ def plan_hidden_kernel[
     var nin = hist * d + emb
     var o_e = hid * nin + hid + ACTIONS * d * hid + ACTIONS * d
     var row = u * nin
-    var s = rebind[Float32](w[hid * nin + u])
+    var s = w[hid * nin + u]
     for q in range(hist):
         var m = level - hist + q
         if m >= 1:
             var base = (level_at(m) + (c >> (2 * (level - m)))) * d
             for k in range(d):
-                s += rebind[Float32](w[row + q * d + k]) * rebind[Float32](lat[base + k])
+                s += w[row + q * d + k] * lat[base + k]
         else:
             var base = (hist - 1 + m) * d
             for k in range(d):
-                s += rebind[Float32](w[row + q * d + k]) * rebind[Float32](root[base + k])
+                s += w[row + q * d + k] * root[base + k]
     for j in range(emb):
-        s += rebind[Float32](w[row + hist * d + j]) * rebind[Float32](
-            w[o_e + (c & 3) * emb + j]
-        )
+        s += w[row + hist * d + j] * w[o_e + (c & 3) * emb + j]
     # (the carried state of the node guessed from: the root's, or its
     # parent's a step on)
     if S > 0:
         if level >= 2:
             var base = (level_at(level - 1) + (c >> 2)) * S
             for j in range(S):
-                s += rebind[Float32](rw[u * S + j]) * rebind[Float32](states[base + j])
+                s += rw[u * S + j] * states[base + j]
         else:
             for j in range(S):
-                s += rebind[Float32](rw[u * S + j]) * rebind[Float32](rstate[j])
-    after[tid] = rebind[after.ElementType](gelu32(s))
+                s += rw[u * S + j] * rstate[j]
+    after[tid] = gelu32(s)
 
 
 # The carried state of a level's nodes: their parent's, a step on by the
@@ -4198,36 +4180,34 @@ def plan_state_kernel[
     var rr = Int(hid32) * S + u * stride
     var ru = rr + G
     var rn = ru + G
-    var ar = rebind[Float32](rw[rr + d + S])
-    var au = rebind[Float32](rw[ru + d + S])
-    var cx = rebind[Float32](rw[rn + d + S])
-    var ch = rebind[Float32](rw[Int(hid32) * S + 3 * G + u])
+    var ar = rw[rr + d + S]
+    var au = rw[ru + d + S]
+    var cx = rw[rn + d + S]
+    var ch = rw[Int(hid32) * S + 3 * G + u]
     for j in range(d):
-        var x = rebind[Float32](lat[zat + j])
-        ar += rebind[Float32](rw[rr + j]) * x
-        au += rebind[Float32](rw[ru + j]) * x
-        cx += rebind[Float32](rw[rn + j]) * x
+        var x = lat[zat + j]
+        ar += rw[rr + j] * x
+        au += rw[ru + j] * x
+        cx += rw[rn + j] * x
     var mine: Float32
     if level >= 2:
         var base = (level_at(level - 1) + (c >> 2)) * S
         for j in range(S):
-            var x = rebind[Float32](states[base + j])
-            ar += rebind[Float32](rw[rr + d + j]) * x
-            au += rebind[Float32](rw[ru + d + j]) * x
-            ch += rebind[Float32](rw[rn + d + j]) * x
-        mine = rebind[Float32](states[base + u])
+            var x = states[base + j]
+            ar += rw[rr + d + j] * x
+            au += rw[ru + d + j] * x
+            ch += rw[rn + d + j] * x
+        mine = states[base + u]
     else:
         for j in range(S):
-            var x = rebind[Float32](rstate[j])
-            ar += rebind[Float32](rw[rr + d + j]) * x
-            au += rebind[Float32](rw[ru + d + j]) * x
-            ch += rebind[Float32](rw[rn + d + j]) * x
-        mine = rebind[Float32](rstate[u])
+            var x = rstate[j]
+            ar += rw[rr + d + j] * x
+            au += rw[ru + d + j] * x
+            ch += rw[rn + d + j] * x
+        mine = rstate[u]
     var q = sigmoid32(au)
     var nw = tanh(cx + sigmoid32(ar) * ch)
-    states[(level_at(level) + c) * S + u] = rebind[states.ElementType](
-        (1.0 - q) * nw + q * mine
-    )
+    states[(level_at(level) + c) * S + u] = (1.0 - q) * nw + q * mine
 
 
 def plan_out_kernel[
@@ -4255,18 +4235,18 @@ def plan_out_kernel[
     var o_w2 = hid * nin + hid
     var o_b2 = o_w2 + ACTIONS * d * hid
     var o_c = o_b2 + ACTIONS * d + ACTIONS * Int(emb32)
-    var s = rebind[Float32](w[o_b2 + layer + k])
+    var s = w[o_b2 + layer + k]
     var row = o_w2 + (layer + k) * hid
     for u in range(hid):
-        s += rebind[Float32](w[row + u]) * rebind[Float32](after[c * hid + u])
+        s += w[row + u] * after[c * hid + u]
     if residual != 0:
         var was: Float32
         if level >= 2:
-            was = rebind[Float32](lat[(level_at(level - 1) + (c >> 2)) * d + k])
+            was = lat[(level_at(level - 1) + (c >> 2)) * d + k]
         else:
-            was = rebind[Float32](root[(hist - 1) * d + k])
-        s = was + rebind[Float32](w[o_c + k]) * s
-    lat[(level_at(level) + c) * d + k] = rebind[lat.ElementType](s)
+            was = root[(hist - 1) * d + k]
+        s = was + w[o_c + k] * s
+    lat[(level_at(level) + c) * d + k] = s
 
 
 # The head's first layer of every guess, whitened on the way.
@@ -4288,10 +4268,10 @@ def plan_first_kernel[
     var r = tid // h
     var u = tid % h
     # (white: W1 with the whitening in it, h x d, then its offsets, h)
-    var s = rebind[Float32](w[h * d + u]) + rebind[Float32](white[h * d + u])
+    var s = w[h * d + u] + white[h * d + u]
     for j in range(d):
-        s += rebind[Float32](white[u * d + j]) * rebind[Float32](lat[r * d + j])
-    a1[tid] = rebind[a1.ElementType](max(s, 0.0))
+        s += white[u * d + j] * lat[r * d + j]
+    a1[tid] = max(s, 0.0)
 
 
 # What a guess costs by itself: its distance to the goal (the head's, or
@@ -4319,9 +4299,9 @@ def plan_cost_kernel[
     var dread: Float32 = 0.0
     for t in range(Int(feared)):
         var base = t * (d + 1)
-        var logit = rebind[Float32](fear[base + d])
+        var logit = fear[base + d]
         for q in range(Int(place32), d):
-            logit += rebind[Float32](fear[base + q]) * rebind[Float32](lat[n * d + q])
+            logit += fear[base + q] * lat[n * d + q]
         dread += Float32(1.0) / (1.0 + exp(-logit))
     var far: Float32 = 0.0
     if aim == 0:
@@ -4330,24 +4310,24 @@ def plan_cost_kernel[
     elif by_head != 0:
         far = 1.0e-8
         for k in range(e):
-            var x = rebind[Float32](o[n * e + k]) - rebind[Float32](goal[d + k])
+            var x = o[n * e + k] - goal[d + k]
             far += x * x
         far = sqrt(far)
     else:
         for k in range(d):
-            var x = rebind[Float32](lat[n * d + k]) - rebind[Float32](goal[k])
+            var x = lat[n * d + k] - goal[k]
             far += x * x
     var times: Float32 = 0.0
     for p in range(Int(places)):
         var s: Float32 = 0.0
         for k in range(Int(place32) if place32 > 0 else d):
-            var x = rebind[Float32](lat[n * d + k]) - rebind[Float32](seen[p * d + k])
+            var x = lat[n * d + k] - seen[p * d + k]
             s += x * x
         if s < near2:
             times += 1.0
-    local[n] = rebind[local.ElementType](far + charge * times + flee * dread)
-    local[Int(rows) + n] = rebind[local.ElementType](times)
-    local[2 * Int(rows) + n] = rebind[local.ElementType](dread)
+    local[n] = far + charge * times + flee * dread
+    local[Int(rows) + n] = times
+    local[2 * Int(rows) + n] = dread
 
 
 # What the eat term's heads say of a guess, for the planner with no goal
@@ -4377,9 +4357,9 @@ def plan_live_kernel[
         var s4: Float32 = 0.0
         for k in range(5):
             var base = (k * 4 + act) * (d + 1)
-            var logit = rebind[Float32](hw[base + d])
+            var logit = hw[base + d]
             for q in range(d):
-                logit += rebind[Float32](hw[base + q]) * rebind[Float32](lat[n * d + q])
+                logit += hw[base + q] * lat[n * d + q]
             var p_: Float32 = Float32(1.0) / (1.0 + exp(-logit))
             if k == 0:
                 s0 = p_
@@ -4391,12 +4371,12 @@ def plan_live_kernel[
                 s3 = p_
             else:
                 s4 = p_
-        told[9 * n + 2 * act] = rebind[told.ElementType](s0)
-        told[9 * n + 2 * act + 1] = rebind[told.ElementType](s1)
+        told[9 * n + 2 * act] = s0
+        told[9 * n + 2 * act + 1] = s1
         var q_: Float32 = s2 * inv + nearw * s4 - die * s3
         if act == 0 or q_ > most:
             most = q_
-    told[9 * n + 8] = rebind[told.ElementType](most)
+    told[9 * n + 8] = most
 
 
 struct GpuPlan(Movable):
@@ -4716,7 +4696,7 @@ def sight_bit[
     record_bytes: Int,
 ) -> Float32:
     comptime assert bytes.flat_rank == 1, "rows"
-    var byte = Int(rebind[UInt8](bytes[32 + record * record_bytes + 12 + (channel >> 3)]))
+    var byte = Int(bytes[32 + record * record_bytes + 12 + (channel >> 3)])
     return Float32((byte >> (channel & 7)) & 1)
 
 
@@ -4740,13 +4720,13 @@ def enc_input_kernel[
         return
     var f = tid // hid
     var j = tid % hid
-    var record = Int(rebind[Int32](seq[f]))
+    var record = Int(seq[f])
     var row = j * (inputs + hid)
     var s: Float32 = 0.0
     for c in range(inputs):
-        s += rebind[Float32](w[row + c]) * sight_bit(bytes, record, c, Int(record_bytes))
-    iin[tid] = rebind[iin.ElementType](s)
-    v[tid] = rebind[v.ElementType](Float32(0.0))
+        s += w[row + c] * sight_bit(bytes, record, c, Int(record_bytes))
+    iin[tid] = s
+    v[tid] = Float32(0.0)
 
 
 # Step t of every frame: network.ent's propagate and integrate.
@@ -4770,13 +4750,13 @@ def enc_step_kernel[
         return
     var f = tid // hid
     var j = tid % hid
-    var s = rebind[Float32](iin[tid])
+    var s = iin[tid]
     if t > 0:
         var row = j * (inputs + hid) + inputs
         var was = (f * Int(steps32) + t - 1) * hid
         for i in range(hid):
-            s += rebind[Float32](w[row + i]) * rebind[Float32](z[was + i])
-    var x = alpha * rebind[Float32](v[tid]) + s
+            s += w[row + i] * z[was + i]
+    var x = alpha * v[tid] + s
     var near = 1.0 - abs(x - thr) / thr
     var at = (f * Int(steps32) + t) * hid + j
     var fired: Float32 = 0.0
@@ -4787,14 +4767,14 @@ def enc_step_kernel[
         var slope: Float32 = 0.0
         if x > 0.0 and x < thr:
             slope = 1.0 / thr
-        psi[at] = rebind[psi.ElementType](slope)
+        psi[at] = slope
     else:
-        psi[at] = rebind[psi.ElementType](gamma * max(near, 0.0) / thr)
+        psi[at] = gamma * max(near, 0.0) / thr
         if x >= thr:
             fired = 1.0
             x -= thr
-    z[at] = rebind[z.ElementType](fired)
-    v[tid] = rebind[v.ElementType](x)
+    z[at] = fired
+    v[tid] = x
 
 
 # The readouts over a frame's steps, and their mean: the latent.
@@ -4817,17 +4797,17 @@ def enc_read_kernel[
     var f = tid // classes
     var k = tid % classes
     var o_out = hid * (Int(inputs32) + hid)
-    var bias = rebind[Float32](w[o_out + classes * hid + k])
+    var bias = w[o_out + classes * hid + k]
     var y: Float32 = 0.0
     var vote: Float32 = 0.0
     for t in range(steps):
         var s: Float32 = 0.0
         var at = (f * steps + t) * hid
         for j in range(hid):
-            s += rebind[Float32](w[o_out + k * hid + j]) * rebind[Float32](z[at + j])
+            s += w[o_out + k * hid + j] * z[at + j]
         y = kappa * y + s + bias
         vote += y
-    lat[tid] = rebind[lat.ElementType](vote / Float32(steps))
+    lat[tid] = vote / Float32(steps)
 
 
 # 1 + kappa + .. : what an error of every step comes to at step t, going
@@ -4864,18 +4844,16 @@ def enc_back_kernel[
     var o_out = hid * (inputs + hid)
     var out: Float32 = 0.0
     for k in range(classes):
-        out += rebind[Float32](w[o_out + k * hid + j]) * rebind[Float32](gz[f * classes + k])
+        out += w[o_out + k * hid + j] * gz[f * classes + k]
     out *= after_sum(kappa, steps, t) / Float32(steps)
     var next = (f * (steps + 1) + t + 1) * hid
     var rec: Float32 = 0.0
     for m in range(hid):
-        rec += rebind[Float32](w[m * (inputs + hid) + inputs + j]) * rebind[Float32](
-            vbar[next + m]
-        )
+        rec += w[m * (inputs + hid) + inputs + j] * vbar[next + m]
     var zbar = out + through * rec
-    vbar[(f * (steps + 1) + t) * hid + j] = rebind[vbar.ElementType](
-        rebind[Float32](psi[(f * steps + t) * hid + j]) * zbar
-        + alpha * rebind[Float32](vbar[next + j])
+    vbar[(f * (steps + 1) + t) * hid + j] = (
+        psi[(f * steps + t) * hid + j] * zbar
+        + alpha * vbar[next + j]
     )
 
 
@@ -4909,35 +4887,31 @@ def enc_grad_kernel[
     if i < o_out:
         var j = i // stride
         var c = i % stride
-        if rebind[Float32](mask[i]) != 0.0:
+        if mask[i] != 0.0:
             if c < inputs:
                 for f in range(frames):
-                    if sight_bit(bytes, Int(rebind[Int32](seq[f])), c, Int(record_bytes)) != 0.0:
+                    if sight_bit(bytes, Int(seq[f]), c, Int(record_bytes)) != 0.0:
                         for t in range(steps):
-                            g += rebind[Float32](vbar[(f * (steps + 1) + t) * hid + j])
+                            g += vbar[(f * (steps + 1) + t) * hid + j]
             else:
                 for f in range(frames):
                     for t in range(1, steps):
-                        g += rebind[Float32](vbar[(f * (steps + 1) + t) * hid + j]) * rebind[
-                            Float32
-                        ](z[(f * steps + t - 1) * hid + c - inputs])
+                        g += vbar[(f * (steps + 1) + t) * hid + j] * z[(f * steps + t - 1) * hid + c - inputs]
     elif i < o_bias:
         var k = (i - o_out) // hid
         var j = (i - o_out) % hid
-        for f in range(frames if rebind[Float32](mask[i]) != 0.0 else 0):
-            var err = rebind[Float32](gz[f * classes + k]) / Float32(steps)
+        for f in range(frames if mask[i] != 0.0 else 0):
+            var err = gz[f * classes + k] / Float32(steps)
             for t in range(steps):
-                g += err * after_sum(kappa, steps, t) * rebind[Float32](
-                    z[(f * steps + t) * hid + j]
-                )
+                g += err * after_sum(kappa, steps, t) * z[(f * steps + t) * hid + j]
     else:
         var k = i - o_bias
         var all: Float32 = 0.0
         for t in range(steps):
             all += after_sum(kappa, steps, t)
         for f in range(frames):
-            g += rebind[Float32](gz[f * classes + k]) / Float32(steps) * all
-    grad[i] = rebind[grad.ElementType](g)
+            g += gz[f * classes + k] / Float32(steps) * all
+    grad[i] = g
 
 
 # Each hidden neuron's spikes of the batch, added to those before.
@@ -4953,10 +4927,10 @@ def enc_rate_kernel[
     var j = global_idx.x
     if j >= hid:
         return
-    var s = rebind[Float32](rates[j])
+    var s = rates[j]
     for r in range(Int(frames) * Int(steps32)):
-        s += rebind[Float32](z[r * hid + j])
-    rates[j] = rebind[rates.ElementType](s)
+        s += z[r * hid + j]
+    rates[j] = s
 
 
 # ---- A measure: the encoder as a small convolutional network ----------
@@ -4988,9 +4962,7 @@ def conv_in_kernel[
         return
     var f = tid // inputs
     var c = tid % inputs
-    x[tid] = rebind[x.ElementType](
-        sight_bit(bytes, Int(rebind[Int32](seq[f])), c, Int(record_bytes))
-    )
+    x[tid] = sight_bit(bytes, Int(seq[f]), c, Int(record_bytes))
 
 
 # A layer of filters: `cin` of the input's `stride` channels a tile in,
@@ -5018,7 +4990,7 @@ def conv_fwd_kernel[
     var f = tid // (cout * tiles)
     var py = p // side
     var px = p % side
-    var y = rebind[Float32](w[Int(boff32) + co])
+    var y = w[Int(boff32) + co]
     for tap in range(9):
         var qy = py + tap // 3 - 1
         var qx = px + tap % 3 - 1
@@ -5026,8 +4998,8 @@ def conv_fwd_kernel[
             var src = (f * tiles + qy * side + qx) * stride
             var row = Int(woff32) + (co * 9 + tap) * cin
             for ci in range(cin):
-                y += rebind[Float32](w[row + ci]) * rebind[Float32](xin[src + ci])
-    xout[tid] = rebind[xout.ElementType](max(y, 0.0))
+                y += w[row + ci] * xin[src + ci]
+    xout[tid] = max(y, 0.0)
 
 
 # The stack's dimensions from its last layer, linear.
@@ -5048,11 +5020,11 @@ def conv_fc_kernel[
         return
     var f = tid // dims
     var k = tid % dims
-    var y = rebind[Float32](w[Int(boff32) + k])
+    var y = w[Int(boff32) + k]
     var row = Int(woff32) + k * n
     for i in range(n):
-        y += rebind[Float32](w[row + i]) * rebind[Float32](xin[f * n + i])
-    lat[f * Int(classes32) + Int(loff32) + k] = rebind[lat.ElementType](y)
+        y += w[row + i] * xin[f * n + i]
+    lat[f * Int(classes32) + Int(loff32) + k] = y
 
 
 # Back: dL/d of the last layer's outputs from dL/dz.
@@ -5074,12 +5046,10 @@ def conv_fc_back_kernel[
     var f = tid // n
     var i = tid % n
     var s: Float32 = 0.0
-    if rebind[Float32](a[tid]) > 0.0:
+    if a[tid] > 0.0:
         for k in range(Int(dims32)):
-            s += rebind[Float32](w[Int(woff32) + k * n + i]) * rebind[Float32](
-                gz[f * Int(classes32) + Int(loff32) + k]
-            )
-    d[tid] = rebind[d.ElementType](s)
+            s += w[Int(woff32) + k * n + i] * gz[f * Int(classes32) + Int(loff32) + k]
+    d[tid] = s
 
 
 # Back through a layer of filters: dL/d of its inputs (the layer
@@ -5107,17 +5077,15 @@ def conv_back_kernel[
     var qy = q // side
     var qx = q % side
     var s: Float32 = 0.0
-    if rebind[Float32](ain[tid]) > 0.0:
+    if ain[tid] > 0.0:
         for tap in range(9):
             var py = qy - (tap // 3 - 1)
             var px = qx - (tap % 3 - 1)
             if py >= 0 and py < side and px >= 0 and px < side:
                 var src = (f * tiles + py * side + px) * cout
                 for co in range(cout):
-                    s += rebind[Float32](
-                        w[Int(woff32) + (co * 9 + tap) * cin + ci]
-                    ) * rebind[Float32](dout[src + co])
-    din[tid] = rebind[din.ElementType](s)
+                    s += w[Int(woff32) + (co * 9 + tap) * cin + ci] * dout[src + co]
+    din[tid] = s
 
 
 # A layer's filters' and biases' gradient, summed over the frames.
@@ -5151,14 +5119,12 @@ def conv_grad_kernel[
                 var qy = p // side + oy
                 var qx = p % side + ox
                 if qy >= 0 and qy < side and qx >= 0 and qx < side:
-                    g += rebind[Float32](dout[(f * tiles + p) * cout + co]) * rebind[
-                        Float32
-                    ](xin[(f * tiles + qy * side + qx) * stride + ci])
+                    g += dout[(f * tiles + p) * cout + co] * xin[(f * tiles + qy * side + qx) * stride + ci]
     else:
         var co = i - cout * 9 * cin
         for r in range(Int(frames) * tiles):
-            g += rebind[Float32](dout[r * cout + co])
-    grad[Int(woff32) + i] = rebind[grad.ElementType](g)
+            g += dout[r * cout + co]
+    grad[Int(woff32) + i] = g
 
 
 # The dimensions' rows' and biases' gradient.
@@ -5182,14 +5148,12 @@ def conv_fc_grad_kernel[
         var k = i // n
         var j = i % n
         for f in range(Int(frames)):
-            g += rebind[Float32](gz[f * Int(classes32) + Int(loff32) + k]) * rebind[
-                Float32
-            ](xin[f * n + j])
+            g += gz[f * Int(classes32) + Int(loff32) + k] * xin[f * n + j]
     else:
         var k = i - dims * n
         for f in range(Int(frames)):
-            g += rebind[Float32](gz[f * Int(classes32) + Int(loff32) + k])
-    grad[Int(woff32) + i] = rebind[grad.ElementType](g)
+            g += gz[f * Int(classes32) + Int(loff32) + k]
+    grad[Int(woff32) + i] = g
 
 
 # How many weights a stack has: `cin` channels seen, `c` a layer, `dims`
@@ -6043,11 +6007,9 @@ def joint_rows_kernel[
         return
     var each = Int(length) - Int(hist)
     var i = (b // each) * Int(length) + Int(hist) - 1 + b % each
-    at[b] = rebind[at.ElementType](Int32(i))
+    at[b] = Int32(i)
     # (bit 8: the frame guessed begins an episode, the guess counts nothing)
-    act[b] = rebind[act.ElementType](
-        (rebind[Int32](a[i]) & 7) | (rebind[Int32](a[i + 1]) & 8)
-    )
+    act[b] = (a[i] & 7) | (a[i + 1] & 8)
 
 
 # A direction's part of SVReg: what dL/dz takes of it (a scale and the
@@ -6070,14 +6032,14 @@ def joint_sv_kernel[
     for i in range(n):
         var s: Float32 = 0.0
         for j in range(d):
-            s += rebind[Float32](z[i * d + j]) * rebind[Float32](u[dir * d + j])
+            s += z[i * d + j] * u[dir * d + j]
         mean += s
     mean /= Float32(n)
     var spread: Float32 = 0.0
     for i in range(n):
         var s: Float32 = 0.0
         for j in range(d):
-            s += rebind[Float32](z[i * d + j]) * rebind[Float32](u[dir * d + j])
+            s += z[i * d + j] * u[dir * d + j]
         spread += (s - mean) * (s - mean)
     var sd = sqrt(spread / Float32(n))
     var share: Float32 = 0.0
@@ -6091,9 +6053,9 @@ def joint_sv_kernel[
     var scale: Float32 = 0.0
     if slope != 0.0 and sd > 1.0e-12:
         scale = lam * slope / (Float32(Int(dirs32)) * Float32(n) * sd)
-    stat[dir * 3] = rebind[stat.ElementType](scale)
-    stat[dir * 3 + 1] = rebind[stat.ElementType](mean)
-    stat[dir * 3 + 2] = rebind[stat.ElementType](share)
+    stat[dir * 3] = scale
+    stat[dir * 3 + 1] = mean
+    stat[dir * 3 + 2] = share
 
 
 # A dimension's part of the slowness: its mean, its spread and how far it
@@ -6117,24 +6079,24 @@ def joint_slow_kernel[
     if j == d:
         var gates: Float32 = 0.0
         for k in range(d):
-            gates += rebind[Float32](w[Int(o_c) + k])
-        stat[3 * d] = rebind[stat.ElementType](gates / Float32(d))
+            gates += w[Int(o_c) + k]
+        stat[3 * d] = gates / Float32(d)
         return
     var mean: Float32 = 0.0
     for i in range(n):
-        mean += rebind[Float32](z[i * d + j])
+        mean += z[i * d + j]
     mean /= Float32(n)
     var spread: Float32 = 0.0
     var moved: Float32 = 0.0
     for i in range(n):
-        var e = rebind[Float32](z[i * d + j]) - mean
+        var e = z[i * d + j] - mean
         spread += e * e
-        if i % length < length - 1 and (Int(rebind[Int32](a[i + 1])) & 8) == 0:
-            var m = rebind[Float32](z[(i + 1) * d + j]) - rebind[Float32](z[i * d + j])
+        if i % length < length - 1 and (Int(a[i + 1]) & 8) == 0:
+            var m = z[(i + 1) * d + j] - z[i * d + j]
             moved += m * m
-    stat[j * 3] = rebind[stat.ElementType](mean)
-    stat[j * 3 + 1] = rebind[stat.ElementType](spread)
-    stat[j * 3 + 2] = rebind[stat.ElementType](moved)
+    stat[j * 3] = mean
+    stat[j * 3 + 1] = spread
+    stat[j * 3 + 2] = moved
 
 
 # dL/dz of a latent's dimension: the prediction's (as the guess's target,
@@ -6176,16 +6138,16 @@ def joint_gz_kernel[
     var each = length - hist
     var g: Float32 = 0.0
     if stop == 0 and t - 1 >= hist - 1:
-        g -= rebind[Float32](dz[(r * each + t - hist) * d + j])
+        g -= dz[(r * each + t - hist) * d + j]
     for k in range(hist):
         var ti = t + hist - 1 - k
         if ti < hist - 1 or ti > length - 2:
             continue
         var b = r * each + ti - (hist - 1)
         for q in range(hid):
-            g += rebind[Float32](w[q * nin + k * d + j]) * rebind[Float32](dh[b * hid + q])
+            g += w[q * nin + k * d + j] * dh[b * hid + q]
         if k == hist - 1 and residual != 0:
-            g += rebind[Float32](dz[b * d + j])
+            g += dz[b * d + j]
     # (through the carried state: the frame's latent into its three gates)
     var S = Int(s32)
     if S > 0:
@@ -6195,37 +6157,35 @@ def joint_gz_kernel[
             var rr = hid * S + q * stride
             var at = (f * S + q) * 3
             g += (
-                rebind[Float32](rw[rr + j]) * rebind[Float32](dl[at])
-                + rebind[Float32](rw[rr + G + j]) * rebind[Float32](dl[at + 1])
-                + rebind[Float32](rw[rr + 2 * G + j]) * rebind[Float32](dl[at + 2])
+                rw[rr + j] * dl[at]
+                + rw[rr + G + j] * dl[at + 1]
+                + rw[rr + 2 * G + j] * dl[at + 2]
             )
     for dir in range(Int(dirs32)):
-        var scale = rebind[Float32](sv[dir * 3])
+        var scale = sv[dir * 3]
         if scale != 0.0:
             var p: Float32 = 0.0
             for q in range(d):
-                p += rebind[Float32](z[f * d + q]) * rebind[Float32](u[dir * d + q])
-            g += scale * (p - rebind[Float32](sv[dir * 3 + 1])) * rebind[Float32](
-                u[dir * d + j]
-            )
+                p += z[f * d + q] * u[dir * d + q]
+            g += scale * (p - sv[dir * 3 + 1]) * u[dir * d + j]
     var first = d - Int(slow32)
     if j >= first:
         var spread: Float32 = 0.0
         var moved: Float32 = 0.0
         for q in range(first, d):
-            spread += rebind[Float32](slow[q * 3 + 1])
-            moved += rebind[Float32](slow[q * 3 + 2])
+            spread += slow[q * 3 + 1]
+            moved += slow[q * 3 + 2]
         var pairs = Float32((n // length) * (length - 1))
         moved /= pairs
         spread = spread / Float32(n) + 1.0e-12
         var da = beta / (2.0 * spread)
         var dv = -beta * moved / (2.0 * spread * spread)
-        var here = rebind[Float32](z[f * d + j])
-        if t < length - 1 and (Int(rebind[Int32](a[f + 1])) & 8) == 0:
-            g -= da * 2.0 * (rebind[Float32](z[(f + 1) * d + j]) - here) / pairs
-        if t > 0 and (Int(rebind[Int32](a[f])) & 8) == 0:
-            g += da * 2.0 * (here - rebind[Float32](z[(f - 1) * d + j])) / pairs
-        g += dv * 2.0 * (here - rebind[Float32](slow[j * 3])) / Float32(n)
+        var here = z[f * d + j]
+        if t < length - 1 and (Int(a[f + 1]) & 8) == 0:
+            g -= da * 2.0 * (z[(f + 1) * d + j] - here) / pairs
+        if t > 0 and (Int(a[f]) & 8) == 0:
+            g += da * 2.0 * (here - z[(f - 1) * d + j]) / pairs
+        g += dv * 2.0 * (here - slow[j * 3]) / Float32(n)
     # Apart: two frames he moved between (the action not blocked, the next
     # frame not an episode's first) nearer than `margin`, squared, are
     # pushed apart: apart * max(0, margin - |z' - z|^2), the mean over a
@@ -6233,40 +6193,40 @@ def joint_gz_kernel[
     var pd = Int(place32) if place32 > 0 else d
     if apart > 0.0 and j < pd:
         var per_pair = apart / Float32((n // length) * (length - 1))
-        var here = rebind[Float32](z[f * d + j])
+        var here = z[f * d + j]
         if t < length - 1:
-            var act = Int(rebind[Int32](a[f]))
-            var nxt = Int(rebind[Int32](a[f + 1]))
+            var act = Int(a[f])
+            var nxt = Int(a[f + 1])
             if (act & 4) == 0 and (nxt & 8) == 0:
                 var far: Float32 = 0.0
                 for q in range(pd):
-                    var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
+                    var x = z[(f + 1) * d + q] - z[f * d + q]
                     far += x * x
                 if far < margin:
-                    g += per_pair * 2.0 * (rebind[Float32](z[(f + 1) * d + j]) - here)
+                    g += per_pair * 2.0 * (z[(f + 1) * d + j] - here)
         if t > 0:
-            var act = Int(rebind[Int32](a[f - 1]))
-            var nxt = Int(rebind[Int32](a[f]))
+            var act = Int(a[f - 1])
+            var nxt = Int(a[f])
             if (act & 4) == 0 and (nxt & 8) == 0:
                 var far: Float32 = 0.0
                 for q in range(pd):
-                    var x = rebind[Float32](z[f * d + q]) - rebind[Float32](z[(f - 1) * d + q])
+                    var x = z[f * d + q] - z[(f - 1) * d + q]
                     far += x * x
                 if far < margin:
-                    g -= per_pair * 2.0 * (here - rebind[Float32](z[(f - 1) * d + j]))
+                    g -= per_pair * 2.0 * (here - z[(f - 1) * d + j])
     # Eat: whether the frame's action eats a pellet (its bit 16), read
     # from the latent by a row of weights an action: the cross-entropy,
     # the mean over a batch's frames.
     if eat > 0.0:
-        var act = Int(rebind[Int32](a[f]))
+        var act = Int(a[f])
         var base = (act & 3) * (d + 1)
-        var logit = rebind[Float32](ew[base + d])
+        var logit = ew[base + d]
         for q in range(d):
-            logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+            logit += ew[base + q] * z[f * d + q]
         var said: Float32 = 1.0 / (1.0 + exp(-logit))
         var ate: Float32 = 1.0 if (act & 16) != 0 else 0.0
-        g += eat * (said - ate) * rebind[Float32](ew[base + j]) / Float32(n)
-    gz[tid] = rebind[gz.ElementType](g)
+        g += eat * (said - ate) * ew[base + j] / Float32(n)
+    gz[tid] = g
 
 
 # What a row of the see head is to say of a record: a tile's bit of its
@@ -6290,12 +6250,12 @@ def see_y[
     var axis = (row % (2 * side)) // side
     var j = row % side
     var at = 32 + record * record_bytes
-    var gc = Int(rebind[UInt8](bytes[at + 4 + 2 * kind]))
-    var gr = Int(rebind[UInt8](bytes[at + 5 + 2 * kind]))
+    var gc = Int(bytes[at + 4 + 2 * kind])
+    var gr = Int(bytes[at + 5 + 2 * kind])
     if gc == 255:
         return Float32(0.0)
-    var dx = ((gc - Int(rebind[UInt8](bytes[at + 2])) + 42) % 28) - 14
-    var dy = gr - Int(rebind[UInt8](bytes[at + 3]))
+    var dx = ((gc - Int(bytes[at + 2]) + 42) % 28) - 14
+    var dy = gr - Int(bytes[at + 3])
     if dx < -r or dx > r or dy < -r or dy > r:
         return Float32(0.0)
     var hit = (dx + r == j) if axis == 0 else (dy + r == j)
@@ -6324,12 +6284,12 @@ def joint_see_kernel[
     var f = tid // tiles
     var t = tid % tiles
     var base = t * (d + 1)
-    var logit = rebind[Float32](sw[base + d])
+    var logit = sw[base + d]
     for q in range(Int(place32), d):
-        logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
-    var y = see_y(bytes, Int(rebind[Int32](seq[f])), t, Int(channel), Int(record_bytes))
+        logit += sw[base + q] * z[f * d + q]
+    var y = see_y(bytes, Int(seq[f]), t, Int(channel), Int(record_bytes))
     var times: Float32 = up if y > 0.5 else 1.0
-    sres[tid] = rebind[sres.ElementType](times * (Float32(1.0) / (1.0 + exp(-logit)) - y))
+    sres[tid] = times * (Float32(1.0) / (1.0 + exp(-logit)) - y)
 
 
 # The see term of the guesses: what the head as it is says of a tile
@@ -6361,21 +6321,21 @@ def joint_fore_kernel[
         return
     var b = tid // tiles
     var t = tid % tiles
-    var i = Int(rebind[Int32](at[b]))
-    if (Int(rebind[Int32](act[b])) & 8) != 0:
-        fres[tid] = rebind[fres.ElementType](Float32(0.0))
+    var i = Int(at[b])
+    if (Int(act[b]) & 8) != 0:
+        fres[tid] = Float32(0.0)
         return
     var o_c = hid * nin + hid + ACTIONS * d * hid + ACTIONS * d + ACTIONS * Int(emb32)
     var base = t * (d + 1)
-    var logit = rebind[Float32](sw[base + d])
+    var logit = sw[base + d]
     for q in range(Int(place32), d):
-        var guess = rebind[Float32](f[b * d + q])
+        var guess = f[b * d + q]
         if residual != 0:
-            guess = rebind[Float32](z[i * d + q]) + rebind[Float32](w[o_c + q]) * guess
-        logit += rebind[Float32](sw[base + q]) * guess
-    var y = see_y(bytes, Int(rebind[Int32](seq[i + 1])), t, Int(channel), Int(record_bytes))
+            guess = z[i * d + q] + w[o_c + q] * guess
+        logit += sw[base + q] * guess
+    var y = see_y(bytes, Int(seq[i + 1]), t, Int(channel), Int(record_bytes))
     var times: Float32 = up if y > 0.5 else 1.0
-    fres[tid] = rebind[fres.ElementType](times * (Float32(1.0) / (1.0 + exp(-logit)) - y))
+    fres[tid] = times * (Float32(1.0) / (1.0 + exp(-logit)) - y)
 
 
 # Its dL/dguess, added to the prediction's and kept by itself too.
@@ -6399,10 +6359,10 @@ def joint_fore_dz_kernel[
     var by: Float32 = 0.0
     if j >= Int(place32):
         for t in range(tiles):
-            by += rebind[Float32](fres[b * tiles + t]) * rebind[Float32](sw[t * (d + 1) + j])
+            by += fres[b * tiles + t] * sw[t * (d + 1) + j]
         by = fore * by / Float32(Int(batch) * tiles)
-    dzs[tid] = rebind[dzs.ElementType](by)
-    dz[tid] = rebind[dz.ElementType](rebind[Float32](dz[tid]) + by)
+    dzs[tid] = by
+    dz[tid] = dz[tid] + by
 
 
 # The frame guessed is no part of that term: what joint_gz_kernel took
@@ -6428,7 +6388,7 @@ def joint_fore_gz_kernel[
     if t < hist:
         return
     var b = r * (length - hist) + t - hist
-    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + rebind[Float32](dzs[b * d + j]))
+    gz[tid] = gz[tid] + dzs[b * d + j]
 
 
 # Its dL/dz, added to the others' (a kernel of its own: with these
@@ -6455,8 +6415,8 @@ def joint_see_gz_kernel[
         return
     var by: Float32 = 0.0
     for t in range(tiles):
-        by += rebind[Float32](sres[f * tiles + t]) * rebind[Float32](sw[t * (d + 1) + j])
-    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + see * by / Float32(n * tiles))
+        by += sres[f * tiles + t] * sw[t * (d + 1) + j]
+    gz[tid] = gz[tid] + see * by / Float32(n * tiles)
 
 
 # A frame's: its cross-entropy summed over the tiles, what was said
@@ -6479,16 +6439,16 @@ def joint_see_told_kernel[
     var f = global_idx.x
     if f >= Int(n32):
         return
-    var record = Int(rebind[Int32](seq[f]))
+    var record = Int(seq[f])
     var loss: Float32 = 0.0
     var on: Float32 = 0.0
     var count: Float32 = 0.0
     var others: Float32 = 0.0
     for t in range(tiles):
         var base = t * (d + 1)
-        var logit = rebind[Float32](sw[base + d])
+        var logit = sw[base + d]
         for q in range(Int(place32), d):
-            logit += rebind[Float32](sw[base + q]) * rebind[Float32](z[f * d + q])
+            logit += sw[base + q] * z[f * d + q]
         var y = see_y(bytes, record, t, Int(channel), Int(record_bytes))
         var size = logit if logit > 0.0 else -logit
         loss += (up if y > 0.5 else Float32(1.0)) * (
@@ -6500,10 +6460,10 @@ def joint_see_told_kernel[
             count += 1.0
         else:
             others += said
-    told[4 * f] = rebind[told.ElementType](loss)
-    told[4 * f + 1] = rebind[told.ElementType](on)
-    told[4 * f + 2] = rebind[told.ElementType](count)
-    told[4 * f + 3] = rebind[told.ElementType](others)
+    told[4 * f] = loss
+    told[4 * f + 1] = on
+    told[4 * f + 2] = count
+    told[4 * f + 3] = others
 
 
 # Its weights' gradient (a thread a weight, over the batch's frames),
@@ -6527,9 +6487,9 @@ def joint_see_grad_kernel[
     var j = p % (d + 1)
     var g: Float32 = 0.0
     for f in range(n if j >= Int(place32) else 0):
-        var x: Float32 = rebind[Float32](z[f * d + j]) if j < d else 1.0
-        g += rebind[Float32](sres[f * tiles + t]) * x
-    sg[p] = rebind[sg.ElementType](see * g / Float32(n * tiles))
+        var x: Float32 = z[f * d + j] if j < d else 1.0
+        g += sres[f * tiles + t] * x
+    sg[p] = see * g / Float32(n * tiles)
 
 
 # The same here, in f64, for the check: the term's mean over the frames
@@ -6598,17 +6558,17 @@ def joint_eat_kernel[
     var f = global_idx.x
     if f >= Int(n32):
         return
-    var act = Int(rebind[Int32](a[f]))
+    var act = Int(a[f])
     for k in range(heads):
         var base = (k * 4 + (act & 3)) * (d + 1)
-        var logit = rebind[Float32](ew[base + d])
+        var logit = ew[base + d]
         for q in range(d):
-            logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+            logit += ew[base + q] * z[f * d + q]
         var size = logit if logit > 0.0 else -logit
         var loss: Float32 = log(1.0 + exp(-size)) + (logit if logit > 0.0 else Float32(0.0))
         loss -= told_of(act, k) * logit
-        told[2 * (f * heads + k)] = rebind[told.ElementType](loss)
-        told[2 * (f * heads + k) + 1] = rebind[told.ElementType](Float32(1.0) / (1.0 + exp(-logit)))
+        told[2 * (f * heads + k)] = loss
+        told[2 * (f * heads + k) + 1] = Float32(1.0) / (1.0 + exp(-logit))
 
 
 # The heads after the first, their dL/dz added to the others' (the
@@ -6630,16 +6590,16 @@ def joint_told_gz_kernel[
         return
     var f = tid // d
     var j = tid % d
-    var act = Int(rebind[Int32](a[f]))
+    var act = Int(a[f])
     var g: Float32 = 0.0
     for k in range(1, Int(heads32)):
         var base = (k * 4 + (act & 3)) * (d + 1)
-        var logit = rebind[Float32](ew[base + d])
+        var logit = ew[base + d]
         for q in range(d):
-            logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+            logit += ew[base + q] * z[f * d + q]
         var said: Float32 = 1.0 / (1.0 + exp(-logit))
-        g += eat * (said - told_of(act, k)) * rebind[Float32](ew[base + j]) / Float32(n)
-    gz[tid] = rebind[gz.ElementType](rebind[Float32](gz[tid]) + g)
+        g += eat * (said - told_of(act, k)) * ew[base + j] / Float32(n)
+    gz[tid] = gz[tid] + g
 
 
 # Its weights' gradient (a thread a weight, over the batch's frames of
@@ -6665,16 +6625,16 @@ def joint_eat_grad_kernel[
     var base = (p // (d + 1)) * (d + 1)
     var g: Float32 = 0.0
     for f in range(n):
-        var act = Int(rebind[Int32](a[f]))
+        var act = Int(a[f])
         if (act & 3) == mine:
-            var logit = rebind[Float32](ew[base + d])
+            var logit = ew[base + d]
             for q in range(d):
-                logit += rebind[Float32](ew[base + q]) * rebind[Float32](z[f * d + q])
+                logit += ew[base + q] * z[f * d + q]
             var said: Float32 = 1.0 / (1.0 + exp(-logit))
             var ate: Float32 = told_of(act, head)
-            var x: Float32 = rebind[Float32](z[f * d + j]) if j < d else 1.0
+            var x: Float32 = z[f * d + j] if j < d else 1.0
             g += (said - ate) * x
-    eg[p] = rebind[eg.ElementType](eat * g / Float32(n))
+    eg[p] = eat * g / Float32(n)
 
 
 # The same here, in f64, for the check: the term's mean over the frames
@@ -6726,16 +6686,16 @@ def joint_apart_kernel[
         return
     var by: Float32 = 0.0
     if f % Int(length32) < Int(length32) - 1:
-        var act = Int(rebind[Int32](a[f]))
-        var nxt = Int(rebind[Int32](a[f + 1]))
+        var act = Int(a[f])
+        var nxt = Int(a[f + 1])
         if (act & 4) == 0 and (nxt & 8) == 0:
             var far: Float32 = 0.0
             for q in range(Int(place32) if place32 > 0 else d):
-                var x = rebind[Float32](z[(f + 1) * d + q]) - rebind[Float32](z[f * d + q])
+                var x = z[(f + 1) * d + q] - z[f * d + q]
                 far += x * x
             if far < margin:
                 by = margin - far
-    short[f] = rebind[short.ElementType](by)
+    short[f] = by
 
 
 # The same here, in f64, for the check: the term's mean over the pairs
@@ -6803,39 +6763,39 @@ def rec_step_kernel[
     var rr = Int(hid32) * S + u * stride
     var ru = rr + G
     var rn = ru + G
-    var ar = rebind[Float32](rw[rr + d + S])
-    var au = rebind[Float32](rw[ru + d + S])
-    var cx = rebind[Float32](rw[rn + d + S])
-    var ch = rebind[Float32](rw[Int(hid32) * S + 3 * G + u])
+    var ar = rw[rr + d + S]
+    var au = rw[ru + d + S]
+    var cx = rw[rn + d + S]
+    var ch = rw[Int(hid32) * S + 3 * G + u]
     for j in range(d):
-        var x = rebind[Float32](z[f * d + j])
-        ar += rebind[Float32](rw[rr + j]) * x
-        au += rebind[Float32](rw[ru + j]) * x
-        cx += rebind[Float32](rw[rn + j]) * x
+        var x = z[f * d + j]
+        ar += rw[rr + j] * x
+        au += rw[ru + j] * x
+        cx += rw[rn + j] * x
     var mine: Float32 = 0.0
-    if (Int(rebind[Int32](a[f])) & 8) == 0:
+    if (Int(a[f]) & 8) == 0:
         if t == 0:
             for j in range(S):
-                var x = rebind[Float32](carry[r * S + j])
-                ar += rebind[Float32](rw[rr + d + j]) * x
-                au += rebind[Float32](rw[ru + d + j]) * x
-                ch += rebind[Float32](rw[rn + d + j]) * x
-            mine = rebind[Float32](carry[r * S + u])
+                var x = carry[r * S + j]
+                ar += rw[rr + d + j] * x
+                au += rw[ru + d + j] * x
+                ch += rw[rn + d + j] * x
+            mine = carry[r * S + u]
         else:
             for j in range(S):
-                var x = rebind[Float32](st[(f - 1) * S + j])
-                ar += rebind[Float32](rw[rr + d + j]) * x
-                au += rebind[Float32](rw[ru + d + j]) * x
-                ch += rebind[Float32](rw[rn + d + j]) * x
-            mine = rebind[Float32](st[(f - 1) * S + u])
+                var x = st[(f - 1) * S + j]
+                ar += rw[rr + d + j] * x
+                au += rw[ru + d + j] * x
+                ch += rw[rn + d + j] * x
+            mine = st[(f - 1) * S + u]
     var gr = sigmoid32(ar)
     var q = sigmoid32(au)
     var nw = tanh(cx + gr * ch)
-    st[f * S + u] = rebind[st.ElementType]((1.0 - q) * nw + q * mine)
-    gate[(f * S + u) * 4] = rebind[gate.ElementType](gr)
-    gate[(f * S + u) * 4 + 1] = rebind[gate.ElementType](q)
-    gate[(f * S + u) * 4 + 2] = rebind[gate.ElementType](nw)
-    gate[(f * S + u) * 4 + 3] = rebind[gate.ElementType](ch)
+    st[f * S + u] = (1.0 - q) * nw + q * mine
+    gate[(f * S + u) * 4] = gr
+    gate[(f * S + u) * 4 + 1] = q
+    gate[(f * S + u) * 4 + 2] = nw
+    gate[(f * S + u) * 4 + 3] = ch
 
 
 # dL/dstate of every frame from the guess made at it (the hidden layer's
@@ -6863,8 +6823,8 @@ def rec_dstate_kernel[
     if t >= hist - 1 and t <= length - 2:
         var b = (f // length) * (length - hist) + t - (hist - 1)
         for u in range(hid):
-            g += rebind[Float32](rw[u * S + j]) * rebind[Float32](dh[b * hid + u])
-    ds[tid] = rebind[ds.ElementType](g)
+            g += rw[u * S + j] * dh[b * hid + u]
+    ds[tid] = g
 
 
 # Frame t of every run, on the way back: dL/d(its gates before their
@@ -6890,20 +6850,20 @@ def rec_back_kernel[
     var u = tid % S
     var f = r * Int(length32) + t
     var mine: Float32 = 0.0
-    if (Int(rebind[Int32](a[f])) & 8) == 0:
+    if (Int(a[f]) & 8) == 0:
         if t == 0:
-            mine = rebind[Float32](carry[r * S + u])
+            mine = carry[r * S + u]
         else:
-            mine = rebind[Float32](st[(f - 1) * S + u])
-    var dh = rebind[Float32](ds[f * S + u])
-    var gr = rebind[Float32](gate[(f * S + u) * 4])
-    var q = rebind[Float32](gate[(f * S + u) * 4 + 1])
-    var nw = rebind[Float32](gate[(f * S + u) * 4 + 2])
-    var ch = rebind[Float32](gate[(f * S + u) * 4 + 3])
+            mine = st[(f - 1) * S + u]
+    var dh = ds[f * S + u]
+    var gr = gate[(f * S + u) * 4]
+    var q = gate[(f * S + u) * 4 + 1]
+    var nw = gate[(f * S + u) * 4 + 2]
+    var ch = gate[(f * S + u) * 4 + 3]
     var dan = dh * (1.0 - q) * (1.0 - nw * nw)
-    dl[(f * S + u) * 3] = rebind[dl.ElementType](dan * ch * gr * (1.0 - gr))
-    dl[(f * S + u) * 3 + 1] = rebind[dl.ElementType](dh * (mine - nw) * q * (1.0 - q))
-    dl[(f * S + u) * 3 + 2] = rebind[dl.ElementType](dan)
+    dl[(f * S + u) * 3] = dan * ch * gr * (1.0 - gr)
+    dl[(f * S + u) * 3 + 1] = dh * (mine - nw) * q * (1.0 - q)
+    dl[(f * S + u) * 3 + 2] = dan
 
 
 # And from them dL/d(the state before), added to what its own guess gave
@@ -6927,22 +6887,22 @@ def rec_carry_kernel[
     var r = tid // S
     var j = tid % S
     var f = r * Int(length32) + Int(t32)
-    if (Int(rebind[Int32](a[f])) & 8) != 0:
+    if (Int(a[f]) & 8) != 0:
         return
     var stride = d + S + 1
     var G = S * stride
     var base = Int(hid32) * S + d + j
-    var g = rebind[Float32](ds[f * S + j]) * rebind[Float32](gate[(f * S + j) * 4 + 1])
+    var g = ds[f * S + j] * gate[(f * S + j) * 4 + 1]
     for u in range(S):
         var at = (f * S + u) * 3
         var row = base + u * stride
         g += (
-            rebind[Float32](rw[row]) * rebind[Float32](dl[at])
-            + rebind[Float32](rw[row + G]) * rebind[Float32](dl[at + 1])
-            + rebind[Float32](rw[row + 2 * G]) * rebind[Float32](dl[at + 2])
-            * rebind[Float32](gate[(f * S + u) * 4])
+            rw[row] * dl[at]
+            + rw[row + G] * dl[at + 1]
+            + rw[row + 2 * G] * dl[at + 2]
+            * gate[(f * S + u) * 4]
         )
-    ds[(f - 1) * S + j] = rebind[ds.ElementType](rebind[Float32](ds[(f - 1) * S + j]) + g)
+    ds[(f - 1) * S + j] = ds[(f - 1) * S + j] + g
 
 
 # The gradient of one of the state's weights, summed over the batch.
@@ -6976,35 +6936,31 @@ def rec_grad_kernel[
         var u = i // S
         var j = i % S
         for b in range(Int(rows32)):
-            g += rebind[Float32](dh[b * hid + u]) * rebind[Float32](
-                st[Int(rebind[Int32](at[b])) * S + j]
-            )
+            g += dh[b * hid + u] * st[Int(at[b]) * S + j]
     elif i < hid * S + 3 * G:
         var k = i - hid * S
         var which = k // G
         var u = (k % G) // stride
         var c = (k % G) % stride
         for f in range(frames):
-            var delta = rebind[Float32](dl[(f * S + u) * 3 + which])
+            var delta = dl[(f * S + u) * 3 + which]
             if c < d:
-                g += delta * rebind[Float32](z[f * d + c])
+                g += delta * z[f * d + c]
             elif c < d + S:
-                if (Int(rebind[Int32](a[f])) & 8) == 0:
+                if (Int(a[f]) & 8) == 0:
                     if which == 2:
-                        delta *= rebind[Float32](gate[(f * S + u) * 4])
+                        delta *= gate[(f * S + u) * 4]
                     if f % length == 0:
-                        g += delta * rebind[Float32](carry[(f // length) * S + c - d])
+                        g += delta * carry[(f // length) * S + c - d]
                     else:
-                        g += delta * rebind[Float32](st[(f - 1) * S + c - d])
+                        g += delta * st[(f - 1) * S + c - d]
             else:
                 g += delta
     else:
         var u = i - hid * S - 3 * G
         for f in range(frames):
-            g += rebind[Float32](dl[(f * S + u) * 3 + 2]) * rebind[Float32](
-                gate[(f * S + u) * 4]
-            )
-    rg[i] = rebind[rg.ElementType](g)
+            g += dl[(f * S + u) * 3 + 2] * gate[(f * S + u) * 4]
+    rg[i] = g
 
 
 # The runs' last states kept, for the next batch to begin from.
@@ -7021,9 +6977,7 @@ def rec_keep_kernel[
     if tid >= Int(runs32) * S:
         return
     var r = tid // S
-    carry[tid] = rebind[carry.ElementType](
-        rebind[Float32](st[(r * Int(length32) + Int(length32) - 1) * S + tid % S])
-    )
+    carry[tid] = st[(r * Int(length32) + Int(length32) - 1) * S + tid % S]
 
 
 struct GpuJoint(Movable):
