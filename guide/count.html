@@ -232,12 +232,46 @@
   </ul>
 </div>
 
+<h2 id="wave">A wave over the learned map</h2>
+<p>Chapters 6 and 7 had a circuit of memristor cells that found the way through a maze by letting a wave run over it. The maze was wired in by hand. In <a href="layer.html">chapter 12</a> he learned a map of his own: places he recognises, and which step led from one to the next. So we joined the two. Two questions, one after the other.</p>
+<p><strong>Can the cells find his way?</strong></p>
+<p>When he has eaten nothing for a while, his program asks the map for the first step of the shortest way to a place he has not been at in this life. That is a plain search, written by us. We recorded 192 of those questions from one run, each with the map as it was at that moment, built the circuit of chapter 6 over the learned map (a neuron for each of its 295 places, cells for each of its 314 ways) and let a wave answer in the search's place.</p>
+<table class="ledger">
+  <tr><th>The cells' answer, of 192 questions</th><th></th></tr>
+  <tr><td>The same step the search gave</td><td>180</td></tr>
+  <tr><td>Another step, of a way just as short</td><td>10</td></tr>
+  <tr><td>A step of a longer way</td><td>2</td></tr>
+  <tr><td>No answer</td><td>0</td></tr>
+</table>
+<p>So yes. A circuit that was never told a tile finds its way over a map that a spiking network learned by itself, and agrees with the programmed search in 190 of 192 cases. It replaces the search, and only that: the encoder, the predictor and the map are what they were. This was checked on recorded questions; the cells were not put into his running game.</p>
+<p><strong>Can a wave handle the ghosts?</strong></p>
+<p>The circuit game of chapter 7 also dealt with ghosts by a wave: places near a ghost were cut out, and he followed the wave from the dots through what was left. We tried that in place of his learned ghost handling. These rules were computed by a search in the program, as the wave would compute them, to see whether the rule is good before building it in cells.</p>
+<table class="ledger">
+  <tr><th>How he deals with ghosts</th><th>Dots a life</th><th>Mazes cleared of 100</th></tr>
+  <tr><td>His learned weighing (chapter 13), second hundred lives</td><td>152, 153, 149</td><td>17, 13, 14</td></tr>
+  <tr><td>His learned weighing, first hundred lives</td><td>122, 131, 116</td><td>7, 1, 3</td></tr>
+  <tr><td>Steps towards a ghost barred, by what he believes of them</td><td>80, 80, 78</td><td>0, 0, 0</td></tr>
+  <tr><td>The same, told where all four ghosts are</td><td>75, 84, 84</td><td>0, 0, 0</td></tr>
+  <tr><td>The circuit game's rule whole: to the nearest place not visited, keeping two steps off every ghost, told where all four are</td><td>103, 100, 103</td><td>0, 0, 0</td></tr>
+  <tr><td>The same, with the ghosts moved six steps on by the habits he learned</td><td>123, 117, 118</td><td>3, 0, 0</td></tr>
+</table>
+<p>Three training runs each, four ghosts, first hundred lives unless said. No.</p>
+<ul>
+  <li><strong>Barring steps is worse than nothing.</strong> About 80 dots is what a walker eats that ignores ghosts altogether (<a href="ghosts.html#learns">chapter 13</a>). Telling him where every ghost is changed nothing, so it was not his eyesight.</li>
+  <li><strong>The whole rule does better, and prediction better again.</strong> Knowing where a ghost will be, and not only where it is, lifts him to where his own weighing starts. But it stays there: after five hundred lives it is still about 118 dots, while his weighing climbs to about 150.</li>
+  <li><strong>And this with a gift he does not otherwise get.</strong> The wave was told all four ghosts' true places. His weighing works from the eleven-by-eleven view and a belief.</li>
+</ul>
+<p>Why the circuit game got further with the same rule we can only partly say. It had power pellets, which take the ghosts out for stretches; his game has none. And what the weighing does is a different question from the wave's: it compares his ways by the chance to live the next eight steps on each, where the wave asks only whether a place is likely to be taken. That difference we did not test by itself.</p>
+<div class="note">
+  <p>How far to trust it. Three runs each, one setting of each rule (six steps, a third of a ghost's weight), not tuned. In about one ghost step in sixteen the ghost stood on a tile his map has no place for, and the wave did not see it. The modest reading: the cells can do his route-finding, and a wave that blocks places is not a substitute for a learned sense of risk.</p>
+</div>
+
 <h2>What is left</h2>
 <ul>
   <li><strong>Power pellets do nothing yet.</strong> In the real game they turn the hunters into prey. A world model would have to hold a mode that flips.</li>
   <li><strong>The networks do not learn while he plays.</strong> The map and the ghosts' habits do, and <a href="ghosts.html#learns">chapter 13</a> shows how much that is worth. But the encoder, the predictor and the heads are fixed after training: a maze with other walls would need the walk and the training again.</li>
   <li><strong>A local learning rule.</strong> The whole of it rests on backpropagation.</li>
-  <li><strong>A wave over the learned map.</strong> The circuit of chapters 6 and 7 searched a map it was handed. This network learned to know its places. Nobody has joined the two, as far as we know. We certainly have not.</li>
+  <li><strong>Ghosts by a circuit.</strong> The cells can find his way over the learned map, as <a href="#wave">the section above</a> shows, but no wave we tried handles ghosts as well as his learned weighing. A circuit that compares ways by their risk, and does not only block places, is not built.</li>
 </ul>
 
 <details class="built">
