@@ -118,6 +118,17 @@
 
 <h2>So, ask</h2>
 <p>Then ask for the dots. We added a <em>head</em>: a second, small readout that must say, from the latent alone, whether there is a dot on each tile in sight. Its misses are added to the loss, so the encoder now has a reason to put dots into the latent.</p>
+<div class="note">
+  <p><strong>What a head is.</strong> The word comes back in every chapter from here on, so it is worth a minute.</p>
+  <p>The latent is 32 numbers that nobody named. The encoder and the predictor were trained on one thing only: guess your own next latent. Nothing in that says what any of the numbers mean. A head is a small readout that takes a latent and answers one stated question about the game: is there a dot on this tile, does this move hit a wall, where is the red ghost.</p>
+  <p>Three things follow, and they are easy to lose sight of.</p>
+  <ul>
+    <li><strong>A head is taught with the right answers.</strong> The walk he learned from was recorded together with where the dots and the ghosts really were. The latent was learned without a teacher. No head was.</li>
+    <li><strong>A head can only read what is there.</strong> If the latent does not hold the dots, the head fails. That makes it a measuring instrument too: train a head and see how well it does.</li>
+    <li><strong>A head can also change what is there.</strong> If its misses are added to the encoder's loss, the encoder learns to put the answer into the latent. That is what "ask" means in this section, and it is why asking costs something elsewhere.</li>
+  </ul>
+  <p>Most of the heads here are a single layer: one weighted sum for each answer. After training they are fixed, like the networks they read from.</p>
+</div>
 <p>It worked exactly as asked, and the map paid for it. The panel has the measured outcomes of this and the two attempts that followed.</p>
 
 <div class="play" id="kept">
