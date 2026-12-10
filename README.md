@@ -226,6 +226,35 @@ values were sent before each combining. The LJ melt on 12 threads 0.195
 s, tuned 0.192; the epidemic 11.0 ms a day, tuned 10.7. See
 `test/Integration/tune.test`.
 
+`--parallel --threads=ent` runs the loops on threads of the program's
+own (`devices/threads.c`) in place of the OpenMP runtime's
+(`--threads=openmp`, the default; `ENT_THREADS` chooses where the option
+is not given). The loops are the same ones and what the program computes
+is the same. A loop is cut in pieces and whichever thread is free takes
+the next; the thread that began it never waits for another to arrive.
+How many threads a loop gets is found as the program runs: each loop is
+timed on all its threads, then on 8, 4, 2 and 1 while fewer are not
+slower, with what the program does on one thread after it, and runs on
+the number that took least; a loop over fewer than a million entities,
+from 2048 on, is tried as the plain loop too. `OMP_NUM_THREADS`,
+`OMP_PLACES` and `KMP_BLOCKTIME` are read as for OpenMP;
+`ENT_THREADS_SAY=1` says as the program ends how many loops ran on how
+many threads, `ENT_THREADS_ARM=n` holds every loop to n.
+
+The trying costs a program of few loop calls, and `--tune` takes it
+away: run with `ENT_THREADS_PROFILE=file`, the program writes there what
+each loop ran on most often, and `ent build --parallel --threads=ent
+--tune file` gives each loop that number from its first call, nothing
+tried (`--tune` tells such a file from a trace by its first line). The
+profile is of that run: a program built from it chooses nothing, and
+built from the profile of another kind of run it may take up to twice as
+long. The epidemic, a million people 100 days, `-march=native`: OpenMP
+3.55 s, own threads 3.73, from their profile 3.53. `examples/analog`, a
+maze of 39,600 memristor cells: the build for one core 10.5 s, OpenMP
+11.4, own threads 5.9, from their profile 5.9; Pac-Man's maze of 640
+cells, where there is little to share: one core 6.6 to 6.7 s, own
+threads 7.1 to 7.5, from their profile 6.6 to 6.8.
+
 A big program is optimised whole and then made into machine code in
 pieces, each on a core of its own (`ENT_PIECES=1`: in one piece;
 `ENT_SPLIT=first`: shared out before it is optimised, which builds a big
@@ -1112,7 +1141,11 @@ different archetypes share no columns. Two consequences the lowering uses:
   default was the crossover on an M4 Max with the extra barrier; without
   it, parallel loops pay off from about 2e5 entities in the fused example
   and 4e5 unfused (`bench/RESULTS.md`), and the default is not lowered
-  yet.
+  yet. With threads of the program's own (`own-threads=1`, which
+  `tools/ent --threads=ent` passes with `parallel-min-entities=2048`)
+  the program asks the threads above that number whether to
+  (`ent_loop_many`, once for all the archetypes of a query), which they
+  find by timing both ways.
 
 - A cascading query over a sorted tree in one archetype can run a depth
   in parallel with `parallel-entities=1`: the sort notes where each depth
