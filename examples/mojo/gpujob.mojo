@@ -34,7 +34,7 @@ def chains[
     var row = global_idx.x
     if Int32(row) >= count:
         return
-    var n = rebind[UInt64](starts[row])
+    var n: UInt64 = starts[row]
     var peak = n
     var length: Int32 = 0
     while n > 1:
@@ -42,8 +42,8 @@ def chains[
         if n > peak:
             peak = n
         length += 1
-    steps[row] = rebind[steps.ElementType](length)
-    peaks[row] = rebind[peaks.ElementType](peak)
+    steps[row] = length
+    peaks[row] = peak
 
 
 struct Device(Movable):
