@@ -702,6 +702,9 @@ system decide() {
         predictor_truth(Model_.handle, t, mask)
       }
     }
+    if FearTrue.on {
+      for g in 0..len(Haunt) { predictor_fear_at(Model_.handle, Haunt[g].kind, Haunt[g].col - Pac.col, Haunt[g].row - Pac.row, Haunt[g].out, FearTrue.kind) }
+    }
     var way = predictor_plan(Model_.handle, Goals.horizon, Latents)
     if way == -7 {
       // (the steps ahead of his four ways, each on a thread: ahead.ent)

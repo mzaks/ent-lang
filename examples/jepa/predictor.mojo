@@ -6,6 +6,7 @@
 from std.math import ceildiv, sqrt, tanh, log, cos, exp
 from std.memory import Layout
 from std.sys import has_accelerator
+from std.pathlib import Path
 
 from layout import ImmTileTensor, MutTileTensor, TensorLayout, TileTensor, row_major
 from max.gpu import global_idx
@@ -566,6 +567,24 @@ struct Model(Movable):
     var go_y: List[Int]
     var sure: Bool  # with the ways weighed and every open one left out the best of the four is taken (a wall's is to stand); a latent no place is near is the place the way taken led to before
     var must: Int
+    var fear: Int  # feared: the steps within which he is afraid (0: the weighing)
+    var fear_least: Float64
+    var fear_steps: Int
+    var fear_true: Bool
+    var fear_dots: Bool
+    var fear_pred: Bool
+    var fear_wx: List[Int]
+    var fear_wy: List[Int]
+    var fear_dir: List[Int]
+    var fear_place: List[Int]
+    var fear_lost: Int
+    var fear_dx: List[Int]
+    var fear_dy: List[Int]
+    var fear_out: List[Int]
+    var fear_afraid: Int
+    var fear_must: Int
+    var route_log: Int  # route_said: -1 not looked yet, 0 off, 1 written
+    var route_calls: Int
     var relocated: Int
     var spot1: List[Int]  # the places at his sight's tiles, the last step (a trace)
     var close1: Float64
@@ -802,6 +821,24 @@ struct Model(Movable):
         self.go_c = List[Float64](length=12, fill=0.0)
         self.spot1 = List[Int]()
         self.sure = False
+        self.fear = 0
+        self.fear_least = 0.3
+        self.fear_steps = 0
+        self.fear_true = False
+        self.fear_dots = False
+        self.fear_pred = False
+        self.fear_wx = List[Int](length=4, fill=-1)
+        self.fear_wy = List[Int](length=4, fill=-1)
+        self.fear_dir = List[Int](length=4, fill=-1)
+        self.fear_place = List[Int](length=4, fill=-1)
+        self.fear_lost = 0
+        self.fear_dx = List[Int](length=4, fill=0)
+        self.fear_dy = List[Int](length=4, fill=0)
+        self.fear_out = List[Int](length=4, fill=0)
+        self.fear_afraid = 0
+        self.fear_must = 0
+        self.route_log = -1
+        self.route_calls = 0
         self.must = -1
         self.relocated = 0
         self.close1 = -1.0
@@ -1841,6 +1878,179 @@ struct Model(Movable):
         return out^
 
     # Each place's steps from place `at` by the ways known (-1: none).
+    # A measure: the ways left out as examples/analog/game.ent's second
+    # layer leaves them out, in the weighing's place (predictor_fear). A
+    # wave from the ghosts over the map's ways, either way: each place's
+    # steps from the nearest place with `fear_least` of a ghost's weight
+    # or more. A way into such a place or one next to it is left out
+    # (held); and with the wave at his place within `fear` steps he is
+    # afraid: every way to a place no further from it than his is left
+    # out. With no way left, the open one furthest from it is taken.
+    def wave_feared(mut self, b: List[Float64], here: Int):
+        var n = len(self.met)
+        var far = List[Int](length=n, fill=-1)
+        var queue = List[Int]()
+        if self.fear_true:
+            # (a measure: the ghosts where they are, all of them, by
+            # their columns and rows from him on the map as lay has it)
+            if len(self.laid) == n and self.laid[here]:
+                for g in range(4):
+                    if self.fear_out[g] != 1:
+                        self.fear_wx[g] = -1
+                        self.fear_place[g] = -1
+                        continue
+                    var wx = (((self.ax[here] + self.fear_dx[g]) % 28) + 28) % 28
+                    var wy = self.ay[here] + self.fear_dy[g]
+                    var found = False
+                    # (the way it last went: from where it was a step ago)
+                    var ox = self.fear_wx[g]
+                    var oy = self.fear_wy[g]
+                    if ox >= 0 and (wx != ox or wy != oy):
+                        var sx = (((wx - ox) % 28) + 28) % 28
+                        if wy == oy and sx == 1:
+                            self.fear_dir[g] = 0
+                        elif wy == oy and sx == 27:
+                            self.fear_dir[g] = 2
+                        elif wx == ox and wy == oy + 1:
+                            self.fear_dir[g] = 1
+                        elif wx == ox and wy == oy - 1:
+                            self.fear_dir[g] = 3
+                        else:
+                            self.fear_dir[g] = -1
+                    self.fear_wx[g] = wx
+                    self.fear_wy[g] = wy
+                    self.fear_place[g] = -1
+                    for j in range(n):
+                        if self.laid[j] and self.ax[j] == wx and self.ay[j] == wy:
+                            found = True
+                            self.fear_place[g] = j
+                            if j != here and far[j] < 0:
+                                far[j] = 0
+                                queue.append(j)
+                            break
+                    if not found:
+                        self.fear_lost += 1
+        else:
+            for i in range(n):
+                if i != here and self.on(b, i) >= self.fear_least:
+                    far[i] = 0
+                    queue.append(i)
+        if len(queue) == 0 and not self.fear_dots:
+            return
+        var back = List[Int](length=4 * n, fill=-1)
+        for i in range(n):
+            for act in range(4):
+                var to = self.ways[4 * i + act]
+                if to >= 0 and to != i and self.ways[4 * to + (act + 2) % 4] != i:
+                    back[4 * to + (act + 2) % 4] = i
+        var next = 0
+        while next < len(queue):
+            var i = queue[next]
+            next += 1
+            for act in range(4):
+                for both in range(2):
+                    var to = self.ways[4 * i + act] if both == 0 else back[4 * i + act]
+                    if to >= 0 and far[to] < 0:
+                        far[to] = far[i] + 1
+                        queue.append(to)
+        self.most1 = 1.0
+        self.fear_steps += 1
+        if self.fear_dots:
+            # (a measure, the circuit game's rule whole: the nearest
+            # place he has not been at, or way not gone, over the ways
+            # that keep two steps off every ghost; its first step is
+            # his, every step. With none, the open way furthest off.)
+            var first = List[Int](length=n, fill=-1)
+            var q = List[Int]()
+            q.append(here)
+            first[here] = 4
+            var at = 0
+            var way = -1
+            var edge = -1
+            var kn = self.kinds
+            var pred = self.fear_pred and self.goes and len(self.ax) == n
+            # (the ghosts a step on and a step on, as their ways were
+            # learnt: a place he comes to at step t is left out where a
+            # ghost's weight there before or after its step t is
+            # `fear_least` or more; `fear` steps ahead, no further)
+            var ahead = List[List[Float64]]()
+            var deep = List[Int](length=n, fill=0)
+            if pred:
+                var w = List[Float64](length=4 * kn * n, fill=0.0)
+                for g in range(4):
+                    var j = self.fear_place[g]
+                    if j < 0:
+                        continue
+                    var kind = g if g < kn else 0
+                    if self.fear_dir[g] >= 0:
+                        w[4 * kn * j + kn * self.fear_dir[g] + kind] += 1.0
+                    else:
+                        for dir in range(4):
+                            w[4 * kn * j + kn * dir + kind] += 0.25
+                var sc = Scratch(5 * n * (self.reach + 1))
+                ahead.append(w.copy())
+                for t in range(self.fear):
+                    var nw = self.flow_ahead(ahead[t], here, -1, self.life + t + 1, sc)
+                    ahead.append(nw^)
+            while at < len(q) and way < 0:
+                var i = q[at]
+                at += 1
+                for act in range(4):
+                    var to = self.ways[4 * i + act]
+                    if to == -1 and edge < 0 and not self.shut[4 * i + act]:
+                        edge = act if i == here else first[i]
+                    if to < 0 or first[to] >= 0:
+                        continue
+                    if pred:
+                        var t = deep[i] + 1
+                        if t <= self.fear and self.on(ahead[t - 1], to) + self.on(ahead[t], to) >= self.fear_least:
+                            continue
+                        deep[to] = t
+                    elif far[to] >= 0 and far[to] <= 1:
+                        continue
+                    first[to] = act if i == here else first[i]
+                    if not self.met[to]:
+                        way = first[to]
+                        break
+                    q.append(to)
+            if way < 0:
+                way = edge
+            if way < 0:
+                self.fear_must += 1
+                for act in range(4):
+                    var to = self.ways[4 * here + act]
+                    if to < 0 or to == here:
+                        continue
+                    if way < 0:
+                        way = act
+                    elif pred:
+                        var was = self.ways[4 * here + way]
+                        if self.on(ahead[0], to) + self.on(ahead[1], to) < self.on(ahead[0], was) + self.on(ahead[1], was):
+                            way = act
+                    elif far[to] > far[self.ways[4 * here + way]]:
+                        way = act
+            if way >= 0:
+                self.must = way
+            return
+        var afraid = far[here] >= 0 and far[here] <= self.fear
+        if afraid:
+            self.fear_afraid += 1
+        var best = -1
+        var open = 0
+        for act in range(4):
+            var to = self.ways[4 * here + act]
+            if to < 0 or to == here:
+                continue
+            open += 1
+            if best < 0 or far[to] > far[self.ways[4 * here + best]]:
+                best = act
+            if far[to] >= 0 and (far[to] <= 1 or (afraid and far[to] <= far[here])):
+                self.ghost_bar |= 1 << act
+                open -= 1
+        if open == 0 and best >= 0:
+            self.must = best
+            self.fear_must += 1
+
     def steps_from(self, at: Int) -> List[Int]:
         var far = List[Int](length=len(self.met), fill=-1)
         var queue = List[Int]()
@@ -2294,6 +2504,9 @@ struct Model(Movable):
             if to < 0:
                 to = here
             self.risk1[act] = fore[to] + fore[n + to]
+        if self.fear > 0:
+            self.wave_feared(b, here)
+            return
         var live = List[Float64](length=4, fill=-1.0)
         var weighed = False
         if self.keep > 0.0:
@@ -2394,6 +2607,35 @@ struct Model(Movable):
     # The first way of the shortest the map knows from place `here` to a
     # place not been at in this life; if there is none, to the nearest
     # place with a way not known, or that way itself (-1: none).
+    # With a file `routes.on` where the program runs, every 25th asking
+    # of route is written to routes.txt (400 at most), a line each: the
+    # place he is at, the way said, how many places, each place's four
+    # ways (-3: not known and shut for this life) and whether he has
+    # been at it. For the ways a circuit's wave says, set beside these.
+    def route_said(mut self, here: Int, first: Int):
+        if self.route_log < 0:
+            self.route_log = 1 if Path("routes.on").exists() else 0
+        if self.route_log == 0:
+            return
+        self.route_calls += 1
+        if self.route_calls % 25 != 0 or self.route_calls > 10000:
+            return
+        var n = len(self.met)
+        var line = String(here) + " " + String(first) + " " + String(n)
+        for i in range(4 * n):
+            var to = self.ways[i]
+            if to == -1 and self.shut[i]:
+                to = -3
+            line += " " + String(to)
+        for i in range(n):
+            line += " 1" if self.met[i] else " 0"
+        line += "\n"
+        try:
+            with open("routes.txt", "a") as f:
+                f.write(line)
+        except e:
+            self.route_log = 0
+
     def route(self, here: Int) -> Int:
         var n = len(self.met)
         var first = List[Int](length=n, fill=-1)
@@ -7964,6 +8206,7 @@ def predictor_plan(
                     model[].shut[4 * here + act] = True
         if model[].bore > 0 and model[].idle >= model[].bore:
             var first = model[].route(here)
+            model[].route_said(here, first)
             if first >= 0 and ((asked >> first) & 1) == 0:
                 model[].routed += 1
                 model[].last_way = first
@@ -8563,6 +8806,45 @@ def predictor_ghosts(handle: Int64, on: Int32, shift: Float32) abi("C"):
 # `ahead` steps on with less than `keep` of the best way's chance, the
 # best over the ways the map knows from where it leads (0: none left
 # out). predictor_part 64 the steps weighed so, 65 the ways left out.
+# The ways left out by a wave from the ghosts (Model.wave_feared), not by
+# the weighing: afraid within `reach` steps (0: the weighing), a place a
+# ghost's with `least` of its weight. What 0: the steps so decided, 1:
+# those afraid, 2: those with no way left.
+@export("ent_predictor_predictor_fear")
+def predictor_fear(handle: Int64, reach: Int32, least: Float32) abi("C"):
+    var model = model_at(handle)
+    model[].fear = Int(reach)
+    model[].fear_least = Float64(least)
+
+
+@export("ent_predictor_predictor_feared")
+def predictor_feared(handle: Int64, what: Int32) abi("C") -> Int32:
+    var model = model_at(handle)
+    if what == 0:
+        return Int32(model[].fear_steps)
+    if what == 1:
+        return Int32(model[].fear_afraid)
+    if what == 3:
+        return Int32(model[].fear_lost)
+    return Int32(model[].fear_must)
+
+
+# A measure: where ghost `g` is from him, in columns and rows, and
+# whether it is out in the maze; with `on` the wave goes out from these
+# and not from the weights (3 of predictor_feared: the times a ghost's
+# tile had no place on the map).
+@export("ent_predictor_predictor_fear_at")
+def predictor_fear_at(handle: Int64, g: Int32, dx: Int32, dy: Int32, out_: Int32, on: Int32) abi("C"):
+    var model = model_at(handle)
+    model[].fear_true = on == 1 or on == 2 or on == 4
+    model[].fear_pred = on == 4
+    model[].fear_dots = on >= 2
+    if g >= 0 and g < 4:
+        model[].fear_dx[Int(g)] = Int(dx)
+        model[].fear_dy[Int(g)] = Int(dy)
+        model[].fear_out[Int(g)] = Int(out_)
+
+
 @export("ent_predictor_predictor_steer")
 def predictor_steer(handle: Int64, keep: Float32, ahead: Int32, headed: Int32) abi("C"):
     var model = model_at(handle)

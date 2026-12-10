@@ -290,6 +290,18 @@ extern proc predictor_ghosts(model: i64, on: i32, shift: f32)
 // colour said where its ghost cannot have come to not believed for the
 // step, 256 the steps ahead weighed by the program (ahead.ent).
 extern proc predictor_steer(model: i64, keep: f32, ahead: i32, headed: i32)
+// A measure: the ways left out by a wave from the ghosts over the map,
+// as examples/analog/game.ent's second layer (predictor.mojo's wave_feared),
+// in the weighing's place: afraid within `reach` steps of a place with
+// `least` of a ghost's weight (0: the weighing). feared 0: the steps so
+// decided, 1: those afraid, 2: those with no way left.
+extern proc predictor_fear(model: i64, reach: i32, least: f32)
+extern proc predictor_feared(model: i64, what: i32) -> i32
+// (A measure: ghost g's columns and rows from him and whether it is out,
+// as they are; with `on` the wave goes out from these. feared 3: the
+// times a ghost's tile had no place on the map.)
+unique FearTrue { on: bool, kind: i32 }
+extern proc predictor_fear_at(model: i64, g: i32, dx: i32, dy: i32, out: i32, on: i32)
 // The life's step and the game's, before predictor_plan (used with the
 // ghosts' moves learned, predictor_steer's headed bit 16).
 extern proc predictor_clock(model: i64, steps: i32, tick: i32)

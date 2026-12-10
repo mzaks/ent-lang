@@ -1646,6 +1646,46 @@ plays no better. All that comes after the encoder was tuned with the
 spiking one in place. The convolutional batches take about three times
 as long (0.19 s alone).
 
+### A wave over the learned map (a measure)
+
+The circuit of `examples/analog` (maze.py's neurons, synapses and RRAM
+cells; game.ent hosted) over the map he keeps, in the place of `route`,
+and then in the place of the ghosts' weighing.
+
+The way to go. With a file `routes.on` beside the run, every 25th time
+the map is asked for a way is written to `routes.txt` (predictor.mojo's
+route_said: his place, the way said, each place's four ways and whether
+he has been at it). `examples/analog/check/learned.py routes.txt` builds
+the circuit of the last line's map (a neuron a place, the two synapses
+and two cells of maze.py a way, either way), cuts for each line the
+edges the map did not have yet, feeds the places not been at and reads
+the pairs of cells at his place. Seed 1, four ghosts, 295 places and 314
+edges, 192 questions: the way `route` said 180, another as short 10,
+a longer one 2, none or no wave 0; about 1.1 s a wave.
+
+The ghosts. learn_map's arguments 63 to 65: the steps within which he is
+afraid (0: the weighing, as before), a ghost's least weight in
+hundredths (30), and which rule. All in predictor.mojo's wave_feared,
+called from ghosts_step in the weighing's place; computed by a search in
+the program, not by the cells. Loaded models of seeds 1 to 3 (argument
+59 at 2), four ghosts with colours, reach 6, pellets a life and mazes
+cleared of 100:
+
+| rule (argument 65) | first 100 lives | second 100 lives |
+|---|---|---|
+| the weighing (62 at 0) | 121.8, 131.3, 115.8; 7, 1, 3 | 152.4, 153.2, 148.7; 17, 13, 14 |
+| 0: ways barred by a wave from his belief of the ghosts, the planner among the rest | 80.4, 79.9, 78.0; 0, 0, 0 | 80.2, 82.5, 78.9 (stopped within); 0 |
+| 1: the same from all four ghosts' true tiles | 74.8, 84.1, 83.9; 0, 0, 0 | 87.6, 85.0, 77.3; 0, 0, 0 |
+| 2: the circuit game's rule whole: the nearest place not been at over the ways two steps off every ghost's true tile, every step, no planner | 103.1, 100.0, 103.3; 0, 0, 0 | 114.1, 116.6, 125.3; 0, 0, 0 |
+| 4: as 2, the ghosts gone 6 steps on by the ways learnt of each colour (flow_ahead from their true tiles and the way last gone); a place he comes to at step t left out with 0.3 of a ghost there | 122.6, 116.6, 118.1; 3, 0, 0 | 122.3, 114.6, 125.8; 6, 2, 0 |
+
+Rule 4 over five hundred lives stays there (fifth hundred 117.5, 117.4,
+116.3; 5, 4, 6). A ghost's tile had no place on the map in 5 to 7 of a
+hundred ghost steps. So: the cells find the way `route` finds, and no
+wave tried does for the ghosts what the weighing does, with all four
+ghosts told. Rule 3 (2 from his belief) is in the code and was not run.
+Reach and least weight were not tuned.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the

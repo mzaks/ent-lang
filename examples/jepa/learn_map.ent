@@ -776,6 +776,7 @@ system lives_set() {
   let near = if p == 0 { 0.0 as f32 } else { Train.near_w }
   // (and last as the second, with no ghost after him)
   if p == 6 { Goals.count = 0 }
+  if p > 0 && predictor_feared(Model.handle, 0) > 0 { put("  by the ghosts' wave until now: {predictor_feared(Model.handle, 0)} steps decided, afraid in {predictor_feared(Model.handle, 1)}, no way left in {predictor_feared(Model.handle, 2)}, a ghost's tile without a place {predictor_feared(Model.handle, 3)}") }
   if p > 0 && Train.bank > 0 { put("  of the pass before, the map has {predictor_part(Model.handle, 46)} places and {predictor_part(Model.handle, 47)} ways; steps taken by it until now {predictor_part(Model.handle, 48)}, with no way {predictor_part(Model.handle, 49)} (of these a way left out: {predictor_part(Model.handle, 50)}, as tried {predictor_part(Model.handle, 51)}; of {predictor_part(Model.handle, 52)} ways it knew open the blocked head said a wall of {predictor_part(Model.handle, 53)}; first steps left out by the caught head {predictor_part(Model.handle, 42)})") }
   if p > 0 { put("  of the pass before, the plans with the places been at free (caught ahead above {Train.calm}): {predictor_part(Model.handle, 41)}; first steps left out for the caught head above {Train.shy}: {predictor_part(Model.handle, 42)}") }
   predictor_lives(Model.handle, mode, die, ahead, near)
@@ -829,6 +830,19 @@ system lives_set() {
   predictor_ghosts(Model.handle, Train.haunt, (Train.haunt as f32 - 1.0) * 0.5)
   Ruled.on = (Train.headed & 512) != 0
   predictor_steer(Model.handle, Train.keep as f32 / 100.0, Train.ahead, Train.headed)
+  // (Arguments 63 and 64, a measure: the ways left out by a wave from
+  // the ghosts over the map, predictor_fear: afraid within so many
+  // steps, 0 the weighing; a ghost's place from so many hundredths of its weight.)
+  if argument_count() > 62 && number(argument(62)) as i32 > 0 {
+    let least = if argument_count() > 63 { number(argument(63)) as f32 / 100.0 } else { 0.3 }
+    predictor_fear(Model.handle, number(argument(62)) as i32, least)
+    // (Argument 65, plain 1: the wave from where the four ghosts are.)
+    // (2: and the nearest place not been at over the ways off the ghosts, every step; 3: that from his belief.)
+    FearTrue.kind = if argument_count() > 64 { number(argument(64)) as i32 } else { 0 }
+    FearTrue.on = FearTrue.kind > 0
+    if FearTrue.on { put("a measure: the ghosts' wave from where all four are, told him") }
+    put("a measure: the ways left out by a wave from the ghosts over the map, afraid within {number(argument(62)) as i32} steps, a ghost's place from {least} of its weight")
+  }
   predictor_bore(Model.handle, Train.bore)
   put("lives, pass {p}: being caught costs {die} pellets; ahead of the last guess the pellets to come count {ahead} and the nearest pellet {near}; mode {mode} (2: no plan, the frame's heads alone)")
 }
