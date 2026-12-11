@@ -1262,7 +1262,7 @@ system page_numbers() {
     write(head, x + 22.0, 330.0, 290.0, Faces.bold, 22.0, 0.0, 0.0, 2, 0, INK)
     write(more, x + 22.0, 370.0, 290.0, 0, 20.0, 0.0, 27.0, 0, 0, DIM)
   }
-  write("One thing met on the way: linalg's own GPU matmul multiplies in TF32 on this card. Our gradients came out a thousandth off until we called its cuBLAS entry.",
+  write("Five matrix products are not ours. MAX's own Mojo matmul is up to 2x faster than cuBLAS on this card, but in reduced precision: our gradients came out a thousandth off. For exact float32 we call cuBLAS.",
         250.0, 610.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
 }
 
