@@ -33,7 +33,7 @@ asset mono = "fonts/LiberationMono-Regular.ttf"
 asset recording = "data/talk.rec"
 asset listing = "data/code.txt"
 
-const PAGES: i32 = 18
+const PAGES: i32 = 19
 const BG: i32 = 0x070a14
 const PANEL: i32 = 0x0e1326
 const EDGE: i32 = 0x1c2544
@@ -229,7 +229,7 @@ system faces() {
 
 // Which life a page shows (-2: none).
 fn life_of(page: i32) -> i32 {
-  if page == 1 { -1 } else if page == 2 { 0 } else if page == 4 || page == 6 || page == 8 || page == 13 { 1 } else { -2 }
+  if page == 1 { -1 } else if page == 2 { 0 } else if page == 4 || page == 6 || page == 8 || page == 14 { 1 } else { -2 }
 }
 
 system turn_page() {
@@ -256,7 +256,7 @@ system turn_page() {
     Show.again = life > -2
     Show.going = Page.at == 4 || Page.at == 6 || Page.at == 8
     Show.fast = Page.at == 4
-    Show.sight = Page.at != 13 && Page.at != 1
+    Show.sight = Page.at != 14 && Page.at != 1
     Memory.t = 0
     Memory.known = 0
     Memory.last = -1
@@ -283,7 +283,7 @@ system lead() {
     // (The line of steps under the cleared life: a click goes there.)
     let x = Mouse.x - (Window.width as f32 - 1600.0) / 2.0
     let y = Mouse.y - (Window.height as f32 - 900.0) / 2.0
-    if Page.at == 13 && Mouse.left && y > 800.0 && y < 840.0 && x > 900.0 && x < 1560.0 {
+    if Page.at == 14 && Mouse.left && y > 800.0 && y < 840.0 && x > 900.0 && x < 1560.0 {
       let to = ((x - 900.0) / 660.0 * Lives[1].steps as f32) as i32
       if to < Show.f { Show.again = true }
       Show.want = to
@@ -470,7 +470,7 @@ system stage() {
 system place_view() {
   View.on = life_of(Page.at) > -2 && Page.at != 8
   View.tile = 27.0
-  View.x = if Page.at == 4 || Page.at == 6 || Page.at == 13 { 60.0 } else { 250.0 }
+  View.x = if Page.at == 4 || Page.at == 6 || Page.at == 14 { 60.0 } else { 250.0 }
   View.y = 12.0
 }
 
@@ -602,12 +602,12 @@ system draw_sight() {
 // The latent as 64 bars about a middle line: the first `Memory.dims`
 // (trained to tell places apart) cyan, the rest pink.
 system draw_bars() {
-  let on = Page.at == 1 || Page.at == 4 || Page.at == 8 || Page.at == 13
+  let on = Page.at == 1 || Page.at == 4 || Page.at == 8 || Page.at == 14
   if on {
     let x = if Page.at == 8 { 1090.0 } else if Page.at == 1 { 1060.0 } else { 880.0 }
-    let y = if Page.at == 8 { 150.0 } else if Page.at == 13 { 622.0 } else if Page.at == 1 { 520.0 } else { 110.0 }
+    let y = if Page.at == 8 { 150.0 } else if Page.at == 14 { 622.0 } else if Page.at == 1 { 520.0 } else { 110.0 }
     let w = if Page.at == 8 { 470.0 } else if Page.at == 1 { 500.0 } else { 680.0 }
-    let h = if Page.at == 13 { 130.0 } else if Page.at == 4 { 280.0 } else if Page.at == 1 { 200.0 } else { 330.0 }
+    let h = if Page.at == 14 { 130.0 } else if Page.at == 4 { 280.0 } else if Page.at == 1 { 200.0 } else { 330.0 }
     rounded(x, y, w, h, 8.0, 8.0, 8.0, 8.0, PANEL)
     rect(x, y + h / 2.0 - 1.0, w, 2.0, EDGE)
     let step = w / 64.0
@@ -643,20 +643,20 @@ system draw_past() {
 // His map: a place a dot where his own steps put it, a way a line. With
 // `lit` the places of this life bright; `here` where he is.
 system draw_map() {
-  let on = Page.at == 10 || Page.at == 13
+  let on = Page.at == 11 || Page.at == 14
   if on {
     // (The room it has, and the places' columns and rows fitted into it.)
-    let room_x = if Page.at == 10 { 40.0 } else { 890.0 }
-    let room_y = if Page.at == 10 { 24.0 } else { 44.0 }
-    let room_w = if Page.at == 10 { 1000.0 } else { 660.0 }
-    let room_h = if Page.at == 10 { 810.0 } else { 550.0 }
+    let room_x = if Page.at == 11 { 40.0 } else { 890.0 }
+    let room_y = if Page.at == 11 { 24.0 } else { 44.0 }
+    let room_w = if Page.at == 11 { 1000.0 } else { 660.0 }
+    let room_h = if Page.at == 11 { 810.0 } else { 550.0 }
     let across = (Memory.right - Memory.left + 2) as f32
     let down = (Memory.bottom - Memory.top + 2) as f32
     let scale = min(room_w / across, room_h / down)
     let left = room_x + (room_w - across * scale) / 2.0 + (1 - Memory.left) as f32 * scale
     let top = room_y + (room_h - down * scale) / 2.0 + (1 - Memory.top) as f32 * scale
-    let known = if Page.at == 10 { Memory.known } else { Show.places }
-    let lit = Page.at == 13
+    let known = if Page.at == 11 { Memory.known } else { Show.places }
+    let lit = Page.at == 14
     for p in 0..len(Paths) {
       let a = Paths[p].a
       let b = Paths[p].b
@@ -675,9 +675,9 @@ system draw_map() {
         circle((left + Spots[i].x as f32 * scale), (top + Spots[i].y as f32 * scale), scale * (if bright { 0.3 } else { 0.22 }), color)
       }
     }
-    let here = if Page.at == 10 { (if Memory.t < len(Walk) { Walk[Memory.t].place } else { -1 }) }
+    let here = if Page.at == 11 { (if Memory.t < len(Walk) { Walk[Memory.t].place } else { -1 }) }
                else { (if Show.f > 0 { Rec[Show.base + Show.f - 1].place } else { -1 }) }
-    if Page.at == 10 && Memory.last >= 0 && Memory.t < len(Walk) && Spots[Memory.last].x > -99 {
+    if Page.at == 11 && Memory.last >= 0 && Memory.t < len(Walk) && Spots[Memory.last].x > -99 {
       circle((left + Spots[Memory.last].x as f32 * scale), (top + Spots[Memory.last].y as f32 * scale), scale * 0.62, 0x60eef1ff)
     }
     if here >= 0 && here < len(Spots) && Spots[here].x > -99 {
@@ -880,9 +880,11 @@ system page_latent() {
   write("the first {Memory.dims}: from the walls alone, his place", 880.0, 402.0, 340.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, CYAN)
   write("the other {64 - Memory.dims}: dots and ghosts around him", 1220.0, 402.0, 340.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, PINK)
   write("EVERY STEP OF THIS LIFE, A COLUMN", 880.0, 440.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
-  write("64 numbers a step. This is all the rest of him ever gets.", 880.0, 730.0, 680.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
-  write("life {Show.number}, step {Show.f} of {Show.steps}  ·  the encoder runs here, on each frame", 880.0, 780.0, 680.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, DIM)
-  write("Space: stop, go    F: slower    R: again", 880.0, 810.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
+  write("64 numbers a step. This is all the rest of him ever gets.", 880.0, 716.0, 680.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("The encoder did not learn from games like this one: it was trained on 100,000 steps of a random walk through the maze. Here it is at work, afterwards.",
+        880.0, 754.0, 680.0, 0, 16.0, 0.0, 22.0, 0, 1, YELLOW)
+  write("life {Show.number}, step {Show.f} of {Show.steps}  ·  the trained encoder runs here, on each frame", 880.0, 800.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
+  write("Space: stop, go    F: slower    R: again", 880.0, 822.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
 }
 
 fn part_name(k: i32) -> text[126] {
@@ -972,6 +974,31 @@ system page_why() {
         300.0, 480.0, 1000.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
   write("The 48 answer the other questions: is there a dot on that tile, where is the red one.",
         250.0, 600.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+fn why_name(k: i32) -> text[126] {
+  if k == 0 { "Four-step planner alone" } else if k == 1 { "Remembers where he has been" } else { "A map: places and the ways between" }
+}
+
+// Why he needs places in his head: what he eats without them.
+system page_lost() {
+  write("WHY HE NEEDS A MEMORY OF PLACES", 0.0, 60.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("Alone in the maze, no ghosts: he starves.", 0.0, 110.0, 1600.0, Faces.bold, 66.0, 0.0, 0.0, 2, 1, INK)
+  write("DOTS EATEN OF 244 IN A LIFE, NO GHOST", 250.0, 250.0, 1100.0, Faces.mono, 14.0, 0.0, 0.0, 2, 0, DIM)
+  for k in 0..3 {
+    let y = 290.0 + k as f32 * 78.0
+    let dots = if k == 0 { 72 } else if k == 1 { 151 } else { 244 }
+    let color = if k == 2 { YELLOW } else { 0x5a6490 }
+    write(why_name(k), 250.0, y + 12.0, 430.0, 0, 24.0, 0.0, 0.0, 2, 0, if k == 2 { INK } else { DIM })
+    rounded(700.0, y, 560.0, 50.0, 6.0, 6.0, 6.0, 6.0, PANEL)
+    rounded(700.0, y, 560.0 * dots as f32 / 244.0, 50.0, 6.0, 6.0, 6.0, 6.0, color)
+    write("{dots}", 1280.0, y + 6.0, 120.0, Faces.bold, 32.0, 0.0, 0.0, 2, 0, color)
+  }
+  write("He eats what is near. Then no dot is within four steps, every plan scores the same, and he paces an empty corner while 172 dots wait a few corridors away.",
+        200.0, 560.0, 1200.0, 0, 27.0, 0.0, 38.0, 0, 1, INK)
+  write("To go on he must know two things his window cannot show him:", 200.0, 670.0, 1200.0, 0, 27.0, 0.0, 38.0, 0, 1, DIM)
+  write("where have I not been yet?", 200.0, 720.0, 600.0, Faces.bold, 34.0, 0.0, 0.0, 2, 1, CYAN)
+  write("how do I get there from here?", 800.0, 720.0, 600.0, Faces.bold, 34.0, 0.0, 0.0, 2, 1, CYAN)
 }
 
 // What he sees, the 256 neurons over the frame's eight steps, the 64
@@ -1074,7 +1101,7 @@ system page_predictor() {
   write("\"If I go left, what will I see?\"", 0.0, 240.0, 1600.0, Faces.bold, 80.0, 0.0, 0.0, 2, 1, INK)
   write("He tries every sequence of four moves in his head, 256 of them, each a chain of predicted latents, and takes the first step of the best.",
         300.0, 400.0, 1000.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
-  write("Four steps ahead in an 11 x 11 window is not a maze.", 0.0, 600.0, 1600.0, Faces.bold, 46.0, 0.0, 0.0, 2, 1, 0x5a6490)
+  write("But he only sees 11 x 11 tiles and thinks four steps ahead.", 0.0, 600.0, 1600.0, Faces.bold, 46.0, 0.0, 0.0, 2, 1, 0x5a6490)
 }
 
 system page_memory() {
@@ -1318,8 +1345,8 @@ schedule hand_step() run_if Show.life == -1 && Hand.begun {
 
 schedule frame_out() {
   place_view()
-  walk_on() run_if Page.at == 10
-  ways_on() run_if Page.at == 11
+  walk_on() run_if Page.at == 11
+  ways_on() run_if Page.at == 12
   draw_maze() run_if View.on
   meeting() run_if View.on
   draw_ghosts() run_if View.on
@@ -1338,14 +1365,15 @@ schedule frame_out() {
   page_why() run_if Page.at == 7
   page_encoders() run_if Page.at == 8
   page_predictor() run_if Page.at == 9
-  page_memory() run_if Page.at == 10
-  page_ways() run_if Page.at == 11
-  page_ghosts() run_if Page.at == 12
-  page_clear() run_if Page.at == 13
-  page_kernels() run_if Page.at == 14
-  page_code() run_if Page.at == 15
-  page_numbers() run_if Page.at == 16
-  page_answer() run_if Page.at == 17
+  page_lost() run_if Page.at == 10
+  page_memory() run_if Page.at == 11
+  page_ways() run_if Page.at == 12
+  page_ghosts() run_if Page.at == 13
+  page_clear() run_if Page.at == 14
+  page_kernels() run_if Page.at == 15
+  page_code() run_if Page.at == 16
+  page_numbers() run_if Page.at == 17
+  page_answer() run_if Page.at == 18
   draw_foot()
   present()
 }
