@@ -584,6 +584,9 @@ struct Model(Movable):
     var fear_afraid: Int
     var fear_must: Int
     var route_log: Int  # route_said: -1 not looked yet, 0 off, 1 written
+    var talk: Int  # talk_said: the same
+    var talk_n: Int
+    var talk_steps: Int
     var route_calls: Int
     var relocated: Int
     var spot1: List[Int]  # the places at his sight's tiles, the last step (a trace)
@@ -838,6 +841,9 @@ struct Model(Movable):
         self.fear_afraid = 0
         self.fear_must = 0
         self.route_log = -1
+        self.talk = -1
+        self.talk_n = -1
+        self.talk_steps = 0
         self.route_calls = 0
         self.must = -1
         self.relocated = 0
@@ -2612,6 +2618,45 @@ struct Model(Movable):
     # place he is at, the way said, how many places, each place's four
     # ways (-3: not known and shut for this life) and whether he has
     # been at it. For the ways a circuit's wave says, set beside these.
+    # For a talk's pages: with a file `talk.on` where the program runs,
+    # each step he plans goes to talk.txt: `S` the life's step, his place
+    # on the map, the places, whether he has been at each in this life,
+    # and his latent in thousandths; before it, when the places are more
+    # or every 100th step, `L` the map: each place's column and row as
+    # lay has them (or -99) and its four ways.
+    def talk_said(mut self, w: List[Float64], at: Int):
+        if self.talk < 0:
+            self.talk = 1 if Path("talk.on").exists() else 0
+        if self.talk == 0:
+            return
+        var n = len(self.met)
+        var here = self.spot_of(w, at, False)
+        var line = String("")
+        self.talk_steps += 1
+        if n != self.talk_n or self.talk_steps % 100 == 0:
+            self.talk_n = n
+            var laid = len(self.ax) == n and len(self.laid) == n
+            line += "L " + String(n) + " " + String(self.place)
+            for i in range(n):
+                if laid and self.laid[i]:
+                    line += " " + String(self.ax[i]) + " " + String(self.ay[i])
+                else:
+                    line += " -99 -99"
+                for act in range(4):
+                    line += " " + String(self.ways[4 * i + act])
+            line += "\n"
+        line += "S " + String(self.life) + " " + String(here) + " " + String(n) + " "
+        for i in range(n):
+            line += "1" if self.met[i] else "0"
+        for k in range(self.d):
+            line += " " + String(Int(w[at + k] * 1000.0))
+        line += "\n"
+        try:
+            with open("talk.txt", "a") as f:
+                f.write(line)
+        except e:
+            self.talk = 0
+
     def route_said(mut self, here: Int, first: Int):
         if self.route_log < 0:
             self.route_log = 1 if Path("routes.on").exists() else 0
@@ -5855,6 +5900,17 @@ def encoder_conv_home(handle: Int64) abi("C") -> Int32:
         try:
             enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bw)
             enc[].ctx.synchronize()
+            # (For a talk's pages: with a file `conv.on` where the program
+            # runs, the weights to conv.txt, a number a line.)
+            if Path("conv.on").exists():
+                var at = 0
+                while at < len(enc[].wf):
+                    var lines = String("")
+                    for i in range(at, min(at + 1000, len(enc[].wf))):
+                        lines += String(Float64(enc[].wf[i])) + "\n"
+                    with open("conv.txt", "w" if at == 0 else "a") as f:
+                        f.write(lines)
+                    at += 1000
         except e:
             print("encoder on the GPU:", String(e))
             return 0
@@ -8002,6 +8058,8 @@ def predictor_plan(
         window[i] = Float64(z[unsafe_offset=i])
     for k in range(d):
         goal[k] = Float64(z[unsafe_offset=span + k])
+    if not model[].pending:
+        model[].talk_said(window, span - d)
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     # (called again after -7, the steps ahead weighed by the program:
@@ -8719,14 +8777,25 @@ def predictor_map(
         return
     var zs = latents(nz, z)
     var before = -1
+    var talking = Path("talk.on").exists()
+    var told = String("")
     for t in range(Int(na)):
         var act = Int(a[unsafe_offset=t])
         var here = model[].spot_of(zs, t * d, True)
+        if talking:
+            # (the walk the map begins with: the frame's place and action)
+            told += "M " + String(here) + " " + String(act) + "\n"
         if t > 0 and (act & 8) == 0 and before >= 0 and here != before:
             var took = Int(a[unsafe_offset=t - 1])
             if (took & 4) == 0:
                 model[].ways[4 * before + (took & 3)] = here
         before = here
+    if talking:
+        try:
+            with open("talk.txt", "a") as f:
+                f.write(told)
+        except e:
+            pass
 
 
 # The ghosts on the map (predictor_map's): each place a weight, a ghost

@@ -1,0 +1,1363 @@
+// "Can JEPA and Mojo keep Pac-Man alive?": the pages of a talk, a window
+// (and with `ent build --web` a web page) to step through.
+//
+//   tools/ent build --web -I examples/jepa examples/jepa/talk/talk.ent -o page/index.html
+//
+// What runs here is the game itself (pacenv.ent, as the model played it)
+// and the spiking encoder (examples/snn_train's network, its sums written
+// out below, with the weights of a trained model: data/encoder.bin, the
+// encoder's part of a model.bin). What he decided is a recording
+// (data/talk.rec, make_data.mjs): the predictor, the planner and his map
+// are in Mojo and do not run in a page. So a recorded life is played
+// again by the game's own rules from his recorded actions, the encoder
+// sees each frame anew, and where the ghosts are is compared with the
+// recording step by step (`Show.bad` counts what differs: nothing).
+//
+// PageDown, PageUp (or N, P, or the arrows where they do not steer):
+// the next page, the one before. On the page where one plays: the arrows
+// steer, R begins again. On a recorded life: Space stops and goes on, F
+// faster, S only what he sees, R from the start.
+import window
+import files
+import decimal
+import text
+import math
+import pacenv
+import eyes
+
+capacity Bytes 2097152
+
+asset regular = "fonts/NotoSans-Regular.ttf"
+asset bold = "fonts/NotoSans-Bold.ttf"
+asset mono = "fonts/LiberationMono-Regular.ttf"
+asset recording = "data/talk.rec"
+asset listing = "data/code.txt"
+
+const PAGES: i32 = 18
+const BG: i32 = 0x070a14
+const PANEL: i32 = 0x0e1326
+const EDGE: i32 = 0x1c2544
+const INK: i32 = 0xeef1ff
+const DIM: i32 = 0x8d97bd
+const WALL: i32 = 0x2a48e8
+const YELLOW: i32 = 0xffd23f
+const RED: i32 = 0xff4b40
+const PINK: i32 = 0xff9ad5
+const CYAN: i32 = 0x3fe0e8
+const ORANGE: i32 = 0xffa53c
+const DOT: i32 = 0xffe9c2
+
+unique Page { at: i32, was: i32, time: f32 }
+unique Faces { bold: i32, mono: i32 }
+// The life shown: `life` the recording's (-1: the one played by hand),
+// `f` the steps done, `want` the steps to be done, `base` its first row
+// of Rec. `part`: how far into the step being shown.
+unique Show {
+  life: i32, f: i32, want: i32, again: bool, going: bool, fast: bool, clock: f32,
+  sight: bool, steps: i32, base: i32, before: i64, cleared: bool, number: i32, bad: i32,
+  part: f32, places: i32, met: i32
+}
+unique Differs: i32
+// The page of the latent's two parts: the latent of the first time he
+// stood on each tile in this life (`Visit`: the step, -1 never; `Seen`:
+// its 64 numbers), and against it the one now. `first`: he stands here
+// for the first time; `place`, `around`: how far the first 16 and the
+// other 48 numbers are from those of the first time; `returns`: how
+// often he came back to a tile; `most`: the furthest the 16 ever were on
+// a return; `least`: the least they moved on a step to another tile.
+unique Split {
+  first: bool, tile: i32, place: f32, around: f32, returns: i32, most: f32, least: f32
+}
+buffer Visit { step: i32 } capacity 868
+buffer Seen { z: f32 } capacity 55552
+// (The last return, held on the page until the next: the latent of the
+// first time and of the return, and their steps.)
+unique Held { on: bool, first: i32, back: i32, place: f32, around: f32 }
+buffer Then { z: f32 } capacity 64
+buffer Back { z: f32 } capacity 64
+// The page of the ghosts' ways: he walks his cleared life again, and in
+// each of four small mazes one ghost alone is after him by its rule
+// (pacenv.ent's target and choose), never scattering. `col`, `row`, `dir`
+// the ghost; `tcol`, `trow` where it wants to go; `bcol`, `brow`, `bdir`
+// a red one beside it, which the cyan one's rule asks for.
+unique Ways { f: i32, clock: f32 }
+buffer Chase {
+  col: i32, row: i32, dir: i32, tcol: i32, trow: i32, bcol: i32, brow: i32, bdir: i32
+} capacity 4
+unique Hand { want: i32, way: i32, clock: f32, over: i32, begun: bool }
+// Where the maze is drawn, and how big a tile.
+unique View { on: bool, x: f32, y: f32, tile: f32 }
+// (`left` .. `bottom`: the least and most of the places' columns and rows.)
+unique Memory {
+  t: i32, known: i32, last: i32, clock: f32, dims: i32, later: i32,
+  left: i32, right: i32, top: i32, bottom: i32
+}
+
+buffer Lives { number: i32, before: i64, cleared: bool, steps: i32, base: i32 } capacity 8
+buffer Rec {
+  action: i32, col: i32, row: i32, c0: i32, r0: i32, c1: i32, r1: i32, c2: i32, r2: i32,
+  c3: i32, r3: i32, place: i32, known: i32
+} capacity 4096
+buffer Spots { x: i32, y: i32 } capacity 1024
+buffer Paths { a: i32, b: i32 } capacity 2048
+buffer Walk { place: i32 } capacity 16384
+buffer Lit { on: bool } capacity 1024
+buffer Past { z: f32 } capacity 65536
+component Code { line: i32, col: i32, kind: i32, words: text[126] } capacity 256
+
+world {
+  Window.width = 1600
+  Window.height = 900
+  Window.title = "Can JEPA and Mojo keep Pac-Man alive?"
+  Window.background = BG
+  Window.fps = 60
+  Window.resizable = true
+  Env.radius = 5
+  Env.chans = 7
+  Env.ghosts = true
+  Env.pellets = true
+  Page.was = -1
+  Show.sight = true
+  Hand.want = -1
+  Hand.way = -1
+}
+
+//===------------------------------------------------------------------===//
+// What is read once
+//===------------------------------------------------------------------===//
+
+system read_recording() {
+  let size = read_file(recording, Bytes)
+  var at = 0
+  let (dims, a0) = read_whole(Bytes, at)
+  let (spots, a1) = read_whole(Bytes, a0)
+  at = a1
+  Memory.dims = dims as i32
+  Memory.later = spots as i32
+  Memory.left = 1000
+  Memory.top = 1000
+  Memory.right = -1000
+  Memory.bottom = -1000
+  for i in 0..spots as i32 {
+    let (x, b0) = read_whole(Bytes, at)
+    let (y, b1) = read_whole(Bytes, b0)
+    at = b1
+    Spots += { x: x as i32, y: y as i32 }
+    if x > -99 {
+      Memory.left = min(Memory.left, x as i32)
+      Memory.right = max(Memory.right, x as i32)
+      Memory.top = min(Memory.top, y as i32)
+      Memory.bottom = max(Memory.bottom, y as i32)
+    }
+  }
+  let (paths, a2) = read_whole(Bytes, at)
+  at = a2
+  for i in 0..paths as i32 {
+    let (a, b0) = read_whole(Bytes, at)
+    let (b, b1) = read_whole(Bytes, b0)
+    at = b1
+    Paths += { a: a as i32, b: b as i32 }
+  }
+  let (walked, a3) = read_whole(Bytes, at)
+  at = a3
+  for i in 0..walked as i32 {
+    let (p, b0) = read_whole(Bytes, at)
+    at = b0
+    Walk += { place: p as i32 }
+  }
+  let (lives, a4) = read_whole(Bytes, at)
+  at = a4
+  for l in 0..lives as i32 {
+    let (number, b0) = read_whole(Bytes, at)
+    let (before, b1) = read_whole(Bytes, b0)
+    let (cleared, b2) = read_whole(Bytes, b1)
+    let (steps, b3) = read_whole(Bytes, b2)
+    at = b3
+    Lives += { number: number as i32, before: before, cleared: cleared == 1, steps: steps as i32, base: len(Rec) }
+    for s in 0..steps as i32 {
+      let (action, c0) = read_whole(Bytes, at)
+      let (col, c1) = read_whole(Bytes, c0)
+      let (row, c2) = read_whole(Bytes, c1)
+      let (g0, c3) = read_whole(Bytes, c2)
+      let (g1, c4) = read_whole(Bytes, c3)
+      let (g2, c5) = read_whole(Bytes, c4)
+      let (g3, c6) = read_whole(Bytes, c5)
+      let (g4, c7) = read_whole(Bytes, c6)
+      let (g5, c8) = read_whole(Bytes, c7)
+      let (g6, c9) = read_whole(Bytes, c8)
+      let (g7, c10) = read_whole(Bytes, c9)
+      let (place, c11) = read_whole(Bytes, c10)
+      let (known, c12) = read_whole(Bytes, c11)
+      at = c12
+      Rec += { action: action as i32, col: col as i32, row: row as i32, c0: g0 as i32, r0: g1 as i32,
+               c1: g2 as i32, r1: g3 as i32, c2: g4 as i32, r2: g5 as i32, c3: g6 as i32, r3: g7 as i32,
+               place: place as i32, known: known as i32 }
+    }
+  }
+  Lit = [{ on: false }; 1024]
+  Past = [{ z: 0.0 }; 65536]
+}
+
+// The listing's lines: two digits its line, three its column, one its
+// kind (0 plain, 1 a keyword, 2 a type, 3 a comment, 4 a number), then
+// the words.
+system read_listing() {
+  let all = read_text(listing)
+  let size = read_file(listing, Bytes)
+  var at = 0
+  while at + 9 < size {
+    var end = at
+    while end < size && Bytes[end].value != 10 { end += 1 }
+    let line = (Bytes[at].value as i32 - 48) * 10 + (Bytes[at + 1].value as i32 - 48)
+    let col = (Bytes[at + 3].value as i32 - 48) * 100 + (Bytes[at + 4].value as i32 - 48) * 10 +
+              (Bytes[at + 5].value as i32 - 48)
+    let kind = Bytes[at + 7].value as i32 - 48
+    spawn { Code { line: line, col: col, kind: kind, words: slice(all, at + 9, end) } }
+    at = end + 1
+  }
+}
+
+system faces() {
+  plain_font(regular)
+  Faces.bold = font(bold, 64)
+  Faces.mono = font(mono, 32)
+}
+
+//===------------------------------------------------------------------===//
+// A life: the game's own steps
+//===------------------------------------------------------------------===//
+
+// Which life a page shows (-2: none).
+fn life_of(page: i32) -> i32 {
+  if page == 1 { -1 } else if page == 2 { 0 } else if page == 4 || page == 6 || page == 8 || page == 13 { 1 } else { -2 }
+}
+
+system turn_page() {
+  var to = Page.at
+  let steers = Page.at == 1
+  if key_pressed(267) || key_pressed(78) { to += 1 }
+  if key_pressed(266) || key_pressed(80) { to -= 1 }
+  if !steers && key_pressed(262) { to += 1 }
+  if !steers && key_pressed(263) { to -= 1 }
+  // (The two buttons at the foot.)
+  let x = Mouse.x - (Window.width as f32 - 1600.0) / 2.0
+  let y = Mouse.y - (Window.height as f32 - 900.0) / 2.0
+  if Mouse.clicks > 0 && y > 856.0 && y < 896.0 {
+    if x > 16.0 && x < 60.0 { to -= 1 }
+    if x > 1540.0 && x < 1584.0 { to += 1 }
+  }
+  Page.at = max(0, min(PAGES - 1, to))
+  Page.time += Window.dt
+  if Page.at != Page.was {
+    Page.was = Page.at
+    Page.time = 0.0
+    let life = life_of(Page.at)
+    Show.life = life
+    Show.again = life > -2
+    Show.going = Page.at == 4 || Page.at == 6 || Page.at == 8
+    Show.fast = Page.at == 4
+    Show.sight = Page.at != 13 && Page.at != 1
+    Memory.t = 0
+    Memory.known = 0
+    Memory.last = -1
+  }
+}
+
+// The keys of a recorded life, and its clock.
+system lead() {
+  if Show.life >= 0 {
+    if key_pressed(32) || key_pressed(257) {
+      if Show.f >= Show.steps { Show.again = true }
+      Show.going = !Show.going || Show.f >= Show.steps
+    }
+    if key_pressed(70) { Show.fast = !Show.fast }
+    if key_pressed(83) { Show.sight = !Show.sight }
+    if key_pressed(82) { Show.again = true }
+    if Page.at == 8 {
+      let was = Other.kind
+      if key_pressed(49) { Other.kind = 0 }
+      if key_pressed(50) { Other.kind = 1 }
+      if key_pressed(51) { Other.kind = 2 }
+      Other.changed = Other.kind != was
+    }
+    // (The line of steps under the cleared life: a click goes there.)
+    let x = Mouse.x - (Window.width as f32 - 1600.0) / 2.0
+    let y = Mouse.y - (Window.height as f32 - 900.0) / 2.0
+    if Page.at == 13 && Mouse.left && y > 800.0 && y < 840.0 && x > 900.0 && x < 1560.0 {
+      let to = ((x - 900.0) / 660.0 * Lives[1].steps as f32) as i32
+      if to < Show.f { Show.again = true }
+      Show.want = to
+      Show.going = false
+    }
+  }
+}
+
+// From the start: everyone in place, the steps before this life counted
+// (the ghosts stand one step in eight of all steps, not of a life's).
+system from_start() {
+  Show.again = false
+  Show.f = 0
+  Show.want = 0
+  Show.clock = 0.0
+  Show.part = 1.0
+  Show.bad = 0
+  Show.met = 0
+  Show.places = 0
+  Lit = [{ on: false }; 1024]
+  Visit = [{ step: -1 }; 868]
+  if len(Seen) < 55552 { Seen = [{ z: 0.0 }; 55552] }
+  Split.returns = 0
+  Held.on = false
+  if len(Then) < 64 { Then = [{ z: 0.0 }; 64]
+    Back = [{ z: 0.0 }; 64] }
+  Split.most = 0.0
+  Split.least = 1000.0
+  if Show.life >= 0 {
+    Show.steps = Lives[Show.life].steps
+    Show.base = Lives[Show.life].base
+    Show.cleared = Lives[Show.life].cleared
+    Show.number = Lives[Show.life].number
+    Step.t = Lives[Show.life].before
+    Show.places = Rec[Show.base].known
+  } else {
+    Show.steps = 0
+    Hand.want = -1
+    Hand.way = -1
+    Hand.over = 0
+    Hand.begun = false
+    Hand.clock = 0.0
+  }
+  Step.since = 0
+  Step.caught = false
+  Step.cleared = false
+}
+
+system keep_latent() {
+  let at = Show.f * LATENT
+  if at + LATENT <= 65536 {
+    for k in 0..LATENT { Past[at + k].z = Latent[k].z }
+  }
+}
+
+// The latent now against the one of the first time on this tile, and
+// against the one of the step before.
+system visit() {
+  let tile = Pac.row * 28 + Pac.col
+  Split.tile = tile
+  if Visit[tile].step < 0 {
+    Visit[tile].step = Show.f
+    for k in 0..LATENT { Seen[tile * LATENT + k].z = Latent[k].z }
+    Split.first = true
+    Split.place = 0.0
+    Split.around = 0.0
+  } else {
+    var place = 0.0
+    var around = 0.0
+    for k in 0..LATENT {
+      let d = Latent[k].z - Seen[tile * LATENT + k].z
+      if k < Memory.dims { place += d * d } else { around += d * d }
+    }
+    Split.first = false
+    Split.place = sqrt(place)
+    Split.around = sqrt(around)
+    if Pac.col != Pac.pcol || Pac.row != Pac.prow {
+      Split.returns += 1
+      Split.most = max(Split.most, Split.place)
+      Held.on = true
+      Held.first = Visit[tile].step
+      Held.back = Show.f
+      Held.place = Split.place
+      Held.around = Split.around
+      for k in 0..LATENT {
+        Then[k].z = Seen[tile * LATENT + k].z
+        Back[k].z = Latent[k].z
+      }
+    }
+  }
+  if Show.f > 0 && (Pac.col != Pac.pcol || Pac.row != Pac.prow) {
+    var moved = 0.0
+    for k in 0..Memory.dims {
+      let d = Latent[k].z - Past[(Show.f - 1) * LATENT + k].z
+      moved += d * d
+    }
+    Split.least = min(Split.least, sqrt(moved))
+  }
+}
+
+// How far the showing is: the steps wanted by now.
+system pace() {
+  if Show.life >= 0 && Show.going && Show.f >= Show.want {
+    let rate = if Page.at == 8 { 1.2 } else if Page.at == 6 { (if Show.fast { 40.0 } else { 5.0 }) } else if Show.fast { 40.0 } else { 9.0 }
+    Show.clock += Window.dt * rate
+    if Show.clock >= 1.0 {
+      let more = Show.clock as i32
+      Show.clock -= more as f32
+      Show.want = min(Show.steps, Show.f + more)
+    }
+    Show.part = if Show.f >= Show.steps { 1.0 } else { Show.clock }
+    if Show.f >= Show.steps { Show.going = false }
+  }
+  if !Show.going { Show.part = 1.0 }
+}
+
+system recorded_action() {
+  Step.action = Rec[Show.base + Show.f].action as Way
+}
+
+// After a recorded step: is everyone where the recording has them?
+system compare() {
+  let r = Show.base + Show.f
+  Differs = if Pac.col != Rec[r].col || Pac.row != Rec[r].row { 1 } else { 0 }
+  for g: Ghost {
+    let k = g.kind as i32
+    let c = if k == 0 { Rec[r].c0 } else if k == 1 { Rec[r].c1 } else if k == 2 { Rec[r].c2 } else { Rec[r].c3 }
+    let w = if k == 0 { Rec[r].r0 } else if k == 1 { Rec[r].r1 } else if k == 2 { Rec[r].r2 } else { Rec[r].r3 }
+    if g.out && (g.col != c || g.row != w) { Differs += 1 }
+    if !g.out && c >= 0 { Differs += 1 }
+  }
+  if Differs > 0 { Show.bad += 1 }
+  let place = Rec[r].place
+  if place >= 0 && place < 1024 {
+    if !Lit[place].on { Show.met += 1 }
+    Lit[place].on = true
+  }
+  Show.places = Rec[r].known
+  Show.f += 1
+}
+
+// The one who plays by hand: the way asked for where it is open, else on
+// as he went; a step every eighth of a second.
+system hand() {
+  if key_pressed(82) { Show.again = true }
+  if Keys.right { Hand.want = 0 }
+  if Keys.down { Hand.want = 1 }
+  if Keys.left { Hand.want = 2 }
+  if Keys.up { Hand.want = 3 }
+  if Hand.way < 0 { Hand.way = Hand.want }
+  Hand.begun = false
+  if Hand.way >= 0 && Hand.over == 0 {
+    Hand.clock += Window.dt * 8.0
+    Show.part = min(Hand.clock, 1.0)
+    if Hand.clock >= 1.0 {
+      Hand.clock -= 1.0
+      if Hand.want >= 0 && free(Maze, Pac.col, Pac.row, Hand.want as Way) { Hand.way = Hand.want }
+      Step.action = Hand.way as Way
+      Hand.begun = true
+      Show.part = 0.0
+    }
+  }
+}
+
+system hand_done() {
+  Show.f += 1
+  if Step.caught { Hand.over = 1 } else if Step.cleared { Hand.over = 2 }
+  if Hand.over > 0 { Show.part = 1.0 }
+}
+
+//===------------------------------------------------------------------===//
+// Drawing
+//===------------------------------------------------------------------===//
+
+// The window is a stage of 1600 by 900 points, as big as it fits and in
+// the middle.
+system stage() {
+  let wide = Window.width as f32 * (if Window.zoom > 0.0 { Window.zoom } else { 1.0 })
+  let high = Window.height as f32 * (if Window.zoom > 0.0 { Window.zoom } else { 1.0 })
+  Window.zoom = min(wide / 1600.0, high / 900.0)
+  shift((wide / Window.zoom - 1600.0) / 2.0, (high / Window.zoom - 900.0) / 2.0)
+}
+
+system place_view() {
+  View.on = life_of(Page.at) > -2 && Page.at != 8
+  View.tile = 27.0
+  View.x = if Page.at == 4 || Page.at == 6 || Page.at == 13 { 60.0 } else { 250.0 }
+  View.y = 12.0
+}
+
+fn wall_at(maze: text[868], col: i32, row: i32) -> bool {
+  col < 0 || col > 27 || row < 0 || row > 30 || maze[row * 28 + col] == '#'
+}
+
+system draw_maze() {
+  let t = View.tile
+  let s = t / 20.0
+  rect(View.x, View.y, 28.0 * t, 31.0 * t, 0x04060d)
+  for i in 0..868 {
+    let col = i % 28
+    let row = i / 28
+    let x = col as f32 * t + View.x
+    let y = row as f32 * t + View.y
+    if Maze[i] == '#' {
+      let u = wall_at(Maze, col, row - 1)
+      let d = wall_at(Maze, col, row + 1)
+      let l = wall_at(Maze, col - 1, row)
+      let r = wall_at(Maze, col + 1, row)
+      if !u || !d {
+        let from = if l { 0.0 } else { 9.0 }
+        let to = if r { 20.0 } else { 11.0 }
+        rect(x + from * s, y + 9.0 * s, (to - from) * s, 2.0 * s, WALL)
+      }
+      if !l || !r {
+        let from = if u { 0.0 } else { 9.0 }
+        let to = if d { 20.0 } else { 11.0 }
+        rect(x + 9.0 * s, y + from * s, 2.0 * s, (to - from) * s, WALL)
+      }
+      if u && l && !wall_at(Maze, col - 1, row - 1) {
+        rect(x + 9.0 * s, y, 2.0 * s, 11.0 * s, WALL)
+        rect(x, y + 9.0 * s, 11.0 * s, 2.0 * s, WALL)
+      }
+      if u && r && !wall_at(Maze, col + 1, row - 1) {
+        rect(x + 9.0 * s, y, 2.0 * s, 11.0 * s, WALL)
+        rect(x + 9.0 * s, y + 9.0 * s, 11.0 * s, 2.0 * s, WALL)
+      }
+      if d && l && !wall_at(Maze, col - 1, row + 1) {
+        rect(x + 9.0 * s, y + 9.0 * s, 2.0 * s, 11.0 * s, WALL)
+        rect(x, y + 9.0 * s, 11.0 * s, 2.0 * s, WALL)
+      }
+      if d && r && !wall_at(Maze, col + 1, row + 1) {
+        rect(x + 9.0 * s, y + 9.0 * s, 2.0 * s, 11.0 * s, WALL)
+        rect(x + 9.0 * s, y + 9.0 * s, 11.0 * s, 2.0 * s, WALL)
+      }
+    }
+    if Maze[i] == '-' { rect(x, y + 8.0 * s, t, 4.0 * s, PINK) }
+    if Tiles[i].pellet as i32 == 1 { circle(x + t / 2.0, y + t / 2.0, 2.6 * s, DOT) }
+    if Tiles[i].pellet as i32 == 2 { circle(x + t / 2.0, y + t / 2.0, 6.5 * s, DOT) }
+  }
+}
+
+// Between the tile before and the tile now, `part` of the way (through
+// the tunnel: at one side, then at the other).
+fn between(before: i32, now: i32, part: f32) -> f32 {
+  if abs((now - before) as f32) > 1.5 { now as f32 } else { before as f32 + (now - before) as f32 * part }
+}
+
+// A ghost that caught him by going through him, each onto the other's
+// tile: both are drawn only as far as where they met, halfway.
+unique Met: i32
+system meeting() {
+  Met = 0
+  if Step.caught {
+    for g: Ghost where g.out {
+      let same = g.col == Pac.col && g.row == Pac.row
+      if !same && g.col == Pac.pcol && g.row == Pac.prow && g.pcol == Pac.col && g.prow == Pac.row { Met += 1 }
+    }
+  }
+}
+
+system draw_ghosts() {
+  let t = View.tile
+  let s = t / 20.0
+  for g: Ghost where g.out {
+    let through = Met > 0 && g.col == Pac.pcol && g.row == Pac.prow && g.pcol == Pac.col && g.prow == Pac.row
+    let part = if through { min(Show.part, 0.5) } else { Show.part }
+    let x = (between(g.pcol, g.col, part) + 0.5) * t + View.x
+    let y = (between(g.prow, g.row, part) + 0.5) * t + View.y
+    let k = g.kind as i32
+    let color = if k == 0 { RED } else if k == 1 { PINK } else if k == 2 { CYAN } else { ORANGE }
+    circle(x, y - 1.5 * s, 8.6 * s, color)
+    rect(x - 8.6 * s, y - 1.5 * s, 17.2 * s, 8.0 * s, color)
+    circle(x - 5.7 * s, y + 6.5 * s, 2.9 * s, color)
+    circle(x, y + 6.5 * s, 2.9 * s, color)
+    circle(x + 5.7 * s, y + 6.5 * s, 2.9 * s, color)
+    let lx = dx(g.dir) as f32 * 1.3 * s
+    let ly = dy(g.dir) as f32 * 1.3 * s
+    circle(x - 3.6 * s + lx, y - 2.6 * s + ly, 3.0 * s, 0xffffff)
+    circle(x + 3.6 * s + lx, y - 2.6 * s + ly, 3.0 * s, 0xffffff)
+    circle(x - 3.6 * s + lx * 2.0, y - 2.6 * s + ly * 2.0, 1.5 * s, 0x10204a)
+    circle(x + 3.6 * s + lx * 2.0, y - 2.6 * s + ly * 2.0, 1.5 * s, 0x10204a)
+  }
+}
+
+system draw_pac() {
+  let t = View.tile
+  let s = t / 20.0
+  let part = if Met > 0 { min(Show.part, 0.5) } else { Show.part }
+  let x = (between(Pac.pcol, Pac.col, part) + 0.5) * t + View.x
+  let y = (between(Pac.prow, Pac.row, part) + 0.5) * t + View.y
+  let still = Show.part >= 1.0
+  let mouth = if still { 25.0 } else { 3.0 + abs(Show.part * 2.0 - 1.0) * 42.0 }
+  let toward = Pac.face as i32 as f32 * 90.0
+  sector(x, y, 9.4 * s, toward + mouth, toward + 360.0 - mouth, YELLOW)
+}
+
+// All but the 11 by 11 tiles around him in the dark.
+system draw_sight() {
+  let t = View.tile
+  for i in 0..868 {
+    let col = i % 28
+    let row = i / 28
+    let across = abs((col - Pac.col) as f32)
+    let near = min(across, 28.0 - across) <= 5.0 && abs((row - Pac.row) as f32) <= 5.0
+    if !near { rect(col as f32 * t + View.x, row as f32 * t + View.y, t, t, 0xdc04060d) }
+  }
+  let left = Pac.col - 5
+  let top = max(0, Pac.row - 5)
+  let bottom = min(30, Pac.row + 5)
+  if left >= 0 && left + 11 <= 28 {
+    edges(left as f32 * t + View.x, top as f32 * t + View.y, 11.0 * t, (bottom - top + 1) as f32 * t,
+          2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, YELLOW)
+  }
+}
+
+// The latent as 64 bars about a middle line: the first `Memory.dims`
+// (trained to tell places apart) cyan, the rest pink.
+system draw_bars() {
+  let on = Page.at == 1 || Page.at == 4 || Page.at == 8 || Page.at == 13
+  if on {
+    let x = if Page.at == 8 { 1090.0 } else if Page.at == 1 { 1060.0 } else { 880.0 }
+    let y = if Page.at == 8 { 150.0 } else if Page.at == 13 { 622.0 } else if Page.at == 1 { 520.0 } else { 110.0 }
+    let w = if Page.at == 8 { 470.0 } else if Page.at == 1 { 500.0 } else { 680.0 }
+    let h = if Page.at == 13 { 130.0 } else if Page.at == 4 { 280.0 } else if Page.at == 1 { 200.0 } else { 330.0 }
+    rounded(x, y, w, h, 8.0, 8.0, 8.0, 8.0, PANEL)
+    rect(x, y + h / 2.0 - 1.0, w, 2.0, EDGE)
+    let step = w / 64.0
+    for k in 0..LATENT {
+      let v = max(-1.0, min(1.0, Latent[k].z / 3.2))
+      let tall = abs(v) * (h / 2.0 - 6.0)
+      let color = if k < Memory.dims { CYAN } else { PINK }
+      rect(x + k as f32 * step + step * 0.15, if v > 0.0 { y + h / 2.0 - tall } else { y + h / 2.0 }, step * 0.7, tall, color)
+    }
+  }
+}
+
+// The latents of the steps so far: a column a step, a row a dimension.
+system draw_past() {
+  let steps = Show.steps + 1
+  let x = 880.0
+  let y = 470.0
+  let w = 680.0
+  let h = 230.0
+  let wide = w / steps as f32
+  let high = h / 64.0
+  rounded(x - 4.0, y - 4.0, w + 8.0, h + 8.0, 8.0, 8.0, 8.0, 8.0, PANEL)
+  for f in 0..Show.f + 1 {
+    for k in 0..LATENT {
+      let v = max(-1.0, min(1.0, Past[f * LATENT + k].z / 3.2))
+      let color = blend(PANEL, if v > 0.0 { YELLOW } else { CYAN }, abs(v))
+      rect(x + f as f32 * wide, y + k as f32 * high, wide + 0.5, high + 0.3, color)
+    }
+  }
+  rect(x + (Show.f + 1) as f32 * wide, y, 2.0, h, INK)
+}
+
+// His map: a place a dot where his own steps put it, a way a line. With
+// `lit` the places of this life bright; `here` where he is.
+system draw_map() {
+  let on = Page.at == 10 || Page.at == 13
+  if on {
+    // (The room it has, and the places' columns and rows fitted into it.)
+    let room_x = if Page.at == 10 { 40.0 } else { 890.0 }
+    let room_y = if Page.at == 10 { 24.0 } else { 44.0 }
+    let room_w = if Page.at == 10 { 1000.0 } else { 660.0 }
+    let room_h = if Page.at == 10 { 810.0 } else { 550.0 }
+    let across = (Memory.right - Memory.left + 2) as f32
+    let down = (Memory.bottom - Memory.top + 2) as f32
+    let scale = min(room_w / across, room_h / down)
+    let left = room_x + (room_w - across * scale) / 2.0 + (1 - Memory.left) as f32 * scale
+    let top = room_y + (room_h - down * scale) / 2.0 + (1 - Memory.top) as f32 * scale
+    let known = if Page.at == 10 { Memory.known } else { Show.places }
+    let lit = Page.at == 13
+    for p in 0..len(Paths) {
+      let a = Paths[p].a
+      let b = Paths[p].b
+      if a < known && b < known && Spots[a].x > -99 && Spots[b].x > -99 && abs((Spots[a].x - Spots[b].x) as f32) < 2.5 {
+        let x0 = (left + Spots[a].x as f32 * scale)
+        let y0 = (top + Spots[a].y as f32 * scale)
+        let x1 = (left + Spots[b].x as f32 * scale)
+        let y1 = (top + Spots[b].y as f32 * scale)
+        rect(min(x0, x1) - scale * 0.08, min(y0, y1) - scale * 0.08, abs(x1 - x0) + scale * 0.16, abs(y1 - y0) + scale * 0.16, WALL)
+      }
+    }
+    for i in 0..min(known, len(Spots)) {
+      if Spots[i].x > -99 {
+        let bright = lit && Lit[i].on
+        let color = if bright { YELLOW } else if lit { 0x33407a } else { 0x8fa2ff }
+        circle((left + Spots[i].x as f32 * scale), (top + Spots[i].y as f32 * scale), scale * (if bright { 0.3 } else { 0.22 }), color)
+      }
+    }
+    let here = if Page.at == 10 { (if Memory.t < len(Walk) { Walk[Memory.t].place } else { -1 }) }
+               else { (if Show.f > 0 { Rec[Show.base + Show.f - 1].place } else { -1 }) }
+    if Page.at == 10 && Memory.last >= 0 && Memory.t < len(Walk) && Spots[Memory.last].x > -99 {
+      circle((left + Spots[Memory.last].x as f32 * scale), (top + Spots[Memory.last].y as f32 * scale), scale * 0.62, 0x60eef1ff)
+    }
+    if here >= 0 && here < len(Spots) && Spots[here].x > -99 {
+      circle((left + Spots[here].x as f32 * scale), (top + Spots[here].y as f32 * scale), scale * 0.46, YELLOW)
+    }
+  }
+}
+
+// A step of the four small mazes; from the start every 240 steps.
+system ways_on() {
+  if len(Chase) < 4 || Ways.f >= 240 || Page.time == 0.0 {
+    Chase = [{ col: 13, row: 11, dir: 2, tcol: 13, trow: 11, bcol: 13, brow: 11, bdir: 2 }; 4]
+    Ways.f = 0
+    Ways.clock = 0.0
+  }
+  Ways.clock += Window.dt * 7.0
+  if Ways.clock >= 1.0 {
+    Ways.clock -= 1.0
+    let r = Lives[1].base + Ways.f
+    let pcol = Rec[r].col
+    let prow = Rec[r].row
+    let face = Rec[r].action as Way
+    let stands = Ways.f % 8 == 7
+    for k in 0..4 {
+      if !stands {
+        // (Red first, as in the game: the cyan one aims by where red was.)
+        let bcol = Chase[k].bcol
+        let brow = Chase[k].brow
+        let bway = choose(Maze, bcol, brow, Chase[k].bdir as Way, pcol, prow)
+        let (bc, br) = step_to(bcol, brow, bway)
+        Chase[k].bcol = bc
+        Chase[k].brow = br
+        Chase[k].bdir = bway as i32
+        let (tcol, trow) = target(k as Kind, false, Chase[k].col, Chase[k].row, pcol, prow, face, bcol, brow)
+        let way = choose(Maze, Chase[k].col, Chase[k].row, Chase[k].dir as Way, tcol, trow)
+        let (c, w) = step_to(Chase[k].col, Chase[k].row, way)
+        Chase[k].col = c
+        Chase[k].row = w
+        Chase[k].dir = way as i32
+        Chase[k].tcol = tcol
+        Chase[k].trow = trow
+      }
+    }
+    Ways.f += 1
+  }
+}
+
+// The map forming over the walk it began with.
+system walk_on() {
+  Memory.clock += Window.dt * 400.0
+  let more = Memory.clock as i32
+  Memory.clock -= more as f32
+  for k in 0..more {
+    if Memory.t < len(Walk) {
+      let p = Walk[Memory.t].place
+      if p >= Memory.known {
+        Memory.known = p + 1
+        Memory.last = p
+      }
+      Memory.t += 1
+    }
+  }
+  if Memory.t >= len(Walk) && Page.time > 16.0 { Memory.known = Memory.later }
+  if key_pressed(257) || key_pressed(82) || key_pressed(32) {
+    Memory.t = 0
+    Memory.known = 0
+    Memory.last = -1
+    Page.time = 0.0
+  }
+}
+
+system draw_foot() {
+  rounded(16.0, 860.0, 44.0, 32.0, 6.0, 6.0, 6.0, 6.0, PANEL)
+  rounded(1540.0, 860.0, 44.0, 32.0, 6.0, 6.0, 6.0, 6.0, PANEL)
+  write("<", 16.0, 866.0, 44.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+  write(">", 1540.0, 866.0, 44.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+  write("{Page.at + 1} / {PAGES}", 72.0, 868.0, 120.0, Faces.mono, 14.0, 0.0, 0.0, 2, 0, DIM)
+  write("PgUp  PgDn", 1380.0, 868.0, 150.0, Faces.mono, 14.0, 0.0, 0.0, 2, 2, DIM)
+}
+
+// (Words by number: a text of one length for all of them.)
+fn said_name_0(k: i32) -> text[126] {
+  if k == 0 { "what he sees" } else if k == 1 { "encoder" } else if k == 2 { "latent" } else if k == 3 { "predictor" } else { "the next latent" }
+}
+fn said_under_1(k: i32) -> text[126] {
+  if k == 0 { "11 x 11 tiles, 7 facts each" } else if k == 1 { "learned" } else if k == 2 { "64 numbers" } else if k == 3 { "learned" } else { "64 numbers" }
+}
+fn said_name_2(k: i32) -> text[126] {
+  if k == 0 { "Spiking: 256 neurons, 8 steps" } else if k == 1 { "The same network without spikes: graded outputs" } else { "Convolutional: three layers of 3 x 3 filters, one pass" }
+}
+fn said_size_3(k: i32) -> text[126] {
+  if k == 2 { "242,240" } else { "298,816" }
+}
+fn said_loss_4(k: i32) -> text[126] {
+  if k == 0 { "45.6" } else if k == 1 { "47.9" } else { "42.0" }
+}
+fn said_miss_5(k: i32) -> text[126] {
+  if k == 2 { "0.3%" } else { "1.3%" }
+}
+fn said_mazes_6(k: i32) -> text[126] {
+  if k == 0 { "14.7" } else if k == 1 { "8.0" } else { "11.3" }
+}
+fn said_count_7(k: i32) -> text[126] {
+  if k == 0 { "15" } else if k == 1 { "6" } else if k == 2 { "7" } else if k == 3 { "9" } else if k == 4 { "6" } else if k == 5 { "6" } else if k == 6 { "8" } else { "6" }
+}
+fn said_name_8(k: i32) -> text[126] {
+  if k == 0 { "The joint loss" } else if k == 1 { "Spiking encoder" } else if k == 2 { "Convolutional encoder" } else if k == 3 { "Predictor step" } else if k == 4 { "Predictor memory" } else if k == 5 { "Predictor tuning" } else if k == 6 { "Distance head" } else { "Planner" }
+}
+fn said_what_9(k: i32) -> text[126] {
+  if k == 0 { "prediction, variance floor, slowness, the heads' terms; dL/dz back to both networks" } else if k == 1 { "8 steps forward, backward through time with a surrogate slope" } else if k == 2 { "3 x 3 layers, linear head, their gradients" } else if k == 3 { "hidden, four output layers, gradient, Adam" } else if k == 4 { "a GRU state carried along a run, backward through it" } else if k == 5 { "between five cuBLAS products from MAX's linalg" } else if k == 6 { "how many steps between two latents" } else { "the tree of 256 sequences, a level at a time" }
+}
+fn said_big_10(k: i32) -> text[126] {
+  if k == 0 { "1.4 M" } else if k == 1 { "240 > 4.3 ms" } else if k == 2 { "25 > 5.5 ms" } else { "5.5 min" }
+}
+fn said_head_11(k: i32) -> text[126] {
+  if k == 0 { "weights in all" } else if k == 1 { "a training batch" } else if k == 2 { "a tuning batch of 4,096" } else { "to train today's model" }
+}
+fn said_more_12(k: i32) -> text[126] {
+  if k == 0 { "Encoder 299 k, predictor 470 k, its memory 509 k, heads 94 k, ghost habits 1,328." } else if k == 1 { "One core against our Mojo kernels on the GPU. 4,000 batches: 16 min, then 17 s. (The first version of the model.)" } else if k == 2 { "Once the layers became five matrix products from MAX's linalg (cuBLAS). The run: 5 min 10 s, then 2 min 16 s." } else { "6,000 batches of 1,024 views, encoder and predictor together." }
+}
+
+//===------------------------------------------------------------------===//
+// The pages' words
+//===------------------------------------------------------------------===//
+
+system page_title() {
+  write("MOJO COMMUNITY MEETING", 0.0, 190.0, 1600.0, Faces.bold, 22.0, 5.0, 0.0, 2, 1, YELLOW)
+  write("Can JEPA and Mojo keep", 0.0, 250.0, 1600.0, Faces.bold, 104.0, 0.0, 0.0, 2, 1, INK)
+  write("Pac-Man alive?", 0.0, 370.0, 1600.0, Faces.bold, 104.0, 0.0, 0.0, 2, 1, YELLOW)
+  // (A row of dots being eaten.)
+  let at = fract(Page.time / 6.0) * 26.0
+  for i in 0..22 {
+    if i as f32 > at { circle(380.0 + i as f32 * 40.0, 570.0, 5.0, DOT) }
+  }
+  let x = 380.0 + min(at, 22.5) * 40.0
+  let mouth = 6.0 + abs(fract(Page.time * 4.0) * 2.0 - 1.0) * 36.0
+  sector(x, 570.0, 26.0, mouth, 360.0 - mouth, YELLOW)
+  write("Maxim Zaks  ·  a small world model, trained by Mojo kernels on a laptop GPU",
+        0.0, 660.0, 1600.0, 0, 26.0, 0.0, 0.0, 2, 1, DIM)
+  write("This page is an ent-lang program: the game and the spiking encoder run here, in WebAssembly",
+        0.0, 720.0, 1600.0, 0, 18.0, 0.0, 0.0, 2, 1, 0x5a6490)
+}
+
+system page_play() {
+  write("FIRST, A HUMAN", 1060.0, 120.0, 500.0, Faces.bold, 20.0, 4.0, 0.0, 2, 0, YELLOW)
+  write("Same maze.\nSame four ghosts.", 1060.0, 160.0, 520.0, Faces.bold, 50.0, 0.0, 58.0, 1, 0, INK)
+  write("244 dots. No power pellets. One life.", 1060.0, 300.0, 520.0, 0, 24.0, 0.0, 0.0, 2, 0, DIM)
+  if Hand.over == 1 {
+    write("Caught at step {Step.since} with {244 - Left} of 244 dots.  R: again", 1060.0, 370.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, RED)
+  } else if Hand.over == 2 {
+    write("Cleared in {Step.since} steps.", 1060.0, 370.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, YELLOW)
+  } else if Hand.way < 0 {
+    write("Arrow keys to move.", 1060.0, 370.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, INK)
+  } else {
+    write("{244 - Left} of 244 dots  ·  step {Step.since}", 1060.0, 370.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, INK)
+  }
+  write("WHAT THE MODEL'S ENCODER MAKES OF YOUR VIEW, LIVE", 1060.0, 490.0, 520.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+  write("64 numbers from 256 spiking neurons, each step", 1060.0, 730.0, 520.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+}
+
+system page_first() {
+  write("NOW, THE MODEL", 1060.0, 150.0, 500.0, Faces.bold, 20.0, 4.0, 0.0, 2, 0, YELLOW)
+  write("His first life.", 1060.0, 190.0, 520.0, Faces.bold, 56.0, 0.0, 0.0, 2, 0, INK)
+  write("He sees only the 11 by 11 tiles around him. Nobody told him the rules.",
+        1060.0, 280.0, 500.0, 0, 26.0, 0.0, 34.0, 0, 0, DIM)
+  if Show.f >= Show.steps {
+    write("Caught at step {Show.f} with {244 - Left} of 244 dots.", 1060.0, 430.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, RED)
+  } else {
+    write("step {Show.f}  ·  {244 - Left} dots", 1060.0, 430.0, 520.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, INK)
+  }
+  write("Space: play, stop    R: again    F: faster    S: all of the maze", 1060.0, 480.0, 520.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+  write("Played again here by the game's own rules from his recorded moves.", 1060.0, 560.0, 520.0, 0, 16.0, 0.0, 0.0, 2, 0, 0x5a6490)
+  if Show.bad == 0 { write("Every step so far as the recording has it.", 1060.0, 584.0, 520.0, 0, 16.0, 0.0, 0.0, 2, 0, 0x5a6490) }
+  if Show.bad > 0 { write("{Show.bad} steps differ from the recording!", 1060.0, 584.0, 520.0, 0, 16.0, 0.0, 0.0, 2, 0, RED) }
+}
+
+system page_jepa() {
+  write("JEPA  ·  LECUN'S JOINT-EMBEDDING PREDICTIVE ARCHITECTURE", 0.0, 120.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("Don't predict the next picture.", 0.0, 190.0, 1600.0, Faces.bold, 76.0, 0.0, 0.0, 2, 1, INK)
+  write("Predict the next description.", 0.0, 290.0, 1600.0, Faces.bold, 76.0, 0.0, 0.0, 2, 1, YELLOW)
+  // (Five boxes and what goes between them.)
+  for k in 0..5 {
+    let x = 90.0 + k as f32 * 296.0
+    let hot = k == 1 || k == 3
+    rounded(x, 470.0, 236.0, 110.0, 12.0, 12.0, 12.0, 12.0, PANEL)
+    edges(x, 470.0, 236.0, 110.0, 1.5, 1.5, 1.5, 1.5, 12.0, 12.0, 12.0, 12.0, if hot { YELLOW } else { EDGE })
+    let name = said_name_0(k)
+    let under = said_under_1(k)
+    write(name, x, 492.0, 236.0, Faces.bold, 26.0, 0.0, 0.0, 2, 1, if hot { YELLOW } else { INK })
+    write(under, x, 538.0, 236.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, DIM)
+    if k < 4 && k != 2 { write(">", x + 236.0, 506.0, 60.0, Faces.mono, 26.0, 0.0, 0.0, 2, 1, DIM) }
+    if k == 2 { write("+ a move", x + 236.0, 512.0, 60.0, Faces.mono, 12.0, 0.0, 0.0, 2, 1, DIM) }
+  }
+  write("No labels, no rewards, no pixels to reconstruct. Both networks learn from one loss: was the next description what you predicted?",
+        250.0, 660.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+system page_latent() {
+  write("THE LATENT, LIVE", 880.0, 50.0, 680.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("the first {Memory.dims}: from the walls alone, his place", 880.0, 402.0, 340.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, CYAN)
+  write("the other {64 - Memory.dims}: dots and ghosts around him", 1220.0, 402.0, 340.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, PINK)
+  write("EVERY STEP OF THIS LIFE, A COLUMN", 880.0, 440.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+  write("64 numbers a step. This is all the rest of him ever gets.", 880.0, 730.0, 680.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("life {Show.number}, step {Show.f} of {Show.steps}  ·  the encoder runs here, on each frame", 880.0, 780.0, 680.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, DIM)
+  write("Space: stop, go    F: slower    R: again", 880.0, 810.0, 680.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
+}
+
+fn part_name(k: i32) -> text[126] {
+  if k == 0 { "the walls' channel alone" } else if k == 1 { "128 neurons" } else if k == 2 { "16 numbers" }
+  else if k == 3 { "all seven channels" } else if k == 4 { "128 neurons" } else { "48 numbers" }
+}
+fn part_under(k: i32) -> text[126] {
+  if k == 0 { "no dots, no ghosts" } else if k == 1 { "hear only each other" } else if k == 2 { "WHERE AM I?" }
+  else if k == 3 { "walls, dots, a ghost, each colour" } else if k == 4 { "hear the first 128 too" } else { "WHAT IS AROUND ME?" }
+}
+
+// The latent's two parts: how the encoder is wired for them.
+system page_split() {
+  write("INSIDE THE 64 NUMBERS", 0.0, 60.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("One latent, two jobs.", 0.0, 110.0, 1600.0, Faces.bold, 80.0, 0.0, 0.0, 2, 1, INK)
+  rounded(90.0, 380.0, 230.0, 150.0, 12.0, 12.0, 12.0, 12.0, PANEL)
+  write("his view", 90.0, 414.0, 230.0, Faces.bold, 28.0, 0.0, 0.0, 2, 1, INK)
+  write("11 x 11 tiles", 90.0, 460.0, 230.0, Faces.mono, 15.0, 0.0, 0.0, 2, 1, DIM)
+  write("7 channels each", 90.0, 482.0, 230.0, Faces.mono, 15.0, 0.0, 0.0, 2, 1, DIM)
+  for k in 0..6 {
+    let row = k / 3
+    let x = 420.0 + (k % 3) as f32 * 380.0
+    let y = 290.0 + row as f32 * 220.0
+    let color = if row == 0 { CYAN } else { PINK }
+    rounded(x, y, 300.0, 120.0, 12.0, 12.0, 12.0, 12.0, PANEL)
+    if k % 3 == 2 { edges(x, y, 300.0, 120.0, 2.0, 2.0, 2.0, 2.0, 12.0, 12.0, 12.0, 12.0, color) }
+    write(part_name(k), x, y + 24.0, 300.0, Faces.bold, 26.0, 0.0, 0.0, 2, 1, if k % 3 == 2 { color } else { INK })
+    write(part_under(k), x, y + 72.0, 300.0, Faces.mono, if k % 3 == 2 { 18.0 } else { 15.0 }, 0.0, 0.0, 2, 1, if k % 3 == 2 { color } else { DIM })
+    if k % 3 < 2 { write(">", x + 300.0, y + 40.0, 80.0, Faces.mono, 30.0, 0.0, 0.0, 2, 1, DIM) }
+  }
+  line(320.0, 430.0, 420.0, 350.0, DIM)
+  line(320.0, 480.0, 420.0, 570.0, DIM)
+  line(950.0, 410.0, 950.0, 510.0, 0x8d97bd)
+  write("The 16 are also trained so that a step to another tile moves them by at least a margin. The heads that read dots and ghosts read the 48.",
+        100.0, 700.0, 1400.0, 0, 26.0, 0.0, 36.0, 0, 1, DIM)
+}
+
+fn hundredths(x: f32) -> i32 { (x * 100.0 + 0.5) as i32 }
+
+// He walks his cleared life; each time he comes back to a tile, the
+// latent of the first time he stood there beside the one now.
+system page_same() {
+  write("SAME TILE, ANOTHER MOMENT", 880.0, 16.0, 680.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  let x = 880.0
+  let w = 680.0
+  let h = 190.0
+  let step = w / 64.0
+  for panel in 0..2 {
+    let y = 86.0 + panel as f32 * 250.0
+    rounded(x, y, w, h, 8.0, 8.0, 8.0, 8.0, PANEL)
+    rect(x, y + h / 2.0 - 1.0, w, 2.0, EDGE)
+    if Held.on {
+      for k in 0..LATENT {
+        let z = if panel == 0 { Then[k].z } else { Back[k].z }
+        let v = max(-1.0, min(1.0, z / 3.2))
+        let tall = abs(v) * (h / 2.0 - 6.0)
+        rect(x + k as f32 * step + step * 0.15, if v > 0.0 { y + h / 2.0 - tall } else { y + h / 2.0 }, step * 0.7, tall,
+             if k < Memory.dims { CYAN } else { PINK })
+      }
+    }
+  }
+  if Held.on {
+    write("the first time he stood on a tile: step {Held.first}", x, 60.0, w, Faces.mono, 15.0, 0.0, 0.0, 2, 0, INK)
+    write("back on the same tile: step {Held.back}", x, 310.0, w, Faces.mono, 15.0, 0.0, 0.0, 2, 0, INK)
+    let a = hundredths(Held.place)
+    let b = hundredths(Held.around)
+    write("the 16 moved by {a / 100}.{a % 100 / 10}{a % 10}", x, 540.0, 340.0, Faces.bold, 30.0, 0.0, 0.0, 2, 1, CYAN)
+    write("the 48 moved by {b / 100}.{b % 100 / 10}{b % 10}", x + 340.0, 540.0, 340.0, Faces.bold, 30.0, 0.0, 0.0, 2, 1, PINK)
+  } else {
+    write("waiting for him to come back to a tile (step {Show.f})", x, 60.0, w, Faces.mono, 15.0, 0.0, 0.0, 2, 0, DIM)
+  }
+  let most = hundredths(Split.most)
+  let least = hundredths(min(Split.least, 99.0))
+  write("In this life so far he came back to a tile {Split.returns} times. The most the 16 ever differed from the first time: {most / 100}.{most % 100 / 10}{most % 10}",
+        x, 610.0, w, 0, 20.0, 0.0, 28.0, 0, 1, INK)
+  write("The least they changed on a step to another tile: {least / 100}.{least % 100 / 10}{least % 10}",
+        x, 680.0, w, 0, 20.0, 0.0, 28.0, 0, 1, INK)
+  write("Dots get eaten, ghosts come and go: the pink part follows. The cyan part only knows where he is.", x, 730.0, w, 0, 20.0, 0.0, 28.0, 0, 1, DIM)
+  write("Space: stop, go    F: faster    R: again", x, 810.0, w, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
+}
+
+system page_why() {
+  write("WHY SPLIT IT", 0.0, 150.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("\"Where am I?\" must not depend on", 0.0, 220.0, 1600.0, Faces.bold, 72.0, 0.0, 0.0, 2, 1, CYAN)
+  write("\"what is here right now?\"", 0.0, 320.0, 1600.0, Faces.bold, 72.0, 0.0, 0.0, 2, 1, PINK)
+  write("His map asks the 16 alone: have I been here before? A dot eaten or a ghost passing does not make a known place look new.",
+        300.0, 480.0, 1000.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+  write("The 48 answer the other questions: is there a dot on that tile, where is the red one.",
+        250.0, 600.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+// What he sees, the 256 neurons over the frame's eight steps, the 64
+// numbers; and the three encoders tried.
+system page_encoders() {
+  write("FROM A VIEW TO 64 NUMBERS  ·  WE TRIED THREE ENCODERS", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  // (His view: the seven channels of each tile.)
+  let cell = 30.0
+  let vx = 40.0
+  let vy = 150.0
+  write("his view, now", vx, 112.0, 330.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+  for i in 0..121 {
+    let x = vx + (i % 11) as f32 * cell
+    let y = vy + (i / 11) as f32 * cell
+    rect(x, y, cell - 2.0, cell - 2.0, if Sight[i * 7].on as i32 > 0 { WALL } else { 0x04060d })
+    if Sight[i * 7 + 1].on as i32 > 0 { circle(x + cell / 2.0 - 1.0, y + cell / 2.0 - 1.0, 4.0, DOT) }
+    for k in 0..4 {
+      if Sight[i * 7 + 3 + k].on as i32 > 0 {
+        rect(x + 4.0, y + 4.0, cell - 10.0, cell - 10.0, if k == 0 { RED } else if k == 1 { PINK } else if k == 2 { CYAN } else { ORANGE })
+      }
+    }
+  }
+  circle(vx + 5.5 * cell - 1.0, vy + 5.5 * cell - 1.0, 11.0, YELLOW)
+  let phase = min(7, (Show.part * 8.0) as i32)
+  let nx = 430.0
+  edges(nx, vy, 600.0, 330.0, 1.5, 1.5, 1.5, 1.5, 8.0, 8.0, 8.0, 8.0, EDGE)
+  if Other.kind == 0 {
+    // (The neurons: lit where one fired in this step of the eight.)
+    write("256 spiking neurons: which fire, step {phase + 1} of 8", nx, 112.0, 600.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+    for n in 0..256 {
+      let x = nx + 28.0 + (n % 32) as f32 * 17.5
+      let y = vy + 40.0 + (n / 32) as f32 * 36.0
+      let fires = Fired[phase * 256 + n].on as i32 > 0
+      circle(x, y, if fires { 6.0 } else { 3.0 }, if fires { YELLOW } else { 0x1b2340 })
+    }
+  } else if Other.kind == 1 {
+    // (The same neurons, each a level from nought to one.)
+    write("the same 256 neurons, no spikes: a level from 0 to 1, step {phase + 1} of 8", nx, 112.0, 600.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+    for n in 0..256 {
+      let x = nx + 28.0 + (n % 32) as f32 * 17.5
+      let y = vy + 40.0 + (n / 32) as f32 * 36.0
+      circle(x, y, 6.0, blend(0x1b2340, YELLOW, Level[phase * 256 + n].v))
+    }
+  } else {
+    // (Each layer's answer, the mean over its channels, tile by tile:
+    // above the walls' stack, below the stack that sees everything.)
+    write("three layers of 3 x 3 filters, one pass: each layer's answer, tile by tile", nx, 112.0, 600.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+    for m in 0..6 {
+      let mx = nx + 96.0 + (m % 3) as f32 * 180.0
+      let my = vy + 22.0 + (m / 3) as f32 * 152.0
+      var most = 0.0001
+      for p in 0..121 { most = max(most, Maps[m * 121 + p].v) }
+      for p in 0..121 {
+        rect(mx + (p % 11) as f32 * 12.0, my + (p / 11) as f32 * 12.0, 11.0, 11.0,
+             blend(0x10162c, if m < 3 { CYAN } else { PINK }, Maps[m * 121 + p].v / most))
+      }
+    }
+    write("walls", nx + 8.0, vy + 80.0, 80.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, CYAN)
+    write("all 7", nx + 8.0, vy + 232.0, 80.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, PINK)
+  }
+  write(">", 372.0, 290.0, 56.0, Faces.mono, 34.0, 0.0, 0.0, 2, 1, DIM)
+  write(">", 1032.0, 290.0, 56.0, Faces.mono, 34.0, 0.0, 0.0, 2, 1, DIM)
+  write("64 numbers", 1090.0, 112.0, 470.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
+  // (The table.)
+  let top = 520.0
+  let c0 = 120.0
+  write("WEIGHTS", 760.0, top, 160.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("TRAINING LOSS", 930.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("GHOSTS MISREAD", 1120.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("MAZES CLEARED OF 100", 1310.0, top, 200.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  for r in 0..3 {
+    let y = top + 30.0 + r as f32 * 56.0
+    if r == Other.kind { rounded(c0 - 20.0, y - 8.0, 1420.0, 52.0, 8.0, 8.0, 8.0, 8.0, PANEL) }
+    write("{r + 1}", c0 - 64.0, y + 6.0, 30.0, Faces.mono, 22.0, 0.0, 0.0, 2, 1, if r == Other.kind { YELLOW } else { DIM })
+    rect(c0 - 20.0, y + 46.0, 1420.0, 1.0, EDGE)
+    let name = said_name_2(r)
+    let size = said_size_3(r)
+    let loss = said_loss_4(r)
+    let miss = said_miss_5(r)
+    let mazes = said_mazes_6(r)
+    write(name, c0, y + 4.0, 640.0, 0, 24.0, 0.0, 0.0, 2, 0, INK)
+    write(size, 760.0, y + 6.0, 160.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, INK)
+    write(loss, 930.0, y + 6.0, 180.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
+    write(miss, 1120.0, y + 6.0, 180.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
+    write(mazes, 1310.0, y + 6.0, 200.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 0 { YELLOW } else { INK })
+  }
+  write("Means of three training runs, four ghosts, his second hundred lives. The best eyes did not make the best player.",
+        0.0, 740.0, 1600.0, 0, 22.0, 0.0, 0.0, 2, 1, DIM)
+  if Other.kind == 0 {
+    write("Keys 1, 2, 3: which encoder runs above. This one he played life {Show.number} with; all of it is computed here from the trained weights.",
+          0.0, 780.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
+  } else {
+    write("Keys 1, 2, 3: which encoder runs above. What this one, trained in his place, makes of the same views; he played life {Show.number} with the spiking one.",
+          0.0, 780.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
+  }
+}
+
+system page_predictor() {
+  write("PLANNING WITH A GUESS", 0.0, 170.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("\"If I go left, what will I see?\"", 0.0, 240.0, 1600.0, Faces.bold, 80.0, 0.0, 0.0, 2, 1, INK)
+  write("He tries every sequence of four moves in his head, 256 of them, each a chain of predicted latents, and takes the first step of the best.",
+        300.0, 400.0, 1000.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+  write("Four steps ahead in an 11 x 11 window is not a maze.", 0.0, 600.0, 1600.0, Faces.bold, 46.0, 0.0, 0.0, 2, 1, 0x5a6490)
+}
+
+system page_memory() {
+  write("SO HE KEEPS A MAP", 1090.0, 150.0, 480.0, Faces.bold, 20.0, 4.0, 0.0, 2, 0, YELLOW)
+  write("A place is a latent he has seen before.", 1090.0, 190.0, 470.0, Faces.bold, 46.0, 0.0, 54.0, 0, 0, INK)
+  write("A way is where a step led. No tile, no coordinate was ever given to him. This picture is laid out from his own steps.",
+        1090.0, 380.0, 460.0, 0, 24.0, 0.0, 32.0, 0, 0, DIM)
+  if Memory.known >= Memory.later {
+    write("later, while he plays: {Memory.later} places", 1090.0, 590.0, 480.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, YELLOW)
+  } else {
+    write("frame {Memory.t} of {len(Walk)} of a random walk", 1090.0, 590.0, 480.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, INK)
+    write("{Memory.known} places", 1090.0, 620.0, 480.0, Faces.mono, 18.0, 0.0, 0.0, 2, 0, INK)
+  }
+  write("R: again", 1090.0, 670.0, 480.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+}
+
+fn way_name(k: i32) -> text[126] {
+  if k == 0 { "Red" } else if k == 1 { "Pink" } else if k == 2 { "Cyan" } else { "Orange" }
+}
+fn way_rule(k: i32) -> text[126] {
+  if k == 0 { "Straight at him." }
+  else if k == 1 { "At the tile four ahead of him: it cuts him off." }
+  else if k == 2 { "From red, through the tile two ahead of him, as far again: it comes from the other side." }
+  else { "At him while more than eight tiles off. Nearer than that, away to its corner." }
+}
+
+// Each ghost's way, alone in a maze after him as he walks his cleared
+// life: the ring is where it wants to go.
+system page_ways() {
+  write("FOUR GHOSTS, FOUR CHARACTERS  ·  THE RULES NOBODY TELLS HIM", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  let t = 12.0
+  let r = Lives[1].base + max(0, Ways.f - 1)
+  for k in 0..4 {
+    let x0 = 58.0 + k as f32 * 384.0
+    let y0 = 96.0
+    let color = if k == 0 { RED } else if k == 1 { PINK } else if k == 2 { CYAN } else { ORANGE }
+    rect(x0, y0, 28.0 * t, 31.0 * t, 0x04060d)
+    for i in 0..868 {
+      if Maze[i] == '#' { rect(x0 + (i % 28) as f32 * t + 2.0, y0 + (i / 28) as f32 * t + 2.0, t - 4.0, t - 4.0, 0x1a2c8f) }
+    }
+    if len(Chase) == 4 && Ways.f > 0 {
+      let px = x0 + (Rec[r].col as f32 + 0.5) * t
+      let py = y0 + (Rec[r].row as f32 + 0.5) * t
+      let gx = x0 + (Chase[k].col as f32 + 0.5) * t
+      let gy = y0 + (Chase[k].row as f32 + 0.5) * t
+      let tx = x0 + (max(0, min(27, Chase[k].tcol)) as f32 + 0.5) * t
+      let ty = y0 + (max(0, min(30, Chase[k].trow)) as f32 + 0.5) * t
+      // (Orange: the eight tiles within which it turns away.)
+      if k == 3 { edges(px - 8.0 * t, py - 8.0 * t, 16.0 * t, 16.0 * t, 1.0, 1.0, 1.0, 1.0, 8.0 * t, 8.0 * t, 8.0 * t, 8.0 * t, 0x60ffa53c) }
+      if k == 2 {
+        let bx = x0 + (Chase[k].bcol as f32 + 0.5) * t
+        let by = y0 + (Chase[k].brow as f32 + 0.5) * t
+        line(bx, by, tx, ty, 0x80ff4b40)
+        circle(bx, by, 5.0, 0x90ff4b40)
+      }
+      line(gx, gy, tx, ty, color)
+      edges(tx - 8.0, ty - 8.0, 16.0, 16.0, 2.5, 2.5, 2.5, 2.5, 8.0, 8.0, 8.0, 8.0, color)
+      circle(gx, gy - 1.0, 6.5, color)
+      rect(gx - 6.5, gy - 1.0, 13.0, 7.0, color)
+      circle(gx - 2.6, gy - 1.5, 2.0, 0xffffff)
+      circle(gx + 2.6, gy - 1.5, 2.0, 0xffffff)
+      let toward = Rec[r].action as f32 * 90.0
+      sector(px, py, 7.0, toward + 30.0, toward + 330.0, YELLOW)
+    }
+    write(way_name(k), x0, 482.0, 336.0, Faces.bold, 34.0, 0.0, 0.0, 2, 0, color)
+    write(way_rule(k), x0, 532.0, 330.0, 0, 22.0, 0.0, 29.0, 0, 0, INK)
+  }
+  write("The ring is where each wants to go; here each is alone with him, as he walks the life he cleared. In the game all four take turns: 56 steps each to its own corner, then 160 after him. None ever turns back, and each stands one step in eight.",
+        150.0, 680.0, 1300.0, 0, 24.0, 0.0, 33.0, 0, 1, DIM)
+  write("The page runs the game's own rules for each ghost.", 0.0, 800.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
+}
+
+// Dots a life over his first hundred lives, in twenties: he (the mean of
+// three runs) and a walker that goes to the nearest dot and knows nothing
+// of ghosts.
+system page_ghosts() {
+  write("GHOSTS: LEARNED WHILE HE PLAYS", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("He learns each colour's habit. 76 weights each.", 0.0, 80.0, 1600.0, Faces.bold, 56.0, 0.0, 0.0, 2, 1, INK)
+  let base = 690.0
+  let unit = 2.9
+  for v in 0..5 {
+    let y = base - (v * 40) as f32 * unit
+    rect(180.0, y, 1300.0, 1.0, EDGE)
+    write("{v * 40}", 100.0, y - 10.0, 66.0, Faces.mono, 18.0, 0.0, 0.0, 2, 2, DIM)
+  }
+  for i in 0..5 {
+    let he = if i == 0 { 94 } else if i == 1 { 115 } else if i == 2 { 129 } else if i == 3 { 133 } else { 144 }
+    let walker = if i == 0 { 79 } else if i == 1 { 80 } else if i == 2 { 79 } else if i == 3 { 78 } else { 83 }
+    let x = 180.0 + 260.0 * i as f32
+    rect(x + 50.0, base - walker as f32 * unit, 76.0, walker as f32 * unit, 0x33407a)
+    rect(x + 136.0, base - he as f32 * unit, 76.0, he as f32 * unit, YELLOW)
+    write("{walker}", x + 50.0, base - walker as f32 * unit - 28.0, 76.0, Faces.mono, 20.0, 0.0, 0.0, 2, 1, DIM)
+    write("{he}", x + 136.0, base - he as f32 * unit - 32.0, 76.0, Faces.mono, 24.0, 0.0, 0.0, 2, 1, INK)
+    write("lives {i * 20 + 1} to {i * 20 + 20}", x, base + 12.0, 260.0, Faces.mono, 18.0, 0.0, 0.0, 2, 1, DIM)
+  }
+  rect(400.0, 752.0, 18.0, 14.0, YELLOW)
+  write("dots a life: he, the mean of three runs", 426.0, 748.0, 420.0, Faces.mono, 16.0, 0.0, 0.0, 2, 0, DIM)
+  rect(860.0, 752.0, 18.0, 14.0, 0x33407a)
+  write("a walker that ignores ghosts", 886.0, 748.0, 400.0, Faces.mono, 16.0, 0.0, 0.0, 2, 0, DIM)
+  write("The networks are frozen. What grows from life to life is the map and what he has seen each colour do.",
+        0.0, 800.0, 1600.0, 0, 26.0, 0.0, 0.0, 2, 1, DIM)
+}
+
+system page_clear() {
+  write("LIFE {Show.number}  ·  HIS QUICKEST CLEAR", 880.0, 8.0, 680.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  if Show.f >= Show.steps && Left == 0 {
+    write("CLEARED: all 244 dots in {Show.steps} steps, four ghosts after him", 880.0, 764.0, 680.0, Faces.bold, 20.0, 0.0, 0.0, 2, 1, YELLOW)
+  } else {
+    write("step {Show.f} of {Show.steps}  ·  {244 - Left} of 244 dots  ·  {Show.met} places of {Show.places} known", 880.0, 766.0, 680.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, INK)
+  }
+  rounded(900.0, 816.0, 660.0, 8.0, 4.0, 4.0, 4.0, 4.0, EDGE)
+  rounded(900.0, 816.0, 660.0 * Show.f as f32 / max(1, Show.steps) as f32, 8.0, 4.0, 4.0, 4.0, 4.0, YELLOW)
+  write("Space: play, stop    F: faster    R: again    S: only what he sees    click the line: go there", 880.0, 836.0, 680.0, Faces.mono, 12.0, 0.0, 0.0, 2, 1, DIM)
+  if Show.bad > 0 { write("{Show.bad} steps differ from the recording!", 880.0, 790.0, 680.0, Faces.mono, 14.0, 0.0, 0.0, 2, 1, RED) }
+  write("HIS MAP: THE PLACES HE HAS BEEN AT IN THIS LIFE", 880.0, 596.0, 680.0, Faces.mono, 12.0, 0.0, 0.0, 2, 1, DIM)
+}
+
+system page_kernels() {
+  write("MOJO  ·  ONE FILE, 9,700 LINES, NO FRAMEWORK, NO AUTOGRAD", 0.0, 110.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("63 GPU kernels, forward and backward written by AI", 0.0, 160.0, 1600.0, Faces.bold, 54.0, 0.0, 0.0, 2, 1, INK)
+  for k in 0..8 {
+    let x = 100.0 + (k % 4) as f32 * 354.0
+    let y = 280.0 + (k / 4) as f32 * 170.0
+    rounded(x, y, 338.0, 150.0, 10.0, 10.0, 10.0, 10.0, PANEL)
+    let count = said_count_7(k)
+    let name = said_name_8(k)
+    let what = said_what_9(k)
+    write(count, x + 18.0, y + 12.0, 70.0, Faces.bold, 44.0, 0.0, 0.0, 2, 0, YELLOW)
+    write(name, x + 84.0, y + 24.0, 250.0, Faces.bold, 22.0, 0.0, 0.0, 2, 0, INK)
+    write(what, x + 20.0, y + 74.0, 300.0, Faces.mono, 14.0, 0.0, 19.0, 0, 0, DIM)
+  }
+  write("The game, the spiking network at play and the training loop are in ent-lang, my language for simulations. It calls Mojo through 82 exported C functions.",
+        250.0, 660.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+system page_code() {
+  write("A CONVOLUTION LAYER IS A PLAIN FUNCTION", 0.0, 40.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  rounded(130.0, 90.0, 1340.0, 600.0, 12.0, 12.0, 12.0, 12.0, PANEL)
+  let wide = text_extent("0000000000", Faces.mono, 22.0, 0.0, 2) / 10.0
+  for c: Code {
+    let kind = c.kind
+    let color = if kind == 1 { YELLOW } else if kind == 2 { CYAN } else if kind == 3 { DIM } else if kind == 4 { PINK } else { INK }
+    write(c.words, 160.0 + c.col as f32 * wide, 112.0 + c.line as f32 * 34.0, 1400.0, Faces.mono, 22.0, 0.0, 0.0, 2, 0, color)
+  }
+  write("Every kernel has a plain twin on the processor. Before the first batch the two are compared, and the backward kernels are checked against finite differences.",
+        250.0, 720.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+system page_numbers() {
+  write("HOW BIG, HOW FAST  ·  RTX 4050 LAPTOP, MOJO 1.2.0", 0.0, 150.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  for k in 0..4 {
+    let x = 110.0 + k as f32 * 350.0
+    rounded(x, 220.0, 330.0, 340.0, 12.0, 12.0, 12.0, 12.0, PANEL)
+    let big = said_big_10(k)
+    let head = said_head_11(k)
+    let more = said_more_12(k)
+    write(big, x + 22.0, 244.0, 300.0, Faces.bold, if k == 1 || k == 2 { 40.0 } else { 56.0 }, 0.0, 0.0, 2, 0, YELLOW)
+    write(head, x + 22.0, 330.0, 290.0, Faces.bold, 22.0, 0.0, 0.0, 2, 0, INK)
+    write(more, x + 22.0, 370.0, 290.0, 0, 20.0, 0.0, 27.0, 0, 0, DIM)
+  }
+  write("One thing met on the way: linalg's own GPU matmul multiplies in TF32 on this card. Our gradients came out a thousandth off until we called its cuBLAS entry.",
+        250.0, 610.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+}
+
+system page_answer() {
+  write("CAN JEPA AND MOJO KEEP PAC-MAN ALIVE?", 0.0, 150.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("About one maze in seven.", 0.0, 220.0, 1600.0, Faces.bold, 90.0, 0.0, 0.0, 2, 1, INK)
+  write("Against four ghosts, in his second hundred lives, he clears 13 to 17 mazes of 100 and eats about 150 of 244 dots a life. With no ghost he clears every one.",
+        250.0, 390.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+  write("What Mojo gave: every gradient in one readable file, on the GPU, in a language where a kernel is a function.",
+        250.0, 530.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
+  write("github.com/mzaks/ent-lang  ·  examples/jepa", 0.0, 680.0, 1600.0, Faces.mono, 20.0, 0.0, 0.0, 2, 1, INK)
+}
+
+//===------------------------------------------------------------------===//
+
+schedule opened() {
+  read_weights()
+  read_recording()
+  read_listing()
+  faces()
+  populate()
+}
+
+schedule frame_in() {
+  window::begin()
+  stage()
+  turn_page()
+  lead()
+  hand() run_if Show.life == -1 && !Show.again
+  pace()
+}
+
+schedule other_seen() run_if Page.at == 8 && Other.changed {
+  see()
+  see_graded() run_if Other.kind == 1
+  see_conv() run_if Other.kind == 2
+}
+
+schedule restart() run_if Show.again {
+  from_start()
+  reset()
+  observe()
+  see()
+  see_graded() run_if Page.at == 8 && Other.kind == 1
+  see_conv() run_if Page.at == 8 && Other.kind == 2
+  keep_latent()
+  visit()
+}
+
+// A recorded step, by the game's rules, and the encoder on what he sees
+// after it.
+schedule recorded_step() run_if Show.life >= 0 && Show.f < Show.want {
+  recorded_action()
+  act()
+  eat()
+  track()
+  ghosts()
+  judge()
+  advance()
+  observe()
+  see()
+  see_graded() run_if Page.at == 8 && Other.kind == 1
+  see_conv() run_if Page.at == 8 && Other.kind == 2
+  compare()
+  keep_latent()
+  visit()
+}
+
+schedule hand_step() run_if Show.life == -1 && Hand.begun {
+  act()
+  eat()
+  track()
+  ghosts()
+  judge()
+  advance()
+  observe()
+  see()
+  hand_done()
+}
+
+schedule frame_out() {
+  place_view()
+  walk_on() run_if Page.at == 10
+  ways_on() run_if Page.at == 11
+  draw_maze() run_if View.on
+  meeting() run_if View.on
+  draw_ghosts() run_if View.on
+  draw_pac() run_if View.on
+  draw_sight() run_if View.on && Show.sight
+  draw_map()
+  draw_bars()
+  draw_past() run_if Page.at == 4
+  page_title() run_if Page.at == 0
+  page_play() run_if Page.at == 1
+  page_first() run_if Page.at == 2
+  page_jepa() run_if Page.at == 3
+  page_latent() run_if Page.at == 4
+  page_split() run_if Page.at == 5
+  page_same() run_if Page.at == 6
+  page_why() run_if Page.at == 7
+  page_encoders() run_if Page.at == 8
+  page_predictor() run_if Page.at == 9
+  page_memory() run_if Page.at == 10
+  page_ways() run_if Page.at == 11
+  page_ghosts() run_if Page.at == 12
+  page_clear() run_if Page.at == 13
+  page_kernels() run_if Page.at == 14
+  page_code() run_if Page.at == 15
+  page_numbers() run_if Page.at == 16
+  page_answer() run_if Page.at == 17
+  draw_foot()
+  present()
+}
+
+main {
+  opened()
+  loop {
+    frame_in()
+    restart()
+    other_seen()
+    loop { recorded_step() } until Show.life < 0 || Show.f >= Show.want
+    hand_step()
+    frame_out()
+  } until Window.closed
+}

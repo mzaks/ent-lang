@@ -1,0 +1,35 @@
+// What each encoder makes of the first view of a game, a line each: to
+// compare with what the programs they were trained in give.
+//   tools/ent run -I examples/jepa examples/jepa/talk/check_eyes.ent
+import console
+import files
+import pacenv
+import eyes
+
+capacity Bytes 2097152
+
+world {
+  Env.radius = 5
+  Env.chans = 7
+}
+
+system said() {
+  for k in 0..LATENT { put("{Latent[k].z}") }
+}
+system mark() { put("--") }
+
+schedule all() {
+  read_weights()
+  populate()
+  reset()
+  observe()
+  see()
+  said()
+  mark()
+  see_graded()
+  said()
+  mark()
+  see_conv()
+  said()
+}
+main { all() }

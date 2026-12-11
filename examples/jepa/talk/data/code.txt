@@ -1,0 +1,79 @@
+00 000 1 def
+00 004 0 conv_fwd_kernel[LT:
+00 024 2 TensorLayout
+00 036 0 ](
+01 004 0 w:
+01 010 2 ImmTileTensor
+01 023 0 [.float32, LT,
+01 038 2 ImmUntrackedOrigin
+01 056 0 ],
+02 004 0 xin:
+02 010 2 ImmTileTensor
+02 023 0 [.float32, LT,
+02 038 2 ImmUntrackedOrigin
+02 056 0 ],
+03 004 0 xout:
+03 010 2 MutTileTensor
+03 023 0 [.float32, LT,
+03 038 2 MutUntrackedOrigin
+03 056 0 ],
+04 004 0 frames:
+04 012 2 Int32
+04 017 0 , side32:
+04 027 2 Int32
+04 032 0 , cin32:
+04 041 2 Int32
+04 046 0 , cout32:
+04 056 2 Int32
+04 061 0 , woff:
+04 069 2 Int32
+04 074 0 , boff:
+04 082 2 Int32
+04 087 0 ,
+05 000 0 ):
+06 004 1 var
+06 008 0 tid = global_idx.x
+06 038 3 # one thread per (frame, tile, channel out)
+07 004 0 ...
+08 004 1 var
+08 008 0 y:
+08 011 2 Float32
+08 019 0 = w[
+08 023 2 Int
+08 026 0 (boff) + co]
+09 004 1 for
+09 008 0 tap
+09 012 1 in
+09 015 0 range(
+09 021 4 9
+09 022 0 ):
+09 038 3 # the 3 by 3 filter
+10 008 1 var
+10 012 0 qy = py + tap //
+10 029 4 3
+10 031 0 -
+10 033 4 1
+11 008 1 var
+11 012 0 qx = px + tap %
+11 028 4 3
+11 030 0 -
+11 032 4 1
+12 008 1 if
+12 011 0 qy >=
+12 017 4 0
+12 019 1 and
+12 023 0 qy < side
+12 033 1 and
+12 037 0 qx >=
+12 043 4 0
+12 045 1 and
+12 049 0 qx < side:
+13 012 1 for
+13 016 0 ci
+13 019 1 in
+13 022 0 range(cin):
+14 016 0 y += w[row + ci] * xin[src + ci]
+15 004 0 xout[tid] = max(y,
+15 023 4 0.0
+15 026 0 )
+15 039 3 # ReLU

@@ -1,0 +1,235 @@
+// The three encoders of examples/jepa that were tried, each with the
+// weights of a trained model, for one view at a time: what pacenv.ent's
+// `Sight` has into the 64 numbers of `Latent`. The talk's pages (talk.ent)
+// run them; check_eyes.ent prints what they make of the first view.
+//
+// data/encoder.bin, data/encoder_ann.bin: the encoder's part of a
+// model.bin (learn_map.ent), of a run with spikes and of one without.
+// data/encoder_conv.bin: the convolutional encoder's weights, which
+// predictor.mojo writes as conv.txt where a run has a file conv.on.
+import files
+import math
+import pacenv
+
+asset weights = "data/encoder.bin"
+asset weights_graded = "data/encoder_ann.bin"
+asset weights_conv = "data/encoder_conv.bin"
+
+// The encoder: 847 inputs (11 by 11 tiles, 7 channels), 256 neurons that
+// also hear each other, 64 readouts; eight steps a frame.
+const INPUTS: i32 = 847
+const HIDDEN: i32 = 256
+const LATENT: i32 = 64
+const STRIDE: i32 = 1103
+
+buffer Weight { w: f32 } capacity 298816
+buffer Cell { v: f32, fired: f32, drive: f32, input: f32 } capacity 256
+buffer Read { y: f32, vote: f32 } capacity 64
+buffer Latent { z: f32 } capacity 64
+buffer Fired { on: u8 } capacity 2048
+// The two other encoders tried, for the page that shows all three: the
+// same network trained without spikes (its neurons give a level from 0
+// to 1: `Level`, a row a neuron and step), and a convolutional one, two
+// stacks of three layers of 3 by 3 filters (16 channels over the walls'
+// channel into the latent's first 16 dimensions, 32 over all seven into
+// the rest; `Maps`: each layer's mean over its channels, a row a tile).
+// `kind`: which one that page runs (0 the spiking one).
+unique Other { kind: i32, changed: bool }
+buffer Graded { w: f32 } capacity 298816
+buffer Level { v: f32 } capacity 2048
+buffer Filters { w: f32 } capacity 242240
+buffer Before { v: f32 } capacity 3872
+buffer After { v: f32 } capacity 3872
+buffer Maps { v: f32 } capacity 726
+
+system read_weights() {
+  let size = read_file(weights, Bytes)
+  Weight = [{ w: 0.0 }; 298816]
+  if size == 4 * 298816 {
+    for i in 0..298816 {
+      let at = 4 * i
+      let bits = (Bytes[at].value as i32) | ((Bytes[at + 1].value as i32) << 8) |
+                 ((Bytes[at + 2].value as i32) << 16) | ((Bytes[at + 3].value as i32) << 24)
+      Weight[i].w = float_of(bits as u32)
+    }
+  }
+  let graded = read_file(weights_graded, Bytes)
+  Graded = [{ w: 0.0 }; 298816]
+  if graded == 4 * 298816 {
+    for i in 0..298816 {
+      let at = 4 * i
+      let bits = (Bytes[at].value as i32) | ((Bytes[at + 1].value as i32) << 8) |
+                 ((Bytes[at + 2].value as i32) << 16) | ((Bytes[at + 3].value as i32) << 24)
+      Graded[i].w = float_of(bits as u32)
+    }
+  }
+  let conv = read_file(weights_conv, Bytes)
+  Filters = [{ w: 0.0 }; 242240]
+  if conv == 4 * 242240 {
+    for i in 0..242240 {
+      let at = 4 * i
+      let bits = (Bytes[at].value as i32) | ((Bytes[at + 1].value as i32) << 8) |
+                 ((Bytes[at + 2].value as i32) << 16) | ((Bytes[at + 3].value as i32) << 24)
+      Filters[i].w = float_of(bits as u32)
+    }
+  }
+  Level = [{ v: 0.0 }; 2048]
+  Before = [{ v: 0.0 }; 3872]
+  After = [{ v: 0.0 }; 3872]
+  Maps = [{ v: 0.0 }; 726]
+  Cell = [{ v: 0.0, fired: 0.0, drive: 0.0, input: 0.0 }; 256]
+  Read = [{ y: 0.0, vote: 0.0 }; 64]
+  Latent = [{ z: 0.0 }; 64]
+  Fired = [{ on: 0 as u8 }; 2048]
+}
+
+//===------------------------------------------------------------------===//
+// The encoder: what he sees into 64 numbers
+//===------------------------------------------------------------------===//
+
+// network.ent's propagate, integrate and read_out for a frame from rest,
+// eight steps, and encoder.ent's mean of the readouts over them. An input
+// fires every step while its bit of Sight is on.
+system see() {
+  for n in 0..HIDDEN {
+    var sum = 0.0
+    for c in 0..INPUTS {
+      if Sight[c].on as i32 > 0 { sum += Weight[n * STRIDE + c].w }
+    }
+    Cell[n].drive = sum
+    Cell[n].v = 0.0
+    Cell[n].fired = 0.0
+  }
+  for k in 0..LATENT {
+    Read[k].y = 0.0
+    Read[k].vote = 0.0
+  }
+  let outs = HIDDEN * STRIDE
+  let biases = outs + LATENT * HIDDEN
+  for step in 0..8 {
+    for n in 0..HIDDEN {
+      var sum = Cell[n].drive
+      for p in 0..HIDDEN {
+        if Cell[p].fired > 0.5 { sum += Weight[n * STRIDE + INPUTS + p].w }
+      }
+      Cell[n].input = sum
+    }
+    for n in 0..HIDDEN {
+      var v = 0.9 * Cell[n].v + Cell[n].input
+      if v >= 1.0 {
+        Cell[n].fired = 1.0
+        v -= 1.0
+      } else {
+        Cell[n].fired = 0.0
+      }
+      Cell[n].v = v
+      Fired[step * HIDDEN + n].on = (if Cell[n].fired > 0.5 { 1 } else { 0 }) as u8
+    }
+    for k in 0..LATENT {
+      var sum = 0.0
+      for p in 0..HIDDEN {
+        if Cell[p].fired > 0.5 { sum += Weight[outs + k * HIDDEN + p].w }
+      }
+      Read[k].y = 0.9 * Read[k].y + sum + Weight[biases + k].w
+      Read[k].vote += Read[k].y
+    }
+  }
+  for k in 0..LATENT { Latent[k].z = Read[k].vote / 8.0 }
+}
+
+// The same network as it was trained without spikes (network.ent's
+// integrate with gamma below nought): a neuron gives its potential over
+// the threshold, from 0 to 1, every step, and nothing is taken off.
+system see_graded() {
+  for n in 0..HIDDEN {
+    var sum = 0.0
+    for c in 0..INPUTS {
+      if Sight[c].on as i32 > 0 { sum += Graded[n * STRIDE + c].w }
+    }
+    Cell[n].drive = sum
+    Cell[n].v = 0.0
+    Cell[n].fired = 0.0
+  }
+  for k in 0..LATENT {
+    Read[k].y = 0.0
+    Read[k].vote = 0.0
+  }
+  let outs = HIDDEN * STRIDE
+  let biases = outs + LATENT * HIDDEN
+  for step in 0..8 {
+    for n in 0..HIDDEN {
+      var sum = Cell[n].drive
+      for p in 0..HIDDEN { sum += Graded[n * STRIDE + INPUTS + p].w * Cell[p].fired }
+      Cell[n].input = sum
+    }
+    for n in 0..HIDDEN {
+      let v = 0.9 * Cell[n].v + Cell[n].input
+      Cell[n].fired = min(max(v, 0.0), 1.0)
+      Cell[n].v = v
+      Level[step * HIDDEN + n].v = Cell[n].fired
+    }
+    for k in 0..LATENT {
+      var sum = 0.0
+      for p in 0..HIDDEN { sum += Graded[outs + k * HIDDEN + p].w * Cell[p].fired }
+      Read[k].y = 0.9 * Read[k].y + sum + Graded[biases + k].w
+      Read[k].vote += Read[k].y
+    }
+  }
+  for k in 0..LATENT { Latent[k].z = Read[k].vote / 8.0 }
+}
+
+// The convolutional one, as predictor.mojo's conv_stack_here has it: a
+// stack is three layers of 3 by 3 filters over the 11 by 11 tiles,
+// nought beyond the edge, what is below nought cut off, and a layer
+// from all tiles and channels to its dimensions of the latent.
+system see_conv() {
+  var off = 0
+  for stack in 0..2 {
+    let cin = if stack == 0 { 1 } else { 7 }
+    let c = if stack == 0 { 16 } else { 32 }
+    let dims = if stack == 0 { 16 } else { 48 }
+    let first = if stack == 0 { 0 } else { 16 }
+    var woff = off
+    for layer in 0..3 {
+      let stride = if layer == 0 { 7 } else { c }
+      let n_in = if layer == 0 { cin } else { c }
+      let boff = woff + c * 9 * n_in
+      for p in 0..121 {
+        let py = p / 11
+        let px = p % 11
+        var mean = 0.0
+        for co in 0..c {
+          var y = Filters[boff + co].w
+          for tap in 0..9 {
+            let qy = py + tap / 3 - 1
+            let qx = px + tap % 3 - 1
+            if qy >= 0 && qy < 11 && qx >= 0 && qx < 11 {
+              let src = (qy * 11 + qx) * stride
+              let row = woff + (co * 9 + tap) * n_in
+              if layer == 0 {
+                for ci in 0..n_in {
+                  if Sight[src + ci].on as i32 > 0 { y += Filters[row + ci].w }
+                }
+              } else {
+                for ci in 0..n_in { y += Filters[row + ci].w * Before[src + ci].v }
+              }
+            }
+          }
+          After[p * c + co].v = max(y, 0.0)
+          mean += max(y, 0.0)
+        }
+        Maps[(stack * 3 + layer) * 121 + p].v = mean / c as f32
+      }
+      for i in 0..121 * c { Before[i].v = After[i].v }
+      woff = boff + c
+    }
+    let n = 121 * c
+    for k in 0..dims {
+      var y = Filters[woff + dims * n + k].w
+      for i in 0..n { y += Filters[woff + k * n + i].w * Before[i].v }
+      Latent[first + k].z = y
+    }
+    off = woff + dims * n + dims
+  }
+}
+
