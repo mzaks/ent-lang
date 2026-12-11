@@ -1001,6 +1001,12 @@ system page_lost() {
   write("how do I get there from here?", 800.0, 720.0, 600.0, Faces.bold, 34.0, 0.0, 0.0, 2, 1, CYAN)
 }
 
+// (Each alone on the RTX 4050, 4,000 batches and 2,000 of tuning, from
+// the seconds of 300 batches of each kind: 2026-12-11.)
+fn said_time(k: i32) -> text[126] {
+  if k == 0 { "5.0 min" } else if k == 1 { "5.0 min" } else { "24.4 min" }
+}
+
 // What he sees, the 256 neurons over the frame's eight steps, the 64
 // numbers; and the three encoders tried.
 system page_encoders() {
@@ -1065,9 +1071,10 @@ system page_encoders() {
   // (The table.)
   let top = 520.0
   let c0 = 120.0
-  write("WEIGHTS", 760.0, top, 160.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
-  write("TRAINING LOSS", 930.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
-  write("GHOSTS MISREAD", 1120.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("WEIGHTS", 620.0, top, 160.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("TIME TO TRAIN", 790.0, top, 170.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("TRAINING LOSS", 960.0, top, 170.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("GHOSTS MISREAD", 1130.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
   write("MAZES CLEARED OF 100", 1310.0, top, 200.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
   for r in 0..3 {
     let y = top + 30.0 + r as f32 * 56.0
@@ -1079,20 +1086,23 @@ system page_encoders() {
     let loss = said_loss_4(r)
     let miss = said_miss_5(r)
     let mazes = said_mazes_6(r)
-    write(name, c0, y + 4.0, 640.0, 0, 24.0, 0.0, 0.0, 2, 0, INK)
-    write(size, 760.0, y + 6.0, 160.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, INK)
-    write(loss, 930.0, y + 6.0, 180.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
-    write(miss, 1120.0, y + 6.0, 180.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
+    write(name, c0, y + 4.0, 540.0, 0, 24.0, 0.0, 0.0, 2, 0, INK)
+    write(size, 620.0, y + 6.0, 160.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, INK)
+    write(said_time(r), 790.0, y + 6.0, 170.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r < 2 { YELLOW } else { INK })
+    write(loss, 960.0, y + 6.0, 170.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
+    write(miss, 1130.0, y + 6.0, 180.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 2 { YELLOW } else { INK })
     write(mazes, 1310.0, y + 6.0, 200.0, Faces.mono, 22.0, 0.0, 0.0, 2, 2, if r == 0 { YELLOW } else { INK })
   }
-  write("Means of three training runs, four ghosts, his second hundred lives. The best eyes did not make the best player.",
-        0.0, 740.0, 1600.0, 0, 22.0, 0.0, 0.0, 2, 1, DIM)
+  write("Means of three training runs, four ghosts, his second hundred lives; time of one run alone on the GPU. The best eyes did not make the best player.",
+        0.0, 728.0, 1600.0, 0, 22.0, 0.0, 0.0, 2, 1, DIM)
+  write("On one CPU core a view takes the spiking one 4.7 microseconds, the same network without spikes 7.5: fewer neurons speak, and a spike is added, not multiplied.",
+        0.0, 762.0, 1600.0, 0, 18.0, 0.0, 0.0, 2, 1, DIM)
   if Other.kind == 0 {
     write("Keys 1, 2, 3: which encoder runs above. This one he played life {Show.number} with; all of it is computed here from the trained weights.",
-          0.0, 780.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
+          0.0, 798.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
   } else {
     write("Keys 1, 2, 3: which encoder runs above. What this one, trained in his place, makes of the same views; he played life {Show.number} with the spiking one.",
-          0.0, 780.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
+          0.0, 798.0, 1600.0, 0, 16.0, 0.0, 0.0, 2, 1, 0x5a6490)
   }
 }
 
