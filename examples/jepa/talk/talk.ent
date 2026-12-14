@@ -781,13 +781,13 @@ fn said_mazes_6(k: i32) -> text[126] {
   if k == 0 { "14.7" } else if k == 1 { "8.0" } else { "11.3" }
 }
 fn said_count_7(k: i32) -> text[126] {
-  if k == 0 { "15" } else if k == 1 { "6" } else if k == 2 { "7" } else if k == 3 { "9" } else if k == 4 { "6" } else if k == 5 { "6" } else if k == 6 { "8" } else { "6" }
+  if k == 0 { "15" } else if k == 1 { "8" } else if k == 2 { "7" } else if k == 3 { "9" } else if k == 4 { "6" } else if k == 5 { "6" } else if k == 6 { "8" } else { "6" }
 }
 fn said_name_8(k: i32) -> text[126] {
   if k == 0 { "The joint loss" } else if k == 1 { "Spiking encoder" } else if k == 2 { "Convolutional encoder" } else if k == 3 { "Predictor step" } else if k == 4 { "Predictor memory" } else if k == 5 { "Predictor tuning" } else if k == 6 { "Distance head" } else { "Planner" }
 }
 fn said_what_9(k: i32) -> text[126] {
-  if k == 0 { "prediction, variance floor, slowness, the heads' terms; dL/dz back to both networks" } else if k == 1 { "8 steps forward, backward through time with a surrogate slope" } else if k == 2 { "3 x 3 layers, linear head, their gradients" } else if k == 3 { "hidden, four output layers, gradient, Adam" } else if k == 4 { "a GRU state carried along a run, backward through it" } else if k == 5 { "between five cuBLAS products from MAX's linalg" } else if k == 6 { "how many steps between two latents" } else { "the tree of 256 sequences, a level at a time" }
+  if k == 0 { "prediction, variance floor, slowness, the heads' terms; dL/dz back to both networks" } else if k == 1 { "8 steps forward, backward through time with a surrogate slope; three-valued weights, spikes as bits" } else if k == 2 { "3 x 3 layers, linear head, their gradients" } else if k == 3 { "hidden, four output layers, gradient, Adam" } else if k == 4 { "a GRU state carried along a run, backward through it" } else if k == 5 { "between five cuBLAS products from MAX's linalg" } else if k == 6 { "how many steps between two latents" } else { "the tree of 256 sequences, a level at a time" }
 }
 fn said_big_10(k: i32) -> text[126] {
   if k == 0 { "1.4 M" } else if k == 1 { "240 > 4.3 ms" } else if k == 2 { "25 > 5.5 ms" } else { "5.5 min" }
@@ -1230,8 +1230,8 @@ system page_clear() {
 }
 
 system page_kernels() {
-  write("MOJO  ·  ONE FILE, 9,700 LINES, NO FRAMEWORK, NO AUTOGRAD", 0.0, 110.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
-  write("63 GPU kernels, forward and backward written by AI", 0.0, 160.0, 1600.0, Faces.bold, 54.0, 0.0, 0.0, 2, 1, INK)
+  write("MOJO  ·  ONE FILE, 9,900 LINES, NO FRAMEWORK, NO AUTOGRAD", 0.0, 110.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("65 GPU kernels, forward and backward written by AI", 0.0, 160.0, 1600.0, Faces.bold, 54.0, 0.0, 0.0, 2, 1, INK)
   for k in 0..8 {
     let x = 100.0 + (k % 4) as f32 * 354.0
     let y = 280.0 + (k / 4) as f32 * 170.0
