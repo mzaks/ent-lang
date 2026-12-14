@@ -33,7 +33,7 @@ asset mono = "fonts/LiberationMono-Regular.ttf"
 asset recording = "data/talk.rec"
 asset listing = "data/code.txt"
 
-const PAGES: i32 = 19
+const PAGES: i32 = 20
 const BG: i32 = 0x070a14
 const PANEL: i32 = 0x0e1326
 const EDGE: i32 = 0x1c2544
@@ -1276,6 +1276,68 @@ system page_numbers() {
         250.0, 610.0, 1100.0, 0, 28.0, 0.0, 38.0, 0, 1, DIM)
 }
 
+// Weights of three values: why, what was tried, what came of it and what
+// is left. One training run each (seed 1), four ghosts with colours, his
+// second hundred lives; the rounded rows are quant_bench.c's (5b39f40),
+// the others predictor.mojo's enc_tern_kernel with tern.on or ternh.on
+// beside the run (2026-12-13). Each three-valued run trained the
+// predictor and the heads with its encoder; the rounded ones did not.
+fn tern_name(k: i32) -> text[126] {
+  if k == 0 { "32-bit weights, as trained" }
+  else if k == 1 { "rounded to 8 bits, nothing trained again" }
+  else if k == 2 { "rounded to 4 bits, nothing trained again" }
+  else if k == 3 { "all -1 / 0 / +1, trained from nothing" }
+  else if k == 4 { "all -1 / 0 / +1, tuned from the 32-bit one" }
+  else if k == 5 { "hidden -1 / 0 / +1, the 64 readouts 32-bit, tuned" }
+  else if k == 6 { "32-bit weights, as trained" }
+  else { "hidden -1 / 0 / +1, the 64 readouts 32-bit, tuned" }
+}
+fn tern_loss(k: i32) -> text[126] {
+  if k == 0 { "45" } else if k == 1 || k == 2 { "" } else if k == 3 { "142" } else if k == 4 { "111" } else if k == 5 { "63" } else if k == 6 { "43" } else { "46" }
+}
+fn tern_dots(k: i32) -> i32 {
+  if k == 0 { 152 } else if k == 1 { 143 } else if k == 2 { 73 } else if k == 3 { 53 } else if k == 4 { 71 } else if k == 5 { 68 } else if k == 6 { 168 } else { 165 }
+}
+fn tern_mazes(k: i32) -> i32 {
+  if k == 0 { 17 } else if k == 1 { 7 } else if k == 6 { 13 } else if k == 7 { 24 } else { 0 }
+}
+system page_weights() {
+  write("AN EXPERIMENT ON THE SIDE  ·  WEIGHTS OF -1, 0, +1", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
+  write("A spike is one bit. Can a weight be as small?", 0.0, 74.0, 1600.0, Faces.bold, 56.0, 0.0, 0.0, 2, 1, INK)
+  write("Why: spikes of 0 or 1 times weights of -1, 0 or +1 is counting, not multiplying: work for bit operations and neuromorphic chips, in a twentieth of the room.",
+        0.0, 172.0, 1600.0, 0, 22.0, 0.0, 0.0, 2, 1, DIM)
+  write("How: it runs on the rounded weights, the gradient goes to full-precision ones kept beneath. Predictor and heads train along.",
+        0.0, 212.0, 1600.0, 0, 22.0, 0.0, 0.0, 2, 1, DIM)
+  let top = 290.0
+  let c0 = 170.0
+  write("THE ENCODER'S WEIGHTS", c0, top, 400.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
+  write("HIDDEN NEURONS", 740.0, top, 170.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("TRAINING LOSS", 920.0, top, 160.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("DOTS A LIFE OF 244", 1090.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  write("MAZES OF 100", 1280.0, top, 150.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
+  for r in 0..8 {
+    let y = top + 26.0 + r as f32 * 38.0 + (if r > 5 { 12.0 } else { 0.0 })
+    let lit = r == 0 || r > 5
+    if r == 7 { rounded(c0 - 20.0, y - 5.0, 1300.0, 36.0, 8.0, 8.0, 8.0, 8.0, PANEL) }
+    rect(c0 - 20.0, y + 32.0, 1300.0, 1.0, EDGE)
+    let name = tern_name(r)
+    let loss = tern_loss(r)
+    let dots = tern_dots(r)
+    let mazes = tern_mazes(r)
+    write(name, c0, y, 560.0, 0, 21.0, 0.0, 0.0, 2, 0, if lit { INK } else { DIM })
+    write(if r > 5 { "512" } else { "256" }, 740.0, y + 1.0, 170.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if r > 5 { CYAN } else { DIM })
+    write(loss, 920.0, y + 1.0, 160.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if lit { INK } else { DIM })
+    write("{dots}", 1090.0, y + 1.0, 180.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if lit { INK } else { DIM })
+    write("{mazes}", 1280.0, y + 1.0, 150.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if r == 7 { YELLOW } else if lit { INK } else { DIM })
+  }
+  write("So far: 8 bits cost little. 4 bits, or 256 neurons of three-valued weights, clear no maze.", 0.0, 640.0, 1600.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("Twice the neurons, the 64 readouts left at 32 bits: he plays as well as with 32-bit weights.", 0.0, 676.0, 1600.0, Faces.bold, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("One training run each, four ghosts, his second hundred lives: mazes differ by as much between runs. Learning from nothing took about four times the batches.",
+        0.0, 724.0, 1600.0, 0, 18.0, 0.0, 0.0, 2, 1, DIM)
+  write("STILL TO TRY", 0.0, 782.0, 1600.0, Faces.bold, 15.0, 4.0, 0.0, 2, 1, CYAN)
+  write("more runs  ·  training at 4 and 2 bits, not only rounding  ·  +1 and -1 alone  ·  the readouts three-valued too  ·  the encoder as bit operations, timed",
+        0.0, 810.0, 1600.0, 0, 19.0, 0.0, 0.0, 2, 1, DIM)
+}
 system page_answer() {
   write("CAN JEPA AND MOJO KEEP PAC-MAN ALIVE?", 0.0, 150.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
   write("About one maze in seven.", 0.0, 220.0, 1600.0, Faces.bold, 90.0, 0.0, 0.0, 2, 1, INK)
@@ -1383,7 +1445,8 @@ schedule frame_out() {
   page_kernels() run_if Page.at == 15
   page_code() run_if Page.at == 16
   page_numbers() run_if Page.at == 17
-  page_answer() run_if Page.at == 18
+  page_weights() run_if Page.at == 18
+  page_answer() run_if Page.at == 19
   draw_foot()
   present()
 }

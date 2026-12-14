@@ -4,6 +4,7 @@
 # Float64, one thread, in a fixed order: the same model, draw and batch
 # give the same numbers. Built by build.sh (predictor.build).
 from std.math import ceildiv, sqrt, tanh, log, cos, exp
+from std.bit import count_trailing_zeros
 from std.memory import Layout
 from std.sys import has_accelerator
 from std.pathlib import Path
@@ -4745,6 +4746,67 @@ def sight_bit[
     return Float32((byte >> (channel & 7)) & 1)
 
 
+# A measure: the weights as -1, 0 and +1 times a scale a row (with a file
+# `tern.on` where the program runs). q is what the network runs on, w
+# what Adam moves: a row's weights (a hidden neuron's, a readout's; those
+# with a synapse) further from nought than 0.7 of the row's mean size
+# become the mean size of those, with their sign, the others nought; the
+# gradient of q is taken for w's. The biases as they are. on nought: q is
+# w; 2 (a file `ternh.on`): the hidden neurons' rows alone, the
+# readouts' as they are.
+def enc_tern_kernel[
+    LT: TensorLayout
+](
+    w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    mask: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    q: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    inputs32: Int32, hid32: Int32, classes32: Int32, on: Int32,
+):
+    comptime assert w.flat_rank == 1, "rows"
+    var hid = Int(hid32)
+    var classes = Int(classes32)
+    var stride = Int(inputs32) + hid
+    var o_out = hid * stride
+    var r = global_idx.x
+    if r > hid + classes:
+        return
+    var first = r * stride
+    var count = stride
+    if r >= hid:
+        first = o_out + (r - hid) * hid
+        count = hid
+    if r == hid + classes:
+        count = classes
+    if on == 0 or r == hid + classes or (on == 2 and r >= hid):
+        for i in range(count):
+            q[first + i] = w[first + i]
+        return
+    var all: Float32 = 0.0
+    var n: Float32 = 0.0
+    for i in range(count):
+        if mask[first + i] != 0.0:
+            all += abs(w[first + i])
+            n += 1.0
+    var edge: Float32 = 0.0
+    if n > 0.0:
+        edge = 0.7 * all / n
+    var big: Float32 = 0.0
+    var m: Float32 = 0.0
+    for i in range(count):
+        if mask[first + i] != 0.0 and abs(w[first + i]) > edge:
+            big += abs(w[first + i])
+            m += 1.0
+    var scale: Float32 = 0.0
+    if m > 0.0:
+        scale = big / m
+    for i in range(count):
+        var x = w[first + i]
+        var y: Float32 = 0.0
+        if mask[first + i] != 0.0 and abs(x) > edge:
+            y = scale if x > 0.0 else -scale
+        q[first + i] = y
+
+
 # What a frame's inputs send into each hidden neuron, every step the
 # same; and the potentials at rest.
 def enc_input_kernel[
@@ -4783,8 +4845,9 @@ def enc_step_kernel[
     v: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     z: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     psi: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    zb: ImmTileTensor[.uint32, LT, ImmUntrackedOrigin],
     inputs32: Int32, hid32: Int32, steps32: Int32, frames: Int32, t32: Int32,
-    alpha: Float32, thr: Float32, gamma: Float32,
+    alpha: Float32, thr: Float32, gamma: Float32, bits: Int32,
 ):
     comptime assert w.flat_rank == 1, "rows"
     var inputs = Int(inputs32)
@@ -4798,9 +4861,20 @@ def enc_step_kernel[
     var s = iin[tid]
     if t > 0:
         var row = j * (inputs + hid) + inputs
-        var was = (f * Int(steps32) + t - 1) * hid
-        for i in range(hid):
-            s += w[row + i] * z[was + i]
+        if bits != 0:
+            # (the spikes of the step before as bits, enc_pack_kernel:
+            # the weights of those that fired, in the same turn)
+            var words = (hid + 31) // 32
+            var wasb = (f * Int(steps32) + t - 1) * words
+            for k in range(words):
+                var word = Int(zb[wasb + k])
+                while word != 0:
+                    s += w[row + k * 32 + count_trailing_zeros(word)]
+                    word &= word - 1
+        else:
+            var was = (f * Int(steps32) + t - 1) * hid
+            for i in range(hid):
+                s += w[row + i] * z[was + i]
     var x = alpha * v[tid] + s
     var near = 1.0 - abs(x - thr) / thr
     var at = (f * Int(steps32) + t) * hid + j
@@ -4822,6 +4896,32 @@ def enc_step_kernel[
     v[tid] = x
 
 
+# A measure (with a file `bits.on` where the program runs): step t's
+# spikes of every frame 32 to a word, a neuron a bit, for the sums over
+# them to read.
+def enc_pack_kernel[
+    LT: TensorLayout
+](
+    z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    zb: MutTileTensor[.uint32, LT, MutUntrackedOrigin],
+    hid32: Int32, steps32: Int32, frames: Int32, t32: Int32,
+):
+    comptime assert z.flat_rank == 1, "rows"
+    var hid = Int(hid32)
+    var words = (hid + 31) // 32
+    var tid = global_idx.x
+    if tid >= Int(frames) * words:
+        return
+    var f = tid // words
+    var k = tid % words
+    var at = (f * Int(steps32) + Int(t32)) * hid + k * 32
+    var word = 0
+    for b in range(min(32, hid - k * 32)):
+        if z[at + b] != 0.0:
+            word |= 1 << b
+    zb[(f * Int(steps32) + Int(t32)) * words + k] = UInt32(word)
+
+
 # The readouts over a frame's steps, and their mean: the latent.
 def enc_read_kernel[
     LT: TensorLayout
@@ -4829,8 +4929,9 @@ def enc_read_kernel[
     w: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     z: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     lat: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    zb: ImmTileTensor[.uint32, LT, ImmUntrackedOrigin],
     inputs32: Int32, hid32: Int32, classes32: Int32, steps32: Int32, frames: Int32,
-    kappa: Float32,
+    kappa: Float32, bits: Int32,
 ):
     comptime assert w.flat_rank == 1, "rows"
     var hid = Int(hid32)
@@ -4847,9 +4948,17 @@ def enc_read_kernel[
     var vote: Float32 = 0.0
     for t in range(steps):
         var s: Float32 = 0.0
-        var at = (f * steps + t) * hid
-        for j in range(hid):
-            s += w[o_out + k * hid + j] * z[at + j]
+        if bits != 0:
+            var words = (hid + 31) // 32
+            for m in range(words):
+                var word = Int(zb[(f * steps + t) * words + m])
+                while word != 0:
+                    s += w[o_out + k * hid + m * 32 + count_trailing_zeros(word)]
+                    word &= word - 1
+        else:
+            var at = (f * steps + t) * hid
+            for j in range(hid):
+                s += w[o_out + k * hid + j] * z[at + j]
         y = kappa * y + s + bias
         vote += y
     lat[tid] = vote / Float32(steps)
@@ -4913,10 +5022,12 @@ def enc_grad_kernel[
     vbar: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     mask: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     grad: MutTileTensor[.float32, LT, MutUntrackedOrigin],
+    zb: ImmTileTensor[.uint32, LT, ImmUntrackedOrigin],
     inputs32: Int32, hid32: Int32, classes32: Int32, steps32: Int32, frames32: Int32,
-    record_bytes: Int32, kappa: Float32,
+    record_bytes: Int32, kappa: Float32, bits: Int32,
 ):
     comptime assert z.flat_rank == 1, "rows"
+    var words = (Int(hid32) + 31) // 32
     var inputs = Int(inputs32)
     var hid = Int(hid32)
     var classes = Int(classes32)
@@ -4938,6 +5049,13 @@ def enc_grad_kernel[
                     if sight_bit(bytes, Int(seq[f]), c, Int(record_bytes)) != 0.0:
                         for t in range(steps):
                             g += vbar[(f * (steps + 1) + t) * hid + j]
+            elif bits != 0:
+                var kw = (c - inputs) >> 5
+                var kb = (c - inputs) & 31
+                for f in range(frames):
+                    for t in range(1, steps):
+                        if (Int(zb[(f * steps + t - 1) * words + kw]) >> kb) & 1 != 0:
+                            g += vbar[(f * (steps + 1) + t) * hid + j]
             else:
                 for f in range(frames):
                     for t in range(1, steps):
@@ -4948,7 +5066,11 @@ def enc_grad_kernel[
         for f in range(frames if mask[i] != 0.0 else 0):
             var err = gz[f * classes + k] / Float32(steps)
             for t in range(steps):
-                g += err * after_sum(kappa, steps, t) * z[(f * steps + t) * hid + j]
+                if bits != 0:
+                    if (Int(zb[(f * steps + t) * words + (j >> 5)]) >> (j & 31)) & 1 != 0:
+                        g += err * after_sum(kappa, steps, t)
+                else:
+                    g += err * after_sum(kappa, steps, t) * z[(f * steps + t) * hid + j]
     else:
         var k = i - o_bias
         var all: Float32 = 0.0
@@ -5390,6 +5512,8 @@ struct GpuEncoder(Movable):
     var bbytes: DeviceBuffer[DType.uint8]
     var bseq: DeviceBuffer[DType.int32]
     var bw: DeviceBuffer[DType.float32]
+    var bq: DeviceBuffer[DType.float32]  # what the network runs on (enc_tern_kernel)
+    var tern: Int
     var bg: DeviceBuffer[DType.float32]
     var bm: DeviceBuffer[DType.float32]
     var bv: DeviceBuffer[DType.float32]
@@ -5397,6 +5521,8 @@ struct GpuEncoder(Movable):
     var biin: DeviceBuffer[DType.float32]
     var bpot: DeviceBuffer[DType.float32]
     var bz: DeviceBuffer[DType.float32]
+    var bzb: DeviceBuffer[DType.uint32]  # the spikes as bits (enc_pack_kernel)
+    var bits: Int
     var bpsi: DeviceBuffer[DType.float32]
     var bvbar: DeviceBuffer[DType.float32]
     var blat: DeviceBuffer[DType.float32]
@@ -5452,6 +5578,10 @@ struct GpuEncoder(Movable):
         self.bbytes = self.ctx.enqueue_create_buffer[.uint8](nbytes)
         self.bseq = self.ctx.enqueue_create_buffer[.int32](room)
         self.bw = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.bq = self.ctx.enqueue_create_buffer[.float32](self.size)
+        self.tern = 1 if Path("tern.on").exists() else 0
+        if Path("ternh.on").exists():
+            self.tern = 2
         self.bg = self.ctx.enqueue_create_buffer[.float32](self.size)
         self.bm = self.ctx.enqueue_create_buffer[.float32](self.size)
         self.bv = self.ctx.enqueue_create_buffer[.float32](self.size)
@@ -5459,6 +5589,8 @@ struct GpuEncoder(Movable):
         self.biin = self.ctx.enqueue_create_buffer[.float32](room * hid)
         self.bpot = self.ctx.enqueue_create_buffer[.float32](room * hid)
         self.bz = self.ctx.enqueue_create_buffer[.float32](room * steps * hid)
+        self.bzb = self.ctx.enqueue_create_buffer[.uint32](room * steps * ((hid + 31) // 32))
+        self.bits = 1 if Path("bits.on").exists() else 0
         self.bpsi = self.ctx.enqueue_create_buffer[.float32](room * steps * hid)
         self.bvbar = self.ctx.enqueue_create_buffer[.float32](room * (steps + 1) * hid)
         self.blat = self.ctx.enqueue_create_buffer[.float32](room * classes)
@@ -5611,6 +5743,17 @@ struct GpuEncoder(Movable):
         self.ctx.enqueue_copy(dst_ptr=self.lat.unsafe_ptr(), src_buf=self.blat)
         self.ctx.synchronize()
 
+    # self.bq of self.bw: the weights the network runs on.
+    def quantise(mut self) raises:
+        var lw = row_major(self.size)
+        comptime tern = enc_tern_kernel[type_of(lw)]
+        self.ctx.enqueue_function[tern](
+            TileTensor(self.bw, lw).as_imm(), TileTensor(self.bmask, lw).as_imm(),
+            TileTensor(self.bq, lw), Int32(self.inputs), Int32(self.hid),
+            Int32(self.classes), Int32(self.tern),
+            grid_dim=ceildiv(self.hid + self.classes + 1, GBLOCK), block_dim=GBLOCK,
+        )
+
     def forward(mut self, frames: Int) raises:
         if self.conv == 1:
             self.conv_forward(frames)
@@ -5627,6 +5770,11 @@ struct GpuEncoder(Movable):
         comptime step = enc_step_kernel[type_of(lw)]
         comptime read = enc_read_kernel[type_of(lw)]
         comptime rate = enc_rate_kernel[type_of(lt)]
+        comptime pack = enc_pack_kernel[type_of(lt)]
+        var words = (hid + 31) // 32
+        var lzb = row_major(self.room * self.steps * words)
+        # (the spikes as bits: not for the network without spikes)
+        var bits = Int32(1 if self.bits == 1 and self.gamma >= 0.0 else 0)
         self.frames = frames
         var i32 = Int32(self.inputs)
         var h32 = Int32(hid)
@@ -5634,23 +5782,32 @@ struct GpuEncoder(Movable):
         var s32 = Int32(self.steps)
         var f32 = Int32(frames)
         self.ctx.enqueue_copy(dst_buf=self.bseq, src_ptr=self.seq.unsafe_ptr())
+        self.quantise()
         self.ctx.enqueue_function[first](
             TileTensor(self.bbytes, lb).as_imm(), TileTensor(self.bseq, ls).as_imm(),
-            TileTensor(self.bw, lw).as_imm(), TileTensor(self.biin, lh),
+            TileTensor(self.bq, lw).as_imm(), TileTensor(self.biin, lh),
             TileTensor(self.bpot, lh), i32, h32, Int32(self.record_bytes), f32,
             grid_dim=ceildiv(frames * hid, GBLOCK), block_dim=GBLOCK,
         )
         for t in range(self.steps):
             self.ctx.enqueue_function[step](
-                TileTensor(self.bw, lw).as_imm(), TileTensor(self.biin, lh).as_imm(),
+                TileTensor(self.bq, lw).as_imm(), TileTensor(self.biin, lh).as_imm(),
                 TileTensor(self.bpot, lh), TileTensor(self.bz, lt),
-                TileTensor(self.bpsi, lt), i32, h32, s32, f32, Int32(t),
-                self.alpha, self.thr, self.gamma,
+                TileTensor(self.bpsi, lt), TileTensor(self.bzb, lzb).as_imm(),
+                i32, h32, s32, f32, Int32(t),
+                self.alpha, self.thr, self.gamma, bits,
                 grid_dim=ceildiv(frames * hid, GBLOCK), block_dim=GBLOCK,
             )
+            if bits != 0:
+                self.ctx.enqueue_function[pack](
+                    TileTensor(self.bz, lt).as_imm(), TileTensor(self.bzb, lzb),
+                    h32, s32, f32, Int32(t),
+                    grid_dim=ceildiv(frames * words, GBLOCK), block_dim=GBLOCK,
+                )
         self.ctx.enqueue_function[read](
-            TileTensor(self.bw, lw).as_imm(), TileTensor(self.bz, lt).as_imm(),
-            TileTensor(self.blat, ll), i32, h32, c32, s32, f32, self.kappa,
+            TileTensor(self.bq, lw).as_imm(), TileTensor(self.bz, lt).as_imm(),
+            TileTensor(self.blat, ll), TileTensor(self.bzb, lzb).as_imm(),
+            i32, h32, c32, s32, f32, self.kappa, bits,
             grid_dim=ceildiv(frames * self.classes, GBLOCK), block_dim=GBLOCK,
         )
         self.ctx.enqueue_function[rate](
@@ -5702,7 +5859,7 @@ struct GpuEncoder(Movable):
         for back_t in range(self.steps):
             var t = self.steps - 1 - back_t
             self.ctx.enqueue_function[back](
-                TileTensor(self.bw, lw).as_imm(), TileTensor(self.bgz, ll).as_imm(),
+                TileTensor(self.bq, lw).as_imm(), TileTensor(self.bgz, ll).as_imm(),
                 TileTensor(self.bpsi, lt).as_imm(), TileTensor(self.bvbar, lv),
                 i32, h32, c32, s32, f32, Int32(t), self.alpha, self.kappa, self.through,
                 grid_dim=ceildiv(frames * hid, GBLOCK), block_dim=GBLOCK,
@@ -5712,7 +5869,9 @@ struct GpuEncoder(Movable):
             TileTensor(self.bgz, ll).as_imm(), TileTensor(self.bz, lt).as_imm(),
             TileTensor(self.bvbar, lv).as_imm(), TileTensor(self.bmask, lw).as_imm(),
             TileTensor(self.bg, lw),
+            TileTensor(self.bzb, row_major(self.room * self.steps * ((hid + 31) // 32))).as_imm(),
             i32, h32, c32, s32, f32, Int32(self.record_bytes), self.kappa,
+            Int32(1 if self.bits == 1 and self.gamma >= 0.0 else 0),
             grid_dim=ceildiv(self.size, GBLOCK), block_dim=GBLOCK,
         )
         if rate == 0.0:
@@ -6032,8 +6191,14 @@ def encoder_gpu_read(
             elif what == 1:
                 enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bg)
                 enc[].ctx.synchronize()
-            else:
+            elif enc[].conv == 1:
                 enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bw)
+                enc[].ctx.synchronize()
+            else:
+                # (the weights the network runs on: with tern.on those
+                # of three values)
+                enc[].quantise()
+                enc[].ctx.enqueue_copy(dst_ptr=enc[].wf.unsafe_ptr(), src_buf=enc[].bq)
                 enc[].ctx.synchronize()
         except e:
             print("encoder on the GPU:", String(e))
