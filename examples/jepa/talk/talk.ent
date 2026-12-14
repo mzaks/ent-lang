@@ -1187,32 +1187,53 @@ system page_ways() {
 // Dots a life over his first hundred lives, in twenties: he (the mean of
 // three runs) and a walker that goes to the nearest dot and knows nothing
 // of ghosts.
+fn habit_name(k: i32) -> text[126] {
+  if k == 0 { "1  HE SEES A MOVE" } else if k == 1 { "2  THE MODEL GUESSES" } else if k == 2 { "3  IT IS CORRECTED" } else { "4  HE PLANS WITH IT" }
+}
+fn habit_said(k: i32) -> text[252] {
+  if k == 0 { "A head on the latent says which tile each colour is on. Two sightings a step apart are one move: where it was, which ways were open, which it took." }
+  else if k == 1 { "Nine numbers go in: where he is from it, the way he heads, where it is, where red is. Their weighted sum is a direction; each open way gets a chance by how well it points there." }
+  else if k == 2 { "After every move seen, one small gradient step makes the way it took more likely. The moves are gone over again between lives." }
+  else { "Weighing his four ways, he moves each ghost ahead by these chances and takes the way he most likely survives." }
+}
 system page_ghosts() {
   write("GHOSTS: LEARNED WHILE HE PLAYS", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
   write("He learns each colour's habit. 76 weights each.", 0.0, 80.0, 1600.0, Faces.bold, 56.0, 0.0, 0.0, 2, 1, INK)
+  // (Left: what it gives him, dots a life by twenty lives.)
   let base = 690.0
   let unit = 2.9
+  write("DOTS A LIFE", 60.0, 188.0, 300.0, Faces.mono, 13.0, 0.0, 0.0, 2, 0, DIM)
   for v in 0..5 {
     let y = base - (v * 40) as f32 * unit
-    rect(180.0, y, 1300.0, 1.0, EDGE)
-    write("{v * 40}", 100.0, y - 10.0, 66.0, Faces.mono, 18.0, 0.0, 0.0, 2, 2, DIM)
+    rect(110.0, y, 660.0, 1.0, EDGE)
+    write("{v * 40}", 40.0, y - 10.0, 60.0, Faces.mono, 16.0, 0.0, 0.0, 2, 2, DIM)
   }
   for i in 0..5 {
     let he = if i == 0 { 94 } else if i == 1 { 115 } else if i == 2 { 129 } else if i == 3 { 133 } else { 144 }
     let walker = if i == 0 { 79 } else if i == 1 { 80 } else if i == 2 { 79 } else if i == 3 { 78 } else { 83 }
-    let x = 180.0 + 260.0 * i as f32
-    rect(x + 50.0, base - walker as f32 * unit, 76.0, walker as f32 * unit, 0x33407a)
-    rect(x + 136.0, base - he as f32 * unit, 76.0, he as f32 * unit, YELLOW)
-    write("{walker}", x + 50.0, base - walker as f32 * unit - 28.0, 76.0, Faces.mono, 20.0, 0.0, 0.0, 2, 1, DIM)
-    write("{he}", x + 136.0, base - he as f32 * unit - 32.0, 76.0, Faces.mono, 24.0, 0.0, 0.0, 2, 1, INK)
-    write("lives {i * 20 + 1} to {i * 20 + 20}", x, base + 12.0, 260.0, Faces.mono, 18.0, 0.0, 0.0, 2, 1, DIM)
+    let x = 110.0 + 132.0 * i as f32
+    rect(x + 16.0, base - walker as f32 * unit, 46.0, walker as f32 * unit, 0x33407a)
+    rect(x + 70.0, base - he as f32 * unit, 46.0, he as f32 * unit, YELLOW)
+    write("{walker}", x + 6.0, base - walker as f32 * unit - 26.0, 66.0, Faces.mono, 18.0, 0.0, 0.0, 2, 1, DIM)
+    write("{he}", x + 60.0, base - he as f32 * unit - 30.0, 66.0, Faces.mono, 22.0, 0.0, 0.0, 2, 1, INK)
+    write("{i * 20 + 1} to {i * 20 + 20}", x, base + 12.0, 132.0, Faces.mono, 16.0, 0.0, 0.0, 2, 1, DIM)
   }
-  rect(400.0, 752.0, 18.0, 14.0, YELLOW)
-  write("dots a life: he, the mean of three runs", 426.0, 748.0, 420.0, Faces.mono, 16.0, 0.0, 0.0, 2, 0, DIM)
-  rect(860.0, 752.0, 18.0, 14.0, 0x33407a)
-  write("a walker that ignores ghosts", 886.0, 748.0, 400.0, Faces.mono, 16.0, 0.0, 0.0, 2, 0, DIM)
+  write("LIVES", 110.0, base + 40.0, 660.0, Faces.mono, 13.0, 0.0, 0.0, 2, 1, DIM)
+  rect(110.0, 762.0, 18.0, 14.0, YELLOW)
+  write("he, the mean of three runs", 136.0, 758.0, 300.0, Faces.mono, 15.0, 0.0, 0.0, 2, 0, DIM)
+  rect(450.0, 762.0, 18.0, 14.0, 0x33407a)
+  write("a walker that ignores ghosts", 476.0, 758.0, 300.0, Faces.mono, 15.0, 0.0, 0.0, 2, 0, DIM)
+  // (Right: how a colour's habit is learnt.)
+  for k in 0..4 {
+    let y = 188.0 + k as f32 * 122.0
+    let said = habit_said(k)
+    write(habit_name(k), 860.0, y, 680.0, Faces.mono, 15.0, 0.0, 0.0, 2, 0, CYAN)
+    write(said, 860.0, y + 26.0, 680.0, 0, 23.0, 0.0, 30.0, 0, 0, INK)
+  }
+  write("A colour has two sets of weights, for chasing and for going to its corner, mixed by a learnt number for each step of a life: 4 x 76 + 1,024 = 1,328 in all.",
+        860.0, 690.0, 680.0, 0, 18.0, 0.0, 25.0, 0, 0, DIM)
   write("The networks are frozen. What grows from life to life is the map and what he has seen each colour do.",
-        0.0, 800.0, 1600.0, 0, 26.0, 0.0, 0.0, 2, 1, DIM)
+        0.0, 812.0, 1600.0, 0, 24.0, 0.0, 0.0, 2, 1, DIM)
 }
 
 system page_clear() {
