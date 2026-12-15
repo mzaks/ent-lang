@@ -17,7 +17,7 @@
 // RUN:     --convert-scf-to-cf --convert-to-llvm --reconcile-unrealized-casts \
 // RUN:   | mlir-translate --mlir-to-llvmir -o %t.par.ll
 // RUN: clang -O2 -Wno-override-module %t.par.ll -I%t.dir \
-// RUN:     %S/Inputs/apply_main.c %openmp -o %t.par
+// RUN:     %S/Inputs/apply_main.c %S/../../devices/sends.c %openmp -o %t.par
 // RUN: %t.par | FileCheck %s
 
 // In row order, (0 + 1e8) + 1 rounds back to 1e8 in f32, and adding -1e8

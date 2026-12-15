@@ -1,0 +1,48 @@
+import console
+
+component Thing { n: i32, sum: i64, least: i32, most: i32, some: i64, part: f32 } capacity 300000
+buffer Who { thing: entity } capacity 300000
+unique Got { sum: i64, least: i64, most: i64, some: i64, part: f32 }
+
+system fill() {
+  for i in 0..300000 {
+    let e = spawn { Thing { n: i, sum: 0, least: 1000000, most: -1, some: 0, part: 0.0 } }
+    Who += { thing: e }
+  }
+}
+
+fn other(who: Who, n: i32, k: i32) -> entity {
+  who[((n as i64 * 7919 + k as i64 * 104729) % 300000) as i32].thing
+}
+
+// Every thing sends once to another, to few of them: whole numbers added,
+// the least and the most kept, some only now and then, and a fraction,
+// whose sum depends on the order.
+system send() {
+  for t: Thing {
+    let to = other(Who, t.n % 1000, 3)
+    Thing(to).sum += (t.n % 977) as i64 * 1000003
+    Thing(to).least min= t.n
+    Thing(to).most max= t.n % 1009
+    if t.n % 50 == 7 {
+      Thing(other(Who, t.n, 5)).some += t.n as i64
+    }
+    Thing(to).part += 1.0 / (1 + t.n % 1000) as f32
+  }
+}
+
+system report() {
+  for t: Thing {
+    Got.sum += t.sum
+    Got.least += t.least as i64
+    Got.most += t.most as i64
+    Got.some += t.some
+    Got.part += t.part
+  }
+  put("{Got.sum} {Got.least} {Got.most} {Got.some} {Got.part}")
+  for t: Thing where t.sum != 0 && t.n < 30000 {
+    put("{t.n}: {t.sum} {t.least} {t.most} {t.part}")
+  }
+}
+schedule all() { fill() send() send() send() send() send() send() report() }
+main { all() }

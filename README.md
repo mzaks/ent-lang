@@ -1075,7 +1075,14 @@ different archetypes share no columns. Two consequences the lowering uses:
   lookup, and combines the value into its field (the counts and slots that
   ids are checked against are loaded once, before the loop, since
   combining cannot change them); this happens before the
-  query's despawns and moves, while every id still leads to its entity. A
+  query's despawns and moves, while every id still leads to its entity.
+  Built `--parallel`, where the values are whole numbers added (or the
+  least or the most kept) and combining stamps no event and orders no
+  tree, that loop may run on many threads instead, each value combined
+  atomically: the same in any order, and taken where it has cost less for
+  each row so far (devices/sends.c, as for the groups of looped sends;
+  `ENT_COMBINE` says which). On 24 threads the one loop was half of a
+  step that sent from each of 262,144 entities. A
   system with applies or accumulates is fused with its neighbours where
   nothing else in the sequence touches the fields it sends to (reads,
   writes or sends to them too), and no code of a system outside its

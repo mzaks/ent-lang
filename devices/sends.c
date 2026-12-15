@@ -483,6 +483,17 @@ int64_t ent_sends_choose(int64_t world, int64_t number, int64_t count,
   lists->timed_since = ent_sends_clock();
   return way;
 }
+// The same choice for what a loop staged in its rows' slots (`count`
+// rows; LowerToLoops, "rows-at-once"): 1 the rows on many threads, each
+// value combined atomically; 0 one row after another. A place that
+// stages in rows has no lists but these, made here for what it chose.
+int64_t ent_sends_choose_rows(int64_t world, int64_t number, int64_t count,
+                              int64_t least, int64_t guess) {
+  if (count < least)
+    return 0;
+  ent_sends_of(world, number);
+  return ent_sends_choose(world, number, count, least, guess);
+}
 void ent_sends_chosen(int64_t world, int64_t number) {
   ent_send_lists *lists = __atomic_load_n(&ent_sends[number], __ATOMIC_ACQUIRE);
   if (!lists || lists->timed_way < 0)

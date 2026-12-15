@@ -99,6 +99,7 @@ def build(name, n):
     subprocess.run([f"{LLVM}/bin/clang", "-O2", *EXTRA_CFLAGS, f"-DN={n}",
                     *(["-DTWO"] if "-two-" in name else []),
                     os.path.join(HERE, "scene.c"), ll,
+                    os.path.join(ROOT, "devices", "sends.c"),
                     *(OPENMP if parallel else []),
                     "-Wno-override-module", f"-I{directory}", "-o", exe],
                    check=True)

@@ -66,6 +66,7 @@ def build(name, number, program, passes, openmp):
     subprocess.run([f"{LLVM}/bin/clang", "-O2", *EXTRA_CFLAGS,
                     "-ffp-contract=off",
                     f"-DVARIANT={number}", os.path.join(HERE, "apply.c"),
+                    os.path.join(ROOT, "devices", "sends.c"),
                     *extra, "-o", exe], check=True)
     return exe
 

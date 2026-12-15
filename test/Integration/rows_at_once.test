@@ -1,0 +1,38 @@
+// What each entity of a `for` sends once to another (Inputs/rows_at_once.ent,
+// 300,000 entities that send to 1,000 of them, and some to others now and
+// then) waits in a slot of its row and is combined when the loop has run.
+// Whole numbers added, or the least or the most kept, are the same in any
+// order: built --parallel their rows may be gone over on many threads,
+// each value combined atomically (resolution "rows-at-once"), where that
+// has taken less so far than one row after another (devices/sends.c,
+// ENT_COMBINE). A fraction's rows stay one after another: its sum depends
+// on the order. The same every way, with any number of threads.
+// RUN: %ent run %S/Inputs/rows_at_once.ent 2>/dev/null > %t.one
+// RUN: %ent run --parallel %S/Inputs/rows_at_once.ent 2>/dev/null > %t.all
+// RUN: FileCheck %s < %t.one
+// RUN: cmp %t.one %t.all
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/Inputs/rows_at_once.ent -o %t.par
+// RUN: env ENT_COMBINE=groups %t.par 2>/dev/null | cmp - %t.one
+// RUN: env ENT_COMBINE=groups OMP_NUM_THREADS=3 %t.par 2>/dev/null | cmp - %t.one
+// RUN: env ENT_COMBINE=one %t.par 2>/dev/null | cmp - %t.one
+// RUN: %t.par 2>/dev/null | cmp - %t.one
+
+// RUN: ent-translate --import-ent %S/Inputs/rows_at_once.ent -I %S/../../devices \
+// RUN:   --mlir-print-debuginfo \
+// RUN:   | ent-opt "--ent-lower-to-loops=fuse-systems=1 parallel-entities=1 parallel-min-entities=1 explain-state-access=1" \
+// RUN:     -o /dev/null 2>&1 | FileCheck %s --check-prefix=MANY
+// MANY-DAG: rows_at_once.ent:24:5: remark: sa.merge rows-at-once, staged rows (parallel, whole)
+// MANY-DAG: rows_at_once.ent:25:5: remark: sa.merge rows-at-once, staged rows (parallel, whole)
+// MANY-DAG: rows_at_once.ent:26:5: remark: sa.merge rows-at-once, staged rows (parallel, whole)
+// MANY-DAG: rows_at_once.ent:28:7: remark: sa.merge rows-at-once, staged rows (parallel, whole)
+// MANY-DAG: rows_at_once.ent:30:5: remark: sa.merge rows, staged rows (parallel)
+// On one thread: row after row.
+// RUN: ent-translate --import-ent %S/Inputs/rows_at_once.ent -I %S/../../devices \
+// RUN:   --mlir-print-debuginfo \
+// RUN:   | ent-opt "--ent-lower-to-loops=fuse-systems=1 explain-state-access=1" \
+// RUN:     -o /dev/null 2>&1 | FileCheck %s --check-prefix=ONE
+// ONE-NOT: rows-at-once
+
+// CHECK:      878235006697116 299000499500 706410 5399352000 13473.868164
+// CHECK-NEXT: 29: 886952660850 718 1008 2.50351
+// CHECK-NEXT: 193: 876704630106 74 1004 24.000549

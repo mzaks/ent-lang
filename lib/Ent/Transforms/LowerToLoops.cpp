@@ -15584,6 +15584,16 @@ static void resolveStateAccess(SaMergeOp merge) {
                                          merge.getChanged());
       !onRanks.empty())
     merge.setOnRanks(onRanks);
+  // (The rows' slots of whole numbers added, or the least or the most
+  // kept, where the loop may have run on many threads: in any order the
+  // same, so the rows on many threads, atomically, where that takes less
+  // as the program runs; under the conditions of the groups below.)
+  if (merge.getStaged() == "rows" && merge.getParallel() &&
+      !merge.getOrderShows() && !merge.getAtomic() && !merge.getRanks() &&
+      merge.getWhole() && merge.getRule() != "set" && merge.getLeast() > 0) {
+    merge.setResolution("rows-at-once");
+    return;
+  }
   if (merge.getStaged() != "list") {
     merge.setResolution(merge.getStaged());
     return;
@@ -15747,7 +15757,8 @@ static void mergeRows(IRRewriter &rewriter, SaMergeOp merge,
                       const WorldLayout &layout,
                       const WorldArchetype &archetype, WorldAccess &world,
                       function_ref<void(Value, Value, const LocateBounds &)>
-                          combineInto) {
+                          combineInto,
+                      bool atOnce = false) {
   Location loc = merge.getLoc();
   OpBuilder::InsertionGuard guard(rewriter);
   auto [ids, values] = world.applyBuffer(merge.getApply(), archetype);
@@ -15755,9 +15766,20 @@ static void mergeRows(IRRewriter &rewriter, SaMergeOp merge,
       rewriter, loc, merge.getComponentAttr(), layout, world);
   Value zero = firstRowOf(rewriter, loc, merge.getFirst());
   Value one = arith::ConstantIndexOp::create(rewriter, loc, 1);
-  auto loop = scf::ForOp::create(rewriter, loc, zero, merge.getCount(), one);
-  rewriter.setInsertionPoint(loop.getBody()->getTerminator());
-  Value row = loop.getInductionVar();
+  // (`atOnce`: the rows on many threads, what `combineInto` does safe
+  // there and the same in any order, see "rows-at-once".)
+  Value row;
+  if (atOnce) {
+    auto loop = scf::ParallelOp::create(rewriter, loc, ValueRange{zero},
+                                        ValueRange{merge.getCount()},
+                                        ValueRange{one});
+    rewriter.setInsertionPoint(loop.getBody()->getTerminator());
+    row = loop.getInductionVars().front();
+  } else {
+    auto loop = scf::ForOp::create(rewriter, loc, zero, merge.getCount(), one);
+    rewriter.setInsertionPoint(loop.getBody()->getTerminator());
+    row = loop.getInductionVar();
+  }
   Value id = memref::LoadOp::create(rewriter, loc, ids, ValueRange{row});
   Value sent = arith::CmpIOp::create(rewriter, loc, arith::CmpIPredicate::ne,
                                      id, world.noEntity(loc));
@@ -15867,9 +15889,57 @@ static void lowerStateAccess(IRRewriter &rewriter, SaMergeOp merge,
                        bounds);
   };
   StringRef resolution = *merge.getResolution();
+  if (resolution == "rows-at-once") {
+    // The rows' slots one after another, or the rows on many threads,
+    // each value combined atomically: whichever has taken less for each
+    // row so far, for about as many rows (devices/sends.c,
+    // ent_sends_choose_rows, timed until ent_sends_chosen; from `least`
+    // rows on, the first time on many threads from eight times as many).
+    // Whole numbers added, or the least or the most kept: the same
+    // either way.
+    Type i64 = rewriter.getI64Type();
+    Value place = arith::ConstantIntOp::create(
+        rewriter, loc,
+        applyListNumber(merge.getApply(), merge.getArchetype()), 64);
+    Value rows = arith::IndexCastOp::create(
+        rewriter, loc, i64,
+        arith::SubIOp::create(rewriter, loc, merge.getCount(),
+                              firstRowOf(rewriter, loc, merge.getFirst())));
+    int64_t many = merge.getLeast();
+    Value apart = arith::CmpIOp::create(
+        rewriter, loc, arith::CmpIPredicate::ne,
+        callSends(rewriter, loc, world, "ent_sends_choose_rows",
+                  {place, rows,
+                   arith::ConstantIntOp::create(rewriter, loc, many, 64),
+                   arith::ConstantIntOp::create(rewriter, loc, many * 8, 64)},
+                  true),
+        arith::ConstantIntOp::create(rewriter, loc, 0, 64));
+    auto combineAtomically = [&](Value id, Value value,
+                                 const LocateBounds &bounds) {
+      combineIntoField(rewriter, loc, merge.getComponentAttr(),
+                       merge.getFieldAttr(), merge.getRule(), /*atomic=*/true,
+                       merge.getTrusted(), merge.getOnRanks().value_or(""),
+                       layout, world, id, value, tick, bounds);
+    };
+    auto split = scf::IfOp::create(rewriter, loc, apart,
+                                   /*withElseRegion=*/true);
+    {
+      OpBuilder::InsertionGuard inner(rewriter);
+      rewriter.setInsertionPoint(split.thenBlock()->getTerminator());
+      mergeRows(rewriter, merge, layout, archetype, world, combineAtomically,
+                /*atOnce=*/true);
+      rewriter.setInsertionPoint(split.elseBlock()->getTerminator());
+      mergeRows(rewriter, merge, layout, archetype, world, combineInto);
+    }
+    callSends(rewriter, loc, world, "ent_sends_chosen", {place}, false);
+    rewriter.eraseOp(merge);
+    return;
+  }
   if (resolution == "rows" || resolution == "edges") {
-    (resolution == "rows" ? mergeRows : mergeEdges)(
-        rewriter, merge, layout, archetype, world, combineInto);
+    if (resolution == "rows")
+      mergeRows(rewriter, merge, layout, archetype, world, combineInto);
+    else
+      mergeEdges(rewriter, merge, layout, archetype, world, combineInto);
     rewriter.eraseOp(merge);
     return;
   }
@@ -24212,8 +24282,11 @@ static void fuseRuns(IRRewriter &rewriter, MutableArrayRef<RunOp> runs,
       for (auto [archetype, count] : visited)
         if (StringRef staged = stagedSlots(apply, direct.contains(archetype));
             matches(*archetype, query) && !staged.empty())
+          // (Staged in rows or edges, never on lists here: `parallel`
+          // for the rows' slots on many threads, see "rows-at-once".)
           mergeApplied(rewriter, apply, staged, layout, *archetype, world,
-                       count, tick, /*parallel=*/false, /*many=*/0);
+                       count, tick, options.parallelEntities,
+                       options.parallelMinEvents);
     for (AccumulateOp accumulate : accumulates)
       for (auto [archetype, count] : visited)
         if (StringRef staged =

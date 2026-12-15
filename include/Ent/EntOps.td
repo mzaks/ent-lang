@@ -2145,7 +2145,12 @@ def Ent_SaMergeOp : Ent_Op<"sa.merge", [AttrSizedOperandSegments]> {
     list, `"in-order"` (one value after another) or `"groups"` (in groups
     of the entities sent to, on many threads, where that takes less:
     chosen as the program runs, both giving the same); `"rows"` and
-    `"edges"`, row after row (and edge after edge). On many ranks, from
+    `"edges"`, row after row (and edge after edge); `"rows-at-once"`, for
+    rows' slots of `whole` numbers added, or the least or the most kept,
+    where `parallel` and neither `order_shows`, `atomic` nor `ranks`: row
+    after row, or the rows on many threads, each value combined
+    atomically, where that takes less from `least` rows on (chosen as the
+    program runs; the same in any order). On many ranks, from
     `posts`, `whole` and `changed`, `on_ranks` as for `ent.sa.combine`.
   }];
   let arguments = (ins I64Attr:$apply, I64Attr:$archetype,

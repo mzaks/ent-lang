@@ -76,7 +76,8 @@ def build(chip):
                          ("fused-omp", "fuse-systems=1 parallel-entities=1")):
         ll = os.path.join(OUT, name + ".ll")
         lower([f"--ent-lower-to-loops={passes}", *TO_LLVM], ll)
-        run([CC, *cflags, ll, HOST, *OPENMP, "-o", os.path.join(OUT, name)])
+        run([CC, *cflags, ll, HOST, os.path.join(ROOT, "devices", "sends.c"),
+             *OPENMP, "-o", os.path.join(OUT, name)])
 
     # G0: every entity loop on the GPU, however few entities it has.
     loops = run([ENT_OPT, EXAMPLE, "--ent-lower-to-loops=fuse-systems=1 "

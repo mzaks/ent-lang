@@ -72,7 +72,9 @@ OMP_WAIT_POLICY, where the program runs, say otherwise. A loop runs on many thre
 where its body calls out or has a loop of a count known as it runs, or loops
 over other entities or over the rows of a buffer, so many times fewer), and the events a reactive one walks from 16384
 on; what was sent from loops in its body may be combined on many threads
-from 16384 values on, where that has taken less so far than on one (the
+from 16384 values on, and so may whole numbers its entities each sent
+once (added, or the least or the most kept) from 16384 entities on, where
+that has taken less so far than on one (the
 program times both ways as it runs; ENT_COMBINE=groups or one, where it
 runs, says which instead), the edges connected there added from 1024 on.
 ENT_PARALLEL_MIN, where it is built, says from how many instead of a

@@ -79,7 +79,9 @@ def build(name, passes):
     ll = os.path.join(OUT, name + ".ll")
     run([f"{LLVM}/bin/mlir-translate", "--mlir-to-llvmir", "-o", ll],
         input=mlir, text=True)
-    run([f"{LLVM}/bin/clang", *cflags, ll, HOST, *OPENMP, "-o", exe])
+    run([f"{LLVM}/bin/clang", *cflags, ll, HOST,
+         os.path.join(ROOT, "devices", "sends.c"), *OPENMP,
+         "-o", exe])
     return exe
 
 
