@@ -39,9 +39,9 @@ schedule step() {
   count_fired()
   read_out()
   regress()
-  broadcast() run_if Clock.training && !Feedback.fixed
+  broadcast() run_if Clock.training && !Feedback.fixed && !Feedback.none
   broadcast_fixed() run_if Clock.training && Feedback.fixed
-  learn() run_if Clock.training
+  learn() run_if Clock.training && !Feedback.none
   learn_out() run_if Clock.training
   tick()
 }

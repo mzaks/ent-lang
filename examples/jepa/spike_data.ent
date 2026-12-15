@@ -23,7 +23,9 @@
 // [input [rate [batch [recurrent]]]]]]]]]]] (4, 512, 8, 2, 0, all, 1, 30,
 // 100, 32, 50). feedback (e-prop alone): 0 the learning signal comes
 // back along a neuron's own weights to the readouts, 1 along weights of
-// its own drawn once and never changed. input and recurrent: the
+// its own drawn once and never changed, 2 not at all: the hidden
+// neurons' synapses stay as they were drawn and the readouts alone
+// learn. input and recurrent: the
 // weights' size at the start, in hundredths (Run.w_in, Run.w_rec); rate:
 // Adam's, in hundred-thousandths; batch: the pairs to a step of Adam.
 import console
@@ -51,7 +53,7 @@ component Want { value: f32 }
 relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 65536
 
 unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32 }
-unique Feedback { fixed: bool }
+unique Feedback { fixed: bool, none: bool }
 buffer Turn { record: i32 } capacity 100000
 // miss: the readouts' squared error at a sample's last step; none: the
 // changes' squares; place: of the first 16 dimensions.
@@ -98,6 +100,7 @@ system load() {
     if argument_count() > 2 { Run.steps = number(argument(2)) as i32 }
     if argument_count() > 3 { Run.window = min(number(argument(3)) as i32, Run.steps) }
     if argument_count() > 4 { Feedback.fixed = number(argument(4)) as i32 == 1 }
+    if argument_count() > 4 { Feedback.none = number(argument(4)) as i32 == 2 }
     if argument_count() > 5 { Run.train = min(Run.train, number(argument(5)) as i32) }
     if argument_count() > 6 { Run.seed = number(argument(6)) as i64 }
     if argument_count() > 7 { Run.w_in = number(argument(7)) as f32 / 100.0 }

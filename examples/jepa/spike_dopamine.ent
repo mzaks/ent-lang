@@ -1,0 +1,178 @@
+// The spiking predictor of spike_predict.ent with the hidden neurons'
+// learning signal as one number, a level of dopamine: was this better
+// or worse than expected. See spike_data.ent.
+//
+// A pair is gone through twice. Once as it is: the readouts learn there
+// as in spike_predict.ent (their own error times what came in, a rule
+// of the readout's own), and the loss of it is what was expected. Then
+// once more with every hidden neuron's input nudged by a small random
+// current in every step, and each synapse keeping the sum of its
+// neuron's nudges times what came in along it. The loss of the nudged
+// pass less the other is the one number all the hidden synapses get:
+//
+//   gradient of w_ji  +=  (loss nudged - loss as it is) * sum_t nudge_j(t) * in_i(t) / sigma^2
+//
+// (node perturbation; Fiete and Seung 2006.) No error of a readout
+// reaches a hidden neuron. The expectation is the same pair without
+// the nudges, the best a critic could do.
+//
+//   ENT_PARALLEL_MIN=256 tools/ent build --parallel -I examples/snn_train examples/jepa/spike_dopamine.ent -o spike_dopamine
+//   ./spike_dopamine [epochs [hidden [steps [window [sigma [pairs [seed ...]]]]]]]
+//
+// The fifth argument here: the nudges' deviation in hundredths (10).
+import console
+import text
+import math
+import wyhash
+import network
+import learn
+import train
+import spike_data
+
+component Nudge { id: i32, xi: f32 }
+unique Pass { sigma: f32, clean: f32, nudged: f32, count: i64, ids: i32 }
+
+system dose() {
+  Pass.sigma = 0.1
+  if argument_count() > 4 { Pass.sigma = number(argument(4)) as f32 / 100.0 }
+  Feedback.fixed = false
+  Feedback.none = false
+  Pass.ids = 0
+  for e with Neuron {
+    let k = Pass.ids += 1
+    e.add(Nudge { id: k, xi: 0.0 })
+  }
+}
+
+// The loss of a step as it counts in the gradient: half the squared
+// error, over the window's steps.
+system weigh() {
+  for r: Readout, w: Want {
+    if Target.on {
+      let d = r.y - w.value
+      Pass.clean += 0.5 * d * d * Target.scale
+    }
+  }
+}
+
+system weigh_nudged() {
+  for r: Readout, w: Want {
+    if Target.on {
+      let d = r.y - w.value
+      Pass.nudged += 0.5 * d * d * Target.scale
+    }
+  }
+}
+
+// After propagate, before integrate: the nudge into the neuron's input,
+// and into each synapse's sum what came in along it (the units' `fired`
+// are still what propagate read).
+system nudge() {
+  let key = wyhash64(Run.seed as u64 + 7, Pass.count as u64)
+  let steps = Run.steps
+  let step = Clock.step
+  let sigma = Pass.sigma
+  for e, n: mut Neuron, g: mut Nudge {
+    let xi = sigma * normal(key, 2 * (g.id * steps + step) as i64)
+    g.xi = xi
+    n.input += xi
+    for (pre)-[mut s: Synapse]->(e) {
+      if let f = Unit(pre).fired { s.elig += xi * f }
+    }
+  }
+}
+
+system again() {
+  Clock.step = 0
+}
+
+// The one number, to every hidden synapse.
+system modulate() {
+  let level = (Pass.nudged - Pass.clean) / (Pass.sigma * Pass.sigma)
+  for e, n: Neuron {
+    for (pre)-[mut s: Synapse]->(e) {
+      s.grad += level * s.elig
+      s.elig = 0.0
+    }
+  }
+  Pass.clean = 0.0
+  Pass.nudged = 0.0
+  Pass.count += 1
+}
+
+system unweigh() {
+  Pass.clean = 0.0
+  Pass.nudged = 0.0
+}
+
+schedule start() {
+  load()
+  setup()
+  furnish()
+  dose()
+  shuffle()
+}
+
+schedule finish() {
+  checksum()
+}
+
+schedule sample() {
+  label()
+  rest()
+}
+
+schedule step() {
+  window()
+  encode()
+  propagate()
+  traces()
+  integrate()
+  count_fired()
+  read_out()
+  regress()
+  weigh()
+  learn_out() run_if Clock.training
+  tick()
+}
+
+schedule between() run_if Clock.training {
+  rest()
+  again()
+}
+
+schedule nudged() run_if Clock.training {
+  window()
+  encode()
+  propagate()
+  nudge()
+  traces()
+  integrate()
+  read_out()
+  weigh_nudged()
+  tick()
+}
+
+schedule boundary() {
+  modulate() run_if Clock.training
+  unweigh() run_if !Clock.training
+  due()
+  apply()
+  turn()
+  tell() run_if Clock.reported
+  clear_tally() run_if Clock.reported
+  shuffle() run_if Clock.reported
+  sample()
+}
+
+main {
+  start()
+  sample()
+  loop {
+    loop { step() } until Clock.step == Run.steps
+    between()
+    loop { nudged() } until Clock.step == Run.steps
+    boundary()
+  } until Clock.epoch >= Run.epochs
+  finish()
+}

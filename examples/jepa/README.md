@@ -22,7 +22,7 @@ the training and the probes.
 | `predictor.ent`, `predictor.mojo` | the gated residual predictor and the losses, in Mojo: loss and dL/dz back for a batch of latents, Adam on its own weights |
 | `check/predictor_grad.ent` | whether its gradients are its loss's |
 | `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
-| `spike_predict.ent`, `spike_predict_bptt.ent`, `spike_data.ent` | a measure: a spiking predictor by itself on a trained encoder's latents (`check/pairs.py`), learned by e-prop and by backpropagation through time |
+| `spike_predict.ent`, `spike_predict_bptt.ent`, `spike_dopamine.ent`, `spike_data.ent` | a measure: a spiking predictor by itself on a trained encoder's latents (`check/pairs.py`), learned by e-prop, by backpropagation through time and by one number for all the hidden synapses |
 | `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
 | `check/pellets.py` | what the latents hold of the pellets in sight, and the place at the latent's scale and whitened |
 | `check/ghosts.py` | what the latents hold of the ghosts in sight, and where they are in the next frame as the guess has it |
@@ -1822,10 +1822,39 @@ through (e-prop, seed 1: 0.541, 0.515, 0.501, 0.495, 0.487, 0.483).
 About 0.03 of the neurons fire in a step. With the errors back along
 weights that are not the readouts' own it learns and stays a good way
 off, 0.16 of the neurons firing. The rest is hard for all: where a
-ghost goes is not in one frame. Not done: the errors as one number (a
-level of dopamine), a state carried from frame to frame, the encoders
-of seeds 2 and 3, and play: four steps guessed one from another, the
-heads reading them.
+ghost goes is not in one frame.
+
+The errors as one number, a level of dopamine (`spike_dopamine.ent`). A
+pair is gone through twice: as it is, where the readouts learn by their
+own error as before and the loss is what was expected; and once more
+with every hidden neuron's input nudged by a small random current each
+step (deviation 0.1), each synapse summing its neuron's nudges times
+what came in along it. The nudged loss less the other is the one number
+every hidden synapse gets (node perturbation); no readout's error
+reaches a hidden neuron. Beside it `spike_predict.ent` with its fifth
+argument at 2: the hidden synapses left as they were drawn, the
+readouts alone learning. Seed 1, six times through, one run each:
+
+|  | all | place | the rest |
+|---|---|---|---|
+| e-prop (above) | 0.483 | 0.087 | 0.524 |
+| the hidden synapses not learning | 0.671 | 0.584 | 0.680 |
+| one number, 32 pairs a step of Adam | 0.746 | 0.660 | 0.755 |
+| one number, 256 pairs a step | 0.661 | 0.466 | 0.681 |
+
+With 32 pairs a step the one number is worse than no learning of the
+hidden synapses at all and does not move in six times through (0.745
+after the first), the neurons firing more and more (0.15 to 0.37 a
+step): the weights wander. With 256 pairs a step it learns, the place
+from 0.60 to 0.47 and still falling, where e-prop has 0.13 after the
+first time through. So the one number can teach the hidden neurons
+here, and at a small part of the speed; what e-prop has over it is an
+error for each neuron. (The hidden synapses not learning were not run
+at 256 pairs a step.)
+
+Not done: a state carried from frame to frame, the encoders of seeds 2
+and 3, and play: four steps guessed one from another, the heads reading
+them.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
