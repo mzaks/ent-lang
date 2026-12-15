@@ -1386,8 +1386,11 @@ system page_numbers() {
 }
 
 // Weights of three values: why, what was tried, what came of it and what
-// is left. One training run each (seed 1), four ghosts with colours, his
-// second hundred lives; the rounded rows are quant_bench.c's (5b39f40),
+// is left. Four ghosts with colours, his second hundred lives. The 256
+// rows are one training run each (seed 1); the three 512 rows are means
+// of seeds 1 to 3 (2026-12-15, the README's table), the last of them the
+// 32-bit model trained on as long as the three-valued one, which is what
+// that one is to be held against. The rounded rows are quant_bench.c's (5b39f40),
 // the others predictor.mojo's enc_tern_kernel with tern.on or ternh.on
 // beside the run (2026-12-13). Each three-valued run trained the
 // predictor and the heads with its encoder; the rounded ones did not.
@@ -1398,17 +1401,18 @@ fn tern_name(k: i32) -> text[126] {
   else if k == 3 { "all -1 / 0 / +1, trained from nothing" }
   else if k == 4 { "all -1 / 0 / +1, tuned from the 32-bit one" }
   else if k == 5 { "hidden -1 / 0 / +1, the 64 readouts 32-bit, tuned" }
-  else if k == 6 { "32-bit weights, as trained" }
-  else { "hidden -1 / 0 / +1, the 64 readouts 32-bit, tuned" }
+  else if k == 6 { "32-bit weights, 6000 batches" }
+  else if k == 7 { "hidden -1 / 0 / +1, 6000 batches more" }
+  else { "32-bit weights, 6000 batches more" }
 }
 fn tern_loss(k: i32) -> text[126] {
-  if k == 0 { "45" } else if k == 1 || k == 2 { "" } else if k == 3 { "142" } else if k == 4 { "111" } else if k == 5 { "63" } else if k == 6 { "43" } else { "46" }
+  if k == 0 { "45" } else if k == 1 || k == 2 { "" } else if k == 3 { "142" } else if k == 4 { "111" } else if k == 5 { "63" } else if k == 6 { "43" } else if k == 7 { "47" } else { "31" }
 }
 fn tern_dots(k: i32) -> i32 {
-  if k == 0 { 152 } else if k == 1 { 143 } else if k == 2 { 73 } else if k == 3 { 53 } else if k == 4 { 71 } else if k == 5 { 68 } else if k == 6 { 168 } else { 165 }
+  if k == 0 { 152 } else if k == 1 { 143 } else if k == 2 { 73 } else if k == 3 { 53 } else if k == 4 { 71 } else if k == 5 { 68 } else if k == 6 { 157 } else if k == 7 { 159 } else { 170 }
 }
 fn tern_mazes(k: i32) -> i32 {
-  if k == 0 { 17 } else if k == 1 { 7 } else if k == 6 { 13 } else if k == 7 { 24 } else { 0 }
+  if k == 0 { 17 } else if k == 1 { 7 } else if k == 6 { 11 } else if k == 7 { 20 } else if k == 8 { 21 } else { 0 }
 }
 system page_weights() {
   write("AN EXPERIMENT ON THE SIDE  ·  WEIGHTS OF -1, 0, +1", 0.0, 34.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)
@@ -1424,7 +1428,7 @@ system page_weights() {
   write("TRAINING LOSS", 920.0, top, 160.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
   write("DOTS A LIFE OF 244", 1090.0, top, 180.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
   write("MAZES OF 100", 1280.0, top, 150.0, Faces.mono, 13.0, 0.0, 0.0, 2, 2, DIM)
-  for r in 0..8 {
+  for r in 0..9 {
     let y = top + 26.0 + r as f32 * 38.0 + (if r > 5 { 12.0 } else { 0.0 })
     let lit = r == 0 || r > 5
     if r == 7 { rounded(c0 - 20.0, y - 5.0, 1300.0, 36.0, 8.0, 8.0, 8.0, 8.0, PANEL) }
@@ -1439,13 +1443,13 @@ system page_weights() {
     write("{dots}", 1090.0, y + 1.0, 180.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if lit { INK } else { DIM })
     write("{mazes}", 1280.0, y + 1.0, 150.0, Faces.mono, 20.0, 0.0, 0.0, 2, 2, if r == 7 { YELLOW } else if lit { INK } else { DIM })
   }
-  write("So far: 8 bits cost little. 4 bits, or 256 neurons of three-valued weights, clear no maze.", 0.0, 640.0, 1600.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
-  write("Twice the neurons, the 64 readouts left at 32 bits: he plays as well as with 32-bit weights.", 0.0, 676.0, 1600.0, Faces.bold, 24.0, 0.0, 0.0, 2, 1, INK)
-  write("One training run each, four ghosts, his second hundred lives: mazes differ by as much between runs. Learning from nothing took about four times the batches.",
-        0.0, 724.0, 1600.0, 0, 18.0, 0.0, 0.0, 2, 1, DIM)
-  write("STILL TO TRY", 0.0, 782.0, 1600.0, Faces.bold, 15.0, 4.0, 0.0, 2, 1, CYAN)
-  write("more runs  ·  training at 4 and 2 bits, not only rounding  ·  +1 and -1 alone  ·  the readouts three-valued too  ·  the encoder as bit operations, timed",
-        0.0, 810.0, 1600.0, 0, 19.0, 0.0, 0.0, 2, 1, DIM)
+  write("8 bits cost little. 4 bits, or 256 neurons of three-valued weights, clear no maze.", 0.0, 676.0, 1600.0, 0, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("Twice the neurons, the 64 readouts left at 32 bits: as many mazes as 32-bit weights trained as long, 11 dots fewer.", 0.0, 710.0, 1600.0, Faces.bold, 24.0, 0.0, 0.0, 2, 1, INK)
+  write("Four ghosts, his second hundred lives. 256 neurons: one training run each. 512: the mean of three, the dots' ranges overlapping (155 to 165, 162 to 181). The last three rows were measured the day after the talk.",
+        0.0, 754.0, 1600.0, 0, 18.0, 0.0, 0.0, 2, 1, DIM)
+  write("STILL TO TRY", 0.0, 800.0, 1600.0, Faces.bold, 15.0, 4.0, 0.0, 2, 1, CYAN)
+  write("training at 4 and 2 bits, not only rounding  ·  +1 and -1 alone  ·  the readouts three-valued too  ·  the encoder as bit operations, timed",
+        0.0, 826.0, 1600.0, 0, 19.0, 0.0, 0.0, 2, 1, DIM)
 }
 system page_answer() {
   write("CAN JEPA AND MOJO KEEP PAC-MAN ALIVE?", 0.0, 150.0, 1600.0, Faces.bold, 20.0, 4.0, 0.0, 2, 1, YELLOW)

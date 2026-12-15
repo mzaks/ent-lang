@@ -113,6 +113,41 @@
   <p>How far to trust it. Three runs each, and mazes cleared swing by several from run to run. Every setting after the encoder was tuned over weeks with the spiking network in place, and the other two were dropped in untuned; that favours the spiking network by an amount we do not know. The convolutional network was tried in one shape only, and it trains about three times slower a batch as we wrote it. What the table supports is the modest reading: spikes are no handicap for this job, and the job's difficulty is somewhere else.</p>
 </div>
 
+<h2 id="bits">Can a weight be as small as a spike?</h2>
+<p>A spike is one bit: a neuron fired or it did not. The weights it travels along are 32-bit numbers. If a weight could be one of three values, minus one, nought or plus one, then a spike times a weight is no multiplication at all: add, subtract or skip. That is counting, the kind of work bit operations and neuromorphic chips are made for, and the weights would take a twentieth of the room.</p>
+<p>There are two ways to get there. <strong>Round afterwards:</strong> train as usual, then round every weight to a few bits and change nothing else. <strong>Train that way:</strong> the network runs on the three-valued weights from the first batch, while the full-precision weights are kept beneath them; the gradient is handed to those, and after every step they are rounded again. Each row of weights gets one scale of its own, so a row is "its scale times -1, 0 or +1". The predictor and the heads train along and can adapt to what the rounded encoder gives them.</p>
+<table class="ledger">
+  <tr><th>The encoder's weights</th><th>Hidden neurons</th><th>Loss</th><th>Dots a life</th><th>Mazes of 100</th></tr>
+  <tr><td>32 bits, as trained</td><td>256</td><td>45</td><td>152</td><td>17</td></tr>
+  <tr><td>Rounded to 8 bits afterwards</td><td>256</td><td></td><td>143</td><td>7</td></tr>
+  <tr><td>Rounded to 4 bits afterwards</td><td>256</td><td></td><td>73</td><td>0</td></tr>
+  <tr><td>All three-valued, trained so from nothing</td><td>256</td><td>142</td><td>53</td><td>0</td></tr>
+  <tr><td>All three-valued, trained on from the 32-bit model</td><td>256</td><td>111</td><td>71</td><td>0</td></tr>
+  <tr><td>Hidden weights three-valued, the 64 readouts left at 32 bits</td><td>256</td><td>63</td><td>68</td><td>0</td></tr>
+</table>
+<p>Four ghosts, his second hundred lives, one training run each. Eight bits cost little, if anything: runs differ by as much as 17 and 7 mazes. Four bits, or three values in a network of this size, and he clears no maze at all. The place numbers survive: neighbouring tiles are as far apart in the latent as before. What suffers is the heads' reading of it. The red ghost is put on the wrong tile 4 times in 1,337 at 32 bits and 50 times with every weight three-valued.</p>
+<p>So we gave it room. Twice the hidden neurons, 512, the 64 readouts left at 32 bits, and this time three training runs of each kind. The 32-bit model is trained first; from it one copy trains on with three-valued hidden weights, and another trains on for exactly as many batches with nothing changed. The second copy is the one to compare with, since longer training alone makes him better.</p>
+<div class="bars" role="img" aria-label="Mazes cleared of 100 in the second hundred lives against four ghosts with 512 hidden neurons, mean of three runs: 32-bit after 6000 batches 11.3, hidden weights three-valued after 6000 more 20.3, 32-bit after the same 6000 more 21">
+  <div><span>32 bits, 6000 batches</span><i class="dim" style="--v:11.3;--max:100"></i><b>13, 12, 9</b></div>
+  <div><span>Three-valued, 6000 more</span><i style="--v:20.3;--max:100"></i><b>24, 20, 17</b></div>
+  <div><span>32 bits, 6000 more</span><i class="teal" style="--v:21;--max:100"></i><b>21, 21, 21</b></div>
+  <p>Mazes cleared of 100 in his second hundred lives against four ghosts, 512 hidden neurons, three training runs each; the bar is their mean.</p>
+</div>
+<table class="ledger">
+  <tr><th>512 hidden neurons</th><th>Loss</th><th>Dots a life</th><th>Mazes of 100</th></tr>
+  <tr><td>32 bits, 6000 batches</td><td>42.6, 42.8, 43.7</td><td>168, 146, 158</td><td>13, 12, 9</td></tr>
+  <tr><td>Hidden weights three-valued, 6000 batches more</td><td>46.3, 46.5, 48.2</td><td>165, 155, 157</td><td>24, 20, 17</td></tr>
+  <tr><td>32 bits, 6000 batches more</td><td>30.4, 30.4, 31.1</td><td>162, 181, 167</td><td>21, 21, 21</td></tr>
+</table>
+<ul>
+  <li><strong>With room, three values are enough to play on.</strong> He clears as many mazes as with 32-bit weights trained as long, 20 against 21 on the mean, and eats about 11 dots a life fewer, with the runs overlapping.</li>
+  <li><strong>The loss sees a difference the game does not.</strong> Training ends at 47 where the 32-bit copy reaches 31, and he plays nearly the same. It is the convolutional network's lesson from the other side: past a point, a better number in training is not a better player.</li>
+  <li><strong>The comparison that flattered it was the wrong one.</strong> Against the model it started from, the three-valued copy looks like a gain, 20 mazes for 11. The copy that kept its 32 bits gained as much. The extra batches did that, not the weights.</li>
+</ul>
+<div class="note">
+  <p>How far to trust it. Three runs of each kind at 512 neurons, one at 256. The readouts were left at 32 bits; with them three-valued too, at 256 neurons, he did no better. Nothing here was timed as bit operations: the three-valued network still ran as ordinary arithmetic on a graphics card, so the saving is an argument, not a measurement. Not tried: training at 4 or 2 bits, weights of plus and minus one alone, and a 256-neuron model trained as long as these.</p>
+</div>
+
 <h2>The staircase</h2>
 
 <div class="play" id="stairs">
