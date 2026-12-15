@@ -3,15 +3,32 @@
 // robots for 300 frames of seed 7 say the same on one thread and, built
 // --parallel with every loop that can on many, on eight and on three.
 // RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
-// RUN: %t.one 2000 300 7 100 > %t.one.out
+// RUN: %t.one robots=2000 frames=300 seed=7 > %t.one.out
 // RUN: FileCheck %s < %t.one.out
 // RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/../../examples/warehouse/warehouse.ent -o %t.all
-// RUN: env OMP_NUM_THREADS=8 %t.all 2000 300 7 100 | cmp - %t.one.out
-// RUN: env OMP_NUM_THREADS=3 %t.all 2000 300 7 100 | cmp - %t.one.out
-// RUN: env OMP_NUM_THREADS=8 ENT_COMBINE=groups %t.all 2000 300 7 100 | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=8 %t.all robots=2000 frames=300 seed=7 | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=3 %t.all robots=2000 frames=300 seed=7 | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=8 ENT_COMBINE=groups %t.all robots=2000 frames=300 seed=7 | cmp - %t.one.out
+// A world saved on the way (keep=) goes on (from=) as the run that saved
+// it did: from frame 200 the same last frame and digest; and a world
+// saved at the frame asked for is done.
+// RUN: rm -rf %t.kept
+// RUN: %t.one robots=2000 frames=300 seed=7 keep=100 folder=%t.kept > /dev/null
+// RUN: %t.one from=200 folder=%t.kept frames=300 | FileCheck %s --check-prefix=ON
+// RUN: env OMP_NUM_THREADS=8 %t.all from=100 folder=%t.kept frames=300 | FileCheck %s --check-prefix=ON
+// RUN: %t.one from=300 folder=%t.kept frames=300 | FileCheck %s --check-prefix=ON
+// RUN: not %t.one from=250 folder=%t.kept frames=300 2>&1 | FileCheck %s --check-prefix=NONE
+// RUN: rm -rf %t.kept
 
-// CHECK: frame 200: hash 425166005427852572 digest 1049984636014531781, 375 brought, 375739 moves
-// CHECK: frame 300: hash 7167321083200611947 digest 14799826370547123733, 1054 brought, 548061 moves
-// CHECK: 2000 robots, 201 aisles of 100, seed 7: 300 frames
-// CHECK: 2168 fetched, 1054 brought, 10 charged, 71 broke down, 548061 moves
-// CHECK: digest 14799826370547123733
+// CHECK: frame 200: hash 9591560053090535567 digest 1037618017909112383, 371 brought, 375781 moves
+// CHECK: frame 300: hash 2142215733538120006 digest 14970622479806173509, 1066 brought, 549603 moves
+// CHECK: 2000 robots, 201 aisles of 100, seed 7, rings of 64: 300 frames
+// CHECK: 2161 fetched, 1066 brought, 8 charged, 71 broke down, 549603 moves
+// CHECK: digest 14970622479806173509
+// CHECK: stuck: none
+
+// ON: 2000 robots, 201 aisles of 100, seed 7, rings of 64: 300 frames
+// ON: 2161 fetched, 1066 brought, 8 charged, 71 broke down, 549603 moves
+// ON: digest 14970622479806173509
+
+// NONE: no world saved at frame 250

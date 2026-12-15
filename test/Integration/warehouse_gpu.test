@@ -1,9 +1,14 @@
 // REQUIRES: gpu
 // examples/warehouse on the GPU: the frames' hashes and the digest of
-// 2,000 robots for 300 frames of seed 7 are those of one thread.
+// 2,000 robots for 300 frames of seed 7 are those of one thread, and a
+// world the GPU's run saved goes on on one thread to the same digest.
 // RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
 // RUN: %ent build --gpu %S/../../examples/warehouse/warehouse.ent -o %t.gpu
-// RUN: %t.one 2000 300 7 100 > %t.one.out
-// RUN: %t.gpu 2000 300 7 100 | cmp - %t.one.out
+// RUN: %t.one robots=2000 frames=300 seed=7 > %t.one.out
+// RUN: rm -rf %t.kept
+// RUN: %t.gpu robots=2000 frames=300 seed=7 keep=100 folder=%t.kept | cmp - %t.one.out
 // RUN: FileCheck %s < %t.one.out
-// CHECK: digest 14799826370547123733
+// RUN: %t.one from=100 folder=%t.kept frames=300 | FileCheck %s
+// RUN: %t.gpu from=200 folder=%t.kept frames=300 | FileCheck %s
+// RUN: rm -rf %t.kept
+// CHECK: digest 14970622479806173509

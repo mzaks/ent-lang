@@ -1,0 +1,379 @@
+// The warehouse of examples/warehouse (README.md): its floor, its robots
+// and what a frame does to them. warehouse.ent runs it.
+//
+// Shelves in long blocks, an aisle between every two, lanes across at
+// both ends, stations where orders are handed over and chargers. Each
+// robot fetches from a shelf, brings it to a station, and goes to charge
+// when its battery is low; now and then one breaks down and stands for a
+// while. A tile holds one robot, so they wait for one another and queue.
+// Every step of a frame is a `for` whose result does not depend on the
+// order of its entities: the same on one thread, on all (--parallel) and
+// on a GPU (--gpu).
+//
+// The floor, x to the east and y to the south, an aisle at every third
+// column (a column of the floor is 3 * its aisle), `S` a station, `C` a
+// charger, `#` shelves:
+//
+//   y = 0          . S . . . . . S . . . . .     the outer lane, eastwards
+//   y = 1          . . . . . . . . . . . . .     the inner lane, westwards
+//   y = 2 ..       . # # . # # . # # . # # .     aisles: an even one goes
+//                  . # # . # # . # # . # # .     south, an odd one north
+//   y = rows - 2   . . . . . . . . . . . . .     the inner lane, eastwards
+//   y = rows - 1   . . . . . . C . . . . . C     the outer lane, westwards
+//
+// Every way is one way: a lane its way, and between the lanes and into
+// and out of the aisles south at an even aisle's column and north at an
+// odd one's. So no two robots ever stand face to face; what can still
+// happen is that those waiting for one another close a ring.
+
+const NOBODY = 0x7fffffff
+const EAST = 1
+const WEST = 2
+const SOUTH = 3
+const NORTH = 4
+
+// Going for a shelf, a station, a charger.
+const FETCH = 0
+const BRING = 1
+const CHARGE = 2
+
+const FULL = 4000        // a battery's moves
+const LOW = 1200         // below it, to a charger after the station
+const AT_SHELF = 4       // frames a robot stands to load
+const AT_STATION = 4     // to hand over
+const AT_CHARGER = 32    // to charge
+const BROKEN = 64        // frames a breakdown lasts
+const BREAKS = 8192      // one frame in so many, a robot breaks down
+const REACH = 6          // a robot's next shelf: so many aisles away at most
+const OUTSIDE = 0x40000000   // a claim from outside a ring comes after one's
+
+
+component Robot {
+  n: i32, x: i32, y: i32, tx: i32, ty: i32, task: i32, wait: i32,
+  battery: i32, jobs: i32, want: i32, heading: i32, idle: i32, ring: bool,
+  go: bool
+} capacity 131072
+// claim: who may come here this frame. who: the robot that stands here,
+// its number and one; nobody, 0.
+component Spot { claim: i32, who: i32 } capacity 4194304
+buffer Tiles { tile: entity } capacity 4194304
+buffer Bots { robot: entity } capacity 131072
+
+// aisles: an odd number, 3 or more. rows: 6 or more. ring: robots that
+// wait for one another in a ring of up to so many all go at once.
+// patience: a robot that has wanted a tile for so many frames is stuck.
+unique Hall {
+  seed: i64, aisles: i32, rows: i32, robots: i32, ring: i32, patience: i32
+}
+unique Clock { tick: i64 }
+unique Tally { picked: i64, brought: i64, charged: i64, moves: i64, broke: i64 }
+// stuck: how many robots are, this frame. since: the first frame any was
+// (before any, -1).
+unique Frame { hash: u64, digest: u64, stuck: i64, since: i64 }
+
+world {
+  Hall.seed = 1
+  Hall.aisles = 1001
+  Hall.rows = 104
+  Hall.robots = 10000
+  Hall.ring = 64
+  Hall.patience = 1000
+  Frame.since = -1
+}
+
+fn mix(x: u64) -> u64 {
+  var z = x + 0x9e3779b97f4a7c15
+  z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+  z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+  z ^ (z >> 31)
+}
+
+// The k-th number of a key, from 0 to below `below`.
+fn pick(key: u64, k: i64, below: i32) -> i32 {
+  ((mix(key + (k as u64) * 0xd1342543de82ef95) >> 33) % (below as u64)) as i32
+}
+
+// An aisle near aisle `a`: up to `reach` away, by the k-th number of a key.
+fn near(key: u64, k: i64, a: i32, reach: i32, aisles: i32) -> i32 {
+  min(max(a + pick(key, k, 2 * reach + 1) - reach, 0), aisles - 1)
+}
+
+// The odd aisle of a station near aisle `a`: from an even one, one of
+// the four nearest; from an odd one its own or one to either side. As
+// many east as west, or the robots all end up at one end of the hall.
+fn station(key: u64, k: i64, a: i32, aisles: i32) -> i32 {
+  let to = if a % 2 == 0 { a - 3 + 2 * pick(key, k, 4) } else { a - 2 + 2 * pick(key, k, 3) }
+  min(max(to, 1), aisles - 2)
+}
+
+// Which way a robot at (x, y) goes next for (tx, ty), where it is not
+// there: along its aisle or lane, or across at an aisle's column.
+fn way(x: i32, y: i32, tx: i32, ty: i32, aisles: i32, rows: i32) -> i32 {
+  let last = rows - 1
+  let column = x % 3 == 0
+  let even = (x / 3) % 2 == 0
+  let aisle = tx / 3
+  let south_aisle = aisle % 2 == 0
+  let shelf = ty >= 2 && ty <= last - 2
+  var go = 0
+  if y >= 2 && y <= last - 2 {
+    go = if even { SOUTH } else { NORTH }
+  } else if y < 2 {
+    // The north lanes: to a station, or south down an even aisle (the
+    // shelf's own, or the one nearest what is reached from the south).
+    let station = ty == 0
+    var at = tx
+    if !station && !(shelf && south_aisle) {
+      at = 3 * (if south_aisle { aisle } else { aisle + 1 })
+    }
+    if y == 0 {
+      if x < at {
+        go = EAST
+      } else if x == at {
+        go = SOUTH
+      } else if column && even {
+        go = SOUTH
+      } else {
+        go = EAST
+      }
+    } else {
+      if x > at {
+        go = WEST
+      } else if x == at {
+        go = if station { NORTH } else { SOUTH }
+      } else if column && !even {
+        go = NORTH
+      } else if x == 0 {
+        go = SOUTH
+      } else {
+        go = WEST
+      }
+    }
+  } else {
+    // The south lanes: to a charger, or north up an odd aisle.
+    let charger = ty == last
+    var at = tx
+    if !charger && !(shelf && !south_aisle) {
+      at = 3 * (if !south_aisle { aisle } else if aisle + 1 < aisles { aisle + 1 } else { aisle - 1 })
+    }
+    if y == last - 1 {
+      if x < at {
+        go = EAST
+      } else if x == at {
+        go = if charger { SOUTH } else { NORTH }
+      } else if column && even {
+        go = SOUTH
+      } else {
+        go = EAST
+      }
+    } else {
+      if x > at {
+        go = WEST
+      } else if x == at {
+        go = NORTH
+      } else if column && !even {
+        go = NORTH
+      } else {
+        go = WEST
+      }
+    }
+  }
+  go
+}
+
+// The floor, a tile for every place, and the robots in the aisles, as
+// many in each, evenly down it.
+system build() {
+  let width = 3 * (Hall.aisles - 1) + 1
+  let deep = Hall.rows - 4
+  let each = (Hall.robots + Hall.aisles - 1) / Hall.aisles
+  let apart = max(deep / max(each, 1), 1)
+  let key = mix(Hall.seed as u64)
+  Tiles = []
+  Bots = []
+  for i in 0..width * Hall.rows {
+    let x = i % width
+    let y = i / width
+    var held = 0
+    if x % 3 == 0 && y >= 2 && y < 2 + deep && (y - 2) % apart == 0 {
+      let n = ((y - 2) / apart) * Hall.aisles + x / 3
+      if n < Hall.robots {
+        held = n + 1
+        let robot = spawn { Robot { n: n, x: x, y: y,
+                        tx: 3 * near(key, (n * 4) as i64, x / 3, REACH, Hall.aisles),
+                        ty: 2 + pick(key, (n * 4 + 1) as i64, deep),
+                        task: FETCH, wait: 0, battery: FULL - pick(key, (n * 4 + 2) as i64, FULL - LOW),
+                        jobs: 0, want: -1, heading: -1, idle: 0, ring: false, go: false } }
+        // (In the order of their numbers: a row is a robot's number.)
+        Bots += { robot: robot }
+      }
+    }
+    let t = spawn { Spot { claim: NOBODY, who: held } }
+    Tiles += { tile: t }
+  }
+}
+
+// What each robot does this frame: stands (loading, handing over,
+// charging, broken down), takes its next errand where it has arrived, or
+// wants the next tile of its way. `heading` is that tile also where it
+// stands (but for the frame it arrives): what it will want.
+gpu system plan() {
+  let width = 3 * (Hall.aisles - 1) + 1
+  let deep = Hall.rows - 4
+  let key = mix((Hall.seed as u64) ^ ((Clock.tick as u64) * 0x9e3779b97f4a7c15))
+  let errands = mix(Hall.seed as u64)
+  for r: mut Robot {
+    // Where it is headed, whether or not it may go this frame.
+    var heading = -1
+    if r.x != r.tx || r.y != r.ty {
+      let go = way(r.x, r.y, r.tx, r.ty, Hall.aisles, Hall.rows)
+      let nx = r.x + (if go == EAST { 1 } else if go == WEST { -1 } else { 0 })
+      let ny = r.y + (if go == SOUTH { 1 } else if go == NORTH { -1 } else { 0 })
+      if go != 0 && nx >= 0 && nx < width && ny >= 0 && ny < Hall.rows {
+        heading = ny * width + nx
+      }
+    }
+    r.heading = heading
+    r.want = -1
+    if r.wait > 0 {
+      r.wait -= 1
+    } else if r.x == r.tx && r.y == r.ty {
+      let mine = errands ^ ((r.n as u64) << 32) ^ (r.jobs as u64)
+      if r.task == FETCH {
+        // Loaded: to a station.
+        r.task = BRING
+        r.tx = 3 * station(mine, 2, r.x / 3, Hall.aisles)
+        r.ty = 0
+        r.wait = AT_SHELF
+        Tally.picked += 1
+      } else {
+        if r.task == BRING {
+          r.jobs += 1
+          r.wait = AT_STATION
+          Tally.brought += 1
+        } else {
+          r.battery = FULL
+          r.wait = AT_CHARGER
+          Tally.charged += 1
+        }
+        if r.task == BRING && r.battery < LOW {
+          // To the charger of an even aisle next to this odd one's
+          // station: east or west (the first aisle has none).
+          r.task = CHARGE
+          r.tx = 3 * (if r.x / 3 > 1 && pick(mine, 6, 2) == 0 { r.x / 3 - 1 } else { r.x / 3 + 1 })
+          r.ty = Hall.rows - 1
+        } else {
+          r.task = FETCH
+          r.tx = 3 * near(mine, 3, r.x / 3, REACH, Hall.aisles)
+          r.ty = 2 + pick(mine, 4, deep)
+        }
+      }
+    } else if pick(key, r.n as i64, BREAKS) == 0 {
+      r.wait = BROKEN
+      Tally.broke += 1
+    } else if r.battery > 0 || Clock.tick % 8 == 0 {
+      // (On an empty battery, one move in eight frames.)
+      r.want = heading
+    }
+  }
+}
+
+gpu system clear() {
+  for s: mut Spot {
+    s.claim = NOBODY
+  }
+}
+
+// Robots that wait for one another in a ring: each wants the tile of the
+// next, and the last the first one's. From what it wants a robot follows
+// who stands there and what that one wants, up to Hall.ring tiles on: in a
+// ring if that leads back to it.
+gpu system rings() {
+  for r: mut Robot {
+    var back = false
+    var at = r.want
+    for k in 0..Hall.ring {
+      if at >= 0 && !back {
+        var next = -1
+        if let who = Spot(Tiles[at].tile).who {
+          if who == r.n + 1 {
+            back = true
+          } else if who > 0 {
+            if let wants = Robot(Bots[who - 1].robot).want {
+              next = wants
+            }
+          }
+        }
+        at = next
+      }
+    }
+    r.ring = back
+  }
+}
+
+// Of those that want a tile, one of a ring has it, else the one of the
+// least number.
+gpu system claim() {
+  for r: Robot where r.want >= 0 {
+    Spot(Tiles[r.want].tile).claim min= if r.ring { r.n } else { r.n | OUTSIDE }
+  }
+}
+
+// It goes there if nobody stood there when the frame began, or if the
+// one who did goes on in its ring.
+gpu system settle() {
+  for r: mut Robot {
+    r.go = false
+    if r.want >= 0 {
+      if let first = Spot(Tiles[r.want].tile).claim, let who = Spot(Tiles[r.want].tile).who {
+        r.go = if r.ring { first == r.n } else { first == (r.n | OUTSIDE) && who == 0 }
+      }
+    }
+    // (How long it has wanted a tile and not gone.)
+    r.idle = if r.want >= 0 && !r.go { r.idle + 1 } else { 0 }
+  }
+}
+
+gpu system step() {
+  let width = 3 * (Hall.aisles - 1) + 1
+  for r: mut Robot where r.go {
+    Spot(Tiles[r.y * width + r.x].tile).who -= r.n + 1
+    Spot(Tiles[r.want].tile).who += r.n + 1
+    r.x = r.want % width
+    r.y = r.want / width
+    r.battery = max(r.battery - 1, 0)
+    Tally.moves += 1
+  }
+}
+
+// The frame's hash: of every robot, where it is, what it is doing and
+// what it has left; and how many have waited for a tile for Hall.patience
+// frames or more.
+gpu system hash() {
+  Frame.hash = 0
+  Frame.stuck = 0
+  for r: Robot {
+    if r.idle >= Hall.patience { Frame.stuck += 1 }
+    Frame.hash += mix(((r.n as u64) << 44) ^ ((r.x as u64) << 30) ^ ((r.y as u64) << 16)
+                      ^ ((r.battery as u64) << 4) ^ (r.task as u64))
+                  + mix(((r.wait as u64) << 40) ^ ((r.jobs as u64) << 8) ^ (r.tx as u64) ^ ((r.ty as u64) << 20))
+                  + mix(0x1d1e ^ ((r.idle as u64) << 16))
+  }
+}
+
+system count() {
+  Frame.digest = mix(Frame.digest ^ Frame.hash)
+  Clock.tick += 1
+  if Frame.stuck > 0 && Frame.since < 0 { Frame.since = Clock.tick }
+}
+
+schedule frame() {
+  plan()
+  rings()
+  clear()
+  claim()
+  settle()
+  step()
+  hash()
+  count()
+}

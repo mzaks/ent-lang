@@ -1,0 +1,39 @@
+// examples/warehouse/check: the tools that find a run that got stuck and
+// go back in it. With rings of up to 8 only going round, 600 robots get
+// stuck in every seed: the sweep says which seeds and from which frame;
+// when.py finds the ring that stands at the end of seed 1 and the frame
+// it closed at, from the worlds the run saved on its way; diff.py says
+// from which frame that run and one with rings of up to 64 differ, and
+// that the robots that differ there are the ring's.
+// RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
+// RUN: %python %S/../../examples/warehouse/check/sweep.py %t.one 1 3 robots=600 frames=4000 ring=8 | FileCheck %s --check-prefix=SWEEP
+// RUN: %python %S/../../examples/warehouse/check/sweep.py %t.one 1 3 robots=600 frames=4000 | FileCheck %s --check-prefix=FINE
+// RUN: rm -rf %t.kept
+// RUN: %python %S/../../examples/warehouse/check/when.py %t.one %t.kept seed=1 robots=600 frames=4000 ring=8 | FileCheck %s --check-prefix=WHEN
+// RUN: rm -rf %t.kept
+// RUN: %python %S/../../examples/warehouse/check/diff.py %t.one seed=1 robots=600 frames=4000 ring=8 -- ring=64 | FileCheck %s --check-prefix=DIFF
+// RUN: %python %S/../../examples/warehouse/check/diff.py %t.one seed=1 robots=600 frames=500 -- patience=7 | FileCheck %s --check-prefix=SAME
+
+// SWEEP: seed 1: 153 robots stuck, the first at frame 3558 (digest 14726770212256375100)
+// SWEEP: seed 2: 422 robots stuck, the first at frame 2843
+// SWEEP: seed 3: 534 robots stuck, the first at frame 1511
+// SWEEP: 3 of 3 seeds stuck (robots=600 frames=4000 ring=8)
+
+// FINE: 0 of 3 seeds stuck
+
+// WHEN: 600 robots, seed 1, rings of up to 8, 4000 frames: digest 14726770212256375100
+// WHEN: 153 robots stuck at the end, the first at frame 3558
+// WHEN: a ring of 20 robots, closed at frame 2585 by robot 368
+// WHEN: frame 2584:
+// WHEN:   y=0    .*>>>>>>>>v.
+// WHEN:   y=1    o.<<<<<<<<<.
+// WHEN:   y=2    #^##.##o##.#
+// WHEN: frame 2585:
+// WHEN:   y=0    .>>>>>>>>>v.
+// WHEN:   y=1    .*<<<<<<<<<.
+
+// DIFF: the same for 2588 frames; they differ from frame 2589
+// DIFF: 20 robots differ at frame 2589:
+// DIFF:   robot 70: x 6 | 5, battery 3682 | 3681, idle 6 | 0
+
+// SAME: the same for 500 frames
