@@ -14,7 +14,9 @@ and held against latents.bin's, which has the held-out frames alone.
 A pair is left out where the frame after begins an episode. The last
 5000 frames (the held-out ones of the run) are the test. Written, with
 "PACP", the dimensions, the training pairs and the test pairs (u32
-each): a pair the action (a byte and three of nought), the latent less
+each); the training frames' mean, a dimension each, their deviation,
+and the changes' deviation (f32: what a predictor's answer is turned
+back into a latent with); then a pair the action (a byte and three of nought), the latent less
 the training frames' mean over their deviation, a dimension each, and
 the change to the next latent over the deviation of all the changes
 (one number, so an error as a share of the changes' size is the same
@@ -126,6 +128,8 @@ def main():
     if len(sys.argv) > 3:
         with open(sys.argv[3], "wb") as f:
             f.write(b"PACP" + struct.pack("<3I", Z, len(tr), len(te)))
+            f.write(mean.astype("<f4").tobytes() + dev.astype("<f4").tobytes())
+            f.write(struct.pack("<f", scale))
             for k in np.concatenate([tr, te]):
                 f.write(bytes([action[k], 0, 0, 0]))
                 f.write(x[k].astype("<f4").tobytes())

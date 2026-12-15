@@ -335,6 +335,24 @@ system kept_read() {
   }
 }
 
+// spike.bin, where it is beside the run: a spiking predictor
+// (spike_predict.ent) to plan with in the trained one's place. Read
+// before the records are.
+unique Spiked { hidden: i32, steps: i32 }
+system spike_read() {
+  Spiked.hidden = 0
+  SpikeW = []
+  let size = read_file("spike.bin", Bytes)
+  if size > 12 && Bytes[0].value == 'P' as u8 && Bytes[3].value == 'S' as u8 {
+    Spiked.hidden = u32_at(Bytes[4].value, Bytes[5].value, Bytes[6].value, Bytes[7].value)
+    Spiked.steps = u32_at(Bytes[8].value, Bytes[9].value, Bytes[10].value, Bytes[11].value)
+    for i in 0..(size - 12) / 4 {
+      let at = 12 + 4 * i
+      SpikeW += { v: float_of(u32_at(Bytes[at].value, Bytes[at + 1].value, Bytes[at + 2].value, Bytes[at + 3].value) as u32) }
+    }
+  }
+}
+
 // After the batches, the weights home from the GPU: kept for the file
 // (1), or those of the file in their place (2).
 system kept_model() {
@@ -728,6 +746,7 @@ system told_near() {
 schedule start() {
   configure()
   kept_read() run_if Keep.how >= 2
+  spike_read()
   load()
   told_near() run_if Train.live > 0
   hold()
@@ -940,6 +959,13 @@ system steps() {
   predictor_flee(Model.handle, 0.0, Train.within)
   if Train.gpu > 0 && predictor_plan_gpu(Model.handle, 1, Train.horizon) == 1 {
     put("the planner's search on the GPU")
+  }
+  if Spiked.hidden > 0 {
+    if predictor_spike(Model.handle, Spiked.hidden, Spiked.steps, SpikeW) == 1 {
+      put("a measure: he plans with the spiking predictor of spike.bin, {Spiked.hidden} neurons, {Spiked.steps} steps a guess, the search on the processor")
+    } else {
+      exit_status(1)
+    }
   }
 }
 

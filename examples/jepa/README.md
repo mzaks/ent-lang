@@ -1852,9 +1852,33 @@ here, and at a small part of the speed; what e-prop has over it is an
 error for each neuron. (The hidden synapses not learning were not run
 at 256 pairs a step.)
 
+Played on. The programs write the network as it is at the end to
+`spike.bin` (spike_data.ent's `keep`); `check/spike.py spike.bin
+pairs.bin` runs it in numpy on the test pairs (e-prop's of seed 1:
+0.483208 where the run said 0.483211). Where a `spike.bin` is beside a
+run, learn_map.ent hands it to predictor.mojo's `predictor_spike`: the
+planner's guesses are then the spiking predictor's (Model.spike_guess,
+from rest each, no carried state), the heads, the map and the ghosts'
+ways as they were, and the search is on the processor, not the GPU
+(about 35 minutes a hundred lives on one core). Seed 1's `model.bin`
+loaded (59th argument at 2), four ghosts with colours, pellets a life
+and mazes cleared of 100:
+
+|  | first 100 lives | second 100 lives |
+|---|---|---|
+| the run's own predictor (above) | 121.8; 7 | 152.4; 17 |
+| the spiking predictor, e-prop | 114.1; 5 | 106.9; 3 |
+
+In the first hundred lives he plays nearly as with his own predictor;
+in the second, where his own has him eat 30 pellets more a life, the
+spiking one does not (the passes differ in what the heads count ahead
+of the last guess: the pellets to come in the first, the nearest pellet
+in the second). One run. Why is not looked into: his own predictor was
+not run with the search on the processor, nor without its carried
+state, and the heads were trained with his own predictor's guesses.
+
 Not done: a state carried from frame to frame, the encoders of seeds 2
-and 3, and play: four steps guessed one from another, the heads reading
-them.
+and 3.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the

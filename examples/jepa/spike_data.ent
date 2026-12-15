@@ -49,6 +49,10 @@ capacity Readouts 64
 
 // What a readout is to be at: the change of its dimension.
 component Want { value: f32 }
+// A hidden neuron's number, for the weights written out (`keep`).
+component Seat { id: i32 }
+buffer Dense { w: f32 } capacity 1200000
+unique Kept { seats: i32 }
 // The learning signal's own way back, where it is not the Out weights'.
 relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 65536
 
@@ -115,6 +119,11 @@ system load() {
 // weights are drawn, from another key.
 system furnish() {
   for e with Readout { e.add(Want { value: 0.0 }) }
+  Kept.seats = 0
+  for e with Neuron {
+    let k = Kept.seats += 1
+    e.add(Seat { id: k })
+  }
   let key = wyhash64(Run.seed as u64, 0xfeed)
   let w = 1.0 / sqrt(Run.hidden as f32)
   var n: i64 = 0
@@ -144,7 +153,7 @@ system label() {
   } else {
     Data.record = Data.train + Clock.sample
   }
-  Data.base = 16 + Data.record * Data.record_bytes
+  Data.base = 16 + 516 + Data.record * Data.record_bytes
   Data.action = Bytes[Data.base].value as i32
   let at = Data.base + 4 + 4 * 64
   for r: Readout, w: mut Want {
@@ -242,4 +251,48 @@ system tell() {
   let place = Tally.miss_place / Tally.none_place
   let rest = (Tally.miss - Tally.miss_place) / (Tally.none - Tally.none_place)
   put("epoch {Clock.epoch}: of no change, training {Learned.share}, test {all} (place {place}, the rest {rest}); fired {Learned.fired} a neuron a step")
+}
+
+// The network as it is now to spike.bin, for predictor.mojo's
+// predictor_spike (learn_map.ent hands it over where the file is beside
+// a run): "PACS", the hidden neurons, the steps (u32 each); then f32:
+// pairs.bin's mean, deviation and changes' deviation (129); the weights
+// into each hidden neuron from the 68 inputs, a neuron after another;
+// those from the hidden neurons (nought where there is no synapse);
+// each readout's from the hidden neurons; the readouts' biases.
+system keep() {
+  let h = Run.hidden
+  let ins = 129
+  let recs = ins + h * 68
+  let outs = recs + h * h
+  let biases = outs + 64 * h
+  Dense = [{ w: 0.0 }; biases + 64]
+  for i in 0..129 {
+    let b = 16 + 4 * i
+    Dense[i].w = float_of(word_at(Bytes[b].value, Bytes[b + 1].value, Bytes[b + 2].value, Bytes[b + 3].value) as u32)
+  }
+  for e, n: Neuron, at: Seat in turn by at.id {
+    for (pre)-[s: Synapse]->(e) {
+      if let c = Input(pre).channel { Dense[ins + at.id * 68 + c].w = s.weight }
+      if let i = Seat(pre).id { Dense[recs + at.id * h + i].w = s.weight }
+    }
+  }
+  for e, r: Readout in turn by r.class {
+    for (pre)-[o: Out]->(e) {
+      if let j = Seat(pre).id { Dense[outs + r.class * h + j].w = o.weight }
+    }
+    Dense[biases + r.class].w = r.bias
+  }
+  Bytes = []
+  Bytes += { value: 'P' as u8 }
+  Bytes += { value: 'A' as u8 }
+  Bytes += { value: 'C' as u8 }
+  Bytes += { value: 'S' as u8 }
+  for k in 0..4 { Bytes += { value: ((h >> (8 * k)) & 255) as u8 } }
+  for k in 0..4 { Bytes += { value: ((Run.steps >> (8 * k)) & 255) as u8 } }
+  for i in 0..len(Dense) {
+    let b = bits_of(Dense[i].w)
+    for k in 0..4 { Bytes += { value: ((b >> (8 * k)) & 255) as u8 } }
+  }
+  if write_file("spike.bin", Bytes) { put("spike.bin: {len(Dense)} numbers") } else { put_error("spike.bin could not be written") }
 }

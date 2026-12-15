@@ -586,6 +586,25 @@ struct Model(Movable):
     var fear_must: Int
     var route_log: Int  # route_said: -1 not looked yet, 0 off, 1 written
     var talk: Int  # talk_said: the same
+    # A spiking predictor in the perceptron's place (predictor_spike;
+    # examples/jepa/spike_data.ent): its hidden neurons (0: none), its
+    # steps a guess, and its weights, those out of a neuron a column.
+    var spike: Int
+    var sp_steps: Int
+    var sp_mean: List[Float64]
+    var sp_dev: List[Float64]
+    var sp_scale: Float64
+    var sp_in: List[Float64]
+    var sp_rec: List[Float64]
+    var sp_out: List[Float64]
+    var sp_bias: List[Float64]
+    var sp_drive: List[Float64]
+    var sp_v: List[Float64]
+    var sp_y: List[Float64]
+    var sp_now: List[Int]
+    var sp_next: List[Int]
+    var sp_fired: Int  # spikes, of sp_could
+    var sp_could: Int
     var talk_n: Int
     var talk_steps: Int
     var route_calls: Int
@@ -843,6 +862,22 @@ struct Model(Movable):
         self.fear_must = 0
         self.route_log = -1
         self.talk = -1
+        self.spike = 0
+        self.sp_steps = 0
+        self.sp_mean = List[Float64]()
+        self.sp_dev = List[Float64]()
+        self.sp_scale = 1.0
+        self.sp_in = List[Float64]()
+        self.sp_rec = List[Float64]()
+        self.sp_out = List[Float64]()
+        self.sp_bias = List[Float64]()
+        self.sp_drive = List[Float64]()
+        self.sp_v = List[Float64]()
+        self.sp_y = List[Float64]()
+        self.sp_now = List[Int]()
+        self.sp_next = List[Int]()
+        self.sp_fired = 0
+        self.sp_could = 0
         self.talk_n = -1
         self.talk_steps = 0
         self.route_calls = 0
@@ -1363,8 +1398,57 @@ struct Model(Movable):
     # One guess: the next latent from a window of the last `hist`
     # (oldest first, in window[0 .. hist * d]) and an action, into out;
     # with a carried state, from the state in self.sg too.
+    # The guess of the spiking predictor: the latent at `at` less the
+    # mean over the deviation and the action into the hidden neurons as
+    # currents, the same every step; a neuron's potential 0.9 of what it
+    # was and what comes in, a spike at 1 and 1 taken off; the readouts
+    # 0.9 of what they were and the weights of the neurons that fired
+    # and their bias. After the last step they are the change, over the
+    # changes' deviation. From rest; nothing carried.
+    def spike_guess(mut self, window: List[Float64], at: Int, act: Int, mut out: List[Float64]):
+        var d = self.d
+        var h = self.spike
+        for u in range(h):
+            var s = self.sp_in[u * 68 + 64 + act]
+            var row = u * 68
+            for k in range(d):
+                s += self.sp_in[row + k] * (window[at + k] - self.sp_mean[k]) / self.sp_dev[k]
+            self.sp_drive[u] = s
+            self.sp_v[u] = 0.0
+        for k in range(d):
+            self.sp_y[k] = 0.0
+        var n_now = 0
+        for step in range(self.sp_steps):
+            for u in range(h):
+                self.sp_v[u] = 0.9 * self.sp_v[u] + self.sp_drive[u]
+            for i in range(n_now):
+                var col = self.sp_now[i] * h
+                for u in range(h):
+                    self.sp_v[u] += self.sp_rec[col + u]
+            var n_next = 0
+            for u in range(h):
+                if self.sp_v[u] >= 1.0:
+                    self.sp_v[u] -= 1.0
+                    self.sp_next[n_next] = u
+                    n_next += 1
+            for k in range(d):
+                self.sp_y[k] = 0.9 * self.sp_y[k] + self.sp_bias[k]
+            for i in range(n_next):
+                var col = self.sp_next[i] * d
+                for k in range(d):
+                    self.sp_y[k] += self.sp_out[col + k]
+                self.sp_now[i] = self.sp_next[i]
+            n_now = n_next
+            self.sp_fired += n_next
+            self.sp_could += h
+        for k in range(d):
+            out[k] = window[at + k] + self.sp_scale * self.sp_y[k]
+
     def guess(mut self, window: List[Float64], at: Int, act: Int, mut out: List[Float64]):
         var d = self.d
+        if self.spike > 0:
+            self.spike_guess(window, at + (self.hist - 1) * d, act, out)
+            return
         for j in range(self.hist * d):
             self.x[j] = window[at + j]
         for j in range(self.emb):
@@ -8415,7 +8499,7 @@ def predictor_plan(
                     model[].stills += 1
             model[].barred = bars
     comptime if has_accelerator():
-        if model[].gpu != 0 and len(model[].seen) <= PLACES * d:
+        if model[].gpu != 0 and model[].spike == 0 and len(model[].seen) <= PLACES * d:
             var search = MutPointer[GpuPlan, MutUntrackedOrigin](
                 unsafe_from_address=model[].gpu
             )
@@ -8458,6 +8542,71 @@ def predictor_plan_gpu(handle: Int64, on: Int32, horizon: Int32) abi("C") -> Int
         except e:
             print("predictor: no search on the GPU:", String(e))
             return 0
+
+
+# A spiking predictor taken in the perceptron's place, from the numbers
+# of spike.bin after its 12 bytes (examples/jepa/spike_data.ent's keep):
+# the guesses are its from now, and the planner's search is on the
+# processor. 1, or 0 where the numbers are not so many or the latent's
+# dimensions not 64.
+@export("ent_predictor_predictor_spike")
+def predictor_spike(
+    handle: Int64, hidden: Int32, steps: Int32, n: Int32, w: ImmPointer[Float32, _]
+) abi("C") -> Int32:
+    var model = model_at(handle)
+    var h = Int(hidden)
+    var d = model[].d
+    if d != 64 or h < 1 or Int(n) != 129 + h * 68 + h * h + 64 * h + 64:
+        print("predictor: not a spiking predictor's numbers for this model")
+        return 0
+    model[].sp_mean = List[Float64](length=d, fill=0.0)
+    model[].sp_dev = List[Float64](length=d, fill=1.0)
+    for k in range(d):
+        model[].sp_mean[k] = Float64(w[unsafe_offset=k])
+        model[].sp_dev[k] = Float64(w[unsafe_offset=64 + k])
+    model[].sp_scale = Float64(w[unsafe_offset=128])
+    var at = 129
+    model[].sp_in = List[Float64](length=h * 68, fill=0.0)
+    for i in range(h * 68):
+        model[].sp_in[i] = Float64(w[unsafe_offset=at + i])
+    at += h * 68
+    # (in the file a row is what comes into a neuron; here a column is
+    # what goes out of one)
+    model[].sp_rec = List[Float64](length=h * h, fill=0.0)
+    for u in range(h):
+        for p in range(h):
+            model[].sp_rec[p * h + u] = Float64(w[unsafe_offset=at + u * h + p])
+    at += h * h
+    model[].sp_out = List[Float64](length=h * d, fill=0.0)
+    for k in range(d):
+        for p in range(h):
+            model[].sp_out[p * d + k] = Float64(w[unsafe_offset=at + k * h + p])
+    at += d * h
+    model[].sp_bias = List[Float64](length=d, fill=0.0)
+    for k in range(d):
+        model[].sp_bias[k] = Float64(w[unsafe_offset=at + k])
+    model[].sp_drive = List[Float64](length=h, fill=0.0)
+    model[].sp_v = List[Float64](length=h, fill=0.0)
+    model[].sp_y = List[Float64](length=d, fill=0.0)
+    model[].sp_now = List[Int](length=h, fill=0)
+    model[].sp_next = List[Int](length=h, fill=0)
+    model[].sp_steps = Int(steps)
+    model[].spike = h
+    # (what check/spike.py says of the same file: the answers' sizes
+    # from the mean latent, action 0)
+    var window = List[Float64](length=model[].hist * d, fill=0.0)
+    for j in range(model[].hist):
+        for k in range(d):
+            window[j * d + k] = model[].sp_mean[k]
+    var next = List[Float64](length=d, fill=0.0)
+    model[].guess(window, 0, 0, next)
+    var total = 0.0
+    for k in range(d):
+        total += abs(next[k] - model[].sp_mean[k]) / abs(model[].sp_scale)
+    print("predictor: a spiking predictor of", h, "neurons,", Int(steps), "steps; from the mean latent, action 0, the answers' sizes sum to", total)
+    model[].sp_fired = 0
+    model[].sp_could = 0
+    return 1
 
 
 @export("ent_predictor_predictor_guess")

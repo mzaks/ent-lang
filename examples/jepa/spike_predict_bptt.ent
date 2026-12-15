@@ -35,6 +35,7 @@ schedule start() {
 
 schedule finish() {
   checksum()
+  keep()
 }
 
 schedule sample() {
