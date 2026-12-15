@@ -1686,6 +1686,89 @@ wave tried does for the ghosts what the weighing does, with all four
 ghosts told. Rule 3 (2 from his belief) is in the code and was not run.
 Reach and least weight were not tuned.
 
+### The spiking encoder's weights in fewer bits (a measure)
+
+A spike is one bit; whether a weight can be as small. Four ghosts with
+colours, the setting above, pellets a life and mazes cleared of 100 in
+the first and the second hundred lives.
+
+On one core first (`enc_bench.c`, clang -O3 -march=native, the HX 370 on
+mains, 20000 views of the recording encoded by seed 1's trained
+networks, 8 steps from rest): the spiking encoder 4.7 microseconds a
+view as sums of the columns of the neurons that fired (0.31 of them a
+step; a column added, not multiplied), 11.7 densely as the GPU kernel
+has it; the same network without spikes 7.5 (0.50 of its neurons are
+not nought) and 11.7.
+
+Rounded, nothing trained again (`quant_bench.c`: whole numbers of so
+many bits, a scale a row). A latent of length 18.6 moves by 0.76 at 8
+bits, 1.7 at 6, 3.2 at 5, 6.3 at 4, 11.3 at 3 and 103 at 1. A view at 8
+bits takes 3.1 microseconds as int8 columns of what fired, and 28 as
+popcounts over eight bit planes (a plain loop, not tuned). The rounded
+weights put back into seed 1's `model.bin` and played:
+
+| seed 1, 256 neurons | first 100 lives | second 100 lives |
+|---|---|---|
+| as trained, 32 bits | 121.8; 7 | 152.4; 17 |
+| rounded to 8 bits | 126.3; 2 | 142.6; 7 |
+| rounded to 4 bits | 62.3; 0 | 73.0; 0 |
+
+Trained so. With a file `tern.on` beside a run every row of the
+encoder's weights is made of three values, -1, 0 and +1 times a scale
+(predictor.mojo's enc_tern_kernel: a threshold of 0.7 of the row's mean
+size over the synapses there are, the scale the mean size of those above
+it; the biases as they are); the network runs on those and the gradient
+goes to the full-precision weights Adam keeps (straight through). With
+`ternh.on` the hidden rows alone, the 64 readouts at 32 bits. `model.bin`
+and play have the three-valued weights. The predictor and the heads are
+trained along with the encoder, unlike with the rounding above.
+learn_map's 59th argument at 3 begins the batches from `model.bin`'s
+encoder and predictor and keeps the result; its 66th argument is the
+encoder's hidden neurons (256 if not given, 512 at the most). With a
+file `bits.on` the spikes of a step are packed 32 to a word and the
+step, readout and gradient kernels walk the set bits: a batch 0.0543 to
+0.0488 s in the first phase and 0.0445 to 0.0387 in tuning (the losses
+apart in the sixth digit; the order of the sums suspected, not
+confirmed).
+
+| seed 1 | batches | loss | first 100 lives | second 100 lives |
+|---|---|---|---|---|
+| 256 neurons, 32 bits | 6000 | 45 | 121.8; 7 | 152.4; 17 |
+| 256, every row three-valued, from nothing | 6000 | 142 | 48.1; 0 | 53.1; 0 |
+| the same, longer | 24000 | 199 | 37.1; 0 | 38.4; 0 |
+| 256, every row three-valued, trained on from the 32-bit model | 6000 more | 111 | 61.8; 0 | 71.3; 0 |
+| 256, the hidden rows three-valued, trained on | 6000 more | 63 | 69.0; 0 | 67.9; 0 |
+| 512 neurons, 32 bits | 6000 | 42.6 | 115.5; 4 | 168.3; 13 |
+| 512, the hidden rows three-valued, trained on | 6000 more | 46.3 | 125.8; 0 | 164.7; 24 |
+
+Neighbouring tiles' place numbers are no nearer in the three-valued
+models (median 2.1 to 2.5 apart in all), so place is not what is lost;
+the heads read worse (the red ghost misread 4, 20 and 50 times of 1337
+at 32 bits, hidden three-valued and all three-valued).
+
+The last two rows on three seeds, and beside them the 32-bit model
+trained on for the same 6000 batches more with no flag, which the
+three-valued one is to be held against (512 hidden neurons, seeds 1 to
+3; `build/jepa/m/q3.sh`; three runs at a time on the RTX 4050):
+
+| 512 neurons | loss | first 100 lives | second 100 lives |
+|---|---|---|---|
+| 32 bits, 6000 batches | 42.6, 42.8, 43.7 | 115.5, 134.9, 142.6; 4, 7, 4 | 168.3, 145.7, 158.2; 13, 12, 9 |
+| the hidden rows three-valued, 6000 more | 46.3, 46.5, 48.2 | 125.8, 101.8, 137.0; 0, 2, 8 | 164.7, 155.2, 157.1; 24, 20, 17 |
+| 32 bits, 6000 more | 30.4, 30.4, 31.1 | 139.9, 144.6, 126.1; 13, 13, 7 | 162.0, 181.4, 166.6; 21, 21, 21 |
+
+So in his second hundred lives he clears as many mazes with the hidden
+rows of three values as with 32 bits trained as long (20 and 21 of 100
+on the mean) and eats 159 pellets a life where 170, with the seeds'
+ranges overlapping (155 to 165, 162 to 181). The mazes the three-valued
+run of seed 1 had over its 6000-batch model were the batches more, not
+the weights: 32 bits trained on gain as much. The loss says more than
+the play does (47 where 31). Against 256 neurons at 32 bits and 6000
+batches (152.4, 153.2, 148.7; 17, 13, 14) twice the neurons with a
+sixteenth of the bits in the hidden rows are no worse. Not done: 256
+neurons trained as long, training at 4 and 2 bits, +1 and -1 alone, the
+readouts three-valued too, the encoder as bit operations timed.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the
