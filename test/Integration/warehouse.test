@@ -1,0 +1,17 @@
+// examples/warehouse: a fleet of robots on a warehouse floor, a hash of
+// all of them every frame and the digest of the frames' hashes. 2,000
+// robots for 300 frames of seed 7 say the same on one thread and, built
+// --parallel with every loop that can on many, on eight and on three.
+// RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
+// RUN: %t.one 2000 300 7 100 > %t.one.out
+// RUN: FileCheck %s < %t.one.out
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/../../examples/warehouse/warehouse.ent -o %t.all
+// RUN: env OMP_NUM_THREADS=8 %t.all 2000 300 7 100 | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=3 %t.all 2000 300 7 100 | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=8 ENT_COMBINE=groups %t.all 2000 300 7 100 | cmp - %t.one.out
+
+// CHECK: frame 200: hash 425166005427852572 digest 1049984636014531781, 375 brought, 375739 moves
+// CHECK: frame 300: hash 7167321083200611947 digest 14799826370547123733, 1054 brought, 548061 moves
+// CHECK: 2000 robots, 201 aisles of 100, seed 7: 300 frames
+// CHECK: 2168 fetched, 1054 brought, 10 charged, 71 broke down, 548061 moves
+// CHECK: digest 14799826370547123733

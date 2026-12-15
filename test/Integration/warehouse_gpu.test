@@ -1,0 +1,9 @@
+// REQUIRES: gpu
+// examples/warehouse on the GPU: the frames' hashes and the digest of
+// 2,000 robots for 300 frames of seed 7 are those of one thread.
+// RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
+// RUN: %ent build --gpu %S/../../examples/warehouse/warehouse.ent -o %t.gpu
+// RUN: %t.one 2000 300 7 100 > %t.one.out
+// RUN: %t.gpu 2000 300 7 100 | cmp - %t.one.out
+// RUN: FileCheck %s < %t.one.out
+// CHECK: digest 14799826370547123733
