@@ -590,6 +590,7 @@ struct Model(Movable):
     # examples/jepa/spike_data.ent): its hidden neurons (0: none), its
     # steps a guess, and its weights, those out of a neuron a column.
     var spike: Int
+    var rested: Bool  # a measure: a guess reads no carried state (a file rest.on beside the run)
     var sp_steps: Int
     var sp_mean: List[Float64]
     var sp_dev: List[Float64]
@@ -863,6 +864,7 @@ struct Model(Movable):
         self.route_log = -1
         self.talk = -1
         self.spike = 0
+        self.rested = False
         self.sp_steps = 0
         self.sp_mean = List[Float64]()
         self.sp_dev = List[Float64]()
@@ -1458,8 +1460,9 @@ struct Model(Movable):
             var row = self.o_w1 + u * self.nin
             for j in range(self.nin):
                 s += self.w[row + j] * self.x[j]
-            for j in range(self.st):
-                s += self.rw[u * self.st + j] * self.sg[j]
+            if not self.rested:
+                for j in range(self.st):
+                    s += self.rw[u * self.st + j] * self.sg[j]
             self.g[u] = gelu(s)
         var last = at + (self.hist - 1) * d
         var layer = act * d if self.per else 0
@@ -2821,7 +2824,7 @@ struct Model(Movable):
                     for j in range(S):
                         self.sg[j] = states[node * S + j]
                     self.guess(windows, node * span, act, next)
-                    if S > 0 and level < horizon - 1:
+                    if S > 0 and level < horizon - 1 and not self.rested and self.spike == 0:
                         for j in range(S):
                             self.hp[j] = states[node * S + j]
                         self.gru_step(next, 0, wider_states, child * S, none, -1)
@@ -8529,6 +8532,16 @@ def predictor_plan_gpu(handle: Int64, on: Int32, horizon: Int32) abi("C") -> Int
     var model = model_at(handle)
     model[].gpu = 0
     if on == 0 or horizon < 1 or horizon > 8:
+        return 0
+    # (two measures, by files beside the run: rest.on, the guesses read
+    # no carried state; cpu.on, the search is the processor's. The first
+    # is the processor's search too: the GPU's has the state in it.)
+    model[].rested = Path("rest.on").exists()
+    if model[].rested:
+        print("predictor: a measure, the guesses read no carried state; the search on the processor")
+        return 0
+    if Path("cpu.on").exists():
+        print("predictor: a measure, the search on the processor")
         return 0
     comptime if not has_accelerator():
         return 0

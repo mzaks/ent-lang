@@ -1866,16 +1866,26 @@ and mazes cleared of 100:
 
 |  | first 100 lives | second 100 lives |
 |---|---|---|
-| the run's own predictor (above) | 121.8; 7 | 152.4; 17 |
+| the run's own predictor (above; the search on the GPU) | 121.8; 7 | 152.4; 17 |
+| the same, the search on the processor (`cpu.on`) | 121.8; 7 | 152.4; 17 |
+| the same, its guesses reading no carried state (`rest.on`) | 113.0; 1 | 147.6; 9 |
 | the spiking predictor, e-prop | 114.1; 5 | 106.9; 3 |
 
 In the first hundred lives he plays nearly as with his own predictor;
 in the second, where his own has him eat 30 pellets more a life, the
 spiking one does not (the passes differ in what the heads count ahead
 of the last guess: the pellets to come in the first, the nearest pellet
-in the second). One run. Why is not looked into: his own predictor was
-not run with the search on the processor, nor without its carried
-state, and the heads were trained with his own predictor's guesses.
+in the second). One run each. Two files beside a run say what of that
+is not the spikes' (read in predictor_plan_gpu): with `cpu.on` his own
+predictor's search is the processor's, and the lives come out the same
+to the last digit, about an hour and a half a hundred on one core; with
+`rest.on` its guesses read no carried state (the weights as they are,
+the state's part left out of the sum), and he eats 9 and 5 pellets a
+life fewer and clears fewer mazes. So the search is not it, and the
+state not carried is the first hundred's difference and a small part of
+the second's: 40 of its 45 pellets a life are the spiking predictor's
+own, in its guesses or in what the heads, trained beside his own
+predictor, read from them. Not taken apart.
 
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
