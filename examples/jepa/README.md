@@ -22,6 +22,7 @@ the training and the probes.
 | `predictor.ent`, `predictor.mojo` | the gated residual predictor and the losses, in Mojo: loss and dL/dz back for a batch of latents, Adam on its own weights |
 | `check/predictor_grad.ent` | whether its gradients are its loss's |
 | `learn_map.ent` | the training: encoder and predictor batch by batch, then the held-out frames' latents to `latents.bin` |
+| `spike_predict.ent`, `spike_predict_bptt.ent`, `spike_data.ent` | a measure: a spiking predictor by itself on a trained encoder's latents (`check/pairs.py`), learned by e-prop and by backpropagation through time |
 | `check/probe.py` | whether the latents hold a map: position and map R², distance rank correlation, jaggedness |
 | `check/pellets.py` | what the latents hold of the pellets in sight, and the place at the latent's scale and whitened |
 | `check/ghosts.py` | what the latents hold of the ghosts in sight, and where they are in the next frame as the guess has it |
@@ -1768,6 +1769,63 @@ batches (152.4, 153.2, 148.7; 17, 13, 14) twice the neurons with a
 sixteenth of the bits in the hidden rows are no worse. Not done: 256
 neurons trained as long, training at 4 and 2 bits, +1 and -1 alone, the
 readouts three-valued too, the encoder as bit operations timed.
+
+### A spiking predictor, learned without backpropagation (a measure)
+
+Whether the predictor could be firing neurons too, and learn by a rule
+that runs forward with the network. By itself first, on the latents of
+a trained encoder; not yet played on.
+
+`check/pairs.py <run folder> <encoder.bin> pairs.bin` makes the trained
+encoder's latent of every frame of the recording (as `enc_bench.c`
+does; seed 1's 5000 held-out ones against the run's `latents.bin`: to
+2 millionths in all but one, a neuron at its threshold) and writes the
+pairs: a frame's latent, the action taken, the change to the next
+frame's latent; 91356 to learn from, the 4825 of the held-out frames as
+the test, none across an episode's beginning.
+
+`spike_predict.ent` is the network of `examples/snn_train` (network.ent:
+leaky integrate-and-fire neurons, leaky readouts) with its e-prop
+(learn.ent): 68 inputs (the latent's 64 numbers and the action, as
+currents, the same in each of 8 steps), 512 hidden neurons with a fifth
+of the pairs connected, 64 readouts that are to be at the change in the
+last 2 steps. A synapse keeps a fading trace of how it helped its
+neuron towards firing; the readouts' errors come back to the neurons
+along their own weights to the readouts, and the weight's change is
+the one times the other. Nothing is run backwards, no history kept;
+the network starts each pair from rest. `spike_predict_bptt.ent` is the
+same learned by backpropagation through time (bptt.ent), the whole
+gradient; with its fifth argument at 0, e-prop's gradient by the other
+way (4000 pairs: 0.787974 where e-prop 0.788167). `spike_predict.ent`'s
+fifth argument at 1 sends the errors back along weights of their own,
+drawn once and never changed. Adam, 32 pairs a step, both.
+
+The squared error on the test pairs as a share of that of saying "no
+change", of all 64 dimensions, of the first 16 (the place) and of the
+other 48; six times through the pairs, three starts of the network
+(its seeds 1 to 3, all on seed 1's encoder), about 13 minutes a run on
+the HX 370's threads:
+
+|  | all | place | the rest |
+|---|---|---|---|
+| a straight-line fit of the change from the latent and the action | 0.646 | 0.572 | 0.654 |
+| such a fit an action | 0.524 | 0.077 | 0.569 |
+| the run's own predictor (`guesses.bin`; not spiking, a carried state) | 0.487 | 0.075 | 0.529 |
+| spiking, backpropagation through time | 0.478, 0.483, 0.482 | 0.090, 0.088, 0.087 | 0.517, 0.523, 0.522 |
+| spiking, e-prop | 0.483, 0.482, 0.487 | 0.087, 0.085, 0.085 | 0.524, 0.523, 0.528 |
+| spiking, e-prop, the errors back along fixed weights | 0.564, 0.570, 0.569 | 0.154, 0.162, 0.178 | 0.606, 0.612, 0.609 |
+
+E-prop does what backpropagation through time does here, and both what
+the run's predictor does of all the dimensions; of the place a little
+less (0.086 where 0.075). All were still falling at the sixth time
+through (e-prop, seed 1: 0.541, 0.515, 0.501, 0.495, 0.487, 0.483).
+About 0.03 of the neurons fire in a step. With the errors back along
+weights that are not the readouts' own it learns and stays a good way
+off, 0.16 of the neurons firing. The rest is hard for all: where a
+ghost goes is not in one frame. Not done: the errors as one number (a
+level of dopamine), a state carried from frame to frame, the encoders
+of seeds 2 and 3, and play: four steps guessed one from another, the
+heads reading them.
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the

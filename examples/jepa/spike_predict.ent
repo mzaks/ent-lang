@@ -1,0 +1,68 @@
+// A spiking predictor of the next latent, learned by e-prop: firing
+// neurons, a fading trace at each synapse of how it helped its neuron
+// fire, and the readouts' errors sent back to the neurons as the signal
+// that says which way to change (examples/snn_train/learn.ent). Nothing
+// is run backwards and no history kept. See spike_data.ent.
+//
+//   python3 examples/jepa/check/pairs.py <run folder> <encoder.bin> pairs.bin
+//   ENT_PARALLEL_MIN=256 tools/ent build --parallel -I examples/snn_train examples/jepa/spike_predict.ent -o spike_predict
+//   ./spike_predict [epochs [hidden [steps [window [feedback [pairs [seed]]]]]]]
+import console
+import text
+import network
+import learn
+import train
+import spike_data
+
+schedule start() {
+  load()
+  setup()
+  furnish()
+  shuffle()
+}
+
+schedule finish() {
+  checksum()
+}
+
+schedule sample() {
+  label()
+  rest()
+}
+
+schedule step() {
+  window()
+  encode()
+  propagate()
+  traces()
+  integrate()
+  count_fired()
+  read_out()
+  regress()
+  broadcast() run_if Clock.training && !Feedback.fixed
+  broadcast_fixed() run_if Clock.training && Feedback.fixed
+  learn() run_if Clock.training
+  learn_out() run_if Clock.training
+  tick()
+}
+
+schedule boundary() run_if Clock.step == Run.steps {
+  forget() run_if Clock.training
+  due()
+  apply()
+  turn()
+  tell() run_if Clock.reported
+  clear_tally() run_if Clock.reported
+  shuffle() run_if Clock.reported
+  sample()
+}
+
+main {
+  start()
+  sample()
+  loop {
+    step()
+    boundary()
+  } until Clock.epoch >= Run.epochs
+  finish()
+}

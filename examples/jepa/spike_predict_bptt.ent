@@ -1,0 +1,93 @@
+// The spiking predictor of spike_predict.ent learned by backpropagation
+// through time (examples/snn_train/bptt.ent): the same network, pairs,
+// order and Adam, the gradient the whole one. What e-prop is held
+// against. See spike_data.ent.
+//
+//   ENT_PARALLEL_MIN=256 tools/ent build --parallel -I examples/snn_train examples/jepa/spike_predict_bptt.ent -o spike_predict_bptt
+//   ./spike_predict_bptt [epochs [hidden [steps [window [through [pairs [seed]]]]]]]
+//
+// The fifth argument here: 0 leaves out how a spike changes the neurons
+// it goes to (e-prop's gradient, by the other way), anything else or
+// nothing is the whole gradient.
+import console
+import text
+import network
+import learn
+import train
+import bptt
+import spike_data
+
+capacity Tape 32768
+capacity ReadTape 2048
+
+system whole() {
+  Backward.through = if argument_count() > 4 && number(argument(4)) as i32 == 0 { 0.0 } else { 1.0 }
+}
+
+schedule start() {
+  load()
+  whole()
+  setup()
+  furnish()
+  tape_up()
+  shuffle()
+}
+
+schedule finish() {
+  checksum()
+}
+
+schedule sample() {
+  label()
+  rest()
+}
+
+schedule forward() {
+  window()
+  encode()
+  propagate()
+  traces()
+  integrate()
+  count_fired()
+  read_out()
+  regress()
+  record() run_if Clock.training
+  tick()
+}
+
+schedule unwinding() run_if Clock.training {
+  unwind()
+}
+
+schedule backward() run_if Clock.training {
+  untick()
+  restore()
+  encode()
+  back_out()
+  back_z()
+  back_v()
+  back_grad()
+}
+
+schedule boundary() {
+  forget() run_if Clock.training
+  due()
+  apply()
+  turn()
+  tell() run_if Clock.reported
+  clear_tally() run_if Clock.reported
+  shuffle() run_if Clock.reported
+  sample()
+}
+
+main {
+  start()
+  sample()
+  loop {
+    loop { forward() } until Clock.step == Run.steps
+    unwinding()
+    loop { backward() } until Clock.step == 0 || !Clock.training
+    boundary()
+  } until Clock.epoch >= Run.epochs
+  finish()
+}

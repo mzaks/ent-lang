@@ -1,0 +1,242 @@
+// A spiking predictor by itself, on the latents of a trained encoder:
+// what spike_predict.ent (e-prop) and spike_predict_bptt.ent
+// (backpropagation through time) share. The network and the rules are
+// examples/snn_train's (network.ent, learn.ent, bptt.ent), the data
+// check/pairs.py's pairs.bin: a frame's latent, the action taken, and
+// the change to the next frame's latent.
+//
+// A sample is a pair. For `Run.steps` steps the latent's 64 numbers and
+// the action (one of four units at 1) go into the hidden neurons as
+// currents, the same every step; the 64 readouts are to be at the
+// change in the last `Run.window` steps (the error there: the readout
+// less the change, squared). The network starts each sample from rest:
+// no state is carried from a frame to the next.
+//
+// What is said of an epoch: the squared error of the readouts at a
+// sample's last step as a share of the changes' own squares (1: as good
+// as saying "no change"), over the training pairs as they were learned
+// from and over the test pairs, which are never learned from; of the
+// test, the latent's first 16 dimensions (the place) and the other 48
+// apart; and how many of the hidden neurons fired in a step.
+//
+// Arguments: [epochs [hidden [steps [window [feedback [pairs [seed
+// [input [rate [batch [recurrent]]]]]]]]]]] (4, 512, 8, 2, 0, all, 1, 30,
+// 100, 32, 50). feedback (e-prop alone): 0 the learning signal comes
+// back along a neuron's own weights to the readouts, 1 along weights of
+// its own drawn once and never changed. input and recurrent: the
+// weights' size at the start, in hundredths (Run.w_in, Run.w_rec); rate:
+// Adam's, in hundred-thousandths; batch: the pairs to a step of Adam.
+import console
+import files
+import text
+import math
+import wyhash
+import network
+import learn
+import train
+
+capacity Bytes 60000000
+capacity Unit 1100
+capacity Neuron 1024
+capacity Readout 64
+capacity Input 68
+capacity Synapse 300000
+capacity Out 65536
+capacity Hidden 1024
+capacity Readouts 64
+
+// What a readout is to be at: the change of its dimension.
+component Want { value: f32 }
+// The learning signal's own way back, where it is not the Out weights'.
+relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 65536
+
+unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32 }
+unique Feedback { fixed: bool }
+buffer Turn { record: i32 } capacity 100000
+// miss: the readouts' squared error at a sample's last step; none: the
+// changes' squares; place: of the first 16 dimensions.
+unique Tally { miss: f64, none: f64, miss_place: f64, none_place: f64, fired: f64, could: f64 }
+unique Learned { share: f64, fired: f64 }
+
+world {
+  Net.alpha = 0.9
+  Net.kappa = 0.9
+  Net.thr = 1.0
+  Net.gamma = 0.3
+  Net.rate = 0.001
+
+  Run.seed = 1
+  Run.inputs = 68
+  Run.hidden = 512
+  Run.classes = 64
+  Run.epochs = 4
+  Run.batch = 32
+  Run.steps = 8
+  Run.window = 2
+  Run.w_in = 0.3
+  Run.w_rec = 0.5
+  Run.density = 0.2
+}
+
+fn word_at(a: u8, b: u8, c: u8, d: u8) -> i32 {
+  (a as i32) | ((b as i32) << 8) | ((c as i32) << 16) | ((d as i32) << 24)
+}
+
+system load() {
+  let size = read_file("pairs.bin", Bytes)
+  if size < 16 {
+    put_error("pairs.bin is not where the program was started: see examples/jepa/check/pairs.py")
+    exit_status(1)
+    Run.epochs = 0
+  } else {
+    Run.train = word_at(Bytes[8].value, Bytes[9].value, Bytes[10].value, Bytes[11].value)
+    Run.test = word_at(Bytes[12].value, Bytes[13].value, Bytes[14].value, Bytes[15].value)
+    Data.train = Run.train
+    Data.record_bytes = 4 + 8 * 64
+    if argument_count() > 0 { Run.epochs = number(argument(0)) as i32 }
+    if argument_count() > 1 { Run.hidden = min(number(argument(1)) as i32, 1024) }
+    if argument_count() > 2 { Run.steps = number(argument(2)) as i32 }
+    if argument_count() > 3 { Run.window = min(number(argument(3)) as i32, Run.steps) }
+    if argument_count() > 4 { Feedback.fixed = number(argument(4)) as i32 == 1 }
+    if argument_count() > 5 { Run.train = min(Run.train, number(argument(5)) as i32) }
+    if argument_count() > 6 { Run.seed = number(argument(6)) as i64 }
+    if argument_count() > 7 { Run.w_in = number(argument(7)) as f32 / 100.0 }
+    if argument_count() > 8 { Net.rate = number(argument(8)) as f32 / 100000.0 }
+    if argument_count() > 9 { Run.batch = number(argument(9)) as i32 }
+    if argument_count() > 10 { Run.w_rec = number(argument(10)) as f32 / 100.0 }
+    put("{Data.train} training pairs (learning from {Run.train} an epoch), {Run.test} test pairs; {Run.hidden} hidden neurons, {Run.steps} steps a pair, the error in the last {Run.window}; seed {Run.seed}")
+  }
+}
+
+// The readouts' wants, and the feedback's own weights: as the Out
+// weights are drawn, from another key.
+system furnish() {
+  for e with Readout { e.add(Want { value: 0.0 }) }
+  let key = wyhash64(Run.seed as u64, 0xfeed)
+  let w = 1.0 / sqrt(Run.hidden as f32)
+  var n: i64 = 0
+  for j in 0..Run.hidden {
+    for k in 0..Run.classes {
+      connect (Hidden[j].who)-[Feed { weight: w * normal(key, n) }]->(Readouts[k].who)
+      n += 2
+    }
+  }
+}
+
+system shuffle() {
+  let key = wyhash64(Run.seed as u64 + 2, Clock.epoch as u64)
+  Turn = []
+  for i in 0..Data.train { Turn += { record: i } }
+  for i in 0..Data.train - 1 {
+    let j = i + wyrand_below(key, i as i64, (Data.train - i) as u64) as i32
+    let a = Turn[i].record
+    Turn[i].record = Turn[j].record
+    Turn[j].record = a
+  }
+}
+
+system label() {
+  if Clock.training {
+    Data.record = Turn[Clock.sample].record
+  } else {
+    Data.record = Data.train + Clock.sample
+  }
+  Data.base = 16 + Data.record * Data.record_bytes
+  Data.action = Bytes[Data.base].value as i32
+  let at = Data.base + 4 + 4 * 64
+  for r: Readout, w: mut Want {
+    let b = at + 4 * r.class
+    w.value = float_of(word_at(Bytes[b].value, Bytes[b + 1].value, Bytes[b + 2].value, Bytes[b + 3].value) as u32)
+  }
+}
+
+system encode() {
+  let at = Data.base + 4
+  for u: mut Unit, i: Input {
+    if i.channel < 64 {
+      let b = at + 4 * i.channel
+      u.fired = float_of(word_at(Bytes[b].value, Bytes[b + 1].value, Bytes[b + 2].value, Bytes[b + 3].value) as u32)
+    } else {
+      u.fired = if i.channel - 64 == Data.action { 1.0 } else { 0.0 }
+    }
+  }
+}
+
+// The error of a step, in the soft_max and error of learn.ent's place.
+system regress() {
+  let last = Clock.step == Run.steps - 1
+  for r: mut Readout, w: Want {
+    let d = r.y - w.value
+    r.err = if Target.on { d * Target.scale } else { 0.0 }
+    if last {
+      Tally.miss += (d * d) as f64
+      Tally.none += (w.value * w.value) as f64
+      if r.class < 16 {
+        Tally.miss_place += (d * d) as f64
+        Tally.none_place += (w.value * w.value) as f64
+      }
+    }
+  }
+}
+
+system count_fired() {
+  for n: Neuron, u: Unit {
+    Tally.fired += u.fired as f64
+    Tally.could += 1.0
+  }
+}
+
+// The learning signal along the feedback's own weights.
+system broadcast_fixed() {
+  for e, n: mut Neuron {
+    var sum = 0.0
+    for (e)-[f: Feed]->(post) {
+      if let err = Readout(post).err { sum += f.weight * err }
+    }
+    n.learn = sum
+  }
+}
+
+system clear_tally() {
+  Tally.miss = 0.0
+  Tally.none = 0.0
+  Tally.miss_place = 0.0
+  Tally.none_place = 0.0
+  Tally.fired = 0.0
+  Tally.could = 0.0
+}
+
+// The next pair: the training ones, then the test, then the next epoch.
+system turn() {
+  Clock.step = 0
+  Clock.sample += 1
+  Clock.reported = false
+  if Clock.training {
+    if Clock.sample == Run.train {
+      Learned.share = Tally.miss / Tally.none
+      Learned.fired = Tally.fired / Tally.could
+      Tally.miss = 0.0
+      Tally.none = 0.0
+      Tally.miss_place = 0.0
+      Tally.none_place = 0.0
+      Tally.fired = 0.0
+      Tally.could = 0.0
+      Clock.training = false
+      Clock.sample = 0
+    }
+  } else {
+    if Clock.sample == Run.test {
+      Clock.reported = true
+      Clock.training = true
+      Clock.sample = 0
+      Clock.epoch += 1
+    }
+  }
+}
+
+system tell() {
+  let all = Tally.miss / Tally.none
+  let place = Tally.miss_place / Tally.none_place
+  let rest = (Tally.miss - Tally.miss_place) / (Tally.none - Tally.none_place)
+  put("epoch {Clock.epoch}: of no change, training {Learned.share}, test {all} (place {place}, the rest {rest}); fired {Learned.fired} a neuron a step")
+}
