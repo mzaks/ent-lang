@@ -1,0 +1,58 @@
+// A world of robots that each send fractions to three others from a loop
+// of the body, on lists (devices/sends.c), and a whole number to one
+// other, in its row's slot: for worlds_at_once.test, where a host steps
+// several such worlds at the same time.
+component Robot { n: i32, got: f32, heat: f32, met: i64 }
+buffer Who { robot: entity } capacity 4000
+unique Sim { seed: i64, robots: i32, tick: i64, check: u64 }
+archetype Bot { Robot } capacity 4000
+
+world {
+  Sim.seed = 1
+  Sim.robots = 4000
+}
+
+system make() {
+  Who = []
+  for i in 0..Sim.robots {
+    let e = spawn { Robot { n: i, got: 0.0, heat: 1.0, met: 0 } }
+    Who += { robot: e }
+  }
+}
+
+fn other(who: Who, n: i32, k: i32, seed: i64, robots: i32) -> entity {
+  who[((n as i64 * 7919 + k as i64 * 104729 + seed * 31) % (robots as i64)) as i32].robot
+}
+
+system share() {
+  for r: Robot {
+    for k in 0..3 {
+      Robot(other(Who, r.n, k, Sim.seed + Sim.tick, Sim.robots)).got += r.heat / (1 + (r.n + k) % 1000) as f32
+    }
+  }
+}
+
+system meet() {
+  for r: Robot {
+    Robot(other(Who, r.n, 7, Sim.seed + Sim.tick, Sim.robots)).met += (r.n % 13) as i64
+  }
+}
+
+system take() {
+  for r: mut Robot {
+    r.heat = r.heat * 0.25 + r.got + 0.001 * (r.met % 100) as f32
+    r.got = 0.0
+  }
+}
+
+system tick() { Sim.tick += 1 }
+system zero() { Sim.check = 0 }
+system sum_up() {
+  for r: Robot in turn by r.n {
+    Sim.check = (Sim.check * 1099511628211) ^ (bits_of(r.heat) as u64) ^ ((r.met as u64) << 32)
+  }
+}
+
+schedule create() { make() }
+schedule step() { share() meet() take() tick() }
+schedule checksum() { zero() sum_up() }

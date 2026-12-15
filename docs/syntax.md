@@ -3100,6 +3100,13 @@ creating the world (and `ent_clock_world_init(world)` for a module
 `clock`). (It is a system `world_setup` run by a schedule `world_init`,
 which are therefore taken names.) A file has at most one `world`.
 
+A host may make several worlds of one program (`ent_world_create`, a
+library built `--shared`) and step each on a thread of its own: what a
+`for` of one world sends waits on lists that are that world's
+(devices/sends.c), and a world says the same as it does alone. Built for
+a GPU, a process has one world. (Texts are not looked at for this yet:
+devices/text.c keeps its rounds for the process.)
+
 ## Saving a world
 
 ```

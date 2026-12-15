@@ -101,10 +101,18 @@ typedef struct {
   int64_t timed_count;
 } ent_send_lists;
 
-// (A table of them for each partition a process runs, devices/ranks.c,
-// whose ent_partition_of says which partition's the world is, where each
-// call says it is (`world`): the one of any thread of a parallel loop
-// that runs for it too; 0 otherwise.)
+// (A table of them for each world of the process: a host may have many
+// (a library, --shared, ent_world.h), and step each on a thread of its
+// own, so what one sends, and how combining it has gone, is not another's.
+// Each call says where its world is (`world`), the same on any thread of
+// a parallel loop that runs for it. A world's tables are found by its
+// address: in one of 4096 chains, each new one put before its chain's
+// first by whichever thread comes first, none ever taken out. So the
+// tables of a world that is no more stay, empty (the lists are, where a
+// `for` has ended), for the next world made where it was: as many as the
+// most worlds there were at a time.
+// Where a process runs partitions, devices/ranks.c, a table for each
+// instead, as its ent_partition_of says which partition's the world is.)
 #define ENT_PARTITIONS 1024
 __attribute__((weak)) int ent_partition_of(int64_t world) {
   (void)world;
@@ -113,14 +121,54 @@ __attribute__((weak)) int ent_partition_of(int64_t world) {
 // (Whether a process may run more than one at all: devices/ranks.c says
 // 1 where it is linked, and no call is made for the partition otherwise.)
 __attribute__((weak)) int ent_partitions_many = 0;
-static ent_send_lists **ent_sends_by[ENT_PARTITIONS];
+struct ent_rows_list;
+typedef struct ent_sends_world {
+  int64_t world;
+  struct ent_sends_world *next;
+  ent_send_lists **sends;
+  struct ent_rows_list *rows;
+} ent_sends_world;
+#define ENT_SENDS_CHAINS 4096
+static ent_sends_world *ent_sends_worlds[ENT_SENDS_CHAINS];
+static ent_sends_world ent_sends_parts[ENT_PARTITIONS];
+static ent_sends_world *ent_sends_home(int64_t world) {
+  if (ent_partitions_many)
+    return &ent_sends_parts[ent_partition_of(world)];
+  // (A world's address is a multiple of its alignment, 64 bytes or more.)
+  uint64_t mixed = ((uint64_t)world >> 6) * 0x9e3779b97f4a7c15ull;
+  ent_sends_world **chain = &ent_sends_worlds[mixed >> 52];
+  ent_sends_world *first = __atomic_load_n(chain, __ATOMIC_ACQUIRE);
+  for (ent_sends_world *home = first; home; home = home->next)
+    if (home->world == world)
+      return home;
+  ent_sends_world *made = calloc(1, sizeof(ent_sends_world));
+  if (!made) {
+    fprintf(stderr, "ent: no memory for what a world's 'for's send\n");
+    abort();
+  }
+  made->world = world;
+  for (;;) {
+    made->next = first;
+    ent_sends_world *seen = first;
+    if (__atomic_compare_exchange_n(chain, &seen, made, 0, __ATOMIC_RELEASE,
+                                    __ATOMIC_ACQUIRE))
+      return made;
+    // (Another thread put one first: this world's, perhaps.)
+    for (ent_sends_world *home = seen; home != first; home = home->next)
+      if (home->world == world) {
+        free(made);
+        return home;
+      }
+    first = seen;
+  }
+}
 static ent_send_lists **ent_sends_table(int64_t world) {
-  int p = ent_partitions_many ? ent_partition_of(world) : 0;
-  ent_send_lists **table = __atomic_load_n(&ent_sends_by[p], __ATOMIC_ACQUIRE);
+  ent_sends_world *home = ent_sends_home(world);
+  ent_send_lists **table = __atomic_load_n(&home->sends, __ATOMIC_ACQUIRE);
   if (table)
     return table;
   ent_send_lists **made = calloc(ENT_SEND_LISTS, sizeof(ent_send_lists *));
-  if (__atomic_compare_exchange_n(&ent_sends_by[p], &table, made, 0,
+  if (__atomic_compare_exchange_n(&home->sends, &table, made, 0,
                                   __ATOMIC_RELEASE, __ATOMIC_ACQUIRE))
     return made;
   free(made);
@@ -553,19 +601,18 @@ void ent_sends_clear(int64_t world, int64_t number) {
 // in another order): gathered from its logs, one thread, then put in the
 // order of the rows, which is the order a `for` through all of them has.
 // A list for each such `for` and archetype; its room is kept.
-typedef struct {
+typedef struct ent_rows_list {
   int64_t *rows;
   int64_t count, room;
 } ent_rows_list;
 
-static ent_rows_list *ent_rows_by[ENT_PARTITIONS];
 static ent_rows_list *ent_rows_table(int64_t world) {
-  int p = ent_partitions_many ? ent_partition_of(world) : 0;
-  ent_rows_list *table = __atomic_load_n(&ent_rows_by[p], __ATOMIC_ACQUIRE);
+  ent_sends_world *home = ent_sends_home(world);
+  ent_rows_list *table = __atomic_load_n(&home->rows, __ATOMIC_ACQUIRE);
   if (table)
     return table;
   ent_rows_list *made = calloc(ENT_SEND_LISTS, sizeof(ent_rows_list));
-  if (__atomic_compare_exchange_n(&ent_rows_by[p], &table, made, 0,
+  if (__atomic_compare_exchange_n(&home->rows, &table, made, 0,
                                   __ATOMIC_RELEASE, __ATOMIC_ACQUIRE))
     return made;
   free(made);

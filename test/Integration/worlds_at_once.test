@@ -1,0 +1,23 @@
+// A host with many worlds of one program (ent build --shared, ent_world.h)
+// may step each on a thread of its own: what the `for`s of one send from
+// a loop of the body waits on lists that are that world's, and how
+// combining has gone so far is that world's too (devices/sends.c, the
+// tables found by the world's address). Eight worlds of
+// Inputs/worlds_at_once.ent stepped one after another, then eight of the
+// same seeds at the same time: each has its seed's checksum either way,
+// on one thread a world and, built --parallel, on two.
+// REQUIRES: system-linux
+// RUN: mkdir -p %t.dir %t.dir/par
+// RUN: %ent build --shared %S/Inputs/worlds_at_once.ent %S/Inputs/worlds_at_once_host.c -o %t.dir/librobots.so
+// RUN: %host-cc -O2 %S/Inputs/worlds_at_once_main.c -L%t.dir -lrobots -lpthread -Wl,-rpath,%t.dir -o %t.one
+// RUN: %t.one > %t.one.out
+// RUN: FileCheck %s < %t.one.out
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel --shared %S/Inputs/worlds_at_once.ent %S/Inputs/worlds_at_once_host.c -o %t.dir/par/librobots.so
+// RUN: %host-cc -O2 %S/Inputs/worlds_at_once_main.c -L%t.dir/par -lrobots -lpthread -Wl,-rpath,%t.dir/par -o %t.par
+// RUN: env OMP_NUM_THREADS=2 %t.par | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=2 ENT_COMBINE=groups %t.par | cmp - %t.one.out
+// RUN: env OMP_NUM_THREADS=2 ENT_COMBINE=one %t.par | cmp - %t.one.out
+
+// CHECK: seed 1: {{[0-9a-f]+}}
+// CHECK: at the same time: 8 of 8 the same
+// CHECK: other seeds: 7 of 7 others
