@@ -1910,8 +1910,28 @@ and 46.9 of 79.6 and 85.5). What does differ in the second hundred is
 how he is caught: walking into the ghost 32 times of 97 where 17 of 83,
 the ghost two steps off 31 where 16, and on steps whose risk the
 ghosts' weighing said under 0.01 caught 39 times in 19091 where 31 in
-30384. That weighing does not ask the predictor. Why the choice of
-predictor shows there is not known; one run.
+30384. That weighing does not ask the predictor.
+
+Two more spiking predictors, the network's seeds 2 and 3 on the same
+encoder (0.482 and 0.487 of no change on the test pairs, as the
+first's 0.483), played the same way (`build/jepa/sp/seeds23.sh`):
+
+| the spiking predictor's seed | first 100 lives | second 100 lives |
+|---|---|---|
+| 1 | 114.1; 5 | 106.9; 3 |
+| 2 | 95.3; 0 | 138.1; 4 |
+| 3 | 121.2; 1 | 119.8; 4 |
+
+All three are under his own predictor (152.4; 17) and under his own
+without its state (147.6; 9) in the second hundred, 122 pellets a life
+on the mean and 3 or 4 mazes, and they lie 31 pellets apart among
+themselves though they guess alike. The first's walking into ghosts is
+not the others' (19 and 17 times, as his own's 17): that was the run.
+So a spiking predictor learned by e-prop on the pairs guesses as well
+as his own and he plays worse on it, by something the distance of a
+guess from the frame and the heads' reading of the actions taken do
+not show; what the planner compares is the guesses of the four ways
+against each other, which was not measured for it.
 
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
