@@ -1004,6 +1004,7 @@ system judge_goal() {
     err += e * e
     still += m * m
   }
+  predictor_frame(Model_.handle, Goals.steps, Step.action as i32, if Step.blocked { 1 } else { 0 }, err, still, Goals.history - 1, Latents)
   if Goals.steps == 1 {
     Goals.first_err += err
     Goals.first_still += still

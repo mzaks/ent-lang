@@ -590,6 +590,7 @@ struct Model(Movable):
     # examples/jepa/spike_data.ent): its hidden neurons (0: none), its
     # steps a guess, and its weights, those out of a neuron a column.
     var spike: Int
+    var frames: Int  # predictor_frame: -1 not looked yet, 1 a file frames.on is beside the run, 0 none
     var rested: Bool  # a measure: a guess reads no carried state (a file rest.on beside the run)
     var sp_steps: Int
     var sp_mean: List[Float64]
@@ -864,6 +865,7 @@ struct Model(Movable):
         self.route_log = -1
         self.talk = -1
         self.spike = 0
+        self.frames = -1
         self.rested = False
         self.sp_steps = 0
         self.sp_mean = List[Float64]()
@@ -8922,6 +8924,36 @@ def predictor_drift(
         print("predictor: a drift needs a latent an action, more than the history and horizon")
         return -1.0
     return model[].drift(latents(nz, z), actions(na, a), Int(horizon))
+
+
+# A measure, where a file frames.on is beside the run: every step of the
+# lives a line to frames.txt, for a look at the frames he comes to in
+# play (check/play_pairs.py). The life's step (1: the first), the action
+# taken, whether it was blocked, the guess's squared distance from the
+# frame then seen and the frame before's (plan.ent's judge_goal), then
+# that frame's latent (row `row` of the latents) in hundred-thousandths.
+@export("ent_predictor_predictor_frame")
+def predictor_frame(
+    handle: Int64, steps: Int32, action: Int32, blocked: Int32, err: Float64, still: Float64,
+    row: Int32, nz: Int32, z: ImmPointer[Float32, _],
+) abi("C"):
+    var model = model_at(handle)
+    if model[].frames < 0:
+        model[].frames = 1 if Path("frames.on").exists() else 0
+    if model[].frames == 0:
+        return
+    var d = model[].d
+    if Int(nz) < (Int(row) + 1) * d:
+        return
+    var line = String(Int(steps)) + " " + String(Int(action)) + " " + String(Int(blocked)) + " " + String(err) + " " + String(still)
+    for k in range(d):
+        line += " " + String(Int(Float64(z[unsafe_offset=Int(row) * d + k]) * 100000.0))
+    line += "\n"
+    try:
+        with open("frames.txt", "a") as f:
+            f.write(line)
+    except e:
+        model[].frames = 0
 
 
 # A measure, where a file heads.on is beside the run: Model.heads_drift

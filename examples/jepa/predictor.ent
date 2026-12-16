@@ -335,6 +335,9 @@ extern proc predictor_spike(model: i64, hidden: i32, steps: i32, w: SpikeW) -> i
 // guesses 1 to 4 steps on against what they say of the frames that
 // came, printed.
 extern proc predictor_heads_drift(model: i64, latents: Latents, actions: Actions)
+// A measure (a file frames.on beside the run): a step of a life written
+// to frames.txt, with the latent of row `row` (check/play_pairs.py).
+extern proc predictor_frame(model: i64, steps: i32, action: i32, blocked: i32, err: f64, still: f64, row: i32, latents: Latents)
 extern proc predictor_ext(model: i64, on: i32)
 extern proc predictor_ahead(model: i64, nums: mut AheadNums, map: mut AheadMap, belief: mut AheadBelief) -> i32
 extern proc predictor_lived(model: i64, right: f64, down: f64, left: f64, up: f64)

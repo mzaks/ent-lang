@@ -1955,8 +1955,31 @@ his own predictor's equal in every way looked at, and his own without
 its state, which plays better than they, is the one that is not. What
 costs him in the lives is then not on these frames: the walk is at
 random through mazes nearly full, and a life that goes well comes to
-places and mazes it seldom saw. Whether the spiking predictor is worse
-there was not measured.
+places and mazes it seldom saw.
+
+It is not worse there either. With a file `frames.on` beside a run
+every step of the lives is written to `frames.txt` (predictor_frame:
+the life's step, the action, the guess's distance from the frame then
+seen, that frame's latent), and `check/play_pairs.py frames.txt
+pairs.bin spike.bin ...` makes the pairs of it and runs the spiking
+predictors on them. The two hundred lives of seed 1 with his own
+predictor (the lives' lines as before), 55061 pairs, the squared error
+as a share of no change:
+
+|  | his own (in the run) | spiking 1 | spiking 2 | spiking 3 |
+|---|---|---|---|---|
+| all | 0.549 | 0.511 | 0.516 | 0.513 |
+| the second hundred lives | 0.551 | 0.512 | 0.517 | 0.515 |
+| a life's steps to 50 | 0.486 | 0.521 | 0.531 | 0.521 |
+| 51 to 150 | 0.554 | 0.515 | 0.516 | 0.514 |
+| 151 to 300 | 0.550 | 0.509 | 0.515 | 0.513 |
+| after 300 | 0.555 | 0.507 | 0.512 | 0.510 |
+| into a wall (343) | 0.949 | 0.835 | 0.829 | 0.815 |
+
+On the frames of his best lives the spiking predictors guess the step
+taken better than his own, late in a life as early, all but the first
+fifty steps. So no measure of the guess for the way taken, on the walk
+or in the lives, says why he plays worse on them.
 
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
