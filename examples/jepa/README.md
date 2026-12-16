@@ -1930,8 +1930,33 @@ not the others' (19 and 17 times, as his own's 17): that was the run.
 So a spiking predictor learned by e-prop on the pairs guesses as well
 as his own and he plays worse on it, by something the distance of a
 guess from the frame and the heads' reading of the actions taken do
-not show; what the planner compares is the guesses of the four ways
-against each other, which was not measured for it.
+not show.
+
+Nor do the four ways against each other. With `heads.on`,
+Model.ways_drift reckons on every fifth held-out frame the four first
+ways as the planner does in lives (way_costs: the steps' gains by the
+heads over four steps and what lies ahead of the last guess; no places
+been at, no ghosts, nothing barred) with his own predictor, with it
+reading no carried state, and with the spiking one, under the first
+hundred lives' setting and the second's; and drift's measure is said
+for each (of the four ways' guesses, whether the one taken is nearest
+the frame that came). 999 frames, seed 1:
+
+|  | no carried state | spiking 1 | spiking 2 | spiking 3 |
+|---|---|---|---|---|
+| the same best way as his own, first hundred's setting | 0.739 | 0.724 | 0.744 | 0.734 |
+| the same, second hundred's setting | 0.798 | 0.817 | 0.832 | 0.833 |
+| his own's worst way taken for the best | 0.048, 0.037 | 0.062, 0.040 | 0.054, 0.031 | 0.060, 0.032 |
+| the way taken nearest, 1 step on, across and up or down (his own 0.903, 0.815) | 0.780, 0.657 | 0.882, 0.832 | 0.886, 0.822 | 0.880, 0.822 |
+| the same 4 steps on (his own 0.672, 0.628) | 0.348, 0.268 | 0.658, 0.622 | 0.648, 0.636 | 0.635, 0.607 |
+
+On the frames of the walk he learned from the spiking predictors are
+his own predictor's equal in every way looked at, and his own without
+its state, which plays better than they, is the one that is not. What
+costs him in the lives is then not on these frames: the walk is at
+random through mazes nearly full, and a life that goes well comes to
+places and mazes it seldom saw. Whether the spiking predictor is worse
+there was not measured.
 
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.

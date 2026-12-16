@@ -2970,6 +2970,150 @@ struct Model(Movable):
         self.parts[2] = right_up / Float64(max(n_up, 1))
         return err / Float64(max(count, 1))
 
+    # The planner's reckoning of the four first ways from a window, as
+    # plan() has it in lives (the steps' gains read by the heads from the
+    # latents they are taken from, after the last what lies ahead of the
+    # guess), with nothing else of plan()'s: no places been at, no
+    # ghosts, no ways barred. best[a]: the least cost of the sequences
+    # that begin with a. `root`: the carried state at the window.
+    def way_costs(mut self, window: List[Float64], root: List[Float64], horizon: Int, mut best: List[Float64]):
+        var d = self.d
+        var span = self.hist * d
+        var windows = window.copy()
+        var costs: List[Float64] = [0.0]
+        var firsts: List[Int] = [0]
+        var nodes = 1
+        var next = List[Float64](length=d, fill=0.0)
+        var S = self.st
+        var states = root.copy()
+        var none = List[Float64]()
+        for level in range(horizon):
+            var wider_states = List[Float64](length=nodes * 4 * S, fill=0.0)
+            var wider = List[Float64](length=nodes * 4 * span, fill=0.0)
+            var wider_costs = List[Float64](length=nodes * 4, fill=0.0)
+            var wider_firsts = List[Int](length=nodes * 4, fill=0)
+            for node in range(nodes):
+                for act in range(ACTIONS):
+                    var child = node * 4 + act
+                    for j in range(S):
+                        self.sg[j] = states[node * S + j]
+                    self.guess(windows, node * span, act, next)
+                    if S > 0 and level < horizon - 1 and not self.rested and self.spike == 0:
+                        for j in range(S):
+                            self.hp[j] = states[node * S + j]
+                        self.gru_step(next, 0, wider_states, child * S, none, -1)
+                    var to = child * span
+                    for j in range(span - d):
+                        wider[to + j] = windows[node * span + d + j]
+                    for k in range(d):
+                        wider[to + span - d + k] = next[k]
+                    var far = -(self.gamma ** Float64(level)) * self.gain(
+                        windows, node * span + span - d, act)
+                    if level == horizon - 1:
+                        far -= (self.gamma ** Float64(horizon)) * self.worth_most(next, 0)
+                    wider_costs[child] = costs[node] + far
+                    wider_firsts[child] = act if level == 0 else firsts[node]
+            windows = wider^
+            states = wider_states^
+            costs = wider_costs^
+            firsts = wider_firsts^
+            nodes *= 4
+        for act in range(ACTIONS):
+            best[act] = 1.0e30
+        for node in range(nodes):
+            if costs[node] < best[firsts[node]]:
+                best[firsts[node]] = costs[node]
+
+    # A measure (heads.on): on every `every`th held-out frame the four
+    # first ways as the planner reckons them (way_costs) with his own
+    # predictor, with it reading no carried state, and with the spiking
+    # one where there is one; with the pellets to come counting (the
+    # first hundred lives' setting) and with the nearest pellet (the
+    # second's). Of the last two against his own: how often the way
+    # reckoned best is the same, how often it is his own's worst, and
+    # what his own reckons the way chosen costs over its best, beside the
+    # spread of his own's four.
+    def ways_drift(mut self, z: List[Float64], a: List[Int], every: Int):
+        var d = self.d
+        var span = self.hist * d
+        var n = len(a)
+        var S = self.st
+        var hs = self.roll(z, a) if S > 0 else List[Float64]()
+        var root = List[Float64](length=S, fill=0.0)
+        var window = List[Float64](length=span, fill=0.0)
+        var own = List[Float64](length=4, fill=0.0)
+        var other = List[Float64](length=4, fill=0.0)
+        var spike = self.spike
+        var rested = self.rested
+        var k_ahead = self.ahead
+        var k_near = self.nearw
+        var k_die = self.die
+        for setting in range(2):
+            self.ahead = 1.0 if setting == 0 else 0.0
+            self.nearw = 0.0 if setting == 0 else 3.0
+            self.die = 0.0
+            var same = List[Float64](length=2, fill=0.0)
+            var worst = List[Float64](length=2, fill=0.0)
+            var over = List[Float64](length=2, fill=0.0)
+            var spread = 0.0
+            var count = 0
+            for t in range(self.hist - 1, n - 5, every):
+                for j in range(span):
+                    window[j] = z[(t - self.hist + 1) * d + j]
+                for j in range(S):
+                    root[j] = hs[t * S + j]
+                self.spike = 0
+                self.rested = False
+                self.way_costs(window, root, 4, own)
+                var b = 0
+                var w = 0
+                for act in range(1, 4):
+                    if own[act] < own[b]:
+                        b = act
+                    if own[act] > own[w]:
+                        w = act
+                spread += own[w] - own[b]
+                count += 1
+                for mode in range(2):
+                    if mode == 1 and spike == 0:
+                        continue
+                    self.spike = spike if mode == 1 else 0
+                    self.rested = mode == 0
+                    self.way_costs(window, root, 4, other)
+                    var c = 0
+                    for act in range(1, 4):
+                        if other[act] < other[c]:
+                            c = act
+                    if c == b:
+                        same[mode] += 1.0
+                    if c == w:
+                        worst[mode] += 1.0
+                    over[mode] += own[c] - own[b]
+            var m = Float64(max(count, 1))
+            print("ways, setting", setting, "(pellets to come", self.ahead, ", nearest pellet", self.nearw, "):", count,
+                  "frames; his own's four ways spread", spread / m)
+            print("  no carried state: the same best way", same[0] / m, "his own's worst", worst[0] / m, "over his own's best", over[0] / m)
+            if spike > 0:
+                print("  the spiking predictor: the same best way", same[1] / m, "his own's worst", worst[1] / m, "over his own's best", over[1] / m)
+        self.ahead = k_ahead
+        self.nearw = k_near
+        self.die = k_die
+        self.spike = spike
+        self.rested = rested
+        # (and drift's own measure: of the four ways' guesses, whether the
+        # one taken is nearest the frame that came)
+        for mode in range(3):
+            if mode == 2 and spike == 0:
+                continue
+            self.spike = spike if mode == 2 else 0
+            self.rested = mode == 1
+            for k in range(1, 5):
+                var err = self.drift(z, a, k)
+                print("  ways' guesses, mode", mode, "(0 his own, 1 no state, 2 spiking),", k, "steps on:", err,
+                      "from the frame; the way taken nearest, across", self.parts[1], "up or down", self.parts[2])
+        self.spike = spike
+        self.rested = rested
+
     # A measure (a file heads.on beside the run): what the heads say of
     # a guess `horizon` steps on, the actions as taken, against what they
     # say of the frame that came. A line a head: the mean of what it says
@@ -8795,6 +8939,7 @@ def predictor_heads_drift(
     var acts = actions(na, a)
     for k in range(1, 5):
         model[].heads_drift(zs, acts, k)
+    model[].ways_drift(zs, acts, 5)
 
 
 @export("ent_predictor_predictor_wall")
