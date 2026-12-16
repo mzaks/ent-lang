@@ -36,7 +36,10 @@ thread, 7.8 s on all (built with `ENT_CFLAGS=-march=native`) and 0.71 s
 on the GPU.
 
 `hall.ent` is the warehouse, a module; `warehouse.ent` runs it, and its
-first lines say what it may be given (`name=number`, in any order).
+first lines say what it may be given (`name=number`, in any order;
+`given.ent` reads them). `show.ent` is the same hall in a window,
+`env.ent` with `env.c` the library that `hall_env.py` gives to Python,
+`policy.py` what compares and learns policies on it.
 
 ## A run that got stuck, found and gone back in
 
@@ -118,9 +121,11 @@ What this is and is not:
 
 - Going back is going forward again from a saved world: the frames are
   the same ones because a run is the same every time, not because
-  anything is undone. A world of 1,000 robots is a file of 14.6 MB (the
-  floor's tiles are most of it; nothing is packed), so 20 of them for
-  this run.
+  anything is undone. A world of 1,000 robots is a file of 14.6 MB, of which
+  14.2 MB is one stretch of the world that is none of the hall's fields
+  (it is bigger in a program with more `for`s, so most likely the room
+  they have for what they send; what exactly was not looked up), written
+  whole; nothing is packed. So 20 such files for this run.
 - A world saved by one build is read by another: saved on the GPU, gone
   on from on one thread, and the other way, to the same digest
   (`test/Integration/warehouse_gpu.test`).
@@ -130,6 +135,97 @@ What this is and is not:
   found, in 96 seeds of 1,000 robots.
 - `when.py` knows what it is looking for (a ring); `diff.py` compares the
   robots alone, not the tiles or the tallies.
+
+## In a window
+
+```
+tools/ent build examples/warehouse/show.ent -o show
+./show robots=1000 seed=1287 ring=44 to=11800
+```
+
+![The hall of seed 1287 at frame 11800: the ring in the north lanes, and the aisles filling behind it](ring.png)
+
+The floor from above, every robot a dot: blue on its way to a shelf,
+orange loaded, green to a charger, paler while it stands to load, hand
+over, charge or mend, and the redder the longer it has wanted a tile and
+not gone. Above is the stuck run of the last section at frame 11,800,
+32 frames after its ring closed: the ring in the two north lanes, and
+the aisles under it filling with loaded robots that cannot get out.
+
+Space holds the robots; the arrows right and left go a frame on and a
+frame back, Page Down and Page Up a hundred; up and down change how many
+frames of theirs go to one of the window's; J goes to the robot that has
+waited longest, F shows all of the floor, P writes the window's picture;
+the wheel and the mouse held down move the floor. Going back is what
+`check/when.py` does: the program saves its world every 1,000 frames,
+and a frame before this one is the nearest world saved before it and the
+frames from there. `to=N` goes to a frame at once and holds there;
+`picture=file` with it writes the picture and ends (how the one above
+was made).
+
+Tried on this machine's desktop (Hyprland), by keys sent to the window:
+from frame 13,000 back to 11,798 over two saved worlds, on a frame, the
+jump, and the pictures. The mouse was not tried, nor a hall of more than
+1,000 robots, nor the GPU's build.
+
+## From Python
+
+```
+python3 examples/warehouse/hall_env.py        # builds build/warehouse/libhall.so
+```
+
+```python
+import hall_env
+
+hall = hall_env.Hall(robots=1000, seed=1)
+for _ in range(500):
+    hall.order[:] = hall_env.least_loaded(hall)   # a policy
+    hall.step(8)
+print(hall.brought, hall.digest)
+```
+
+A `Hall` is a world of the library. Its robots' fields are numpy arrays
+that are the world's own memory, nothing copied: `x`, `y`, `tx`, `ty`,
+`task`, `wait`, `battery`, `jobs`, `idle`, `heading` to read, and
+`order` to write. The order is the one decision the hall leaves open:
+which of the four stations near its shelf a robot brings its load to
+(0 to 3 from the west; -1, the seed's choice, as with no host). A policy
+is a function of a hall that gives every robot's order; `hall_env.py`
+has the seed's, the least loaded station, and `Scored`, the station of
+the best weighted sum of its distance, the robots on their way to it,
+those of them waiting, and its side.
+
+`Halls` is many halls stepped at once on threads of the library's, a
+world a thread's: what each says is what it says alone. `policy.py
+compare` plays every policy on the same seeds so, and `policy.py learn`
+looks for `Scored`'s four weights by the cross-entropy method (16
+weightings a round on 8 seeds each: 128 halls at once), then compares on
+seeds it has not seen.
+
+What `check/env.py` looks at, on halls of 300 robots
+(`test/Integration/warehouse_env.test`):
+
+- With no orders a hall says the digest `warehouse.ent` says.
+- A policy says the same digest twice; and its orders, written down and
+  given again to a new hall, say it a third time. A game is its seed and
+  its orders.
+- A world saved on the way and loaded into another hall goes on to the
+  same digest, and `warehouse.ent` goes on from that file too (`from=`).
+- Eight halls stepped at once on four threads say what each says alone.
+
+What is not known yet: whether any policy brings more than the seed's
+choice in a hall of a size that says something, and whether learning
+finds one. `policy.py` has been run only on halls of 200 robots for 240
+frames, to see that it runs; nothing was measured (the machine was busy
+with something else). Nor how many halls a second this machine steps.
+
+- The library is the processor's: a process has one world on a GPU
+  (`docs/syntax.md`, The world), so many halls at once are threads.
+- `show.ent` reads none of these files, nor `warehouse.ent`'s: a file
+  is read by a program of the same layout, and the window's program,
+  with `for`s the others have not, has another (see the stretch of 14.2
+  MB above). So a game played
+  from Python cannot be looked at in the window yet.
 
 ## The floor
 
@@ -151,8 +247,9 @@ out of the aisles south at an even aisle's column and north at an odd
 one's. A station is at the north end of every odd aisle, a charger at the
 south end of every even one but the first. A robot stands in the lane
 while it is served, and those behind it queue. Its next shelf is at most
-six aisles from where it is, its station one of the nearest, as many to
-the east as to the west, its charger the next aisle's to either side:
+six aisles from where it is, its station one of the nearest (by the
+seed, or as it is ordered: From Python), as many to the east as to the
+west, its charger the next aisle's to either side:
 with errands all over the hall the lanes fill and nothing moves (tried:
 10,000 robots, 401 aisles), and with stations and chargers more often to
 the east the robots all ended up at the east end (1,000 robots: every

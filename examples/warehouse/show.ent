@@ -1,0 +1,311 @@
+// The warehouse (hall.ent, README.md) in a window: the floor from above,
+// every robot a dot in the colour of what it is doing (blue: to a shelf,
+// orange: loaded, to a station, green: to a charger; paler while it
+// stands to load, hand over, charge or mend), and the redder the longer
+// it has wanted a tile and not gone: red is stuck.
+//
+//   tools/ent build examples/warehouse/show.ent -o show
+//   ./show robots=1000 seed=1287 ring=44 to=11700
+//
+// It is given what warehouse.ent is (robots=, seed=, ring=, patience=,
+// from=, keep=, folder=), and
+//
+//   to=N          it goes to frame N at once and holds there
+//   picture=file  with to=: the window's picture at that frame is written
+//                 to the file (.png), and the program ends
+//
+// The world is saved every 1,000 frames (keep=) in the folder `kept`,
+// which is what going back is made of: a frame before this one is the
+// nearest world saved before it and the frames from there, the same ones
+// again. The files are this program's own: it reads none of
+// warehouse.ent's or hall_env.py's, nor they its (a file is read by a
+// program of the same layout, and this one, with `for`s of its own, has
+// another; a folder of the other two's files wants another name,
+// `folder=`). A run of warehouse.ent is seen here by its seed and
+// `to=`.
+//
+//   Space         holds the robots, or lets them go
+//   up, down      more or fewer frames of theirs to one of the window's
+//   right, left   a frame on, a frame back
+//   Page Down, Page Up   a hundred frames on, back
+//   J             to the robot that has waited longest
+//   F             all of the floor
+//   P             the window's picture, to warehouse-<frame>.png
+//   the wheel     nearer and farther; the mouse held down moves the floor
+import window
+import console
+import text
+import world
+import hall
+import given
+
+capacity Shapes 300000
+
+// scale: points a tile. ox, oy: the tile at the floor's top left corner.
+// left: frames still to run in this frame of the window. goal: the frame
+// to go to and hold at (none, -1). back: the frame to go back to (none,
+// -1). missed: there was no saved world to go back to it from. own: the
+// viewer has moved the floor (till then all of it is shown, whatever
+// size the window gets).
+transient unique View {
+  scale: f32, ox: f32, oy: f32, paused: bool, pace: i32, left: i64,
+  goal: i64, back: i64, missed: bool, jump: bool, best: i64, snap: bool,
+  settle: i32, done: bool, picture: text[100], save: bool, own: bool, shot: bool,
+  fit_wide: f32, fit_high: f32
+}
+
+const TOP: f32 = 52.0         // the height of what is written above
+const BURST: i64 = 256        // frames at most in one of the window's,
+                              // on the way to a goal
+const SHELF: i32 = 0x23272d
+const TO_SHELF: i32 = 0x5aa2ee
+const LOADED: i32 = 0xf2a33c
+const TO_CHARGER: i32 = 0x4cc76a
+const STUCK: i32 = 0xe0383c
+
+world {
+  Window.width = 1280
+  Window.height = 800
+  Window.title = "ent-lang: warehouse"
+  Window.background = 0x101215
+  Window.fps = 60
+  Window.resizable = true
+  View.pace = 1
+  View.goal = -1
+  View.back = -1
+}
+
+system view_settings() {
+  // (No world to go on from: nothing to show, and nothing saved over.)
+  if Run.from >= 0 && !Saved.ok { View.done = true }
+  if Run.keep == 0 { Run.keep = 1000 }
+  for i in 0..argument_count() {
+    let a = argument(i)
+    if given(a, "to=") {
+      View.goal = max(number(slice(a, 3, len(a))), 0)
+      View.paused = true
+    }
+    if given(a, "picture=") {
+      View.picture = slice(a, 8, len(a))
+      View.snap = true
+    }
+  }
+}
+
+// The keys and the mouse.
+system look() {
+  let width = (3 * (Hall.aisles - 1) + 1) as f32
+  let rows = Hall.rows as f32
+  let wide = Window.width as f32
+  let high = Window.height as f32 - TOP
+  if key_pressed('F' as i32) {
+    View.own = false
+    View.fit_wide = 0.0
+  }
+  if !View.own && (wide != View.fit_wide || high != View.fit_high) {
+    View.fit_wide = wide
+    View.fit_high = high
+    View.scale = min(max(min(wide / width, high / rows), 0.02), 48.0)
+    View.ox = (width - wide / View.scale) * 0.5
+    View.oy = (rows - high / View.scale) * 0.5
+  }
+  if Mouse.wheel_y != 0.0 {
+    // (What is under the mouse stays under it.)
+    let old = View.scale
+    let new = min(max(old * (if Mouse.wheel_y > 0.0 { 1.25 } else { 0.8 }), 0.02), 48.0)
+    View.ox += Mouse.x / old - Mouse.x / new
+    View.oy += (Mouse.y - TOP) / old - (Mouse.y - TOP) / new
+    View.scale = new
+    View.own = true
+  }
+  if Mouse.left && (Mouse.dx != 0.0 || Mouse.dy != 0.0) {
+    View.own = true
+    View.ox -= Mouse.dx / View.scale
+    View.oy -= Mouse.dy / View.scale
+  }
+  if key_pressed(32) { View.paused = !View.paused }
+  if key_pressed(265) { View.pace = min(View.pace * 2, 256) }
+  if key_pressed(264) { View.pace = max(View.pace / 2, 1) }
+  var on = 0 as i64
+  if key_pressed(262) { on = 1 }
+  if key_pressed(263) { on = -1 }
+  if key_pressed(267) { on = 100 }
+  if key_pressed(266) { on = -100 }
+  if on > 0 {
+    View.goal = Clock.tick + on
+    View.paused = true
+  }
+  if on < 0 { View.back = max(Clock.tick + on, 0) }
+  if key_pressed('J' as i32) { View.jump = true }
+  View.shot = key_pressed('P' as i32)
+}
+
+// Back: the nearest world saved before the frame, and from there on.
+system aim() {
+  Saved.file = "{Run.folder}/{View.back / Run.keep * Run.keep}.sav"
+}
+system aimed() {
+  View.missed = !Saved.ok
+  if Saved.ok {
+    View.goal = View.back
+    View.paused = true
+  }
+  View.back = -1
+}
+
+// How many frames of the robots this frame of the window.
+system budget() {
+  if View.goal >= 0 {
+    View.left = min(max(View.goal - Clock.tick, 0), BURST)
+    if View.goal <= Clock.tick { View.goal = -1 }
+  } else {
+    View.left = if View.paused { 0 } else { View.pace as i64 }
+  }
+}
+// A frame is done; and whether its world is to be saved (not one that is
+// in the folder already, on the way from a world gone back to).
+system ticked() {
+  View.left -= 1
+  View.save = Clock.tick % Run.keep == 0 && Clock.tick > Run.kept
+}
+
+// To the robot that has waited longest (of several, the one of the least
+// number), near enough to see who it waits for.
+system jump() {
+  View.best = -1
+  for r: Robot {
+    View.best max= ((r.idle as i64) << 17) | (131071 - r.n) as i64
+  }
+  let n = 131071 - (View.best & 131071) as i32
+  if View.best >= 0 {
+    if let x = Robot(Bots[n].robot).x, let y = Robot(Bots[n].robot).y {
+      View.own = true
+      View.scale = max(View.scale, 12.0)
+      View.ox = x as f32 + 0.5 - Window.width as f32 / View.scale * 0.5
+      View.oy = y as f32 + 0.5 - (Window.height as f32 - TOP) / View.scale * 0.5
+    }
+  }
+  View.jump = false
+}
+
+// The shelves between the aisles, the stations and the chargers: those
+// in sight.
+system shelves() {
+  let s = View.scale
+  let first = max((View.ox / 3.0) as i32 - 1, 0)
+  let last = min(((View.ox + Window.width as f32 / s) / 3.0) as i32 + 1, Hall.aisles - 1)
+  let top = TOP + (2.0 - View.oy) * s
+  let deep = (Hall.rows - 4) as f32 * s
+  for a in first..last {
+    Shapes += { x: ((a * 3 + 1) as f32 - View.ox) * s, y: top, w: 2.0 * s, h: deep,
+                color: SHELF, round: false }
+  }
+  if s >= 3.0 {
+    for a in first..last + 1 {
+      let x = ((a * 3) as f32 - View.ox) * s
+      if a % 2 == 1 {
+        Shapes += { x: x, y: TOP + (0.0 - View.oy) * s, w: s, h: s, color: 0x4a3a1c,
+                    round: false }
+      } else if a > 0 {
+        Shapes += { x: x, y: TOP + ((Hall.rows - 1) as f32 - View.oy) * s, w: s, h: s,
+                    color: 0x1c4a2a, round: false }
+      }
+    }
+  }
+}
+
+fn robot_color(task: i32, wait: i32, idle: i32, patience: i32) -> i32 {
+  let own = if task == FETCH { TO_SHELF } else if task == BRING { LOADED } else { TO_CHARGER }
+  if idle >= patience { STUCK }
+  else if idle > 8 { blend(own, STUCK, 0.25 + 0.75 * idle as f32 / patience as f32) }
+  else if wait > 0 { blend(own, 0x101215, 0.45) }
+  else { own }
+}
+
+system fleet() {
+  let s = View.scale
+  let size = max(s * 0.8, 1.6)
+  let pad = (s - size) * 0.5
+  let wide = Window.width as f32
+  let high = Window.height as f32
+  for r: Robot {
+    let x = (r.x as f32 - View.ox) * s + pad
+    let y = TOP + (r.y as f32 - View.oy) * s + pad
+    if x > 0.0 - size && x < wide && y > TOP - size && y < high {
+      Shapes += { x: x, y: y, w: size, h: size,
+                  color: robot_color(r.task, r.wait, r.idle, Hall.patience),
+                  round: s >= 6.0 }
+    }
+  }
+}
+
+system words() {
+  let wide = Window.width as f32
+  rect(0.0, 0.0, wide, TOP, 0x16191d)
+  let since = Frame.since
+  let stuck = if since < 0 { "nobody stuck" } else { "{Frame.stuck} stuck, the first at frame {since}" }
+  label("frame {Clock.tick}    {Tally.brought} brought    {stuck}", 16.0, 8.0, 20.0, 0xffffff)
+  let how = if View.goal >= 0 { "going to frame {View.goal}" }
+            else if View.paused { "held" } else { "{View.pace} a frame" }
+  let missed = if View.missed { "   (no world saved to go back from)" } else { "" }
+  label("{Hall.robots} robots, seed {Hall.seed}, rings of up to {Hall.ring} go round; {how}{missed}",
+        16.0, 31.0, 14.0, 0x8a9099)
+  let keys = "Space: hold   up/down: pace   right/left: a frame on/back   PgDn PgUp: a hundred   J: who waits longest   F: all   P: picture"
+  label(keys, wide - text_width(keys, 13.0) - 16.0, 32.0, 13.0, 0x6a7079)
+}
+
+// The picture asked for, once the frame asked for has been drawn a few
+// times.
+system snap() {
+  View.settle += 1
+  if View.settle > 3 {
+    screenshot(View.picture)
+    View.done = true
+  }
+}
+system keep_picture() {
+  screenshot("warehouse-{Clock.tick}.png")
+}
+
+schedule opening() {
+  view_settings()
+  saving() run_if Run.from < 0
+  save_world() run_if Run.from < 0
+}
+schedule input() run_if !View.done {
+  begin()
+  look()
+  jump() run_if View.jump
+}
+schedule back() run_if !View.done {
+  aim() run_if View.back >= 0
+  load_world() run_if View.back >= 0
+  aimed() run_if View.back >= 0
+  budget()
+}
+schedule advance() run_if View.left > 0 {
+  frame()
+  ticked()
+  saving() run_if View.save
+  save_world() run_if View.save
+}
+schedule draw() run_if !View.done {
+  shelves()
+  fleet()
+  shapes()
+  words()
+  snap() run_if View.snap && View.goal < 0
+  keep_picture() run_if View.shot
+  present()
+}
+
+main {
+  start()
+  opening()
+  loop {
+    input()
+    back()
+    loop { advance() } until View.left <= 0
+    draw()
+  } until Window.closed || View.done
+}

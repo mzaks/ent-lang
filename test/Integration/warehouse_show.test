@@ -1,0 +1,15 @@
+// examples/warehouse/show.ent compiles: the warehouse in a window, the
+// shelves and the robots drawn as rows of the window's `Shapes`, going
+// back by a saved world. Running it needs a display and raylib, which a
+// test cannot ask for.
+// RUN: ent-translate --import-ent %S/../../examples/warehouse/show.ent \
+// RUN:     -I %S/../../devices -I %S/../../examples/warehouse -o %t.mlir
+// RUN: ent-opt %t.mlir --ent-indexes --ent-lower-to-loops=fuse-systems=1 \
+// RUN:     --symbol-dce --convert-scf-to-cf --convert-to-llvm \
+// RUN:     --reconcile-unrealized-casts \
+// RUN:   | mlir-translate --mlir-to-llvmir | FileCheck %s
+
+// CHECK-DAG: declare void @ent_window_draw_shapes(
+// CHECK-DAG: declare void @ent_window_screenshot(
+// CHECK-LABEL: define void @back(
+// CHECK: call void @ent_world_load_world

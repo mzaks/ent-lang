@@ -131,6 +131,14 @@ if os.path.exists(cl_python) and subprocess.run(
 
 if shutil.which("cargo"):
     config.available_features.add("rust")
+
+# numpy for the Python that runs the tests: examples/warehouse's
+# environment (hall_env.py) gives a world's columns as its arrays.
+try:
+    import numpy  # noqa: F401
+    config.available_features.add("numpy")
+except ImportError:
+    pass
 # Goose (`goose` on the PATH, or the one examples/goose/setup.sh builds in
 # build/goose): the test of a device written in it runs only then, with
 # %goose the compiler.

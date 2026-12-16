@@ -1,0 +1,73 @@
+// What a program of the warehouse was started with (warehouse.ent says
+// what each is), and the worlds it saves on its way and goes on from.
+import console
+import text
+import files
+import world
+import hall
+
+// (Nothing but the hall is of a saved world, so that a file of
+// warehouse.ent is env.ent's too, which imports no more, and the other
+// way. Not show.ent's: see there.)
+transient Bytes
+
+// (kept: the last frame whose world is in the folder, saved or gone on
+// from.)
+transient unique Run {
+  frames: i64, say: i64, keep: i64, from: i64, dump: bool, folder: text[100],
+  kept: i64
+}
+
+fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
+
+// What the program was started with.
+system settings() {
+  Run.frames = 1000
+  Run.say = 100
+  Run.keep = 0
+  Run.from = -1
+  Run.dump = false
+  Run.folder = "kept"
+  for i in 0..argument_count() {
+    let a = argument(i)
+    if given(a, "robots=") {
+      Hall.robots = min(max(number(slice(a, 7, len(a))) as i32, 1), 131072)
+    }
+    if given(a, "frames=") { Run.frames = max(number(slice(a, 7, len(a))), 0) }
+    if given(a, "seed=") { Hall.seed = number(slice(a, 5, len(a))) }
+    if given(a, "say=") { Run.say = max(number(slice(a, 4, len(a))), 0) }
+    if given(a, "ring=") { Hall.ring = max(number(slice(a, 5, len(a))) as i32, 0) }
+    if given(a, "patience=") { Hall.patience = max(number(slice(a, 9, len(a))) as i32, 1) }
+    if given(a, "keep=") { Run.keep = max(number(slice(a, 5, len(a))), 0) }
+    if given(a, "from=") { Run.from = number(slice(a, 5, len(a))) }
+    if given(a, "dump=") { Run.dump = number(slice(a, 5, len(a))) != 0 }
+    if given(a, "folder=") { Run.folder = slice(a, 7, len(a)) }
+  }
+}
+
+system saved_from() {
+  Saved.file = "{Run.folder}/{Run.from}.sav"
+}
+
+system loaded() {
+  if !Saved.ok {
+    put_error("no world saved at frame {Run.from} in {Run.folder}")
+    exit_status(1)
+    Run.frames = 0
+  }
+  Run.kept = Clock.tick
+}
+
+system saving() {
+  make_folder(Run.folder)
+  Saved.file = "{Run.folder}/{Clock.tick}.sav"
+  Run.kept = Clock.tick
+}
+
+schedule start() {
+  settings()
+  build() run_if Run.from < 0
+  saved_from() run_if Run.from >= 0
+  load_world() run_if Run.from >= 0
+  loaded() run_if Run.from >= 0
+}

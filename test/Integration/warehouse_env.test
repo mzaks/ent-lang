@@ -1,0 +1,25 @@
+// REQUIRES: numpy
+// examples/warehouse as an environment for Python (hall_env.py on a
+// library of env.ent and env.c): with no orders a hall says the
+// program's digest; a policy says the same twice, and so do its orders
+// written down and given again; a world saved on the way goes on to the
+// same digest in another hall and in the program; eight halls stepped at
+// once on threads say what each says alone. And policy.py's two ways, on
+// a hall too small to say anything of the policies.
+// RUN: %ent build %S/../../examples/warehouse/warehouse.ent -o %t.one
+// RUN: %ent build --shared %S/../../examples/warehouse/env.ent -o %t.so
+// RUN: env ENT_HALL_LIBRARY=%t.so %python %S/../../examples/warehouse/check/env.py %t.one | FileCheck %s
+// RUN: env ENT_HALL_LIBRARY=%t.so %python %S/../../examples/warehouse/policy.py learn robots=200 frames=240 seeds=2 rounds=2 drawn=4 kept=2 weights=%t.w | FileCheck %s --check-prefix=LEARN
+
+// CHECK: no orders: digest 4653063066553245029, the program's 4653063066553245029
+// CHECK: a policy twice: digest 3925891305269424386 and 3925891305269424386; 271 brought, 261 with no orders
+// CHECK: its orders given again: digest 3925891305269424386
+// CHECK: saved and loaded: digest 3925891305269424386 at frame 400
+// CHECK: the program from that file: digest 6505368568621734273, the hall's with its orders left 6505368568621734273
+// CHECK: eight halls at once: 8 of 8 as alone
+// CHECK: ok
+
+// LEARN: round 2: best 62.0, the mean's 60.5; weights -0.935 -0.206 -0.266 0.226
+// LEARN: on seeds it has not seen:
+// LEARN:   the seed's           52.0       49    0
+// LEARN:   learned              55.5       52    0
