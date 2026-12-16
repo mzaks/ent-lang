@@ -121,11 +121,10 @@ What this is and is not:
 
 - Going back is going forward again from a saved world: the frames are
   the same ones because a run is the same every time, not because
-  anything is undone. A world of 1,000 robots is a file of 14.6 MB, of which
-  14.2 MB is one stretch of the world that is none of the hall's fields
-  (it is bigger in a program with more `for`s, so most likely the room
-  they have for what they send; what exactly was not looked up), written
-  whole; nothing is packed. So 20 such files for this run.
+  anything is undone. A world of 1,000 robots is a file of 0.45 MB,
+  nothing packed: 20 such files for this run. (It was 14.6 MB while the
+  room the loops have for what their robots send was written with it;
+  that room is no part of a saved world now, `docs/syntax.md`.)
 - A world saved by one build is read by another: saved on the GPU, gone
   on from on one thread, and the other way, to the same digest
   (`test/Integration/warehouse_gpu.test`).
@@ -213,19 +212,51 @@ What `check/env.py` looks at, on halls of 300 robots
   same digest, and `warehouse.ent` goes on from that file too (`from=`).
 - Eight halls stepped at once on four threads say what each says alone.
 
-What is not known yet: whether any policy brings more than the seed's
-choice in a hall of a size that says something, and whether learning
-finds one. `policy.py` has been run only on halls of 200 robots for 240
-frames, to see that it runs; nothing was measured (the machine was busy
-with something else). Nor how many halls a second this machine steps.
+What the policies bring, each on the same seeds, orders every 8 frames:
+loads brought on average and in the worst seed (HX 370 on mains, the
+halls side by side on its threads; a run is the same every time, so
+what varies is the seed):
+
+| hall, frames, seeds | the seed's | nearest | least loaded | learned |
+|---|---|---|---|---|
+| 1,000 robots, 4,000, 201 to 264 | 13,020 (12,561) | 13,009 (12,706) | 13,482 (13,259) | 13,627 (13,385) |
+| 1,000 robots, 20,000, 201 to 264 | 66,413 (64,363) | 48,656 (38,710) | 68,774 (68,121) | 69,902 (69,203) |
+| 10,000 robots, 20,000, 201 to 216 | 658,792 (653,728) | 649,743 (638,737) | 691,975 (689,962) | 698,344 (696,784) |
+
+- The station with the fewest robots on their way brings 3.5 to 5% more
+  than the seed's choice, and its worst seed more than the seed's choice
+  on average. Nobody stuck in any of its games or the seed's.
+- The nearest station is no better in a short game and stops the hall
+  in a long one: a robot stuck in every seed of 20,000 frames.
+- How often orders are given: every frame as every 8 (13,513 and 13,458
+  on seeds 1 to 64, the seed's 13,023); every 64 frames the gain is gone
+  (13,178 where the seed's choice brings 13,133, 4,032 frames).
+- The seed that got stuck above (1287, rings of up to 44) does not with
+  the least loaded station: 68,815 brought, where the seed's choice
+  stops at 41,726. One seed: that this jam is one a policy can stay out
+  of, not that it stays out of jams.
+- Learned: `weights.txt`, from `policy.py learn frames=20000` (12 rounds
+  on seeds 1 to 96, 19 minutes with the compiler being built beside it):
+  -1.51 for an aisle of distance, -1.25 for a robot on its way, -0.60
+  for one of them waiting, 0.04 for the side. 0.9 to 1.6% more than the
+  least loaded station on seeds it has not seen, in a hall ten times the
+  size too. Weights learned in games of 4,000 frames (2 minutes) bring
+  68,889 in games of 20,000: no more than the least loaded station.
+
+Learning here is a search over four numbers, by games played whole: no
+network, no reward by the step, nothing a robot sees of the floor around
+it. What a policy that reads more would bring was not tried. The
+comparison's 192 halls of 1,000 robots for 4,000 frames take 10 s,
+policies in numpy included: about 77,000 frames of a hall a second.
 
 - The library is the processor's: a process has one world on a GPU
   (`docs/syntax.md`, The world), so many halls at once are threads.
-- `show.ent` reads none of these files, nor `warehouse.ent`'s: a file
-  is read by a program of the same layout, and the window's program,
-  with `for`s the others have not, has another (see the stretch of 14.2
-  MB above). So a game played
-  from Python cannot be looked at in the window yet.
+- A world saved here is `show.ent`'s and `warehouse.ent`'s too (`from=`
+  and `folder=`): a game played from Python is looked at in the window
+  from any frame it was saved at, the orders as they stood then, since
+  nothing gives new ones there. Tried once: 1,000 robots under the least
+  loaded station for 2,000 frames, saved, and 1,000 frames on in the
+  window and in Python: the same world, byte for byte.
 
 ## The floor
 

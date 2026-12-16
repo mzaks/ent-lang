@@ -17,12 +17,8 @@
 // The world is saved every 1,000 frames (keep=) in the folder `kept`,
 // which is what going back is made of: a frame before this one is the
 // nearest world saved before it and the frames from there, the same ones
-// again. The files are this program's own: it reads none of
-// warehouse.ent's or hall_env.py's, nor they its (a file is read by a
-// program of the same layout, and this one, with `for`s of its own, has
-// another; a folder of the other two's files wants another name,
-// `folder=`). A run of warehouse.ent is seen here by its seed and
-// `to=`.
+// again. The files are warehouse.ent's and hall_env.py's too: `from=`
+// and `folder=` go on from one of theirs.
 //
 //   Space         holds the robots, or lets them go
 //   up, down      more or fewer frames of theirs to one of the window's

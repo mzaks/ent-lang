@@ -36,6 +36,12 @@
 // GROWN-NEXT: step 3 machine 7 score 30 trail 3 scratch 7 sum 7 names 4 ok true
 // GROWN-NEXT: step 4 machine 8 score 40 trail 4 scratch 8 sum 104 names 6 ok true
 
+// Nor is the room a `for` works in (what its entities send and append):
+// with loops the first program has not, which add to a unique and
+// append to a transient buffer, the program still reads its file.
+// RUN: sed 's/Machine.frames == 3/false/; s/^system missing()/system extra() { for p: Position { Scratch += { v: p.x } } for p: Position { Score.points += p.y } for p: Position { Machine.frames += p.y } }  system missing()/; s/back() }$/back() extra() }/' %S/Inputs/world_save.ent > %t/loops.ent
+// RUN: %ent run %t/loops.ent | FileCheck %s --check-prefix=GROWN
+
 // A text of any length is kept apart from the world: a program that has
 // one in what would be saved is told so when it is built.
 // RUN: sed 's/^import console/import console  import text/; s/unique Step: i32/unique Step: i32  unique Note { words: text }/' %S/Inputs/world_save.ent > %t/note.ent

@@ -3148,8 +3148,12 @@ schedule slots() {
   to what the program declares of that, its old files are refused.
   What is transient is no part of it: transient uniques and buffers are
   kept after all that is saved, and can be changed, added and taken
-  away with the old files still read. There is no carrying a file over
-  to a new layout yet.
+  away with the old files still read. Nor is the room a `for` works in
+  (what its entities send, append and connect before it is put together
+  at the loop's end) part of it: two programs that declare the same
+  saved state read each other's files whatever their loops do, a
+  window's view the files of the run without one. There is no carrying
+  a file over to a new layout yet.
 - A text of any length (`text`, see above) in a component or in a unique
   that is not transient cannot be saved yet: such a text is kept apart
   from the world. A program that imports `world` and has one is told so

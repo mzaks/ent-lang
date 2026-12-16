@@ -788,6 +788,11 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
   // query matches.
   // Accumulates into resources use the same buffers, the id saying only
   // whether the row sent a value.
+  // (Room a `for` works in and leaves as it found it, as the rows appended
+  // and the edges connected inside queries below: placed after what a
+  // saved world holds, so a file is not the larger for it and is read by
+  // another program of the same state whatever its loops send.)
+  auto placeSends = [&] {
   module.walk([&](Operation *apply) {
     if (!isa<ApplyOp, AccumulateOp>(apply))
       return;
@@ -828,6 +833,7 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
     }
     layout.applies.push_back(std::move(entry));
   });
+  };
 
   // Relations: the edge table, the offsets, and the scratch for sorting.
   // The number of each entity's connect, for a tree with an order.
@@ -1242,6 +1248,7 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
   for (WorldBuffer &buffer : layout.buffers)
     if (!transient(buffer.op))
       placeBuffer(buffer);
+  auto placeAppends = [&] {
   module.walk([&](AppendOp append) {
     auto query = append->getParentOfType<QueryOp>();
     if (!query)
@@ -1268,9 +1275,11 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
     }
     layout.appends.push_back(std::move(entry));
   });
+  };
 
   // Edges connected inside queries: per row a source, a target and the
   // values, for each archetype the query matches.
+  auto placeConnects = [&] {
   module.walk([&](ConnectOp connect) {
     auto query = connect->getParentOfType<QueryOp>();
     if (!query)
@@ -1299,6 +1308,7 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
     }
     layout.connects.push_back(std::move(entry));
   });
+  };
 
   // The rings of the event logs.
   for (WorldLog &log : layout.logs) {
@@ -1339,6 +1349,9 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
   // Here ends what a saved world holds; the rest is transient.
   layout.savedBytes = llvm::alignTo(end, kArenaAlignment);
   end = layout.savedBytes;
+  placeSends();
+  placeAppends();
+  placeConnects();
   for (WorldResource &resource : layout.resources)
     if (transient(resource.op) && failed(placeResource(resource)))
       return failure();
