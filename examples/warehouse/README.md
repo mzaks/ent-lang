@@ -302,6 +302,35 @@ seed):
   69,879, 696,791); of a network trained 60 rounds the drawn brought
   more (69,735 and 69,186).
 
+### What is left to bring
+
+```
+python3 examples/warehouse/check/oracle.py seeds=8
+```
+
+`check/oracle.py` plays a game by looking ahead in the hall itself:
+every 8 frames the world is saved and loaded into 16 other halls, each
+given other stations for the robots about to choose (the first the four
+weights' own choice, the others that with about a third of them
+changed), each played 400 frames on by the four weights, and the game
+takes the orders of the one that brought most. Games of 4,000 frames,
+1,000 robots, loads brought on average:
+
+| tries, frames ahead | seeds | looking ahead | the four weights alone |
+|---|---|---|---|
+| 16, 400 | 201 to 208 | 14,043 | 13,660 |
+| 16, 1,000 | 201 to 204 | 14,015 | 13,735 |
+| 48, 400 | 201 to 204 | 14,132 | 13,735 |
+
+2 to 2.9% more, and more in every one of the 16 games (by 206 to 552
+loads): there is more to bring than the four weights and the network
+do. More tries bring a little more, looking further ahead does not.
+It is the least there is, the tries being changes at random; and it is
+a measure, not a policy: a game takes about a minute with 16 tries,
+some 200 times a policy's. Not tried: games of 20,000 frames, a hall of
+10,000 robots, the network in the four weights' place, and a network
+taught what the look-ahead chooses, which is what would come next.
+
 - The library is the processor's: a process has one world on a GPU
   (`docs/syntax.md`, The world), so many halls at once are threads.
 - A world saved here is `show.ent`'s and `warehouse.ent`'s too (`from=`
