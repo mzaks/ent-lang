@@ -1981,6 +1981,30 @@ taken better than his own, late in a life as early, all but the first
 fifty steps. So no measure of the guess for the way taken, on the walk
 or in the lives, says why he plays worse on them.
 
+A guess in two parts says where it is. With a spiking predictor and a
+file `mix_place.on` beside the run a guess's first 16 dimensions (the
+place) are his own predictor's and the other 48 the spiking one's; with
+`mix_rest.on` the other way about (Model.mix; his own with its carried
+state, so on the processor at its pace). Seed 1, the spiking predictor
+of seed 1:
+
+|  | first 100 lives | second 100 lives |
+|---|---|---|
+| his own predictor | 121.8; 7 | 152.4; 17 |
+| the place his own's, the rest the spiking one's | 139.2; 8 | 147.7; 11 |
+| the place the spiking one's, the rest his own's | 102.1; 1 | 119.5; 3 |
+| the spiking predictor | 114.1; 5 | 106.9; 3 |
+
+It is the place. With his own predictor's place and the spiking one's
+guess of all else he plays as with his own; with the spiking one's
+place and his own's guess of all else as with the spiking one. Of the
+place the spiking predictors leave 0.085 to 0.087 of no change on the
+walk's test pairs where his own leaves 0.075, the one measure they
+were behind in, and a small one; but a guess is charged for each place
+been at that it comes within a set distance of (predictor_avoid, by
+the first 16 dimensions), and what is left out of a way or kept turns
+on that distance. One run each.
+
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
 

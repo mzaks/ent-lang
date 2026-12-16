@@ -590,6 +590,8 @@ struct Model(Movable):
     # examples/jepa/spike_data.ent): its hidden neurons (0: none), its
     # steps a guess, and its weights, those out of a neuron a column.
     var spike: Int
+    var mix: Int  # a measure, with a spiking predictor: 1 the place's dimensions of a guess are his own predictor's (a file mix_place.on), 2 the others are (mix_rest.on)
+    var sp_tmp: List[Float64]
     var frames: Int  # predictor_frame: -1 not looked yet, 1 a file frames.on is beside the run, 0 none
     var rested: Bool  # a measure: a guess reads no carried state (a file rest.on beside the run)
     var sp_steps: Int
@@ -865,6 +867,8 @@ struct Model(Movable):
         self.route_log = -1
         self.talk = -1
         self.spike = 0
+        self.mix = 0
+        self.sp_tmp = List[Float64]()
         self.frames = -1
         self.rested = False
         self.sp_steps = 0
@@ -1451,8 +1455,13 @@ struct Model(Movable):
     def guess(mut self, window: List[Float64], at: Int, act: Int, mut out: List[Float64]):
         var d = self.d
         if self.spike > 0:
-            self.spike_guess(window, at + (self.hist - 1) * d, act, out)
-            return
+            if self.mix == 0:
+                self.spike_guess(window, at + (self.hist - 1) * d, act, out)
+                return
+            var tmp = List[Float64](length=d, fill=0.0)
+            self.spike_guess(window, at + (self.hist - 1) * d, act, tmp)
+            for k in range(d):
+                self.sp_tmp[k] = tmp[k]
         for j in range(self.hist * d):
             self.x[j] = window[at + j]
         for j in range(self.emb):
@@ -1477,6 +1486,12 @@ struct Model(Movable):
                 out[k] = window[last + k] + self.w[self.o_c + k] * s
             else:
                 out[k] = s
+        if self.spike > 0 and self.mix != 0:
+            # (mix 1: the place his own's, the rest the spiking one's; 2:
+            # the other way about)
+            for k in range(d):
+                if (k < self.place) != (self.mix == 1):
+                    out[k] = self.sp_tmp[k]
 
     # Every sequence of `horizon` actions from the window, as a tree (a
     # level's windows from the one before), each costed by the squared
@@ -2826,7 +2841,7 @@ struct Model(Movable):
                     for j in range(S):
                         self.sg[j] = states[node * S + j]
                     self.guess(windows, node * span, act, next)
-                    if S > 0 and level < horizon - 1 and not self.rested and self.spike == 0:
+                    if S > 0 and level < horizon - 1 and not self.rested and (self.spike == 0 or self.mix != 0):
                         for j in range(S):
                             self.hp[j] = states[node * S + j]
                         self.gru_step(next, 0, wider_states, child * S, none, -1)
@@ -3000,7 +3015,7 @@ struct Model(Movable):
                     for j in range(S):
                         self.sg[j] = states[node * S + j]
                     self.guess(windows, node * span, act, next)
-                    if S > 0 and level < horizon - 1 and not self.rested and self.spike == 0:
+                    if S > 0 and level < horizon - 1 and not self.rested and (self.spike == 0 or self.mix != 0):
                         for j in range(S):
                             self.hp[j] = states[node * S + j]
                         self.gru_step(next, 0, wider_states, child * S, none, -1)
@@ -3149,7 +3164,7 @@ struct Model(Movable):
                 self.sg[j] = hs[t * S + j]
             for k in range(horizon):
                 self.guess(window, 0, a[t + k] & 3, next)
-                if S > 0 and k < horizon - 1 and not self.rested and self.spike == 0:
+                if S > 0 and k < horizon - 1 and not self.rested and (self.spike == 0 or self.mix != 0):
                     for j in range(S):
                         self.hp[j] = self.sg[j]
                     self.gru_step(next, 0, after, 0, none, -1)
@@ -8815,6 +8830,8 @@ def predictor_spike(
     model[].sp_next = List[Int](length=h, fill=0)
     model[].sp_steps = Int(steps)
     model[].spike = h
+    model[].sp_tmp = List[Float64](length=d, fill=0.0)
+    model[].mix = 0
     # (what check/spike.py says of the same file: the answers' sizes
     # from the mean latent, action 0)
     var window = List[Float64](length=model[].hist * d, fill=0.0)
@@ -8829,6 +8846,12 @@ def predictor_spike(
     print("predictor: a spiking predictor of", h, "neurons,", Int(steps), "steps; from the mean latent, action 0, the answers' sizes sum to", total)
     model[].sp_fired = 0
     model[].sp_could = 0
+    if Path("mix_place.on").exists():
+        model[].mix = 1
+        print("predictor: a measure, a guess's first", model[].place, "dimensions are his own predictor's, the others the spiking one's")
+    elif Path("mix_rest.on").exists():
+        model[].mix = 2
+        print("predictor: a measure, a guess's first", model[].place, "dimensions are the spiking predictor's, the others his own's")
     return 1
 
 
