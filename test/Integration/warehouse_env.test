@@ -13,6 +13,8 @@
 
 // CHECK: no orders: digest 4653063066553245029, the program's 4653063066553245029
 // CHECK: a policy twice: digest 3925891305269424386 and 3925891305269424386; 271 brought, 261 with no orders
+// (The network ppo.py trained, ppo.npz: by numpy alone.)
+// CHECK: the network twice: digest {{[0-9]+}} and {{[0-9]+}}; {{[0-9]+}} brought
 // CHECK: its orders given again: digest 3925891305269424386
 // CHECK: saved and loaded: digest 3925891305269424386 at frame 400
 // CHECK: the program from that file: digest 6505368568621734273, the hall's with its orders left 6505368568621734273
@@ -22,4 +24,4 @@
 // LEARN: round 2: best 62.0, the mean's 60.5; weights -0.935 -0.206 -0.266 0.226
 // LEARN: on seeds it has not seen:
 // LEARN:   the seed's           52.0       49    0
-// LEARN:   learned              55.5       52    0
+// LEARN:   four weights         55.5       52    0

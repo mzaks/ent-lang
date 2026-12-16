@@ -124,7 +124,12 @@ def main():
     named = [("the seed's", hall_env.seeded), ("nearest", nearest),
              ("least loaded", hall_env.least_loaded)]
     if os.path.exists(path):
-        named.append(("learned", hall_env.Scored(read_weights(path))))
+        named.append(("four weights", hall_env.Scored(read_weights(path))))
+    # (The network ppo.py trained, where its file is.)
+    model = os.path.join(HERE, "ppo.npz")
+    if os.path.exists(model):
+        import ppo
+        named.append(("ppo", ppo.Net(model, given["every"])))
     compare(named, list(range(first, first + given["seeds"])), given)
 
 

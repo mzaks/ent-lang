@@ -39,7 +39,8 @@ on the GPU.
 first lines say what it may be given (`name=number`, in any order;
 `given.ent` reads them). `show.ent` is the same hall in a window,
 `env.ent` with `env.c` the library that `hall_env.py` gives to Python,
-`policy.py` what compares and learns policies on it.
+`policy.py` what compares and learns policies on it, `ppo.py` a network
+trained by PPO.
 
 ## A run that got stuck, found and gone back in
 
@@ -243,11 +244,63 @@ what varies is the seed):
   size too. Weights learned in games of 4,000 frames (2 minutes) bring
   68,889 in games of 20,000: no more than the least loaded station.
 
-Learning here is a search over four numbers, by games played whole: no
-network, no reward by the step, nothing a robot sees of the floor around
-it. What a policy that reads more would bring was not tried. The
-comparison's 192 halls of 1,000 robots for 4,000 frames take 10 s,
-policies in numpy included: about 77,000 frames of a hall a second.
+That learning is a search over four numbers, by games played whole: no
+network, no reward by the step. The comparison's 192 halls of 1,000
+robots for 4,000 frames take 10 s, policies in numpy included: about
+77,000 frames of a hall a second.
+
+### A network, by PPO
+
+```
+python3 -m venv build/warehouse/venv
+build/warehouse/venv/bin/pip install numpy torch
+build/warehouse/venv/bin/python examples/warehouse/ppo.py train
+python3 examples/warehouse/ppo.py compare seed=201 seeds=64 frames=20000
+```
+
+`ppo.py` trains a small network (52 numbers in, two layers of 128, a
+score for each of the four stations) by PPO, proximal policy
+optimization, the usual way of reinforcement learning. A robot is asked
+when it has its load; it sees, for each of its four stations, how far
+and to which side, the robots on their way there and those of them
+waiting, those standing in the station's aisle and in the lanes on the
+way, and of itself how deep in the aisle it is and its battery. Every
+robot plays the same network. Training needs PyTorch; the network it
+writes, `ppo.npz`, is plain arrays played by numpy alone, and
+`policy.py compare` plays it where the file is.
+
+The same seeds as the table above, loads brought on average (worst
+seed):
+
+| hall, frames | least loaded | four weights | the network |
+|---|---|---|---|
+| 1,000 robots, 4,000 | 13,482 (13,259) | 13,627 (13,385) | 13,621 (13,360) |
+| 1,000 robots, 20,000 | 68,774 (68,121) | 69,902 (69,203) | 69,879 (69,115) |
+| 10,000 robots, 20,000 | 691,975 (689,962) | 698,344 (696,784) | 697,876 (696,812) |
+
+- The network brings what the four weights bring, to a part in a
+  thousand, and 0.9 to 1.6% more than the least loaded station; nobody
+  stuck, and seed 1287 with rings of up to 44 not either (69,782). It
+  was trained on halls of 1,000 robots and plays one of 10,000 as well.
+  It does not bring more than four numbers found by search: either what
+  it sees more of does not help, or this training does not find it.
+- What a robot is paid decides it. Paid the frames of its own round
+  (from one load to the next), negative, a robot learns to go to the
+  nearest station at the others' cost: 67,429 in games of 20,000, under
+  the least loaded station's 68,774. Paid the mean of the rounds of
+  those who chose within 8 aisles and 64 frames of it: 69,461 with half
+  the pay shared, 69,735 with all of it (60 rounds of training each).
+  Within 16 aisles and 128 frames: 68,661.
+- Training: 64 halls of 1,000 robots side by side, begun at different
+  frames of a game of 20,000, 2,000 frames a round, about 380,000
+  choices a round, 180 rounds in 21 minutes, all on the processor (the
+  halls are its threads' anyway; a network this small is no work for a
+  GPU). What it brought in training stopped rising at about round 80.
+  One run of each setting, one seed of the network's own.
+- The network's choices drawn by how likely it holds each, as in
+  training, bring the same or a little less than its likeliest (13,577,
+  69,879, 696,791); of a network trained 60 rounds the drawn brought
+  more (69,735 and 69,186).
 
 - The library is the processor's: a process has one world on a GPU
   (`docs/syntax.md`, The world), so many halls at once are threads.

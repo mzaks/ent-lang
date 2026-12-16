@@ -69,6 +69,15 @@ def main():
          f"digest {one.digest} and {two.digest}; {one.brought} brought, "
          f"{plain.brought} with no orders")
 
+    # (The network ppo.py trained draws its choices: by the hall's seed
+    # and frame, so its game is the same twice too.)
+    model = os.path.join(os.path.dirname(hall_env.__file__), "ppo.npz")
+    if os.path.exists(model):
+        import ppo
+        a, b = played(ppo.Net(model)), played(ppo.Net(model))
+        look("the network twice", a.digest == b.digest != plain.digest,
+             f"digest {a.digest} and {b.digest}; {a.brought} brought")
+
     again = hall_env.Hall(robots=ROBOTS, seed=SEED)
     for order in orders:
         again.order[:] = order
