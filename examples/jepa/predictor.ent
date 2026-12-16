@@ -331,6 +331,10 @@ extern proc predictor_kept(model: i64, put: i32, kept: mut Kept) -> i32
 // on the processor. 1, or 0 where the numbers do not fit the model.
 buffer SpikeW { v: f32 } capacity 1200000
 extern proc predictor_spike(model: i64, hidden: i32, steps: i32, w: SpikeW) -> i32
+// A measure (a file heads.on beside the run): what the heads say of the
+// guesses 1 to 4 steps on against what they say of the frames that
+// came, printed.
+extern proc predictor_heads_drift(model: i64, latents: Latents, actions: Actions)
 extern proc predictor_ext(model: i64, on: i32)
 extern proc predictor_ahead(model: i64, nums: mut AheadNums, map: mut AheadMap, belief: mut AheadBelief) -> i32
 extern proc predictor_lived(model: i64, right: f64, down: f64, left: f64, up: f64)

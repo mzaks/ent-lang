@@ -967,6 +967,7 @@ system steps() {
       exit_status(1)
     }
   }
+  predictor_heads_drift(Model.handle, Latents, Actions)
 }
 
 schedule headed() run_if Train.head > 0 { head() }

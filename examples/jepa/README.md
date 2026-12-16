@@ -1885,7 +1885,33 @@ life fewer and clears fewer mazes. So the search is not it, and the
 state not carried is the first hundred's difference and a small part of
 the second's: 40 of its 45 pellets a life are the spiking predictor's
 own, in its guesses or in what the heads, trained beside his own
-predictor, read from them. Not taken apart.
+predictor, read from them.
+
+Taken apart on the held-out frames, it is in neither. With a file
+`heads.on` beside a run, predictor_heads_drift says for 1 to 4 steps
+on, the actions as taken, how far the guess is from the frame that
+came and, a head each, what the head says of the guess against what it
+says of that frame. Seed 1, the guess's squared distance (no change:
+75.9, 107.1, 124.1, 137.8) and, 4 steps on, the mean difference in what
+the eats, caught ahead, nearest pellet and blocked heads say:
+
+|  | 1 step | 2 | 3 | 4 | eats | caught ahead | nearest pellet | blocked |
+|---|---|---|---|---|---|---|---|---|
+| his own predictor | 39.8 | 59.8 | 72.7 | 82.0 | 0.149 | 0.112 | 0.038 | 0.144 |
+| the same, no carried state | 55.9 | 83.4 | 100.4 | 111.1 | 0.240 | 0.181 | 0.042 | 0.347 |
+| the spiking predictor | 39.3 | 58.8 | 72.1 | 81.6 | 0.156 | 0.114 | 0.040 | 0.154 |
+
+The spiking predictor's guesses are as near as his own's at every step
+and the heads read them as they read his own's; his own without its
+state is far worse at both and plays far better. In the lives too a
+step guessed is no farther off (the planner's loop, the moves, first
+and second hundred: 39.0 and 41.5 of 77.9 and 79.4 where his own 43.2
+and 46.9 of 79.6 and 85.5). What does differ in the second hundred is
+how he is caught: walking into the ghost 32 times of 97 where 17 of 83,
+the ghost two steps off 31 where 16, and on steps whose risk the
+ghosts' weighing said under 0.01 caught 39 times in 19091 where 31 in
+30384. That weighing does not ask the predictor. Why the choice of
+predictor shows there is not known; one run.
 
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.

@@ -2970,6 +2970,70 @@ struct Model(Movable):
         self.parts[2] = right_up / Float64(max(n_up, 1))
         return err / Float64(max(count, 1))
 
+    # A measure (a file heads.on beside the run): what the heads say of
+    # a guess `horizon` steps on, the actions as taken, against what they
+    # say of the frame that came. A line a head: the mean of what it says
+    # of the frames, of the guesses, the mean difference's size, and how
+    # often the two are on the same side of a half; over the four
+    # actions a head is asked of. Before them the guess's squared
+    # distance from the frame, and no change's.
+    def heads_drift(mut self, z: List[Float64], a: List[Int], horizon: Int):
+        var d = self.d
+        var span = self.hist * d
+        var n = len(a)
+        var window = List[Float64](length=span, fill=0.0)
+        var next = List[Float64](length=d, fill=0.0)
+        var S = self.st
+        var hs = self.roll(z, a) if S > 0 else List[Float64]()
+        var after = List[Float64](length=S, fill=0.0)
+        var none = List[Float64]()
+        var heads = min(self.heads, 7)
+        var of_frame = List[Float64](length=7, fill=0.0)
+        var of_guess = List[Float64](length=7, fill=0.0)
+        var apart = List[Float64](length=7, fill=0.0)
+        var same = List[Float64](length=7, fill=0.0)
+        var err = 0.0
+        var still = 0.0
+        var count = 0
+        for t in range(self.hist - 1, n - horizon):
+            var target = (t + horizon) * d
+            for j in range(span):
+                window[j] = z[(t - self.hist + 1) * d + j]
+            for j in range(S):
+                self.sg[j] = hs[t * S + j]
+            for k in range(horizon):
+                self.guess(window, 0, a[t + k] & 3, next)
+                if S > 0 and k < horizon - 1 and not self.rested and self.spike == 0:
+                    for j in range(S):
+                        self.hp[j] = self.sg[j]
+                    self.gru_step(next, 0, after, 0, none, -1)
+                    for j in range(S):
+                        self.sg[j] = after[j]
+                for j in range(span - d):
+                    window[j] = window[j + d]
+                for j in range(d):
+                    window[span - d + j] = next[j]
+            for j in range(d):
+                var x = next[j] - z[target + j]
+                err += x * x
+                var y = z[t * d + j] - z[target + j]
+                still += y * y
+            for k in range(heads):
+                for act in range(ACTIONS):
+                    var f = self.said(z, target, k, act)
+                    var g = self.said(next, 0, k, act)
+                    of_frame[k] += f
+                    of_guess[k] += g
+                    apart[k] += abs(f - g)
+                    if (f > 0.5) == (g > 0.5):
+                        same[k] += 1.0
+            count += 1
+        var m = Float64(max(count, 1))
+        print("heads", horizon, "steps on:", count, "frames; the guess", err / m, "from the frame, no change", still / m)
+        for k in range(heads):
+            print("  head", k, ": of the frames", of_frame[k] / (4.0 * m), "of the guesses", of_guess[k] / (4.0 * m),
+                  "apart", apart[k] / (4.0 * m), "same side of a half", same[k] / (4.0 * m))
+
     def adam(mut self):
         self.steps += 1
         var b1 = 0.9
@@ -8714,6 +8778,23 @@ def predictor_drift(
         print("predictor: a drift needs a latent an action, more than the history and horizon")
         return -1.0
     return model[].drift(latents(nz, z), actions(na, a), Int(horizon))
+
+
+# A measure, where a file heads.on is beside the run: Model.heads_drift
+# for 1 to 4 steps on, printed.
+@export("ent_predictor_predictor_heads_drift")
+def predictor_heads_drift(
+    handle: Int64, nz: Int32, z: ImmPointer[Float32, _], na: Int32, a: ImmPointer[Int32, _],
+) abi("C"):
+    var model = model_at(handle)
+    if not Path("heads.on").exists():
+        return
+    if Int(nz) != Int(na) * model[].d or Int(na) <= model[].hist + 4:
+        return
+    var zs = latents(nz, z)
+    var acts = actions(na, a)
+    for k in range(1, 5):
+        model[].heads_drift(zs, acts, k)
 
 
 @export("ent_predictor_predictor_wall")
