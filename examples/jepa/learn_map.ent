@@ -213,6 +213,15 @@ system configure() {
   if argument_count() > 6 { Run.classes = min(number(argument(6)) as i32, 64) }
   // (the 66th argument: the encoder's hidden neurons, 256 if not given)
   if argument_count() > 65 { Run.hidden = min(number(argument(65)) as i32, 512) }
+  // (the 67th argument at 1, a measure: the encoder's gradient leaves
+  // out how a spike changes the neurons it goes to in the steps after,
+  // which is e-prop's gradient (examples/snn_train: bptt.ent's
+  // Backward.through at nought, check/same_gradient.ent). What comes
+  // back to its readouts from the predictor and the heads is as it was.)
+  if argument_count() > 66 && number(argument(66)) as i32 == 1 {
+    Backward.through = 0.0
+    put("a measure: the encoder learns by e-prop's gradient")
+  }
   if argument_count() > 7 { Model.ceiling = number(argument(7)) as f32 }
   if argument_count() > 8 { Train.goals = number(argument(8)) as i32 }
   if argument_count() > 9 { Train.random = number(argument(9)) as i32 }
@@ -965,7 +974,8 @@ system steps() {
   }
   if Spiked.hidden > 0 {
     if predictor_spike(Model.handle, Spiked.hidden, Spiked.steps, SpikeW) == 1 {
-      put("a measure: he plans with the spiking predictor of spike.bin, {Spiked.hidden} neurons, {if Spiked.steps < 0 { -Spiked.steps } else { Spiked.steps }} steps a guess, the search on the processor")
+      let a_guess = if Spiked.steps < 0 { -Spiked.steps } else { Spiked.steps }
+      put("a measure: he plans with the spiking predictor of spike.bin, {Spiked.hidden} neurons, {a_guess} steps a guess, the search on the processor")
     } else {
       exit_status(1)
     }
