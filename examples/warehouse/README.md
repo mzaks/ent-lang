@@ -340,6 +340,46 @@ taught what the look-ahead chooses, which is what would come next.
   loaded station for 2,000 frames, saved, and 1,000 frames on in the
   window and in Python: the same world, byte for byte.
 
+## On other machines
+
+`aws/` has what runs the hall on rented machines (its README: the
+steps, the scripts, what they cost). One hall is far too small to split
+over machines, so they are for more halls, each its own seed: the same
+seeds must say the same digests whatever the processor, and many seeds
+say how often a hall gets stuck. `aws/laptop.txt` is the HX 370's seeds
+1 to 3,000 (1,000 robots, 20,000 frames, rings of up to 44), a line a
+seed: its digest, how many robots stuck, the first one's frame.
+
+Two servers, the compiler built on each from this repository: AMD
+(c7a.16xlarge, EPYC 9R14, 64 cores) and ARM (c8g.16xlarge, Graviton4,
+Neoverse V2, 64 cores), another instruction set.
+
+| | AMD | ARM | the HX 370 |
+|---|---|---|---|
+| seeds 1 to 3,000, a seed's line | all 3,000 the same | all 3,000 the same | |
+| 100,000 robots, 1,000 frames, one thread | digest 7852331915912355428, 18.5 s | the same, 21.6 s | the same, 20.5 s |
+| the same on all threads (`--parallel`) | the same digest, 6.6 s | the same, 3.8 s | the same, 7.8 s |
+| seeds a second, a seed a thread | 53 | 50 | 12 |
+
+103,000 seeds on the AMD server (1 to 103,000; the last 100,000 in
+31.5 minutes):
+
+- 22 got stuck: one in 4,682, and the rate lies between one in 3,092
+  and one in 7,089 nineteen times of twenty. The one seed in the first
+  3,000 had left it between one in 530 and one in 17,000.
+- The first robot stood at frame 3,100 in the earliest and at 19,772 in
+  the latest, in half of them by 12,823: one to four in every 2,000
+  frames after the first 2,000, so a longer game would likely have
+  more.
+- 192 to 899 of the 1,000 robots stuck at the end, in half of the seeds
+  880 or more.
+- Two of them run again on the HX 370 (`seed=22669`, the earliest, and
+  `seed=4974`, the latest) say the server's digest, robots and frame.
+
+`aws/summary.py` says these from the seeds' lines, `aws/compare.py`
+holds a machine's lines against `laptop.txt`. One run; the server's
+times are its own, with nothing else on it.
+
 ## The floor
 
 x goes east and y south; an aisle at every third column, shelves
