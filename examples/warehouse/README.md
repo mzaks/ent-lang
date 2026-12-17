@@ -419,10 +419,51 @@ up to 44, orders every 8 frames):
   time and free at the end is not counted for the policies: a game
   from Python says only the end.)
 
+More machines at once (`aws/scale.sh`: four c7a.4xlarge of 16 cores,
+4,000 seeds a machine, each its own stretch of the million):
+
+| machines | seeds | seconds | seeds a second |
+|---|---|---|---|
+| 1 | 4,000 | 273 | 14.7 |
+| 2 | 8,000 | 272 | 29.4 |
+| 4 | 16,000 | 273 | 58.7 |
+
+Twice the machines, twice the halls: a seed is its own and nothing goes
+between them. The 28,000 lines are the ARM server's for those seeds.
+
+The limit of the rings that go round, seeds 1 to 100,000 at each (one
+limit a machine of those four, 1 h 53 min to 2 h 11 min; 44 from the
+sweep above):
+
+| rings of up to | a robot stuck at the end | one in | between |
+|---|---|---|---|
+| 40 | 1,288 | 78 | 74 and 82 |
+| 44 | 21 | 4,762 | 3,115 and 7,280 |
+| 48 | 21 | 4,762 | the same seeds |
+| 52 | 21 | 4,762 | the same seeds |
+| 64 | 1 | 100,000 | 17,653 and 566,507 |
+
+- With 44, 48 and 52 every one of the 100,000 seeds says the same line,
+  digest and all: no ring of 45 to 52 robots came up in any of them.
+  Rings come in few lengths (the one of seed 1287 has 56 robots), so the
+  rate goes down in steps, not little by little: 44 was no lucky pick,
+  anything from 44 to 52 is the same hall.
+- From 40 to 44 it falls to a sixtieth; 1,342 seeds say another digest.
+  With 40, 13 of the 1,288 end with fewer than 100 robots stuck, one
+  with a single robot.
+- With 64, the limit where nothing is said, one seed still stands
+  (97497: 877 robots, the first at frame 10,308, the same with 44): a
+  ring longer than 64. So the hall as it is given is not free of it
+  either, only rare: this one in 100,000, and that could be anything
+  from one in 17,653 to one in 566,507.
+- Two seeds (8723, 36031) have a robot stuck for a time and none at the
+  end at every limit, 40 and 64 too: whatever holds that robot for
+  1,000 frames is not a ring too long to go round.
+
 `aws/summary.py` says these from the seeds' lines, `aws/compare.py`
 holds a machine's lines against `laptop.txt` and another machine's.
 One run of each; the servers' times are their own, with nothing else on
-them. The four instances together about $33.
+them. All the instances together about $44.
 
 ## The floor
 

@@ -16,7 +16,8 @@ been run is in the main README (On other machines).
 | 1 | The same digests: 100,000 robots for 1,000 frames on one thread, on all, on a GPU; seeds 1 to 3,000 of the sweep | `x86`, `arm`, `gpu`, one after the other | some minutes each (all three done) |
 | 2 | 100,000 seeds: how long a seed takes there | `x86` | half an hour (done: 53 seeds a second) |
 | 3 | A million seeds | `x86` or `arm` | five to six hours (done on `arm`: 51 seeds a second, 5 h 27 min) |
-| 4 | Seeds a second on 1, 2 and 4 machines (`scale.sh`) | 4 x c7a.4xlarge | half an hour (not run) |
+| 4 | Seeds a second on 1, 2 and 4 machines (`scale.sh`) | 4 x c7a.4xlarge | done: setup 4 minutes, the rounds 14 |
+| 6 | 100,000 seeds at other ring limits (40, 48, 52, 64), one a machine: `SETTINGS='robots=1000 frames=20000 ring=40' run.sh sweep 1 100000` | the same four | done: about two hours |
 | 5 | Seeds under the policies (`policies.py`): the ones that got stuck, and a stretch of all | `x86` | done: 316 seeds under four policies in a minute, 100,000 under three in 3 h 21 min (25 games a second) |
 
 All within 64 vCPUs at a time (one 16xlarge, or four 4xlarge). Setup
@@ -65,7 +66,7 @@ aws/compare.py n0 ../../../build/warehouse/aws/arm/seeds-3001-997000.txt
 
 Each machine takes its own stretch of seeds, so there is nothing
 between them: `scale.txt` says the seeds a second of each round, the
-machines' own added up. Not run yet.
+machines' own added up.
 
 ## Under the policies
 
