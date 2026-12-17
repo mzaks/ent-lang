@@ -13,11 +13,11 @@ been run is in the main README (On other machines).
 
 | | what | machine | about |
 |---|---|---|---|
-| 1 | The same digests: 100,000 robots for 1,000 frames on one thread, on all, on a GPU; seeds 1 to 3,000 of the sweep | `x86`, `arm`, `gpu`, one after the other | some minutes each (`x86` and `arm` done) |
+| 1 | The same digests: 100,000 robots for 1,000 frames on one thread, on all, on a GPU; seeds 1 to 3,000 of the sweep | `x86`, `arm`, `gpu`, one after the other | some minutes each (all three done) |
 | 2 | 100,000 seeds: how long a seed takes there | `x86` | half an hour (done: 53 seeds a second) |
 | 3 | A million seeds | `x86` or `arm` | five to six hours (done on `arm`: 51 seeds a second, 5 h 27 min) |
 | 4 | Seeds a second on 1, 2 and 4 machines (`scale.sh`) | 4 x c7a.4xlarge | half an hour (not run) |
-| 5 | Seeds under the policies (`policies.py`): the ones that got stuck, and a stretch of all | this machine for the stuck ones; `x86` for 100,000 | minutes; an hour |
+| 5 | Seeds under the policies (`policies.py`): the ones that got stuck, and a stretch of all | `x86` | done: 316 seeds under four policies in a minute, 100,000 under three in 3 h 21 min (25 games a second) |
 
 All within 64 vCPUs at a time (one 16xlarge, or four 4xlarge). Setup
 on `x86` took a few minutes, steps 1 and 2 together 50 minutes of the

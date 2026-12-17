@@ -361,6 +361,12 @@ Neoverse V2, 64 cores), another instruction set.
 | the same on all threads (`--parallel`) | the same digest, 6.6 s | the same, 3.8 s | the same, 7.8 s |
 | seeds a second, a seed a thread | 53 | 50 | 12 |
 
+And a third, for its GPU (g5.2xlarge: NVIDIA A10G, 8 threads of an EPYC
+7R32): the hall of 100,000 robots built `--gpu` says the same digest in
+0.75 s (the RTX 4050 here in 0.71 s), on one thread in 28.9 s and on
+all 8 in 14.8 s, and its seeds 1 to 3,000 are the same lines. So two
+instruction sets, four processors and two GPUs say one thing.
+
 A million seeds (1 to 1,000,000), the first 3,000 and the next 100,000
 on both servers and all the same there, the rest on the ARM one (997,000
 seeds in 5 hours 27 minutes, 51 a second):
@@ -384,18 +390,39 @@ seeds in 5 hours 27 minutes, 51 a second):
   again here by its seed: `seed=22669` and
   `seed=4974` on the HX 370 say the server's digest, robots and frame.
 
-The 22 of the first 103,000, played from Python on the library under
-the policies (`aws/policies.py`, on the HX 370; 20,000 frames, rings of
-up to 44): the seed's own choice stuck in all 22 and with the sweep's
-digest in each, 40,338 loads brought on average; the least loaded
-station stuck in none, 68,630; the four weights in none, 69,862; the
-network in none, 69,725. That is of the halls the seed's choice gets
-stuck; whether a policy gets other halls stuck was not run.
+Under the policies, played from Python on the library, a game a
+process (`aws/policies.py`, on the AMD server; 20,000 frames, rings of
+up to 44, orders every 8 frames):
+
+| | the seed's choice | least loaded | four weights | the network |
+|---|---|---|---|---|
+| the 316 seeds of `aws/stuck.txt`: with a robot stuck at the end | 298 | 0 | 0 | 0 |
+| loads brought in them, on average | 40,283 | 68,674 | 69,859 | 69,840 |
+| seeds 1 to 100,000: with a robot stuck at the end | 21 | 12 | 0 | 1 |
+| loads brought in them, on average | | 68,700 | 69,878 | 69,870 |
+
+- No policy gets a hall stuck that the seed's choice does, and the
+  seed's own choice from Python says the sweep's digest in all 316.
+- The least loaded station gets halls of its own stuck, 12 in 100,000
+  (seeds 874, 1301, 16684, 39772, 40946, 54350, 67658, 76985, 77094,
+  80856, 83982, 94049), none of them a seed the seed's choice gets
+  stuck: one in 8,333, between one in 4,767 and one in 14,567 nineteen
+  times of twenty, where the seed's choice has one in 4,762 (3,115 to
+  7,280). That a policy keeps the halls going that were known to stand
+  says nothing of the others.
+- The network has one (seed 45788, 891 robots, the first at frame
+  12,889): between one in 17,653 and one in 566,507. The four weights
+  have none: fewer than one in 26,032.
+- So the four weights bring 5% more than the seed's choice and were
+  not seen to stop a hall in 100,000; of a million nothing is known.
+  What happened in the 13 halls was not looked at. (A robot stuck for a
+  time and free at the end is not counted for the policies: a game
+  from Python says only the end.)
 
 `aws/summary.py` says these from the seeds' lines, `aws/compare.py`
 holds a machine's lines against `laptop.txt` and another machine's.
 One run of each; the servers' times are their own, with nothing else on
-them. The two instances together about $19.
+them. The four instances together about $33.
 
 ## The floor
 
