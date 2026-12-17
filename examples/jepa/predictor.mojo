@@ -3131,6 +3131,119 @@ struct Model(Movable):
         self.spike = spike
         self.rested = rested
 
+    # A measure (heads.on): the place of guesses chained four steps along
+    # ways drawn at random, not the ways taken, against where the maze
+    # has him then. The held-out frames' places (their first `place`
+    # dimensions, the same on every visit of a tile) are told apart, and
+    # where each way led from each is read from the frames themselves; a
+    # chain ends where that is not known. A line a predictor and a step:
+    # the guess's squared distance in the place's dimensions from the
+    # place he would be at, how often the place nearest the guess is that
+    # one, and how often the guess is within the same-place distance
+    # (near2) of it.
+    def chain_place(mut self, z: List[Float64], a: List[Int], every: Int):
+        var d = self.d
+        var pd = self.place
+        var n = len(a)
+        if pd <= 0:
+            return
+        var span = self.hist * d
+        var spots = List[Float64]()
+        var at = List[Int](length=n, fill=-1)
+        for t in range(n):
+            var found = -1
+            for p in range(len(spots) // pd):
+                var far = 0.0
+                for k in range(pd):
+                    var e = z[t * d + k] - spots[p * pd + k]
+                    far += e * e
+                if far < 1.0e-3:
+                    found = p
+                    break
+            if found < 0:
+                found = len(spots) // pd
+                for k in range(pd):
+                    spots.append(z[t * d + k])
+            at[t] = found
+        var count = len(spots) // pd
+        var to = List[Int](length=count * 4, fill=-1)
+        for t in range(n - 1):
+            # (a frame after an episode's beginning is far off: left out)
+            var far = 0.0
+            for k in range(pd):
+                var e = z[(t + 1) * d + k] - z[t * d + k]
+                far += e * e
+            if far < 4.0 * self.step2 or at[t + 1] == at[t]:
+                to[at[t] * 4 + (a[t] & 3)] = at[t + 1]
+        var S = self.st
+        var hs = self.roll(z, a) if S > 0 else List[Float64]()
+        var after = List[Float64](length=S, fill=0.0)
+        var none = List[Float64]()
+        var window = List[Float64](length=span, fill=0.0)
+        var next = List[Float64](length=d, fill=0.0)
+        var spike = self.spike
+        var rested = self.rested
+        print("chains: ", count, "places among the held-out frames")
+        for mode in range(3):
+            if mode == 2 and spike == 0:
+                continue
+            self.spike = spike if mode == 2 else 0
+            self.rested = mode == 1
+            var err = List[Float64](length=4, fill=0.0)
+            var right = List[Float64](length=4, fill=0.0)
+            var within = List[Float64](length=4, fill=0.0)
+            var tried = List[Float64](length=4, fill=0.0)
+            var draw = UInt64(12345)
+            for t in range(self.hist - 1, n - 1, every):
+                for j in range(span):
+                    window[j] = z[(t - self.hist + 1) * d + j]
+                for j in range(S):
+                    self.sg[j] = hs[t * S + j]
+                var here = at[t]
+                for k in range(4):
+                    draw = draw * 6364136223846793005 + 1442695040888963407
+                    var act = Int((draw >> 33) & 3)
+                    var dest = to[here * 4 + act]
+                    if dest < 0:
+                        break
+                    self.guess(window, 0, act, next)
+                    if S > 0 and k < 3 and not self.rested and self.spike == 0:
+                        for j in range(S):
+                            self.hp[j] = self.sg[j]
+                        self.gru_step(next, 0, after, 0, none, -1)
+                        for j in range(S):
+                            self.sg[j] = after[j]
+                    for j in range(span - d):
+                        window[j] = window[j + d]
+                    for j in range(d):
+                        window[span - d + j] = next[j]
+                    here = dest
+                    var best = -1
+                    var least = 1.0e30
+                    var mine = 0.0
+                    for p in range(count):
+                        var far = 0.0
+                        for q in range(pd):
+                            var e = next[q] - spots[p * pd + q]
+                            far += e * e
+                        if far < least:
+                            least = far
+                            best = p
+                        if p == here:
+                            mine = far
+                    err[k] += mine
+                    tried[k] += 1.0
+                    if best == here:
+                        right[k] += 1.0
+                    if mine < self.near2:
+                        within[k] += 1.0
+            for k in range(4):
+                var m = max(tried[k], 1.0)
+                print("  chains, mode", mode, "(0 his own, 1 no state, 2 spiking), step", k + 1, ":", Int(tried[k]),
+                      "guesses; from the place", err[k] / m, "the nearest place that one", right[k] / m, "within the same-place distance", within[k] / m)
+        self.spike = spike
+        self.rested = rested
+
     # A measure (a file heads.on beside the run): what the heads say of
     # a guess `horizon` steps on, the actions as taken, against what they
     # say of the frame that came. A line a head: the mean of what it says
@@ -8992,6 +9105,10 @@ def predictor_heads_drift(
         return
     var zs = latents(nz, z)
     var acts = actions(na, a)
+    if Path("chains.on").exists():
+        # (the chains alone)
+        model[].chain_place(zs, acts, 2)
+        return
     for k in range(1, 5):
         model[].heads_drift(zs, acts, k)
     model[].ways_drift(zs, acts, 5)

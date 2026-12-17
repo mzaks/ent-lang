@@ -2005,6 +2005,42 @@ been at that it comes within a set distance of (predictor_avoid, by
 the first 16 dimensions), and what is left out of a way or kept turns
 on that distance. One run each.
 
+The place guessed better does not mend it. spike_data.ent's twelfth
+argument counts the errors of the first 16 dimensions so many times in
+what is learned from; e-prop, seed 1, six times through, on the walk's
+test pairs and then played as before:
+
+|  | all | place | the rest | first 100 lives | second 100 lives |
+|---|---|---|---|---|---|
+| the place counted once (above) | 0.483 | 0.087 | 0.524 | 114.1; 5 | 106.9; 3 |
+| 10 times | 0.484 | 0.041 | 0.529 | 133.5; 2 | 121.9; 2 |
+| 30 times | 0.487 | 0.034 | 0.533 | 105.0; 0 | 118.5; 5 |
+
+Half his own predictor's error of the place, and the lives are the
+other spiking predictors'. With `chains.on` beside `heads.on`,
+Model.chain_place follows four guesses one from another along ways
+drawn at random (not the ways taken) and holds each guess's place
+against where the maze has him then (the held-out frames' 247 places
+told apart by their first 16 dimensions, where each way leads read from
+the frames). How often the place nearest the guess is the right one,
+steps 1 to 4: his own 0.886 0.755 0.660 0.571; his own without its
+carried state 0.463 0.353 0.252 0.167; the spiking predictor 0.884
+0.747 0.635 0.548; the one with the place counted 30 times 0.952 0.884
+0.807 0.731. So it is not how well the place is guessed: the one that
+guesses it best plays as the other spiking ones, and his own without
+its state, which loses the place at once, plays 147.6.
+
+What holds over the runs so far is which network the place's numbers
+come from. Second hundred lives, pellets a life: from his own
+predictor's network 152.4 (whole), 147.6 (no state), 147.7 (the rest
+the spiking one's); from a spiking network 106.9, 138.1, 119.8 (seeds 1
+to 3), 121.9 and 118.5 (the place counted 10 and 30 times), 119.5 (the
+rest his own's). What it is in those numbers is not found. One thing
+seen and not followed: over the other 48 dimensions the four ways'
+guesses of his own predictor lie twice as far apart as the spiking
+one's (14.1 squared about their mean where 7.6); his own has an output
+layer an action, the spiking one the action as four of its 68 inputs.
+
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
 
