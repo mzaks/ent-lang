@@ -29,7 +29,9 @@ case $kind in
   gpu) TYPE=${TYPE:-g5.2xlarge}; ARCH=amd64
        AMI=${AMI:-$(aws ssm get-parameter --region "$REGION" --query Parameter.Value --output text \
          --name /aws/service/deeplearning/ami/x86_64/base-oss-nvidia-driver-gpu-ubuntu-24.04/latest/ami-id)} ;;
-  *) echo "x86, arm or gpu" >&2; exit 2 ;;
+  # (One of several small ones, for aws/scale.sh: n0, n1, ...)
+  n[0-9]*) TYPE=${TYPE:-c7a.4xlarge}; ARCH=amd64 ;;
+  *) echo "x86, arm, gpu or n0, n1, ..." >&2; exit 2 ;;
 esac
 AMI=${AMI:-$(aws ssm get-parameter --region "$REGION" --query Parameter.Value --output text \
   --name /aws/service/canonical/ubuntu/server/24.04/stable/current/$ARCH/hvm/ebs-gp3/ami-id)}

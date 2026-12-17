@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""What a sweep found: how many seeds got stuck, with the range the
-rate lies in 19 times of 20 (Wilson's), when the first robot stood, and
-how many robots stood in the end.
+"""What a sweep found: in how many seeds a robot was stuck at the end,
+with the range the rate lies in 19 times of 20 (Wilson's), when the
+first robot stood, and how many robots stood in the end; and in how
+many a robot was stuck for a time (it wanted a tile for `patience`
+frames) and none was at the end.
 
   aws/summary.py <seeds file> ...     (lines `seed digest stuck first`)
 """
@@ -18,8 +20,14 @@ def main():
                 seeds[int(seed)] = (int(stuck), int(first))
     n = len(seeds)
     bad = sorted((first, seed, stuck) for seed, (stuck, first) in seeds.items() if stuck)
+    free = sorted(seed for seed, (stuck, first) in seeds.items()
+                  if not stuck and first >= 0)
     k = len(bad)
-    print(f"{n} seeds, {k} with a robot stuck")
+    print(f"{n} seeds, {k} with a robot stuck at the end")
+    if free:
+        print(f"and {len(free)} where a robot was stuck for a time and none "
+              f"at the end: " + " ".join(str(seed) for seed in free[:30])
+              + (" ..." if len(free) > 30 else ""))
     if not n:
         return
     z = 1.96

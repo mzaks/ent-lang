@@ -361,24 +361,41 @@ Neoverse V2, 64 cores), another instruction set.
 | the same on all threads (`--parallel`) | the same digest, 6.6 s | the same, 3.8 s | the same, 7.8 s |
 | seeds a second, a seed a thread | 53 | 50 | 12 |
 
-103,000 seeds on the AMD server (1 to 103,000; the last 100,000 in
-31.5 minutes):
+A million seeds (1 to 1,000,000), the first 3,000 and the next 100,000
+on both servers and all the same there, the rest on the ARM one (997,000
+seeds in 5 hours 27 minutes, 51 a second):
 
-- 22 got stuck: one in 4,682, and the rate lies between one in 3,092
-  and one in 7,089 nineteen times of twenty. The one seed in the first
-  3,000 had left it between one in 530 and one in 17,000.
-- The first robot stood at frame 3,100 in the earliest and at 19,772 in
-  the latest, in half of them by 12,823: one to four in every 2,000
-  frames after the first 2,000, so a longer game would likely have
-  more.
-- 192 to 899 of the 1,000 robots stuck at the end, in half of the seeds
-  880 or more.
-- Two of them run again on the HX 370 (`seed=22669`, the earliest, and
-  `seed=4974`, the latest) say the server's digest, robots and frame.
+- In 298 a robot was stuck at the end: one in 3,356, and the rate lies
+  between one in 2,996 and one in 3,759 nineteen times of twenty. The
+  one seed in the first 3,000 had left it between one in 530 and one in
+  17,000; the first 103,000, with 22, between one in 3,092 and one in
+  7,089.
+- In 18 more a robot was stuck for a time (it wanted a tile for 1,000
+  frames) and none was at the end: a hall can come free again. What
+  happened in those was not looked at.
+- The first robot stood at frame 1,430 in the earliest and at 19,944 in
+  the latest, in half of them by 12,199: 10 and 13 in the first two
+  stretches of 2,000 frames, 24 to 47 in each of the others. A longer
+  game would have more.
+- Of the 1,000 robots, 42 to 902 stuck at the end; in 240 of the 298
+  between 800 and 899, in 61 fewer than 850: mostly the whole hall, at
+  times a part of it.
+- `aws/stuck.txt` has their lines, the 298 and the 18. Any of them is run
+  again here by its seed: `seed=22669` and
+  `seed=4974` on the HX 370 say the server's digest, robots and frame.
+
+The 22 of the first 103,000, played from Python on the library under
+the policies (`aws/policies.py`, on the HX 370; 20,000 frames, rings of
+up to 44): the seed's own choice stuck in all 22 and with the sweep's
+digest in each, 40,338 loads brought on average; the least loaded
+station stuck in none, 68,630; the four weights in none, 69,862; the
+network in none, 69,725. That is of the halls the seed's choice gets
+stuck; whether a policy gets other halls stuck was not run.
 
 `aws/summary.py` says these from the seeds' lines, `aws/compare.py`
-holds a machine's lines against `laptop.txt`. One run; the server's
-times are its own, with nothing else on it.
+holds a machine's lines against `laptop.txt` and another machine's.
+One run of each; the servers' times are their own, with nothing else on
+them. The two instances together about $19.
 
 ## The floor
 

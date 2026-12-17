@@ -11,6 +11,9 @@
 #   run.sh sweep FIRST COUNT  so many seeds from FIRST on, a line each in
 #                             ~/runs/seeds-FIRST-COUNT.txt; started again,
 #                             it goes on where it was
+#   run.sh policies ARGS      aws/policies.py with ARGS (seeds under the
+#                             policies, from Python on the library), its
+#                             lines in ~/runs/policies.txt
 #
 # The sweep is 1,000 robots for 20,000 frames with rings of up to 44
 # (SETTINGS for another), on as many workers as the machine has threads
@@ -25,7 +28,7 @@ mkdir -p ~/runs ~/bin
 SETTINGS=${SETTINGS:-robots=1000 frames=20000 ring=44}
 WORKERS=${WORKERS:-$(nproc)}
 [ -x ~/bin/one ] || $E/tools/ent build $W/warehouse.ent -o ~/bin/one
-case ${1:?digests or sweep} in
+case ${1:?digests, sweep or policies} in
   digests)
     [ -x ~/bin/all ] || $E/tools/ent build --parallel $W/warehouse.ent -o ~/bin/all
     : > ~/runs/big.txt
@@ -48,6 +51,13 @@ case ${1:?digests or sweep} in
     first=${2:?the first seed}; count=${3:?how many}
     python3 $W/check/sweep.py ~/bin/one $first $count $SETTINGS workers=$WORKERS \
       out=$HOME/runs/seeds-$first-$count.txt | tee -a ~/runs/seeds-$first-$count.log
+    ;;
+  policies)
+    shift
+    export ENT_HALL_LIBRARY=$HOME/bin/libhall.so
+    [ -f $ENT_HALL_LIBRARY ] || $E/tools/ent build --shared $W/env.ent -o $ENT_HALL_LIBRARY
+    python3 $W/aws/policies.py out=$HOME/runs/policies.txt workers=$WORKERS "$@" \
+      | tee -a ~/runs/policies.log
     ;;
 esac
 echo "run done"

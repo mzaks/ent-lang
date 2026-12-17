@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Holds an instance's fetched results against this machine's.
 
-  aws/compare.py <kind>      (x86, arm or gpu: build/warehouse/aws/<kind>)
+  aws/compare.py <kind> [more seeds files ...]
+                             (x86, arm, gpu, n0, ...: build/warehouse/aws/<kind>)
 
-Every seed that both have (aws/laptop.txt and the instance's seeds-*.txt)
-must have the same line: digest, robots stuck, the first one's frame.
+Every seed that both have (aws/laptop.txt, with the lines of the files
+given, another machine's, and the instance's seeds-*.txt) must have the
+same line: digest, robots stuck, the first one's frame.
 And the hall of 100,000 robots must say the digest it says here, on one
 thread, on all and on a GPU (BIG, from the README). Exits 1 where
 anything differs.
@@ -26,6 +28,8 @@ def main():
     kind = sys.argv[1]
     folder = os.path.join(HERE, "..", "..", "..", "build", "warehouse", "aws", kind)
     ours = lines(os.path.join(HERE, "laptop.txt"))
+    for more in sys.argv[2:]:
+        ours.update(lines(more))
     wrong = 0
     for path in sorted(glob.glob(os.path.join(folder, "seeds-*.txt"))):
         theirs = lines(path)
