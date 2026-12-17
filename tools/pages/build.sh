@@ -68,6 +68,24 @@ tools/ent build --web --no-index-remarks --touch-keys arrows,Enter \
   >"$out/dish-pacman.log" 2>&1 || { cat "$out/dish-pacman.log"; exit 1; }
 rm "$out/dish-pacman.log"
 cp "$out/dish-pong/dish.mjs" "$out/dish-pong/dish.wasm" "$out/dish-pacman/"
+# (The warehouse: a page that tells of it, tools/pages/warehouse, with
+# the hall in a window beside it, given its seed by the page's address,
+# and the film examples/warehouse/film.py makes, which is no part of the
+# repository: build/warehouse/venv/bin/python examples/warehouse/film.py
+# build/warehouse/film/warehouse.mp4.)
+echo "warehouse: examples/warehouse/show.ent"
+mkdir -p "$out/warehouse/hall"
+tools/ent build --web --no-index-remarks \
+  --touch-keys "Space:hold,Up:faster,Down:slower,Right:frame,J:waiting,F:all" \
+  examples/warehouse/show.ent -o "$out/warehouse/hall/index.html" \
+  >"$out/warehouse.log" 2>&1 || { cat "$out/warehouse.log"; exit 1; }
+rm "$out/warehouse.log"
+cp "$here"/warehouse/index.html "$here"/warehouse/*.webp "$out/warehouse/"
+if [ -f build/warehouse/film/warehouse.mp4 ]; then
+  cp build/warehouse/film/warehouse.mp4 "$out/warehouse/"
+else
+  echo "warehouse: no film (build/warehouse/film/warehouse.mp4), the page's video is empty"
+fi
 cp "$here/index.html" "$out/index.html"
 mkdir -p "$out/shots"
 cp "$here"/shots/*.webp "$out/shots/"

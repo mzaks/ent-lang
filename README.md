@@ -450,7 +450,9 @@ come with the compiler, in `devices/`, and two more that need
   PATH, or the Emscripten SDK in `build/emsdk`) and raylib built for
   the web (`make PLATFORM=PLATFORM_WEB` in raylib's `src`, at
   `build/raylib/src` or `ENT_RAYLIB_WEB`); `-o name.js` gives a program
-  for Node.js. Its frames are the browser's (60 a second, or as
+  for Node.js. The words the program is started with (the console's
+  `argument`) are on a page those of its address, the parts of the
+  query between `&`: `name.html?robots=1000&seed=7`. Its frames are the browser's (60 a second, or as
   `Window.fps` says). Its keys are the program's: F1 to F10 do
   not reload, find or go to the address bar, nor / and ' find in
   Firefox (F11, F12 and keys with Ctrl, Alt or Cmd stay the

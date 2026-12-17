@@ -35,8 +35,9 @@ extern proc input_line() -> text
 extern proc input_over() -> bool
 
 // The words the program was started with, after its own name
-// (`program a b`: 2, "a", "b"); none past the last. (A program on a web
-// page has none.)
+// (`program a b`: 2, "a", "b"); none past the last. A program on a web
+// page has those of the page's address, the parts of its query between
+// `&` (`page/?robots=1000&seed=7`: 2, "robots=1000", "seed=7").
 extern proc argument_count() -> i32
 extern proc argument(n: i32) -> text
 

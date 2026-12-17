@@ -465,6 +465,36 @@ holds a machine's lines against `laptop.txt` and another machine's.
 One run of each; the servers' times are their own, with nothing else on
 them. All the instances together about $44.
 
+## The film and the page
+
+```
+build/warehouse/venv/bin/pip install pillow
+build/warehouse/venv/bin/python examples/warehouse/film.py build/warehouse/film/warehouse.mp4
+```
+
+`film.py` makes a film of 2 minutes 13 seconds (1280 by 720, 18 MB; it
+needs numpy, Pillow and ffmpeg). It plays the halls through `hall_env.py` and draws every picture
+from the library's arrays, in `show.ent`'s colours, with what is shown
+written under it: seed 1 and its frames' hashes, the table of digests,
+the million seeds, seed 1287 from frame 11,000 on, back to where the
+ring closes and that close up frame by frame, the seed beside itself
+with rings of up to 64 and then under the four weights, the policies on
+100,000 seeds, the four machines. The halls in it are runs named by
+their seeds; the numbers on its cards are written into it from the
+sections above, not measured by it. `only=scene` makes one scene. The
+film is no file of the repository.
+
+`tools/pages/warehouse` is a page that tells the same in words, with
+the film, pictures from it and the tables, and `tools/pages/build.sh`
+puts it into the site with `show.ent` beside it as a web page
+(`warehouse/hall/`). A page's address gives the program its words, so
+`hall/?robots=1000&seed=1287&ring=44&to=11700` opens the stuck run 68
+frames before its ring closes. Tried in a headless Chromium: that hall
+at frame 11,800 has brought 39,359 loads, as the window above; Page Up,
+a frame back and J do there what they do here (the saved worlds are in
+the page's memory, and gone with it). Not tried in a browser with a
+screen, nor on a phone.
+
 ## The floor
 
 x goes east and y south; an aisle at every third column, shelves

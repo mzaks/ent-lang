@@ -83,7 +83,43 @@ static void ent_console_take_arguments(void) {
   }
 }
 #elif defined(__EMSCRIPTEN__)
-static void ent_console_take_arguments(void) {}
+#include <emscripten.h>
+#include <stdlib.h>
+// A page has no command line: its address's query is one, the parts
+// between `&` the words (`page/?robots=1000&seed=7`). Nothing under
+// Node.js, which has no address.
+EM_JS(int, ent_console_query, (char *to, int room), {
+  if (typeof location === 'undefined' || !location.search) return 0;
+  var words;
+  try { words = decodeURIComponent(location.search.slice(1)); }
+  catch (e) { words = location.search.slice(1); }
+  var bytes = new TextEncoder().encode(words);
+  var count = Math.min(bytes.length, room - 1);
+  HEAPU8.set(bytes.subarray(0, count), to);
+  HEAPU8[to + count] = 0;
+  return count;
+});
+static void ent_console_take_arguments(void) {
+  static char words[4096];
+  static char *argv[66];
+  if (ent_console_argv)
+    return;
+  int count = ent_console_query(words, (int)sizeof words);
+  argv[0] = "";
+  ent_console_argc = 1;
+  ent_console_argv = argv;
+  for (char *at = words; count > 0 && *at && ent_console_argc < 65;) {
+    while (*at == '&')
+      at++;
+    if (!*at)
+      break;
+    argv[ent_console_argc++] = at;
+    while (*at && *at != '&')
+      at++;
+    if (*at)
+      *at++ = 0;
+  }
+}
 #else
 __attribute__((constructor)) static void ent_console_started(int argc,
                                                              char **argv,

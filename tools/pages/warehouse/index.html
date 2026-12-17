@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A warehouse that runs the same way every time</title>
+<meta name="description" content="A fleet of 1,000 warehouse robots simulated in ent-lang: the same result on a laptop, two servers and two GPUs, a failure that one run in 3,356 has, found, replayed and fixed.">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2129; --muted: #5d6676;
+    --line: #e1e4ea; --accent: #2f6fd6; --bad: #c62f33; --good: #1f8a45;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161b; --card: #1c1f26; --text: #e6e8ec; --muted: #9aa3b2;
+      --line: #2c313b; --accent: #6ea2ff; --bad: #ee5a5e; --good: #4cc76a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header, main, footer { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 48px; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 24px; }
+  h2 { font-size: 1.45rem; margin: 56px 0 12px; line-height: 1.25; }
+  h2 small { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted);
+             text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  p { margin: 0 0 16px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  video, figure img { width: 100%; height: auto; display: block; border-radius: 10px;
+                      border: 1px solid var(--line); background: #101215; }
+  figure { margin: 24px 0; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  .scroll { overflow-x: auto; margin: 20px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem;
+          font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .good { color: var(--good); font-weight: 600; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+           gap: 12px; margin: 24px 0; }
+  .fact { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 14px 16px; }
+  .fact b { display: block; font-size: 1.6rem; line-height: 1.2;
+            font-variant-numeric: tabular-nums; }
+  .fact span { color: var(--muted); font-size: 0.9rem; }
+  .try { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+         padding: 16px 20px; margin: 24px 0; }
+  .try p:last-child { margin-bottom: 0; }
+  ul { padding-left: 22px; margin: 0 0 16px; }
+  li { margin-bottom: 6px; }
+  footer { padding-top: 40px; padding-bottom: 56px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>A warehouse that runs the same way every time</h1>
+  <p class="lead">A fleet of 1,000 robots, simulated. The same seed gives the
+  same result on a laptop, on rented servers and on GPUs, down to the last
+  robot. So a failure that one run in thousands has can be searched for, and
+  once found it is there again every time: to be gone back in, taken apart,
+  and tested against.</p>
+  <video controls preload="metadata" poster="poster.webp" src="warehouse.mp4"></video>
+  <div class="facts">
+    <div class="fact"><b>1 digest</b><span>on two instruction sets, four processors and two GPUs</span></div>
+    <div class="fact"><b>1 in 3,356</b><span>runs end with robots stuck, of a million</span></div>
+    <div class="fact"><b>frame 11,768</b><span>where one of them began, found by going back</span></div>
+    <div class="fact"><b>0 of 100,000</b><span>stuck under a policy learned from Python</span></div>
+  </div>
+</header>
+<main>
+
+  <h2><small>Why</small>Rare failures need runs that can be had again</h2>
+  <p>Fleets of robots are tried in simulation before they are let into a
+  hall, and the failures that matter are the rare ones: the jam that comes up
+  once in some thousand shifts. A simulation finds such a thing only if it
+  can be run very many times, and the finding is worth something only if the
+  run can then be had again, the same, on the engineer's own machine. Most
+  simulators that use all cores or a GPU do not promise that: the order in
+  which threads get to their work leaks into the result.</p>
+  <p><a href="https://github.com/mzaks/ent-lang">ent-lang</a> is a language
+  for simulations whose programs say the same on one thread, on all threads
+  and on a GPU, by how the language is made and not by care taken in each
+  program. This page shows what that buys, on one example: a warehouse
+  written in under 400 lines of it.</p>
+
+  <h2><small>The hall</small>1,000 robots, one-way aisles, one robot a tile</h2>
+  <p>Robots fetch from shelves, bring what they fetched to a station at the
+  north end of the hall, and go to a charger at the south end when the
+  battery is low. Aisles are one-way, two lanes join them at each end, and a
+  tile holds one robot: who wants the same tile as another waits. Now and
+  then one breaks down and stands for a while. Every frame, a hash is taken of all
+  the robots, and a digest of all the hashes so far: two runs with the same
+  digest were the same at every frame.</p>
+  <figure>
+    <img src="hall.webp" alt="The hall from above: 334 aisles with shelves between them, a thousand small dots in blue, orange and green" loading="lazy">
+    <figcaption>The hall of 1,000 robots from above. Blue: on the way to a
+    shelf; orange: loaded, on the way to a station; green: to a charger.</figcaption>
+  </figure>
+
+  <h2><small>Act one</small>The same result on every machine</h2>
+  <p>A hall of 100,000 robots, run for 1,000 frames from seed 1, on a laptop
+  and on three rented machines, with the compiler built on each from the
+  same sources:</p>
+  <div class="scroll"><table>
+    <tr><th>Machine</th><th>Run on</th><th class="n">Time</th><th>Digest</th></tr>
+    <tr><td>Laptop, AMD Ryzen AI 9 HX 370</td><td>one thread</td><td class="n">20.5 s</td><td><code>7852331915912355428</code></td></tr>
+    <tr><td></td><td>all threads</td><td class="n">7.8 s</td><td>the same</td></tr>
+    <tr><td></td><td>its GPU, NVIDIA RTX 4050</td><td class="n">0.71 s</td><td>the same</td></tr>
+    <tr><td>Server, AMD EPYC 9R14, 64 cores</td><td>one thread</td><td class="n">18.5 s</td><td>the same</td></tr>
+    <tr><td></td><td>all threads</td><td class="n">6.6 s</td><td>the same</td></tr>
+    <tr><td>Server, ARM Graviton4, 64 cores</td><td>one thread</td><td class="n">21.6 s</td><td>the same</td></tr>
+    <tr><td></td><td>all threads</td><td class="n">3.8 s</td><td>the same</td></tr>
+    <tr><td>Server with a GPU, NVIDIA A10G</td><td>the GPU</td><td class="n">0.75 s</td><td>the same</td></tr>
+  </table></div>
+  <p>And of the smaller hall, 1,000 robots for 20,000 frames, seeds 1 to
+  3,000: every seed's line (its digest, how many robots were stuck at the
+  end, the frame of the first) is the same on all four machines. Seeds
+  3,001 to 103,000 were run on both servers, the AMD and the ARM one, and
+  are the same there, every one.</p>
+  <p>The program is one source. Which threads there are, and whether a GPU
+  does the work, is a flag given to the compiler.</p>
+
+  <h2><small>Act two</small>One run in 3,356 gets stuck, and here is the frame</h2>
+  <p>The failure looked for is one of the warehouse's own. Robots that wait
+  for one another in a ring are found and all go a tile on at once, if the
+  ring is no longer than a limit; a longer ring stands for good, and the
+  hall fills up behind it. A robot that has wanted a tile for 1,000 frames
+  counts as stuck.</p>
+  <p>With rings of up to 44 robots turning, a million seeds were run on one
+  rented ARM server, 64 at a time: 5 hours 27 minutes, about $16. In
+  <b>298</b> of them robots were stuck at the end: one run in 3,356, and
+  with what a million runs can say, between one in 2,996 and one in 3,759
+  (a 95% range). The first 3,000 seeds, which are four minutes on the
+  laptop, had one.</p>
+  <p>That one is seed 1287, and any of the 298 is run again on the laptop
+  by its seed, with the server's digest. What follows is done there.</p>
+  <figure>
+    <img src="stuck.webp" alt="The hall of seed 1287 with a long red band of robots in the north lanes and red queues in the aisles below it" loading="lazy">
+    <figcaption>Seed 1287 at frame 13,495, some 1,700 frames after it began: the redder a
+    robot, the longer it has wanted a tile and not gone. At frame 20,000,
+    877 of the 1,000 are stuck.</figcaption>
+  </figure>
+  <p><b>Going back.</b> While it runs, the world is saved every 1,000 frames,
+  0.45 MB a time. Any earlier frame is then the nearest saved world and the
+  frames from there, which are the same ones again. A search by halving
+  looks at 14 frames and has, in 3 seconds, the frame where the ring that
+  stands at the end first stood: frame 11,768, when robot 443 comes up an
+  aisle into the one free tile of the inner lane and closes a ring of 56
+  robots. That is 783 frames before the first robot had waited long enough
+  to count as stuck: by the time anyone would notice, the cause is long
+  past.</p>
+  <figure>
+    <img src="ring.webp" alt="The two north lanes close up, full of robots from end to end, with queues of loaded robots in the aisles below" loading="lazy">
+    <figcaption>The two north lanes 35 frames after the ring closed, robot 443
+    marked. Each of the 56 waits for the tile of the next.</figcaption>
+  </figure>
+  <p><b>One thing changed.</b> The same seed run twice, once with rings of up
+  to 44 turning and once with 64: the two runs are the same for 11,771
+  frames, and at the next the 56 robots of the ring have gone a tile on in
+  the one and not in the other. Nothing else differs at that frame. With
+  64, the seed runs its 20,000 frames with nobody stuck.</p>
+  <figure>
+    <img src="limit.webp" alt="Two halls one above the other: the upper with red queues in the north, the lower with robots spread evenly" loading="lazy">
+    <figcaption>Seed 1287 with the limit at 44 (above) and at 64 (below),
+    some 2,000 frames after they parted.</figcaption>
+  </figure>
+  <p><b>How often, by the limit.</b> Four rented machines, each with its own
+  limit, 100,000 seeds each, two hours:</p>
+  <div class="scroll"><table>
+    <tr><th>Rings of up to</th><th class="n">Runs that end stuck</th><th>That is</th></tr>
+    <tr><td>40 robots</td><td class="n bad">1,288</td><td>one in 78</td></tr>
+    <tr><td>44</td><td class="n bad">21</td><td>one in 4,762</td></tr>
+    <tr><td>48</td><td class="n bad">21</td><td>the same runs as with 44, digest for digest</td></tr>
+    <tr><td>52</td><td class="n bad">21</td><td>the same runs as with 44</td></tr>
+    <tr><td>64</td><td class="n bad">1</td><td>one in 100,000</td></tr>
+  </table></div>
+  <p>The rate falls in steps, since rings come in few lengths: none of 45 to
+  52 robots came up in any of the 100,000. And the limit of 64, with which
+  the hall was first written and which a few thousand runs would have
+  passed, has a failure too. It took 100,000 runs to see it, and it is one
+  seed that can be run again.</p>
+
+  <h2><small>Act three</small>A policy from Python, tested on the failures</h2>
+  <p>Which of its four nearest stations a loaded robot goes to is a
+  decision. The hall is also a library for Python: its robots are numpy
+  arrays, read and written in place, many halls in one process, about
+  77,000 hall-frames a second on the laptop. A policy is a Python function
+  that gives the orders, and a game under a policy is as much the same
+  every time as any other run.</p>
+  <p>Four policies: the seed's own choice (a station by chance), the least
+  loaded station, a score of four weights found by a search, and a small
+  neural network trained by PPO, the usual method of reinforcement
+  learning, on 64 halls at once. First on the 316 seeds in which the
+  million had a robot stuck, then on seeds 1 to 100,000 (about 300,000
+  games on one server in 3 hours 21 minutes):</p>
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">The seed's choice</th><th class="n">Least loaded</th><th class="n">Four weights</th><th class="n">The network</th></tr>
+    <tr><td>The 316 seeds: runs that end stuck</td><td class="n bad">298</td><td class="n good">0</td><td class="n good">0</td><td class="n good">0</td></tr>
+    <tr><td>Loads brought in them, on average</td><td class="n">40,283</td><td class="n">68,674</td><td class="n">69,859</td><td class="n">69,840</td></tr>
+    <tr><td>Seeds 1 to 100,000: runs that end stuck</td><td class="n bad">21</td><td class="n bad">12</td><td class="n good">0</td><td class="n bad">1</td></tr>
+    <tr><td>Loads brought in them, on average</td><td class="n"></td><td class="n">68,700</td><td class="n">69,878</td><td class="n">69,870</td></tr>
+  </table></div>
+  <p>All three policies keep every hall going that was known to get stuck.
+  A team that stopped there would ship the simplest of them. But the least
+  loaded station gets 12 halls of its own stuck, none of them a seed the
+  seed's choice gets stuck, and the network one; only the four weights
+  come through all 100,000. Which policy is safe is seen by running all
+  the seeds under each, and what is seen is a list of seeds, each of which
+  can be opened.</p>
+  <figure>
+    <img src="policy.webp" alt="Two halls one above the other: the upper with red queues in the north, the lower with robots spread evenly" loading="lazy">
+    <figcaption>Seed 1287 under the seed's own choice (above) and with the
+    four weights giving the orders from Python (below), the limit at 44 in
+    both, at frame 14,430.</figcaption>
+  </figure>
+
+  <h2><small>More machines</small>Twice the machines, twice the halls</h2>
+  <p>One hall of 1,000 robots is far too small to split over machines.
+  Machines are for more halls, and since every run is its seed and nothing
+  else, nothing has to go between them. Four smaller servers of 16 cores,
+  each given its own stretch of seeds:</p>
+  <div class="scroll"><table>
+    <tr><th>Machines</th><th class="n">Runs a second</th></tr>
+    <tr><td>1</td><td class="n">14.7</td></tr>
+    <tr><td>2</td><td class="n">29.4</td></tr>
+    <tr><td>4</td><td class="n">58.7</td></tr>
+  </table></div>
+  <p>Each of their 28,000 runs says what the ARM server had said for that
+  seed. All the rented machines on this page together cost about $44.</p>
+
+  <h2><small>In the open</small>What this is and is not</h2>
+  <ul>
+    <li>The hall is a model made for this, not a customer's warehouse, and
+    the ring that stands is a failure of its own traffic rule. What carries
+    over is the way of working: sweep, find, run again, go back, change one
+    thing, test a remedy on the same seeds.</li>
+    <li>The times are one run each. The digests are not a matter of how
+    often: a seed either says the same or it does not.</li>
+    <li>Going back is going forward again from a saved world. Nothing is
+    undone; the frames are the same because a run is the same every
+    time.</li>
+    <li>Not looked into: what happened in the 13 halls the two policies get
+    stuck, and in the 18 of the million where a robot was stuck for a time
+    and free again at the end.</li>
+    <li>The learned policies are not the best there are: looking ahead in
+    copies of the world, a few hundred frames at each decision, brings 2 to
+    3% more loads. That is a measure of what is left, not yet a policy.</li>
+  </ul>
+
+  <div class="try">
+    <p><b>See it yourself.</b> The hall runs in this browser, on one thread,
+    as WebAssembly from the same source:
+    <a href="hall/?robots=1000&amp;seed=1287&amp;ring=44&amp;to=11700">seed 1287, held at frame 11,700</a>,
+    68 frames before the ring closes. Space lets it go, the right arrow is
+    one frame on, J goes to the robot that has waited longest, F shows all
+    of the floor. Or <a href="hall/?robots=1000&amp;seed=1">the hall of seed 1</a>, or
+    <a href="hall/">one of 10,000 robots</a>.</p>
+    <p>The source, the scripts for the rented machines and every number
+    above, with the commands that gave it:
+    <a href="https://github.com/mzaks/ent-lang/tree/main/examples/warehouse">examples/warehouse</a>.
+    The film is made by <code>film.py</code> there, every picture a frame
+    of a run named by its seed.</p>
+  </div>
+</main>
+<footer>
+  <p><a href="../">ent-lang demos</a> · <a href="https://github.com/mzaks/ent-lang">ent-lang on GitHub</a></p>
+</footer>
+</body>
+</html>
