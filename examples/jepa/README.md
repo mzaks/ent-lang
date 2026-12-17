@@ -2101,6 +2101,32 @@ plays.
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
 
+### The encoder by e-prop's gradient (a measure)
+
+learn_map's 67th argument at 1: the encoder's gradient leaves out how a
+spike changes the neurons it goes to in the steps after
+(`Backward.through` at nought; enc_back_kernel's `through`). That is
+e-prop's gradient: a synapse's own trace times the error come to its
+neuron from the encoder's readouts (`examples/snn_train`:
+check/same_gradient.ent has the two the same). What comes to the
+readouts is as it was, back from the predictor and the heads. All else
+as the setting above, trained from nothing, seeds 1 to 3
+(`build/jepa/m/eprop_enc.sh`), four ghosts with colours:
+
+|  | loss at batch 6000 | first 100 lives | second 100 lives |
+|---|---|---|---|
+| the whole gradient (above) | 45.5, 45.5, 45.8 | 121.8, 131.3, 115.8; 7, 1, 3 | 152.4, 153.2, 148.7; 17, 13, 14 |
+| e-prop's | 45.6, 45.4, 46.0 | 118.6, 135.9, 111.8; 5, 2, 5 | 137.3, 148.6, 142.2; 10, 16, 14 |
+
+The batches' loss is the same, and the first hundred lives. In the
+second hundred he clears as many mazes (13 of 100 on the mean where 15)
+and eats 143 pellets a life where 151, each seed a little under its
+own (15, 5 and 7 pellets). The encoder runs 8 steps from rest a frame:
+what e-prop leaves out is little there. The predictor and the heads
+are trained as they were, and the errors reach the encoder's readouts
+through them by backpropagation: it is the encoder's own synapses that
+need no more than their trace and their neuron's error.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the
