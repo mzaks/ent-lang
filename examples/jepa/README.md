@@ -2127,6 +2127,52 @@ are trained as they were, and the errors reach the encoder's readouts
 through them by backpropagation: it is the encoder's own synapses that
 need no more than their trace and their neuron's error.
 
+### Both by e-prop, and ten seeds (a measure)
+
+On each e-prop encoder's latents a spiking predictor with a readout an
+action learned by e-prop (the network's seed the encoder's; the test
+pairs 0.468 to 0.481 of no change, as on the other encoders), and he
+plays on the two: every synapse of what sees and what guesses learned
+from its own trace and its neuron's error. The heads, the map and the
+ghosts' ways as they were. And seeds 4 to 10 of this and of the two
+settings above, to make ten (`build/jepa/m/ten.sh`,
+`build/jepa/sp/both10.sh`; a predictor's batches on one thread each,
+ten at once). Pellets a life and mazes cleared of 100, the second
+hundred lives:
+
+| seed | the whole gradient, his own predictor | the encoder by e-prop | both by e-prop |
+|---|---|---|---|
+| 1 | 152.4; 17 | 137.3; 10 | 156.1; 6 |
+| 2 | 153.2; 13 | 148.6; 16 | 153.3; 11 |
+| 3 | 148.7; 14 | 142.2; 14 | 140.9; 3 |
+| 4 | 149.6; 10 | 153.0; 8 | 148.1; 9 |
+| 5 | 130.1; 11 | 134.0; 9 | 121.7; 11 |
+| 6 | 152.3; 12 | 123.4; 3 | 119.5; 2 |
+| 7 | 149.9; 10 | 138.0; 8 | 119.4; 0 |
+| 8 | 131.5; 7 | 144.8; 7 | 160.7; 17 |
+| 9 | 164.7; 14 | 155.9; 14 | 123.6; 8 |
+| 10 | 138.2; 12 | 140.6; 6 | 139.1; 9 |
+| mean (deviation) | 147.1 (10.7); 12.0 (2.7) | 141.8 (9.5); 9.5 (4.1) | 138.2 (16.2); 7.6 (5.0) |
+| the first hundred lives | 130.9 (17.2); 6.6 | 120.7 (8.6); 3.7 | 114.2 (25.3); 3.4 |
+
+Seeds 1 to 3 of the first column lay within 5 pellets of each other;
+ten lie 35 apart, and what was read from three runs before this was
+read too finely. Seed by seed in the second hundred the encoder by
+e-prop is 5.3 pellets a life under the whole gradient (the differences'
+deviation 11.9, so 3.8 for the mean of ten) and 2.5 mazes (1.2); both
+by e-prop 8.8 pellets under (6.6) and 4.4 mazes (2.1), and ahead of it
+on four seeds of ten. So with every synapse of the encoder and the
+predictor learned by e-prop he eats 94 of a hundred of what he eats
+with backpropagation and clears two mazes for its three, and it varies
+more from seed to seed (120 to 161 where 130 to 165), most in the
+first hundred lives (74 to 148). The pellets' difference is not beyond
+what ten seeds leave open; the mazes' is at twice its error.
+
+Still by backpropagation: the errors' way to the encoder's readouts
+through his own predictor and the heads while the encoder is trained
+(the spiking predictor is learned after, on the latents as they then
+are), and the heads themselves.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the
