@@ -2041,6 +2041,27 @@ guesses of his own predictor lie twice as far apart as the spiking
 one's (14.1 squared about their mean where 7.6); his own has an output
 layer an action, the spiking one the action as four of its 68 inputs.
 
+A readout an action. spike_data.ent's thirteenth argument at 1 gives
+the spiking predictor 256 readouts, 64 for each action; those of the
+action taken are the answer and are learned from, the others' errors
+nought (the action is among the inputs as before). `spike.bin` then has
+256 readouts' weights and biases, which check/spike.py and
+predictor_spike tell by the file's length. e-prop, six times through,
+the network's seeds 1 to 3 on seed 1's encoder (`build/jepa/sp/per.sh`):
+
+|  | all | place | the rest | first 100 lives | second 100 lives |
+|---|---|---|---|---|---|
+| one readout a dimension (above) | 0.483, 0.482, 0.487 | 0.087, 0.085, 0.085 | 0.524, 0.523, 0.528 | 114.1, 95.3, 121.2; 5, 0, 1 | 106.9, 138.1, 119.8; 3, 4, 4 |
+| a readout an action | 0.473, 0.474, 0.479 | 0.081, 0.080, 0.080 | 0.513, 0.514, 0.520 | 117.8, 98.4, 109.6; 3, 0, 2 | 125.8, 141.5, 144.5; 6, 7, 9 |
+| his own predictor |  0.487 | 0.075 | 0.529 | 121.8; 7 | 152.4; 17 |
+
+With a readout an action he eats 137 pellets a life in the second
+hundred on the mean where 122, and clears twice the mazes (7 where 4);
+the first hundred is as it was. It guesses a little better too, and
+fires less (0.018 of the neurons a step where 0.027). About half of
+what was missing to his own predictor without its state (147.6; 9),
+three runs each, their ranges touching (126 to 145, 107 to 138).
+
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
 

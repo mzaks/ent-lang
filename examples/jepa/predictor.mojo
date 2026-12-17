@@ -595,6 +595,7 @@ struct Model(Movable):
     var frames: Int  # predictor_frame: -1 not looked yet, 1 a file frames.on is beside the run, 0 none
     var rested: Bool  # a measure: a guess reads no carried state (a file rest.on beside the run)
     var sp_steps: Int
+    var sp_outs: Int  # its readouts: 64, or 256 with 64 an action
     var sp_mean: List[Float64]
     var sp_dev: List[Float64]
     var sp_scale: Float64
@@ -872,6 +873,7 @@ struct Model(Movable):
         self.frames = -1
         self.rested = False
         self.sp_steps = 0
+        self.sp_outs = 64
         self.sp_mean = List[Float64]()
         self.sp_dev = List[Float64]()
         self.sp_scale = 1.0
@@ -1425,6 +1427,8 @@ struct Model(Movable):
             self.sp_v[u] = 0.0
         for k in range(d):
             self.sp_y[k] = 0.0
+        var outs = self.sp_outs
+        var mine = act * d if outs > d else 0
         var n_now = 0
         for step in range(self.sp_steps):
             for u in range(h):
@@ -1440,9 +1444,9 @@ struct Model(Movable):
                     self.sp_next[n_next] = u
                     n_next += 1
             for k in range(d):
-                self.sp_y[k] = 0.9 * self.sp_y[k] + self.sp_bias[k]
+                self.sp_y[k] = 0.9 * self.sp_y[k] + self.sp_bias[mine + k]
             for i in range(n_next):
-                var col = self.sp_next[i] * d
+                var col = self.sp_next[i] * outs + mine
                 for k in range(d):
                     self.sp_y[k] += self.sp_out[col + k]
                 self.sp_now[i] = self.sp_next[i]
@@ -8907,9 +8911,13 @@ def predictor_spike(
     var model = model_at(handle)
     var h = Int(hidden)
     var d = model[].d
-    if d != 64 or h < 1 or Int(n) != 129 + h * 68 + h * h + 64 * h + 64:
+    var outs = 64
+    if h >= 1 and Int(n) == 129 + h * 68 + h * h + 256 * h + 256:
+        outs = 256
+    if d != 64 or h < 1 or Int(n) != 129 + h * 68 + h * h + outs * h + outs:
         print("predictor: not a spiking predictor's numbers for this model")
         return 0
+    model[].sp_outs = outs
     model[].sp_mean = List[Float64](length=d, fill=0.0)
     model[].sp_dev = List[Float64](length=d, fill=1.0)
     for k in range(d):
@@ -8928,13 +8936,13 @@ def predictor_spike(
         for p in range(h):
             model[].sp_rec[p * h + u] = Float64(w[unsafe_offset=at + u * h + p])
     at += h * h
-    model[].sp_out = List[Float64](length=h * d, fill=0.0)
-    for k in range(d):
+    model[].sp_out = List[Float64](length=h * outs, fill=0.0)
+    for k in range(outs):
         for p in range(h):
-            model[].sp_out[p * d + k] = Float64(w[unsafe_offset=at + k * h + p])
-    at += d * h
-    model[].sp_bias = List[Float64](length=d, fill=0.0)
-    for k in range(d):
+            model[].sp_out[p * outs + k] = Float64(w[unsafe_offset=at + k * h + p])
+    at += outs * h
+    model[].sp_bias = List[Float64](length=outs, fill=0.0)
+    for k in range(outs):
         model[].sp_bias[k] = Float64(w[unsafe_offset=at + k])
     model[].sp_drive = List[Float64](length=h, fill=0.0)
     model[].sp_v = List[Float64](length=h, fill=0.0)
@@ -8956,7 +8964,7 @@ def predictor_spike(
     var total = 0.0
     for k in range(d):
         total += abs(next[k] - model[].sp_mean[k]) / abs(model[].sp_scale)
-    print("predictor: a spiking predictor of", h, "neurons,", Int(steps), "steps; from the mean latent, action 0, the answers' sizes sum to", total)
+    print("predictor: a spiking predictor of", h, "neurons,", outs, "readouts,", Int(steps), "steps; from the mean latent, action 0, the answers' sizes sum to", total)
     model[].sp_fired = 0
     model[].sp_could = 0
     if Path("mix_place.on").exists():

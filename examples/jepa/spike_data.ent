@@ -29,7 +29,8 @@
 // weights' size at the start, in hundredths (Run.w_in, Run.w_rec); rate:
 // Adam's, in hundred-thousandths; batch: the pairs to a step of Adam.
 // A twelfth: how many times the errors of the first 16 dimensions (the
-// place) count in what is learned from (1).
+// place) count in what is learned from (1). A thirteenth at 1: a
+// readout an action, as his own predictor has an output layer an action.
 import console
 import files
 import text
@@ -42,12 +43,12 @@ import train
 capacity Bytes 60000000
 capacity Unit 1100
 capacity Neuron 1024
-capacity Readout 64
+capacity Readout 256
 capacity Input 68
 capacity Synapse 300000
-capacity Out 65536
+capacity Out 300000
 capacity Hidden 1024
-capacity Readouts 64
+capacity Readouts 256
 
 // What a readout is to be at: the change of its dimension.
 component Want { value: f32 }
@@ -56,9 +57,12 @@ component Seat { id: i32 }
 buffer Dense { w: f32 } capacity 1200000
 unique Kept { seats: i32 }
 // The learning signal's own way back, where it is not the Out weights'.
-relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 65536
+relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 300000
 
-unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32, place: f32 }
+// per: a readout an action (64 for each of the four: readout k is of
+// dimension k % 64 and action k / 64, and those of the action taken
+// alone are the answer and are learned from)
+unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32, place: f32, per: bool }
 unique Feedback { fixed: bool, none: bool }
 buffer Turn { record: i32 } capacity 100000
 // miss: the readouts' squared error at a sample's last step; none: the
@@ -115,6 +119,10 @@ system load() {
     if argument_count() > 10 { Run.w_rec = number(argument(10)) as f32 / 100.0 }
     Data.place = 1.0
     if argument_count() > 11 { Data.place = number(argument(11)) as f32 }
+    if argument_count() > 12 && number(argument(12)) as i32 == 1 {
+      Data.per = true
+      Run.classes = 256
+    }
     put("{Data.train} training pairs (learning from {Run.train} an epoch), {Run.test} test pairs; {Run.hidden} hidden neurons, {Run.steps} steps a pair, the error in the last {Run.window}; seed {Run.seed}")
   }
 }
@@ -161,7 +169,7 @@ system label() {
   Data.action = Bytes[Data.base].value as i32
   let at = Data.base + 4 + 4 * 64
   for r: Readout, w: mut Want {
-    let b = at + 4 * r.class
+    let b = at + 4 * (r.class % 64)
     w.value = float_of(word_at(Bytes[b].value, Bytes[b + 1].value, Bytes[b + 2].value, Bytes[b + 3].value) as u32)
   }
 }
@@ -183,13 +191,15 @@ system regress() {
   let last = Clock.step == Run.steps - 1
   for r: mut Readout, w: Want {
     let d = r.y - w.value
+    let mine = !Data.per || r.class / 64 == Data.action
+    let dim = r.class % 64
     // (the place's 16 dimensions' errors count `Data.place` times in what
     // is learned from; what is said of an epoch is the plain error)
-    r.err = if Target.on { d * Target.scale * (if r.class < 16 { Data.place } else { 1.0 }) } else { 0.0 }
-    if last {
+    r.err = if Target.on && mine { d * Target.scale * (if dim < 16 { Data.place } else { 1.0 }) } else { 0.0 }
+    if last && mine {
       Tally.miss += (d * d) as f64
       Tally.none += (w.value * w.value) as f64
-      if r.class < 16 {
+      if dim < 16 {
         Tally.miss_place += (d * d) as f64
         Tally.none_place += (w.value * w.value) as f64
       }
@@ -265,14 +275,16 @@ system tell() {
 // pairs.bin's mean, deviation and changes' deviation (129); the weights
 // into each hidden neuron from the 68 inputs, a neuron after another;
 // those from the hidden neurons (nought where there is no synapse);
-// each readout's from the hidden neurons; the readouts' biases.
+// each readout's from the hidden neurons; the readouts' biases (64
+// readouts, or with a readout an action 256: an action's 64 after
+// another's).
 system keep() {
   let h = Run.hidden
   let ins = 129
   let recs = ins + h * 68
   let outs = recs + h * h
-  let biases = outs + 64 * h
-  Dense = [{ w: 0.0 }; biases + 64]
+  let biases = outs + Run.classes * h
+  Dense = [{ w: 0.0 }; biases + Run.classes]
   for i in 0..129 {
     let b = 16 + 4 * i
     Dense[i].w = float_of(word_at(Bytes[b].value, Bytes[b + 1].value, Bytes[b + 2].value, Bytes[b + 3].value) as u32)

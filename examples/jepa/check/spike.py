@@ -18,10 +18,12 @@ def load(path):
     d = open(path, "rb").read()
     h, steps = struct.unpack_from("<2I", d, 4)
     w = np.frombuffer(d, "<f4", offset=12)
-    at = [0, 64, 128, 129, 129 + h * 68, 129 + h * 68 + h * h, 129 + h * 68 + h * h + 64 * h]
+    # (64 readouts, or 256: 64 an action)
+    r = (len(w) - 129 - h * 68 - h * h) // (h + 1)
+    at = [0, 64, 128, 129, 129 + h * 68, 129 + h * 68 + h * h, 129 + h * 68 + h * h + r * h]
     return {"h": h, "steps": steps, "mean": w[at[0]:at[1]], "dev": w[at[1]:at[2]], "scale": w[at[2]],
             "win": w[at[3]:at[4]].reshape(h, 68), "rec": w[at[4]:at[5]].reshape(h, h),
-            "out": w[at[5]:at[6]].reshape(64, h), "bias": w[at[6]:at[6] + 64]}
+            "out": w[at[5]:at[6]].reshape(r, h), "bias": w[at[6]:at[6] + r]}
 
 
 def run(m, x, action):
@@ -31,12 +33,14 @@ def run(m, x, action):
     drive = x @ m["win"][:, :64].T + m["win"][:, 64 + action].T
     v = np.zeros((n, m["h"]), np.float32)
     f = np.zeros_like(v)
-    y = np.zeros((n, 64), np.float32)
+    y = np.zeros((n, len(m["bias"])), np.float32)
     for _ in range(m["steps"]):
         v = np.float32(0.9) * v + drive + f @ m["rec"].T
         f = (v >= 1.0).astype(np.float32)
         v = v - f
         y = np.float32(0.9) * y + f @ m["out"].T + m["bias"]
+    if y.shape[1] == 256:
+        y = y.reshape(n, 4, 64)[np.arange(n), action]
     return y
 
 
