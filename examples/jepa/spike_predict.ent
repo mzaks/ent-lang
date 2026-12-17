@@ -28,7 +28,9 @@ schedule finish() {
 
 schedule sample() {
   label()
-  rest()
+  rest() run_if Data.fresh
+  forget() run_if Data.fresh && Data.carry
+  rest_out() run_if !Data.fresh
 }
 
 schedule step() {
@@ -48,7 +50,7 @@ schedule step() {
 }
 
 schedule boundary() run_if Clock.step == Run.steps {
-  forget() run_if Clock.training
+  forget() run_if Clock.training && !Data.carry
   due()
   apply()
   turn()

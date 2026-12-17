@@ -343,9 +343,12 @@ system spike_read() {
   Spiked.hidden = 0
   SpikeW = []
   let size = read_file("spike.bin", Bytes)
-  if size > 12 && Bytes[0].value == 'P' as u8 && Bytes[3].value == 'S' as u8 {
+  if size > 12 && Bytes[0].value == 'P' as u8 && (Bytes[3].value == 'S' as u8 || Bytes[3].value == 'T' as u8) {
     Spiked.hidden = u32_at(Bytes[4].value, Bytes[5].value, Bytes[6].value, Bytes[7].value)
     Spiked.steps = u32_at(Bytes[8].value, Bytes[9].value, Bytes[10].value, Bytes[11].value)
+    // ("PACT": its state is carried from frame to frame; said to
+    // predictor_spike by the steps below nought)
+    if Bytes[3].value == 'T' as u8 { Spiked.steps = -Spiked.steps }
     for i in 0..(size - 12) / 4 {
       let at = 12 + 4 * i
       SpikeW += { v: float_of(u32_at(Bytes[at].value, Bytes[at + 1].value, Bytes[at + 2].value, Bytes[at + 3].value) as u32) }
@@ -962,7 +965,7 @@ system steps() {
   }
   if Spiked.hidden > 0 {
     if predictor_spike(Model.handle, Spiked.hidden, Spiked.steps, SpikeW) == 1 {
-      put("a measure: he plans with the spiking predictor of spike.bin, {Spiked.hidden} neurons, {Spiked.steps} steps a guess, the search on the processor")
+      put("a measure: he plans with the spiking predictor of spike.bin, {Spiked.hidden} neurons, {if Spiked.steps < 0 { -Spiked.steps } else { Spiked.steps }} steps a guess, the search on the processor")
     } else {
       exit_status(1)
     }

@@ -596,6 +596,15 @@ struct Model(Movable):
     var rested: Bool  # a measure: a guess reads no carried state (a file rest.on beside the run)
     var sp_steps: Int
     var sp_outs: Int  # its readouts: 64, or 256 with 64 an action
+    # Its carried state (spike.bin's "PACT"): the hidden neurons'
+    # potentials and their last step's spikes, 2 h numbers. sp_live: after
+    # the frames he has seen and the ways he took; sp_from: what a guess
+    # starts from; sp_to: what it leaves. sp_fresh: a life begins.
+    var sp_carry: Bool
+    var sp_fresh: Bool
+    var sp_live: List[Float64]
+    var sp_from: List[Float64]
+    var sp_to: List[Float64]
     var sp_mean: List[Float64]
     var sp_dev: List[Float64]
     var sp_scale: Float64
@@ -874,6 +883,11 @@ struct Model(Movable):
         self.rested = False
         self.sp_steps = 0
         self.sp_outs = 64
+        self.sp_carry = False
+        self.sp_fresh = True
+        self.sp_live = List[Float64]()
+        self.sp_from = List[Float64]()
+        self.sp_to = List[Float64]()
         self.sp_mean = List[Float64]()
         self.sp_dev = List[Float64]()
         self.sp_scale = 1.0
@@ -1430,6 +1444,14 @@ struct Model(Movable):
         var outs = self.sp_outs
         var mine = act * d if outs > d else 0
         var n_now = 0
+        if self.sp_carry:
+            # (on from sp_from: the potentials, and the neurons that
+            # fired in the last step before)
+            for u in range(h):
+                self.sp_v[u] = self.sp_from[u]
+                if self.sp_from[h + u] > 0.5:
+                    self.sp_now[n_now] = u
+                    n_now += 1
         for step in range(self.sp_steps):
             for u in range(h):
                 self.sp_v[u] = 0.9 * self.sp_v[u] + self.sp_drive[u]
@@ -1453,6 +1475,12 @@ struct Model(Movable):
             n_now = n_next
             self.sp_fired += n_next
             self.sp_could += h
+        if self.sp_carry:
+            for u in range(h):
+                self.sp_to[u] = self.sp_v[u]
+                self.sp_to[h + u] = 0.0
+            for i in range(n_now):
+                self.sp_to[h + self.sp_now[i]] = 1.0
         for k in range(d):
             out[k] = window[at + k] + self.sp_scale * self.sp_y[k]
 
@@ -2834,8 +2862,14 @@ struct Model(Movable):
         var S = self.st
         var states = self.live.copy()
         var none = List[Float64]()
+        # (a spiking predictor's carried state a node, as his own's)
+        var P = 2 * self.spike if (self.spike > 0 and self.sp_carry) else 0
+        var sp_states = List[Float64](length=P, fill=0.0)
+        for j in range(P):
+            sp_states[j] = self.sp_live[j]
         for level in range(horizon):
             var wider_states = List[Float64](length=nodes * 4 * S, fill=0.0)
+            var wider_sp = List[Float64](length=nodes * 4 * P, fill=0.0)
             var wider = List[Float64](length=nodes * 4 * span, fill=0.0)
             var wider_costs = List[Float64](length=nodes * 4, fill=0.0)
             var wider_firsts = List[Int](length=nodes * 4, fill=0)
@@ -2844,7 +2878,11 @@ struct Model(Movable):
                     var child = node * 4 + act
                     for j in range(S):
                         self.sg[j] = states[node * S + j]
+                    for j in range(P):
+                        self.sp_from[j] = sp_states[node * P + j]
                     self.guess(windows, node * span, act, next)
+                    for j in range(P):
+                        wider_sp[child * P + j] = self.sp_to[j]
                     if S > 0 and level < horizon - 1 and not self.rested and (self.spike == 0 or self.mix != 0):
                         for j in range(S):
                             self.hp[j] = states[node * S + j]
@@ -2897,6 +2935,7 @@ struct Model(Movable):
                     wider_firsts[child] = act if level == 0 else firsts[node]
             windows = wider^
             states = wider_states^
+            sp_states = wider_sp^
             costs = wider_costs^
             firsts = wider_firsts^
             nodes *= 4
@@ -8654,6 +8693,24 @@ def predictor_plan(
         goal[k] = Float64(z[unsafe_offset=span + k])
     if not model[].pending:
         model[].talk_said(window, span - d)
+    if model[].spike > 0 and model[].sp_carry and not model[].pending:
+        # The spiking predictor's carried state a step on: by the frame
+        # before this one and the way he took from it, as it went in the
+        # pairs it learned from. At rest where a life begins.
+        var P = 2 * model[].spike
+        if model[].sp_fresh or model[].last_way < 0 or model[].hist < 2:
+            for j in range(P):
+                model[].sp_live[j] = 0.0
+            model[].sp_fresh = False
+        else:
+            for j in range(P):
+                model[].sp_from[j] = model[].sp_live[j]
+            var gone = List[Float64](length=d, fill=0.0)
+            model[].spike_guess(window, span - 2 * d, model[].last_way, gone)
+            for j in range(P):
+                model[].sp_live[j] = model[].sp_to[j]
+        for j in range(P):
+            model[].sp_from[j] = model[].sp_live[j]
     # A first step guessed to leave him where he is (a wall, the model
     # says) is not planned first, unless all four are so.
     # (called again after -7, the steps ahead weighed by the program:
@@ -8911,6 +8968,8 @@ def predictor_spike(
     var model = model_at(handle)
     var h = Int(hidden)
     var d = model[].d
+    # (steps below nought: the state is carried, so many steps a guess)
+    var carried = steps < 0
     var outs = 64
     if h >= 1 and Int(n) == 129 + h * 68 + h * h + 256 * h + 256:
         outs = 256
@@ -8949,8 +9008,13 @@ def predictor_spike(
     model[].sp_y = List[Float64](length=d, fill=0.0)
     model[].sp_now = List[Int](length=h, fill=0)
     model[].sp_next = List[Int](length=h, fill=0)
-    model[].sp_steps = Int(steps)
+    model[].sp_steps = -Int(steps) if carried else Int(steps)
     model[].spike = h
+    model[].sp_carry = carried
+    model[].sp_fresh = True
+    model[].sp_live = List[Float64](length=2 * h if carried else 0, fill=0.0)
+    model[].sp_from = List[Float64](length=2 * h if carried else 0, fill=0.0)
+    model[].sp_to = List[Float64](length=2 * h if carried else 0, fill=0.0)
     model[].sp_tmp = List[Float64](length=d, fill=0.0)
     model[].mix = 0
     # (what check/spike.py says of the same file: the answers' sizes
@@ -8964,7 +9028,8 @@ def predictor_spike(
     var total = 0.0
     for k in range(d):
         total += abs(next[k] - model[].sp_mean[k]) / abs(model[].sp_scale)
-    print("predictor: a spiking predictor of", h, "neurons,", outs, "readouts,", Int(steps), "steps; from the mean latent, action 0, the answers' sizes sum to", total)
+    print("predictor: a spiking predictor of", h, "neurons,", outs, "readouts,", model[].sp_steps, "steps,",
+          "a carried state;" if carried else "from rest each guess;", "from the mean latent, action 0, the answers' sizes sum to", total)
     model[].sp_fired = 0
     model[].sp_could = 0
     if Path("mix_place.on").exists():
@@ -8994,6 +9059,8 @@ def predictor_guess(
     var next = List[Float64](length=d, fill=0.0)
     for j in range(model[].st):
         model[].sg[j] = model[].live[j]
+    for j in range(len(model[].sp_live)):
+        model[].sp_from[j] = model[].sp_live[j]
     model[].guess(window, 0, Int(action), next)
     for k in range(d):
         out_[unsafe_offset=k] = Float32(next[k])
@@ -9018,6 +9085,8 @@ def predictor_observe(
     var model = model_at(handle)
     var d = model[].d
     var S = model[].st
+    if row < 0:
+        model[].sp_fresh = True
     if S == 0:
         return
     if row < 0:

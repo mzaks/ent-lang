@@ -16,7 +16,9 @@ A pair is left out where the frame after begins an episode. The last
 "PACP", the dimensions, the training pairs and the test pairs (u32
 each); the training frames' mean, a dimension each, their deviation,
 and the changes' deviation (f32: what a predictor's answer is turned
-back into a latent with); then a pair the action (a byte and three of nought), the latent less
+back into a latent with); then a pair the action (a byte), whether it does not
+follow the pair before it in the file (a byte: for a predictor that
+carries a state from frame to frame) and two bytes of nought, the latent less
 the training frames' mean over their deviation, a dimension each, and
 the change to the next latent over the deviation of all the changes
 (one number, so an error as a share of the changes' size is the same
@@ -130,8 +132,14 @@ def main():
             f.write(b"PACP" + struct.pack("<3I", Z, len(tr), len(te)))
             f.write(mean.astype("<f4").tobytes() + dev.astype("<f4").tobytes())
             f.write(struct.pack("<f", scale))
-            for k in np.concatenate([tr, te]):
-                f.write(bytes([action[k], 0, 0, 0]))
+            every = np.concatenate([tr, te])
+            # (a pair that does not follow the one before it in the file:
+            # the first, one after an episode's beginning, the test's first)
+            fresh = np.ones(len(every), bool)
+            fresh[1:] = every[1:] != every[:-1] + 1
+            fresh[len(tr)] = True
+            for k, new in zip(every, fresh):
+                f.write(bytes([action[k], int(new), 0, 0]))
                 f.write(x[k].astype("<f4").tobytes())
                 f.write(y[k].astype("<f4").tobytes())
         print("%s: %d pairs of %d bytes" % (sys.argv[3], len(tr) + len(te), 4 + 8 * Z))

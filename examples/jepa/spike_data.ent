@@ -31,6 +31,11 @@
 // A twelfth: how many times the errors of the first 16 dimensions (the
 // place) count in what is learned from (1). A thirteenth at 1: a
 // readout an action, as his own predictor has an output layer an action.
+// A fourteenth at 1 (e-prop alone): a carried state, the pairs in the
+// file's order (see Data). A fifteenth: with a carried state, the
+// pairs to learn from in runs of so many as they follow in the file,
+// each run from rest and the runs in an order of the epoch's own (0:
+// the whole file in its order); the test is in the file's order always.
 import console
 import files
 import text
@@ -62,7 +67,13 @@ relation (Neuron)-[Feed { weight: f32 }]->(Readout) capacity 300000
 // per: a readout an action (64 for each of the four: readout k is of
 // dimension k % 64 and action k / 64, and those of the action taken
 // alone are the answer and are learned from)
-unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32, place: f32, per: bool }
+// carry: the hidden neurons are not put to rest between pairs: the
+// pairs are gone through in the file's order and the potentials, the
+// last spikes and the synapses' traces go on from a frame to the next
+// (the readouts start each pair anew); fresh: this pair does not follow
+// the one before it, and everything starts from rest.
+unique Data { train: i32, record_bytes: i32, record: i32, base: i32, action: i32, place: f32, per: bool, carry: bool, fresh: bool, chunk: i32 }
+buffer Chunks { c: i32 } capacity 100000
 unique Feedback { fixed: bool, none: bool }
 buffer Turn { record: i32 } capacity 100000
 // miss: the readouts' squared error at a sample's last step; none: the
@@ -123,6 +134,9 @@ system load() {
       Data.per = true
       Run.classes = 256
     }
+    if argument_count() > 13 { Data.carry = number(argument(13)) as i32 == 1 }
+    if argument_count() > 14 { Data.chunk = number(argument(14)) as i32 }
+    if Data.carry && Data.chunk > 0 { Run.train = Run.train / Data.chunk * Data.chunk }
     put("{Data.train} training pairs (learning from {Run.train} an epoch), {Run.test} test pairs; {Run.hidden} hidden neurons, {Run.steps} steps a pair, the error in the last {Run.window}; seed {Run.seed}")
   }
 }
@@ -151,7 +165,23 @@ system shuffle() {
   let key = wyhash64(Run.seed as u64 + 2, Clock.epoch as u64)
   Turn = []
   for i in 0..Data.train { Turn += { record: i } }
-  for i in 0..Data.train - 1 {
+  if Data.carry && Data.chunk > 0 {
+    // (runs of `chunk` pairs as they follow in the file, the runs in an
+    // order of the epoch's own: each begins from rest)
+    let runs = Data.train / Data.chunk
+    Chunks = []
+    for i in 0..runs { Chunks += { c: i } }
+    for i in 0..runs - 1 {
+      let j = i + wyrand_below(key, i as i64, (runs - i) as u64) as i32
+      let a = Chunks[i].c
+      Chunks[i].c = Chunks[j].c
+      Chunks[j].c = a
+    }
+    for i in 0..runs * Data.chunk { Turn[i].record = Chunks[i / Data.chunk].c * Data.chunk + i % Data.chunk }
+  }
+  // (with a carried state the pairs keep the file's order)
+  let last = if Data.carry { 0 } else { Data.train - 1 }
+  for i in 0..last {
     let j = i + wyrand_below(key, i as i64, (Data.train - i) as u64) as i32
     let a = Turn[i].record
     Turn[i].record = Turn[j].record
@@ -167,6 +197,8 @@ system label() {
   }
   Data.base = 16 + 516 + Data.record * Data.record_bytes
   Data.action = Bytes[Data.base].value as i32
+  Data.fresh = !Data.carry || Bytes[Data.base + 1].value as i32 != 0 || (Clock.training && Clock.sample == 0)
+  if Data.carry && Data.chunk > 0 && Clock.training && Clock.sample % Data.chunk == 0 { Data.fresh = true }
   let at = Data.base + 4 + 4 * 64
   for r: Readout, w: mut Want {
     let b = at + 4 * (r.class % 64)
@@ -204,6 +236,18 @@ system regress() {
         Tally.none_place += (w.value * w.value) as f64
       }
     }
+  }
+}
+
+// Between two pairs of a carried state: the readouts and what they
+// learn from start anew, the hidden neurons go on.
+system rest_out() {
+  for n: mut Neuron { n.out_trace = 0.0 }
+  for r: mut Readout {
+    r.y = 0.0
+    r.btrace = 0.0
+    r.err = 0.0
+    r.vote = 0.0
   }
 }
 
@@ -305,7 +349,8 @@ system keep() {
   Bytes += { value: 'P' as u8 }
   Bytes += { value: 'A' as u8 }
   Bytes += { value: 'C' as u8 }
-  Bytes += { value: 'S' as u8 }
+  // ("PACT" where the state is carried)
+  if Data.carry { Bytes += { value: 'T' as u8 } } else { Bytes += { value: 'S' as u8 } }
   for k in 0..4 { Bytes += { value: ((h >> (8 * k)) & 255) as u8 } }
   for k in 0..4 { Bytes += { value: ((Run.steps >> (8 * k)) & 255) as u8 } }
   for i in 0..len(Dense) {

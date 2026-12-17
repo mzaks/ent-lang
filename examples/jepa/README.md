@@ -2062,6 +2062,42 @@ fires less (0.018 of the neurons a step where 0.027). About half of
 what was missing to his own predictor without its state (147.6; 9),
 three runs each, their ranges touching (126 to 145, 107 to 138).
 
+A carried state. spike_data.ent's fourteenth argument at 1
+(`spike_predict.ent` alone): the hidden neurons are not put to rest
+between pairs. The pairs are gone through as they follow in the file
+(`pairs.bin`'s second byte of a pair says where one does not follow the
+one before), and the potentials, the last step's spikes and the
+synapses' traces go on from a frame to the next; the readouts start
+each pair anew. The fifteenth argument has them learned from in runs of
+so many pairs, each run from rest and the runs in an order of the
+epoch's own. The file is then "PACT"; check/spike.py runs it a pair
+after another. In predictor.mojo he keeps that state through a life,
+a step on at each plan by the frame before and the way he took from it
+(as it went in the pairs), and in the search each branch has its own
+(sp_live, sp_from, sp_to). Three lives recorded with `frames.on` and
+run again in numpy: the guesses' errors the same but for the lives'
+first steps (the median difference 0.0002 where an error is 40).
+
+With a readout an action, e-prop, six times through, the network's
+seeds 1 to 3 (`build/jepa/sp/carry.sh`, `carry_play.sh`):
+
+|  | all | place | the rest | fired | first 100 lives | second 100 lives |
+|---|---|---|---|---|---|---|
+| from rest each pair (above) | 0.473, 0.474, 0.479 | 0.081, 0.080, 0.080 | 0.513, 0.514, 0.520 | 0.018 | 117.8, 98.4, 109.6; 3, 0, 2 | 125.8, 141.5, 144.5; 6, 7, 9 |
+| carried, the file's order (seed 1) | 0.592 | 0.187 | 0.633 | 0.007 |  |  |
+| carried, runs of 8 pairs | 0.565, 0.564, 0.564 | 0.178, 0.164, 0.168 | 0.605, 0.605, 0.604 | 0.008 | 108.1, 120.9, 127.1; 1, 4, 1 | 122.1, 157.9, 136.2; 5, 14, 6 |
+
+Carrying the state makes the guesses worse, by a fifth of no change of
+the place and a tenth of the rest, and the neurons fire half as often:
+what a frame leaves in them is in the next frame's way more than it is
+of use (leaky neurons alone: a potential is at 0.43 of itself a frame
+on). He plays on them as on the ones from rest, 139 pellets a life in
+the second hundred on the mean where 137, the three runs 36 apart; one
+of them is the first spiking predictor at his own's lives (157.9; 14).
+Not a gain that three runs show, and not a loss, with guesses a fifth
+worse: once more how near a guess is to the frame does not say how he
+plays.
+
 Not done: a state carried from frame to frame, the encoders of seeds 2
 and 3.
 
