@@ -2219,8 +2219,54 @@ neurons silent: nothing gives way.
 What is then left of backpropagation in the encoder's learning is one
 row of weights: a head's error times its own row, at the readouts. His
 own predictor still learns its weights by it beside the encoder; the
-spiking one learned by e-prop was not put in its place in the batches,
-nor played on these encoders.
+spiking one learned by e-prop was not put in its place in the batches.
+
+Played on these encoders with it: on each one's latents a spiking
+predictor with a readout an action learned by e-prop
+(`build/jepa/sp/both_cut.sh`; the three lives that began when twenty
+runs had the GPU's memory full had not their model, their first lines
+not their encoder's run's, and were run again: `redo.sh`). The latents
+are harder to guess, for his own predictor as for the spiking one: of
+no change it leaves 0.53 (the place 0.28) on stop 2's and 0.51 (0.19)
+on stop 3's, where 0.47 (0.08) before. The second hundred lives:
+
+| seed | both by e-prop on stop 2's encoders | on stop 3's |
+|---|---|---|
+| 1 | 137.6; 9 | 112.0; 4 |
+| 2 | 176.0; 20 | 145.5; 10 |
+| 3 | 131.9; 16 | 160.8; 19 |
+| 4 | 150.4; 11 | 132.9; 4 |
+| 5 | 153.8; 11 | 141.1; 7 |
+| 6 | 146.5; 9 | 112.2; 1 |
+| 7 | 150.1; 9 | 138.0; 6 |
+| 8 | 93.0; 2 | 156.2; 14 |
+| 9 | 169.2; 17 | 155.7; 4 |
+| 10 | 123.4; 8 | 156.8; 14 |
+| mean (deviation) | 143.2 (23.7); 11.2 (5.2) | 141.1 (17.8); 8.3 (5.8) |
+| the first hundred lives | 117.4 (16.0); 3.8 | 112.6 (11.4); 2.0 |
+
+All the settings, ten seeds each, the second hundred lives:
+
+|  | pellets a life | mazes of 100 |
+|---|---|---|
+| the whole gradient, his own predictor | 147.1 (10.7) | 12.0 (2.7) |
+| the encoder by e-prop | 141.8 (9.5) | 9.5 (4.1) |
+| the encoder by e-prop, stop 2 | 146.5 (11.8) | 11.7 (6.0) |
+| the encoder by e-prop, stop 3 | 147.1 (15.2) | 12.2 (3.8) |
+| both by e-prop | 138.2 (16.2) | 7.6 (5.0) |
+| both by e-prop, stop 2's encoders | 143.2 (23.7) | 11.2 (5.2) |
+| both by e-prop, stop 3's encoders | 141.1 (17.8) | 8.3 (5.8) |
+
+With stop 2's encoders and the spiking predictor, every synapse of the
+two learned by e-prop and nothing of the prediction's error back
+through a predictor, he is 3.9 pellets a life and 0.8 mazes under the
+whole gradient seed by seed (the means' errors 6.0 and 1.4), ahead on
+five seeds of ten: no difference that ten seeds show. What they do show
+is the spread: 93 to 176 pellets where the whole gradient has 130 to
+165. A spiking predictor learned by e-prop makes the lives depend more
+on the seed whatever encoder it is on (deviations 16 to 24 where 10 to
+15 with his own predictor). On stop 3's encoders it is 5.9 pellets and
+3.7 mazes under (7.2, 2.1).
 
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
