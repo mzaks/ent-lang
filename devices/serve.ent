@@ -24,8 +24,8 @@
 // the program's thread: `serve_next` reads, accepts and writes while it
 // waits.
 //
-// Implemented in devices/serve.c (sockets and poll; not on Windows yet:
-// there `serve_open` gives 0).
+// Implemented in devices/serve.c (sockets and poll, TLS by OpenSSL; not
+// on Windows yet: there `serve_open` gives 0).
 import text
 
 // Listens on `address` ("127.0.0.1": this machine alone; "0.0.0.0": all
@@ -68,6 +68,29 @@ extern proc serve_answer(asked: i64, status: i32, headers: text, body: text) -> 
 extern proc serve_begin(asked: i64, status: i32, headers: text) -> bool
 extern proc serve_more(asked: i64, piece: text) -> bool
 extern proc serve_end(asked: i64) -> bool
+
+// TLS, for a proxy that reads what goes through it: a CONNECT asked
+// (method "CONNECT", target "host:443") is answered 200, and the
+// connection is then a TLS server's, with `identity` (a key and its
+// certificate, PEM, the certificates of its chain after: as
+// `tls_signed` gives them). The requests that come through it are asked
+// as any (`serve_next`, a target as "/path"), and `serve_tunnel` says the
+// CONNECT's target they came through (none: not through one). HTTP/1.1
+// only: a client offering HTTP/2 too is told HTTP/1.1. False where the
+// request is no CONNECT waiting for an answer, or the identity is no
+// key and certificate that go together (the program answers it then).
+extern proc serve_tls(asked: i64, identity: text) -> bool
+extern proc serve_tunnel(asked: i64) -> text
+
+// Certificates for it (ECDSA P-256, SHA-256): a root's (its key and
+// certificate, PEM, named `name`, for `days`; a client that trusts its
+// certificate trusts what it signs), and a host's (a DNS name or an
+// address), signed by a root as `tls_root` gives it, for `days` (a
+// client may take no more than 398), the root's certificate after it.
+// None where they could not be made. The key is in the text: keep it
+// where others cannot read it (`write_private`).
+extern proc tls_root(name: text, days: i32) -> text
+extern proc tls_signed(host: text, root: text, days: i32) -> text
 
 // Stops listening, and closes the server's connections.
 extern proc serve_close(server: i64)

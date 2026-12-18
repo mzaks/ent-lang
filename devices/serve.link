@@ -1,0 +1,5 @@
+# The serve device speaks TLS (serve_tls) and makes certificates through
+# OpenSSL (https://openssl.org): libssl and libcrypto, which Linux systems
+# carry and Homebrew's openssl@3 has on a Mac (link it statically to give
+# a program away: macOS has none of its own to link).
+-lssl -lcrypto

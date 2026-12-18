@@ -1,0 +1,26 @@
+// The serve device as a proxy that reads what goes through it: a root
+// and certificates made (tls_root, tls_signed), a CONNECT answered with
+// TLS (serve_tls) and the requests through it told their tunnel
+// (serve_tunnel), with the http device going through it and trusting
+// the root, in one program over 127.0.0.1 (Inputs/serve/tunnel.ent).
+// Needs OpenSSL.
+// RUN: rm -rf %t && mkdir -p %t
+// RUN: %ent run %S/Inputs/serve/tunnel.ent -- %t | sort | FileCheck %s --match-full-lines
+// RUN: %python -c "import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))" %t/root.pem | FileCheck %s --check-prefix=PRIVATE
+
+// (Sorted.)
+// CHECK-NOT: {{.*(tls with no identity|tls refused|refused).*}}
+// CHECK: address 200 ok [127.0.0.1:8443 GET /ip ]
+// CHECK-NEXT: again 200 ok [api.example.test:443 POST /orders {"a":1}]
+// CHECK-NEXT: left 0
+// CHECK-NEXT: name 200 ok [api.example.test:443 GET /users?x=1 ]
+// CHECK-NEXT: no-identity 0 failed []
+// CHECK-NEXT: pieces 200 ok [a,b,]
+// CHECK-NEXT: plain 200 ok [- GET http://plain.example.test/p ]
+// CHECK-NEXT: root key=true certificate=true
+// CHECK-NEXT: signed by none 0 for none 0
+// CHECK-NEXT: tunnels to api.example.test 2
+// CHECK-NEXT: untrusted 0 tls []
+// CHECK-NEXT: written true true
+
+// PRIVATE: 0o600

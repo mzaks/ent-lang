@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <direct.h>
 #endif
@@ -257,6 +261,31 @@ bool ent_files_write_text(const ent_text *name, const ent_text *t) {
   uint32_t length = t ? t->length : 0;
   bool written = fwrite(length ? t->bytes : "", 1, length, to) == length;
   return fclose(to) == 0 && written;
+}
+
+// The same, the file readable and writable by its owner alone (made so
+// before its bytes are written, and so again where it was there).
+bool ent_files_write_private(const ent_text *name, const ent_text *t) {
+#ifdef _WIN32
+  return ent_files_write_text(name, t);
+#else
+  char path[4096];
+  if (!ent_files_path(name, path, sizeof path) || !path[0])
+    return false;
+  int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  if (fd < 0)
+    return false;
+  bool written = fchmod(fd, 0600) == 0;
+  uint32_t length = t ? t->length : 0;
+  for (uint32_t at = 0; written && at < length;) {
+    ssize_t n = write(fd, t->bytes + at, length - at);
+    if (n > 0)
+      at += (uint32_t)n;
+    else if (!(n < 0 && errno == EINTR))
+      written = false;
+  }
+  return close(fd) == 0 && written;
+#endif
 }
 
 bool ent_files_rename_file(const ent_text *from, const ent_text *to) {

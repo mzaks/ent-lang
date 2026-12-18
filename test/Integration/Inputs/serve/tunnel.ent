@@ -1,0 +1,142 @@
+// The serve device as a proxy that reads what goes through it (serve_tls,
+// serve_tunnel, tls_root, tls_signed), with the http device as the client
+// that goes through it, in one program over 127.0.0.1: a root made and
+// written (its key where others cannot read it, its certificate where
+// the client trusts it); https:// through a CONNECT answered with TLS, a
+// certificate made for each host (a name, an address), two requests
+// through one tunnel, an answer in pieces through one; a client that
+// does not trust the root refused by its own TLS; an identity that is
+// none refused; plain http:// through the same proxy, no tunnel.
+// The folder to write in is the first argument.
+import console
+import text
+import files
+import http
+import serve
+
+default_capacity 64
+
+component Ask { name: text, url: text, method: text, body: text, trusting: bool, streamed: bool }
+component Out { handle: i64, taken: text }
+tag Told
+component Feeding { asked: i64, step: i32 }
+
+unique Web { server: i64, trusting: i64, other: i64, root: text, left: i32, frames: i32, connects: i32 }
+
+fn failure_word(f: HttpFailure) -> text {
+  if f == HttpFailure.Tls { "tls" } else if f == HttpFailure.Ok { "ok" } else { "failed" }
+}
+fn or_dash(t: text) -> text { if len(t) > 0 { t } else { "-" } }
+
+system setup() {
+  let folder = argument(0)
+  Web.root = tls_root("ent-lang test root", 30)
+  let at = find(Web.root, "-----BEGIN CERTIFICATE-----", 0)
+  let key = find(Web.root, "PRIVATE KEY-----", 0) >= 0
+  put("root key={key} certificate={at > 0}")
+  let private = write_private(folder + "/root.pem", Web.root)
+  let shown = write_text(folder + "/root-certificate.pem", slice(Web.root, at, len(Web.root)))
+  put("written {private} {shown}")
+  let unsigned = len(tls_signed("a.test", "no root", 30))
+  let nameless = len(tls_signed("", Web.root, 30))
+  put("signed by none {unsigned} for none {nameless}")
+  Web.server = serve_open("127.0.0.1", 0)
+  let proxy = "http://127.0.0.1:{serve_port(Web.server)}"
+  // (One connection a host: the second request goes through the first's
+  // tunnel.)
+  Web.trusting = http_session("tunnel/1", false, 1, 8, false, true, folder + "/root-certificate.pem", proxy)
+  Web.other = http_session("tunnel/1", false, 1, 8, false, true, "", proxy)
+  spawn { Ask { name: "name", url: "https://api.example.test/users?x=1", method: "GET", body: "", trusting: true, streamed: false } }
+  spawn { Ask { name: "again", url: "https://api.example.test/orders", method: "POST", body: "\{\"a\":1\}", trusting: true, streamed: false } }
+  spawn { Ask { name: "address", url: "https://127.0.0.1:8443/ip", method: "GET", body: "", trusting: true, streamed: false } }
+  spawn { Ask { name: "pieces", url: "https://feed.example.test/feed", method: "GET", body: "", trusting: true, streamed: true } }
+  spawn { Ask { name: "untrusted", url: "https://api.example.test/no", method: "GET", body: "", trusting: false, streamed: false } }
+  spawn { Ask { name: "no-identity", url: "https://bad.example.test/x", method: "GET", body: "", trusting: true, streamed: false } }
+  spawn { Ask { name: "plain", url: "http://plain.example.test/p", method: "GET", body: "", trusting: true, streamed: false } }
+  Web.left = 7
+}
+
+system send() {
+  for e, a: Ask without Out {
+    let session = if a.trusting { Web.trusting } else { Web.other }
+    let h = http_start_with(session, a.method, a.url, "", a.body, 10.0, 0, 0, if a.streamed { "stream" } else { "" })
+    e.add(Out { handle: h, taken: "" })
+  }
+}
+
+system serve() {
+  var asked = serve_next(Web.server, 0.01)
+  while asked != 0 {
+    let method = serve_method(asked)
+    let target = serve_target(asked)
+    if method == "CONNECT" {
+      let colon = find(target, ":", 0)
+      let host = if colon < 0 { target } else { slice(target, 0, colon) }
+      if host == "api.example.test" { Web.connects += 1 }
+      if host == "bad.example.test" {
+        if serve_tls(asked, "not a key") { put("tls with no identity") }
+        let refused = serve_answer(asked, 502, "", "")
+      } else if !serve_tls(asked, tls_signed(host, Web.root, 30)) {
+        put("tls refused for " + host)
+      }
+    } else if target == "/feed" {
+      let begun = serve_begin(asked, 200, "")
+      spawn { Feeding { asked: asked, step: 0 } }
+    } else {
+      let tunnel = serve_tunnel(asked)
+      let through = or_dash(tunnel)
+      let sent = serve_answer(asked, 200, "", through + " " + method + " " + target + " " + serve_body(asked))
+    }
+    asked = serve_next(Web.server, 0.0)
+  }
+}
+
+system feed() {
+  for e, f: mut Feeding {
+    f.step += 1
+    if f.step == 3 || f.step == 6 {
+      if !serve_more(f.asked, if f.step == 3 { "a" } else { "b" }) { put("a piece refused") }
+    } else if f.step == 9 {
+      let ended = serve_end(f.asked)
+      e.destroy()
+    }
+  }
+}
+
+system receive() {
+  let n = http_poll(0.01, Done)
+  Web.frames += 1
+}
+
+system watch() {
+  for e, a: Ask, o: mut Out without Told {
+    let piece = "" + http_take(o.handle)
+    if len(piece) > 0 { o.taken += piece + "," }
+    let status = http_status(o.handle)
+    if status >= 0 {
+      e.add(Told)
+      Web.left -= 1
+      let failure = http_failure(o.handle)
+      let why = failure_word(failure)
+      put(a.name + " {status} " + why + " [" + o.taken + http_body(o.handle) + "]")
+    }
+  }
+}
+
+system finish_up() {
+  put("left {Web.left}")
+  // (Two: the trusting session's, both its requests through it, and the
+  // other's.)
+  put("tunnels to api.example.test {Web.connects}")
+  serve_close(Web.server)
+}
+
+schedule start() { setup() }
+schedule frame() { send() serve() feed() receive() watch() }
+schedule finish() { finish_up() }
+
+main {
+  start()
+  loop { frame() } until Web.left <= 0 || Web.frames > 1500
+  finish()
+}

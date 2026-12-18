@@ -9,6 +9,11 @@
 // in pieces (serve_begin, serve_more, serve_end): its head, then each
 // piece a chunk as it is given (HTTP/1.0: the bytes, the connection
 // closed at the end), written while the program waits in serve_next.
+// A CONNECT may be answered with TLS (serve_tls): a 200, then the
+// connection is a TLS server's (OpenSSL, on the same non-blocking socket),
+// and the requests that come through it are read and answered as any,
+// each knowing the tunnel it came through. Certificates for it are made
+// here too (tls_root, tls_signed).
 #include "ent_extern.h"
 
 #include <stdbool.h>
@@ -63,6 +68,22 @@ bool ent_serve_serve_end(int64_t asked) {
   (void)asked;
   return false;
 }
+bool ent_serve_serve_tls(int64_t asked, const ent_text *identity) {
+  (void)asked, (void)identity;
+  return false;
+}
+const ent_text *ent_serve_serve_tunnel(int64_t asked) {
+  (void)asked;
+  return NULL;
+}
+const ent_text *ent_serve_tls_root(const ent_text *name, int32_t days) {
+  (void)name, (void)days;
+  return NULL;
+}
+const ent_text *ent_serve_tls_signed(const ent_text *host, const ent_text *root, int32_t days) {
+  (void)host, (void)root, (void)days;
+  return NULL;
+}
 void ent_serve_serve_close(int64_t server) { (void)server; }
 
 #else
@@ -72,7 +93,15 @@ void ent_serve_serve_close(int64_t server) { (void)server; }
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <openssl/bn.h>
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/rand.h>
+#include <openssl/ssl.h>
+#include <openssl/x509v3.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <strings.h>
 #include <sys/socket.h>
@@ -112,8 +141,9 @@ static void bytes_free(serve_bytes *b) {
 }
 
 // A connection: reading (1), its request asked (2), its answer being
-// written (3), its answer going in pieces, more to come (4); free (0).
-enum { FREE, READING, ASKED, WRITING, STREAMING };
+// written (3), its answer going in pieces, more to come (4), its TLS
+// handshake (5); free (0).
+enum { FREE, READING, ASKED, WRITING, STREAMING, HANDSHAKE };
 typedef struct {
   int state;
   int fd, server;
@@ -126,6 +156,15 @@ typedef struct {
   // The request's version is 1.0 (no chunks); the answer in pieces has
   // no body (HEAD, 204, 304).
   bool old, bodiless;
+  // TLS: the connection's, once its CONNECT was answered (`then_tls`:
+  // once the 200 is written, with `tls_context`); what its socket must
+  // be ready for, where TLS asked (POLLIN, POLLOUT; 0: as the state says);
+  // the CONNECT's target, which its requests came through.
+  SSL *ssl;
+  SSL_CTX *tls_context;
+  bool then_tls;
+  short want;
+  serve_bytes tunnel;
   serve_bytes method, target, headers, body;
 } serve_row;
 
@@ -175,6 +214,13 @@ static void request_clear(serve_row *r) {
 
 static void row_close(int row) {
   serve_row *r = &rows[row];
+  if (r->ssl) {
+    if (SSL_is_init_finished(r->ssl))
+      SSL_shutdown(r->ssl);
+    SSL_free(r->ssl);
+    r->ssl = NULL;
+  }
+  bytes_free(&r->tunnel);
   close(r->fd);
   bytes_free(&r->in);
   bytes_free(&r->out);
@@ -214,11 +260,49 @@ static const char *reason(int status) {
   }
 }
 
+// A row's bytes read and written, through TLS where it has it: as
+// recv(2) and send(2) say (-1 with EAGAIN: not now; TLS says in `want`
+// what the socket must be ready for first).
+static ssize_t tls_said(serve_row *r, int n) {
+  int e = SSL_get_error(r->ssl, n);
+  if (e == SSL_ERROR_WANT_READ || e == SSL_ERROR_WANT_WRITE) {
+    r->want = e == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT;
+    errno = EAGAIN;
+    return -1;
+  }
+  if (e == SSL_ERROR_ZERO_RETURN)
+    return 0;
+  errno = EIO;
+  return -1;
+}
+static ssize_t row_recv(serve_row *r, char *into, size_t room) {
+  if (!r->ssl)
+    return recv(r->fd, into, room, 0);
+  ERR_clear_error();
+  int n = SSL_read(r->ssl, into, (int)(room > INT32_MAX ? INT32_MAX : room));
+  if (n > 0) {
+    r->want = 0;
+    return n;
+  }
+  return tls_said(r, n);
+}
+static ssize_t row_send(serve_row *r, const char *from, size_t length) {
+  if (!r->ssl)
+    return send(r->fd, from, length, MSG_NOSIGNAL);
+  ERR_clear_error();
+  int n = SSL_write(r->ssl, from, (int)(length > INT32_MAX ? INT32_MAX : length));
+  if (n > 0) {
+    r->want = 0;
+    return n;
+  }
+  return tls_said(r, n);
+}
+
 // Writes what is still to write of a row's answer, as much as the socket
 // takes: 1 all of it, 0 not yet, -1 the client gone.
 static int row_flush(serve_row *r) {
   while (r->out_at < r->out.length) {
-    ssize_t n = send(r->fd, r->out.bytes + r->out_at, r->out.length - r->out_at, MSG_NOSIGNAL);
+    ssize_t n = row_send(r, r->out.bytes + r->out_at, r->out.length - r->out_at);
     if (n > 0)
       r->out_at += (size_t)n;
     else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
@@ -401,12 +485,15 @@ more:
   // send it, it is told.
   if (expect && !was_continued) {
     const char *go = "HTTP/1.1 100 Continue\r\n\r\n";
-    send(r->fd, go, strlen(go), MSG_NOSIGNAL);
+    row_send(r, go, strlen(go));
   }
   request_clear(r);
   r->continued = expect;
   return 0;
 }
+
+static void row_read(int row);
+static void row_handshake(int row);
 
 // A row's answer written: the next request read where the connection is
 // kept, else the row closed.
@@ -421,14 +508,32 @@ static void row_written(int row) {
   r->in.length -= used;
   r->out.length = r->out_at = 0;
   request_clear(r);
+  r->want = 0;
+  // A CONNECT answered: TLS from here (nothing may have come after the
+  // CONNECT: a client waits for the 200).
+  if (r->then_tls) {
+    r->then_tls = false;
+    r->ssl = r->in.length ? NULL : SSL_new(r->tls_context);
+    if (!r->ssl || SSL_set_fd(r->ssl, r->fd) != 1) {
+      row_close(row);
+      return;
+    }
+    r->state = HANDSHAKE;
+    row_handshake(row);
+    return;
+  }
   r->state = READING;
   if (row_parse(r) < 0 && r->state == WRITING && row_flush(r) != 0)
     row_close(row);
+  // (TLS may hold what came already, which the socket will not say.)
+  else if (r->state == READING && r->ssl)
+    row_read(row);
 }
 
 // The status line and the program's headers.
 static void head_put(serve_row *r, int status, const char *headers, size_t headers_length) {
   r->out.length = r->out_at = 0;
+  r->want = 0;
   char line[96];
   snprintf(line, sizeof line, "HTTP/1.1 %d %s\r\n", status, reason(status));
   bytes_text(&r->out, line);
@@ -469,6 +574,46 @@ static void answer_now(serve_row *r, int status, bool keep) {
   r->keep = keep;
   r->head = false;
   answer_put(r, status, "", 0, "", 0);
+}
+
+// What came on a row read (all TLS has, which poll(2) may not say),
+// until a whole request is there, none is to be had now, or it closed.
+static void row_read(int row) {
+  serve_row *r = &rows[row];
+  while (r->state == READING) {
+    char chunk[65536];
+    ssize_t got = row_recv(r, chunk, sizeof chunk);
+    if (got > 0) {
+      bytes_add(&r->in, chunk, (size_t)got);
+      if (row_parse(r) < 0) {
+        if (row_flush(r) != 0)
+          row_close(row);
+        return;
+      }
+    } else if (got < 0 && errno == EINTR) {
+      continue;
+    } else {
+      if (got == 0 || (errno != EAGAIN && errno != EWOULDBLOCK))
+        row_close(row);
+      return;
+    }
+  }
+}
+
+// A row's TLS handshake moved on: once done, its requests are read.
+static void row_handshake(int row) {
+  serve_row *r = &rows[row];
+  ERR_clear_error();
+  int n = SSL_accept(r->ssl);
+  if (n == 1) {
+    r->want = 0;
+    r->state = READING;
+    row_read(row);
+  } else if (tls_said(r, n) < 0 && errno == EAGAIN) {
+    // (Waits for what `want` says.)
+  } else {
+    row_close(row);
+  }
 }
 
 static void set_nonblocking(int fd) { fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK); }
@@ -568,9 +713,13 @@ int64_t ent_serve_serve_next(int64_t number, double wait) {
     for (int row = 0; row < row_count; row++) {
       serve_row *r = &rows[row];
       if (r->server != number || (r->state != READING && r->state != WRITING &&
+                                  r->state != HANDSHAKE &&
                                   !(r->state == STREAMING && r->out_at < r->out.length)))
         continue;
-      polled[count] = (struct pollfd){r->fd, r->state == READING ? POLLIN : POLLOUT, 0};
+      short events = r->state == READING || r->state == HANDSHAKE ? POLLIN : POLLOUT;
+      if (r->ssl && r->want)
+        events = r->want;
+      polled[count] = (struct pollfd){r->fd, events, 0};
       polled_rows[count++] = row;
     }
     double left = until - now();
@@ -588,15 +737,9 @@ int64_t ent_serve_serve_next(int64_t number, double wait) {
       int row = polled_rows[k];
       serve_row *r = &rows[row];
       if (r->state == READING) {
-        char chunk[65536];
-        ssize_t got = recv(r->fd, chunk, sizeof chunk, 0);
-        if (got > 0) {
-          bytes_add(&r->in, chunk, (size_t)got);
-          if (row_parse(r) < 0 && row_flush(r) != 0)
-            row_close(row);
-        } else if (got == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
-          row_close(row);
-        }
+        row_read(row);
+      } else if (r->state == HANDSHAKE) {
+        row_handshake(row);
       } else if (r->state == WRITING) {
         int done = row_flush(r);
         if (done > 0)
@@ -623,13 +766,15 @@ static const ent_text *part(int64_t asked, int which) {
   serve_bytes *b = which == 0   ? &rows[row].method
                    : which == 1 ? &rows[row].target
                    : which == 2 ? &rows[row].headers
-                                : &rows[row].body;
+                   : which == 3 ? &rows[row].body
+                                : &rows[row].tunnel;
   return text_of(b->bytes, b->length);
 }
 const ent_text *ent_serve_serve_method(int64_t asked) { return part(asked, 0); }
 const ent_text *ent_serve_serve_target(int64_t asked) { return part(asked, 1); }
 const ent_text *ent_serve_serve_headers(int64_t asked) { return part(asked, 2); }
 const ent_text *ent_serve_serve_body(int64_t asked) { return part(asked, 3); }
+const ent_text *ent_serve_serve_tunnel(int64_t asked) { return part(asked, 4); }
 
 bool ent_serve_serve_answer(int64_t asked, int32_t status, const ent_text *headers,
                             const ent_text *body) {
@@ -708,6 +853,243 @@ bool ent_serve_serve_end(int64_t asked) {
   else if (done < 0)
     row_close(row);
   return true;
+}
+
+// --- TLS. ---
+
+// The contexts made for identities (a key and certificates, PEM), kept
+// for the next CONNECT with the same.
+typedef struct {
+  char *pem;
+  size_t length;
+  SSL_CTX *context;
+} tls_known;
+static tls_known *known;
+static int known_count;
+
+// HTTP/1.1 where the client offers it (this server speaks no HTTP/2);
+// else no protocol said.
+static int alpn_pick(SSL *ssl, const unsigned char **out, unsigned char *out_length,
+                     const unsigned char *offered, unsigned int offered_length, void *data) {
+  (void)ssl, (void)data;
+  static const unsigned char ours[] = "\x08http/1.1";
+  unsigned char *picked = NULL;
+  if (SSL_select_next_proto(&picked, out_length, ours, sizeof ours - 1, offered, offered_length) !=
+      OPENSSL_NPN_NEGOTIATED)
+    return SSL_TLSEXT_ERR_NOACK;
+  *out = picked;
+  return SSL_TLSEXT_ERR_OK;
+}
+
+// A PEM's key, and its certificates in order (each read from the start:
+// in any order with the key).
+static EVP_PKEY *pem_key(const char *pem, size_t length) {
+  BIO *in = BIO_new_mem_buf(pem, (int)length);
+  EVP_PKEY *key = in ? PEM_read_bio_PrivateKey(in, NULL, NULL, NULL) : NULL;
+  BIO_free(in);
+  ERR_clear_error();
+  return key;
+}
+static X509 *pem_certificate(const char *pem, size_t length, int which) {
+  BIO *in = BIO_new_mem_buf(pem, (int)length);
+  X509 *cert = NULL;
+  for (int k = 0; in && k <= which; k++) {
+    X509_free(cert);
+    cert = PEM_read_bio_X509(in, NULL, NULL, NULL);
+    if (!cert)
+      break;
+  }
+  BIO_free(in);
+  ERR_clear_error();
+  return cert;
+}
+
+static SSL_CTX *tls_context(const char *pem, size_t length) {
+  for (int k = 0; k < known_count; k++)
+    if (known[k].length == length && memcmp(known[k].pem, pem, length) == 0)
+      return known[k].context;
+  EVP_PKEY *key = pem_key(pem, length);
+  X509 *cert = pem_certificate(pem, length, 0);
+  SSL_CTX *context = key && cert ? SSL_CTX_new(TLS_server_method()) : NULL;
+  bool ok = context && SSL_CTX_set_min_proto_version(context, TLS1_2_VERSION) == 1 &&
+            SSL_CTX_use_certificate(context, cert) == 1 &&
+            SSL_CTX_use_PrivateKey(context, key) == 1 && SSL_CTX_check_private_key(context) == 1;
+  // (The certificates after the first: its chain, sent with it.)
+  for (int k = 1; ok; k++) {
+    X509 *more = pem_certificate(pem, length, k);
+    if (!more)
+      break;
+    if (SSL_CTX_add0_chain_cert(context, more) != 1) {
+      X509_free(more);
+      ok = false;
+    }
+  }
+  if (ok) {
+    SSL_CTX_set_mode(context, SSL_MODE_ENABLE_PARTIAL_WRITE | SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
+    SSL_CTX_set_alpn_select_cb(context, alpn_pick, NULL);
+  } else if (context) {
+    SSL_CTX_free(context);
+    context = NULL;
+  }
+  X509_free(cert);
+  EVP_PKEY_free(key);
+  ERR_clear_error();
+  if (context) {
+    known = realloc(known, sizeof *known * (size_t)(known_count + 1));
+    known[known_count].pem = malloc(length);
+    memcpy(known[known_count].pem, pem, length);
+    known[known_count].length = length;
+    known[known_count].context = context;
+    known_count++;
+  }
+  return context;
+}
+
+bool ent_serve_serve_tls(int64_t asked, const ent_text *identity) {
+  int row = row_of(asked);
+  if (row < 0 || rows[row].state != ASKED || !rows[row].handed || rows[row].ssl ||
+      strcasecmp(rows[row].method.bytes ? rows[row].method.bytes : "", "CONNECT") != 0)
+    return false;
+  SSL_CTX *context = identity ? tls_context((const char *)identity->bytes, identity->length) : NULL;
+  if (!context)
+    return false;
+#ifndef SO_NOSIGPIPE
+  // (OpenSSL writes with write(2): a client gone would stop the program
+  // where SIGPIPE is not let be, as it is not on Linux by default.)
+  struct sigaction was;
+  if (sigaction(SIGPIPE, NULL, &was) == 0 && was.sa_handler == SIG_DFL)
+    signal(SIGPIPE, SIG_IGN);
+#endif
+  serve_row *r = &rows[row];
+  r->tunnel.length = 0;
+  bytes_add(&r->tunnel, r->target.bytes, r->target.length);
+  r->tls_context = context;
+  r->then_tls = true;
+  r->keep = true;
+  r->head = false;
+  r->out.length = r->out_at = 0;
+  r->want = 0;
+  bytes_text(&r->out, "HTTP/1.1 200 Connection Established\r\n\r\n");
+  r->state = WRITING;
+  int done = row_flush(r);
+  if (done > 0)
+    row_written(row);
+  else if (done < 0)
+    row_close(row);
+  return true;
+}
+
+// A key and its certificate, made: for a root (signed by its own key)
+// or for a host (signed by a root's).
+static bool extension(X509 *cert, X509 *issuer, int nid, const char *value) {
+  X509V3_CTX ctx;
+  X509V3_set_ctx_nodb(&ctx);
+  X509V3_set_ctx(&ctx, issuer, cert, NULL, NULL, 0);
+  X509_EXTENSION *made = X509V3_EXT_conf_nid(NULL, &ctx, nid, value);
+  bool ok = made && X509_add_ext(cert, made, -1) == 1;
+  X509_EXTENSION_free(made);
+  return ok;
+}
+static X509 *certificate(EVP_PKEY *key, const char *name, X509 *issuer, EVP_PKEY *issuer_key,
+                         int days, const char *alt) {
+  X509 *cert = X509_new();
+  unsigned char serial[16];
+  BIGNUM *n = NULL;
+  bool ok = cert && X509_set_version(cert, 2) == 1 && RAND_bytes(serial, sizeof serial) == 1;
+  if (ok) {
+    serial[0] &= 0x7f;
+    serial[0] |= 0x40;
+    n = BN_bin2bn(serial, sizeof serial, NULL);
+    ok = n && BN_to_ASN1_INTEGER(n, X509_get_serialNumber(cert)) != NULL;
+  }
+  BN_free(n);
+  // (From an hour ago: a clock a little behind still takes it.)
+  ok = ok && X509_gmtime_adj(X509_getm_notBefore(cert), -3600) &&
+       X509_gmtime_adj(X509_getm_notAfter(cert), (long)days * 86400L) &&
+       X509_set_pubkey(cert, key) == 1;
+  // (A name of at most 64 bytes, as X.509 has a common name.)
+  X509_NAME *subject = X509_NAME_new();
+  char cn[65];
+  snprintf(cn, sizeof cn, "%s", name);
+  ok = ok && subject &&
+       X509_NAME_add_entry_by_txt(subject, "CN", MBSTRING_UTF8, (const unsigned char *)cn, -1, -1,
+                                  0) == 1 &&
+       X509_set_subject_name(cert, subject) == 1 &&
+       X509_set_issuer_name(cert, issuer ? X509_get_subject_name(issuer) : subject) == 1;
+  X509_NAME_free(subject);
+  X509 *by = issuer ? issuer : cert;
+  if (!issuer) {
+    ok = ok && extension(cert, by, NID_basic_constraints, "critical,CA:TRUE,pathlen:0") &&
+         extension(cert, by, NID_key_usage, "critical,keyCertSign,cRLSign") &&
+         extension(cert, by, NID_subject_key_identifier, "hash");
+  } else {
+    ok = ok && extension(cert, by, NID_basic_constraints, "critical,CA:FALSE") &&
+         extension(cert, by, NID_key_usage, "critical,digitalSignature") &&
+         extension(cert, by, NID_ext_key_usage, "serverAuth") &&
+         extension(cert, by, NID_subject_alt_name, alt) &&
+         extension(cert, by, NID_subject_key_identifier, "hash") &&
+         extension(cert, by, NID_authority_key_identifier, "keyid:always");
+  }
+  ok = ok && X509_sign(cert, issuer_key ? issuer_key : key, EVP_sha256()) > 0;
+  if (!ok) {
+    X509_free(cert);
+    cert = NULL;
+  }
+  ERR_clear_error();
+  return cert;
+}
+static const ent_text *pem_of(EVP_PKEY *key, X509 *cert, X509 *chain) {
+  BIO *out = BIO_new(BIO_s_mem());
+  bool ok = out && PEM_write_bio_PrivateKey(out, key, NULL, NULL, 0, NULL, NULL) == 1 &&
+            PEM_write_bio_X509(out, cert) == 1 && (!chain || PEM_write_bio_X509(out, chain) == 1);
+  char *bytes = NULL;
+  long length = ok ? BIO_get_mem_data(out, &bytes) : 0;
+  const ent_text *made = length > 0 ? text_of(bytes, (size_t)length) : NULL;
+  BIO_free(out);
+  return made;
+}
+
+const ent_text *ent_serve_tls_root(const ent_text *name, int32_t days) {
+  char called[256];
+  snprintf(called, sizeof called, "%.*s", name ? (int)name->length : 0,
+           name ? (const char *)name->bytes : "");
+  EVP_PKEY *key = EVP_EC_gen("P-256");
+  X509 *cert = key ? certificate(key, called[0] ? called : "root", NULL, NULL, days > 0 ? days : 1, NULL)
+                   : NULL;
+  const ent_text *made = cert ? pem_of(key, cert, NULL) : NULL;
+  X509_free(cert);
+  EVP_PKEY_free(key);
+  ERR_clear_error();
+  return made;
+}
+
+const ent_text *ent_serve_tls_signed(const ent_text *host, const ent_text *root, int32_t days) {
+  char name[256];
+  snprintf(name, sizeof name, "%.*s", host ? (int)host->length : 0,
+           host ? (const char *)host->bytes : "");
+  // (An address in brackets, as a URL has one: without them.)
+  size_t n = strlen(name);
+  if (n >= 2 && name[0] == '[' && name[n - 1] == ']') {
+    memmove(name, name + 1, n - 2);
+    name[n - 2] = 0;
+  }
+  if (!name[0] || !root)
+    return NULL;
+  unsigned char address[16];
+  bool numeric = inet_pton(AF_INET, name, address) == 1 || inet_pton(AF_INET6, name, address) == 1;
+  char alt[300];
+  snprintf(alt, sizeof alt, "%s:%s", numeric ? "IP" : "DNS", name);
+  EVP_PKEY *root_key = pem_key((const char *)root->bytes, root->length);
+  X509 *root_cert = pem_certificate((const char *)root->bytes, root->length, 0);
+  EVP_PKEY *key = root_key && root_cert ? EVP_EC_gen("P-256") : NULL;
+  X509 *cert = key ? certificate(key, name, root_cert, root_key, days > 0 ? days : 1, alt) : NULL;
+  const ent_text *made = cert ? pem_of(key, cert, root_cert) : NULL;
+  X509_free(cert);
+  EVP_PKEY_free(key);
+  X509_free(root_cert);
+  EVP_PKEY_free(root_key);
+  ERR_clear_error();
+  return made;
 }
 
 void ent_serve_serve_close(int64_t number) {
