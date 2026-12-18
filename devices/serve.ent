@@ -54,5 +54,20 @@ extern proc serve_body(asked: i64) -> text
 // client gone).
 extern proc serve_answer(asked: i64, status: i32, headers: text, body: text) -> bool
 
+// An answer in pieces, for a body that comes while it is answered (a
+// proxy, server-sent events): `serve_begin` says the status and headers
+// (as `serve_answer` takes them; the body goes in chunks, or to an
+// HTTP/1.0 client as its bytes until the connection closes), each
+// `serve_more` a piece of the body, `serve_end` that there is no more
+// (the connection then asks its next request). They are written as the
+// client takes them, while the program waits in `serve_next`: call it
+// while an answer goes. False where the request is not one so answered
+// (not asked, answered already, or its client gone: `serve_more` says
+// so, and the program may stop making the body). HEAD, 204 and 304 have
+// no body: their pieces are let be.
+extern proc serve_begin(asked: i64, status: i32, headers: text) -> bool
+extern proc serve_more(asked: i64, piece: text) -> bool
+extern proc serve_end(asked: i64) -> bool
+
 // Stops listening, and closes the server's connections.
 extern proc serve_close(server: i64)

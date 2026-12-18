@@ -98,9 +98,25 @@ extern proc http_start(session: i64, method: text, url: text, headers: text,
 //   netrc required | optional, netrc_file path
 //   location_trusted             credentials sent on to another host
 //   certinfo                     the server's certificate kept (http_facts)
+//   stream                       the body handed on as it comes
+//                                (http_take), the head once it came
+//                                (http_head_status, http_head)
 extern proc http_start_with(session: i64, method: text, url: text, headers: text,
                             body: text, timeout: f64, max_body: i64,
                             follow: i32, options: text) -> i64
+
+// A request started with the option `stream`, while it runs (for a
+// proxy, a feed of server-sent events, a long download): the status of
+// its response once the head has all come (-1 until then; a 1xx's head,
+// a 100 Continue, is passed by), and that head (as `http_headers` gives
+// it); and the bytes of the body come since they were last taken, no
+// longer kept (`http_body`, once answered, gives those not taken; a
+// `max_body` counts those not taken). Once answered, as `http_status`
+// and `http_headers` say (-1 and none where no answer came); of a request
+// not streamed, -1 and none until then, and `http_take` none.
+extern proc http_head_status(handle: i64) -> i32
+extern proc http_head(handle: i64) -> text
+extern proc http_take(handle: i64) -> text
 
 // Stops a request that is not answered yet; it is not answered then.
 extern proc http_cancel(handle: i64)

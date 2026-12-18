@@ -9,6 +9,8 @@
 // there) and hands what is done back to the main thread, which does the
 // rest. Rows and sessions stay where they are once made, so that thread
 // may write a row's body and head while the main thread makes others.
+// A request streamed (the option `stream`) is read while it runs: its
+// body and head are written and read under `pieces`.
 #include "ent_extern.h"
 
 #include <curl/curl.h>
@@ -73,6 +75,11 @@ typedef struct {
   // options gave curl (kept while it runs).
   char *facts;
   struct curl_slist *resolve, *connect_to;
+  // Streamed: its body handed on as it comes (http_take); whether the
+  // head of its response (not a 1xx) has all come, and its status; the
+  // status of the head coming.
+  bool stream, headed;
+  int32_t head_status, coming_status;
 } http_request;
 
 // Sessions, each made where it stays; rows in blocks of 1024 that stay.
@@ -87,6 +94,8 @@ static inline http_request *row_at(intptr_t row) {
 // What threads of sessions hand back, and the main thread waiting for it.
 static pthread_mutex_t handover = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t handed = PTHREAD_COND_INITIALIZER;
+// What a streamed request's thread writes and the main thread takes.
+static pthread_mutex_t pieces = PTHREAD_MUTEX_INITIALIZER;
 static int *free_rows;
 static int free_count;
 // The handles answered and not polled yet, in the order they were
@@ -164,9 +173,7 @@ static void answer(int row) {
   row_at(row)->state = 2;
 }
 
-static size_t on_body(char *from, size_t size, size_t count, void *data) {
-  http_request *request = row_at((intptr_t)data);
-  size_t length = size * count;
+static size_t body_add(http_request *request, char *from, size_t length) {
   if (request->max_body > 0 &&
       request->body.length + length > (size_t)request->max_body) {
     bytes_add(&request->body, from,
@@ -177,17 +184,44 @@ static size_t on_body(char *from, size_t size, size_t count, void *data) {
   bytes_add(&request->body, from, length);
   return length;
 }
+static size_t on_body(char *from, size_t size, size_t count, void *data) {
+  http_request *request = row_at((intptr_t)data);
+  if (!request->stream)
+    return body_add(request, from, size * count);
+  pthread_mutex_lock(&pieces);
+  size_t taken = body_add(request, from, size * count);
+  pthread_mutex_unlock(&pieces);
+  return taken;
+}
 
 // Each line of each response's head: a status line starts the head of
 // another (a redirect followed, a 100 Continue), whose lines replace
 // those before; the empty line at its end is left out.
+// (Streamed: the head is all there at its empty line, but a 1xx's.)
+static void head_line(http_request *request, char *from, size_t length) {
+  bool ends = (length == 2 && from[0] == '\r') || (length == 1 && from[0] == '\n');
+  if (length >= 5 && memcmp(from, "HTTP/", 5) == 0) {
+    request->head.length = 0;
+    request->headed = false;
+    const char *space = memchr(from, ' ', length);
+    request->coming_status = space ? (int32_t)atoi(space + 1) : 0;
+  } else if (!ends)
+    bytes_add(&request->head, from, length);
+  else if (request->coming_status >= 200) {
+    request->headed = true;
+    request->head_status = request->coming_status;
+  }
+}
 static size_t on_header(char *from, size_t size, size_t count, void *data) {
   http_request *request = row_at((intptr_t)data);
   size_t length = size * count;
-  if (length >= 5 && memcmp(from, "HTTP/", 5) == 0)
-    request->head.length = 0;
-  else if (!(length == 2 && from[0] == '\r') && !(length == 1 && from[0] == '\n'))
-    bytes_add(&request->head, from, length);
+  if (!request->stream) {
+    head_line(request, from, length);
+    return length;
+  }
+  pthread_mutex_lock(&pieces);
+  head_line(request, from, length);
+  pthread_mutex_unlock(&pieces);
   return length;
 }
 
@@ -592,6 +626,8 @@ static void options_set(http_request *request, CURL *easy,
       curl_easy_setopt(easy, CURLOPT_UNRESTRICTED_AUTH, 1L);
     else if ((v = option_value(line, "certinfo")))
       curl_easy_setopt(easy, CURLOPT_CERTINFO, 1L);
+    else if ((v = option_value(line, "stream")))
+      request->stream = true;
     free(line);
     at = end + 1;
   }
@@ -1060,6 +1096,50 @@ const ent_text *ent_http_http_headers(int64_t handle) {
   if (row < 0 || row_at(row)->state < 2)
     return NULL;
   return text_of(row_at(row)->head.bytes, row_at(row)->head.length);
+}
+
+// A streamed request while it runs: its head once it has all come, and
+// the body come since it was last taken.
+int32_t ent_http_http_head_status(int64_t handle) {
+  int row = row_of(handle);
+  if (row < 0)
+    return -1;
+  http_request *request = row_at(row);
+  if (request->state >= 2)
+    return request->status > 0 ? request->status : -1;
+  if (!request->stream)
+    return -1;
+  pthread_mutex_lock(&pieces);
+  int32_t status = request->headed ? request->head_status : -1;
+  pthread_mutex_unlock(&pieces);
+  return status;
+}
+
+const ent_text *ent_http_http_head(int64_t handle) {
+  int row = row_of(handle);
+  if (row < 0)
+    return NULL;
+  http_request *request = row_at(row);
+  if (request->state >= 2)
+    return request->status > 0 ? text_of(request->head.bytes, request->head.length) : NULL;
+  if (!request->stream)
+    return NULL;
+  pthread_mutex_lock(&pieces);
+  const ent_text *head = request->headed ? text_of(request->head.bytes, request->head.length) : NULL;
+  pthread_mutex_unlock(&pieces);
+  return head;
+}
+
+const ent_text *ent_http_http_take(int64_t handle) {
+  int row = row_of(handle);
+  if (row < 0 || !row_at(row)->stream)
+    return NULL;
+  http_request *request = row_at(row);
+  pthread_mutex_lock(&pieces);
+  const ent_text *taken = text_of(request->body.bytes, request->body.length);
+  request->body.length = 0;
+  pthread_mutex_unlock(&pieces);
+  return taken;
 }
 
 const ent_text *ent_http_http_url(int64_t handle) {

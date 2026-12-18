@@ -1,0 +1,143 @@
+// The serve device answering in pieces (serve_begin, serve_more,
+// serve_end) and the http device reading them as they come (the option
+// `stream`: http_head_status, http_head, http_take), in one program: the
+// head and the first piece before the answer has all come, on the main
+// thread and on a session's own; HTTP/1.0 (no chunks, the connection
+// closed); HEAD (no body); a request not streamed (all at the end, none
+// taken); a request after a streamed answer on the same connection; a
+// request answered whole refusing pieces, and pieces of one not begun.
+import console
+import text
+import http
+import serve
+
+default_capacity 64
+
+// A request of the client's, and what it saw: the frame its head came
+// (-1: not yet) and whether that was before the answer had all come, the
+// same of the body's first piece, the pieces taken.
+component Ask { name: text, method: text, path: text, options: text, threaded: bool }
+component Out { handle: i64, head_early: bool, piece_early: bool, headed: bool, pieces: i32,
+                taken: text, type: bool }
+tag Told
+// An answer of the server's going in pieces: the request, the frames
+// gone since it began.
+component Feeding { asked: i64, step: i32 }
+
+unique Web { server: i64, one: i64, threaded: i64, base: text, left: i32, frames: i32 }
+
+system setup() {
+  Web.server = serve_open("127.0.0.1", 0)
+  // (One connection: the request after a streamed one goes on it.)
+  Web.one = http_session("pieces/1", false, 1, 1, false, false, "", "")
+  Web.threaded = http_session("pieces/1", false, 8, 8, false, false, "", "")
+  put("threaded {http_on_thread(Web.threaded)}")
+  Web.base = "http://127.0.0.1:{serve_port(Web.server)}"
+  spawn { Ask { name: "feed", method: "GET", path: "/feed", options: "stream", threaded: false } }
+  spawn { Ask { name: "next", method: "GET", path: "/whole", options: "stream", threaded: false } }
+  spawn { Ask { name: "thread", method: "GET", path: "/feed", options: "stream", threaded: true } }
+  spawn { Ask { name: "old", method: "GET", path: "/feed", options: "stream\nhttp_version 1.0", threaded: true } }
+  spawn { Ask { name: "head", method: "HEAD", path: "/feed", options: "stream", threaded: true } }
+  spawn { Ask { name: "whole", method: "GET", path: "/feed", options: "", threaded: true } }
+  Web.left = 6
+}
+
+system send() {
+  for e, a: Ask without Out {
+    let session = if a.threaded { Web.threaded } else { Web.one }
+    let h = http_start_with(session, a.method, Web.base + a.path, "", "", 5.0, 0, 0, a.options)
+    e.add(Out { handle: h, head_early: false, piece_early: false, headed: false, pieces: 0, taken: "",
+                type: false })
+  }
+}
+
+system serve() {
+  var asked = serve_next(Web.server, 0.01)
+  while asked != 0 {
+    if serve_target(asked) == "/feed" {
+      let begun = serve_begin(asked, 200, "Content-Type: text/event-stream\r\nContent-Length: 99\r\n")
+      if serve_begin(asked, 200, "") { put("begun twice") }
+      if serve_answer(asked, 200, "", "x") { put("answered while in pieces") }
+      spawn { Feeding { asked: asked, step: 0 } }
+    } else {
+      let whole = serve_answer(asked, 200, "", "whole")
+      if serve_more(asked, "x") || serve_end(asked) { put("pieces of one answered whole") }
+    }
+    asked = serve_next(Web.server, 0.0)
+  }
+}
+
+// A piece every few frames, then the end.
+system feed() {
+  for e, f: mut Feeding {
+    f.step += 1
+    if f.step == 3 || f.step == 8 || f.step == 13 {
+      let k = (f.step - 3) / 5
+      let piece = "data: " + slice("abc", k, k + 1) + "\n\n"
+      if !serve_more(f.asked, piece) { put("a piece refused") }
+    } else if f.step == 18 {
+      if !serve_end(f.asked) { put("the end refused") }
+      e.destroy()
+    }
+  }
+}
+
+system receive() {
+  let n = http_poll(0.01, Done)
+  Web.frames += 1
+}
+
+// Line ends as "|", to say a body on one line.
+fn replace_lines(t: text) -> text {
+  var out = ""
+  var from = 0
+  for i in 0..len(t) {
+    if t[i] == '\n' {
+      out = out + slice(t, from, i) + "|"
+      from = i + 1
+    }
+  }
+  out + slice(t, from, len(t))
+}
+
+system watch() {
+  for e, a: Ask, o: mut Out without Told {
+    let status = http_status(o.handle)
+    if !o.headed && http_head_status(o.handle) >= 0 {
+      o.headed = true
+      o.head_early = status < 0
+      o.type = find(http_head(o.handle), "text/event-stream", 0) >= 0
+    }
+    let piece = http_take(o.handle) as text[1024]
+    if len(piece) > 0 {
+      if o.pieces == 0 { o.piece_early = status < 0 }
+      o.pieces += 1
+      o.taken = o.taken + piece
+    }
+    if status >= 0 {
+      e.add(Told)
+      Web.left -= 1
+      let rest = http_body(o.handle) as text[1024]
+      let chunked = find(http_headers(o.handle), "chunked", 0) >= 0
+      let length = find(lower(http_headers(o.handle)), "content-length", 0) >= 0
+      put(a.name + " {status} head={o.headed} early={o.head_early} type={o.type} chunked={chunked} length={length} " +
+          "piece_early={o.piece_early} pieces={o.pieces > 1} taken=[" + replace_lines(o.taken) +
+          "] rest=[" + replace_lines(rest) + "]")
+    }
+  }
+}
+
+system finish_up() {
+  put("left {Web.left}")
+  serve_close(Web.server)
+}
+
+schedule start() { setup() }
+schedule frame() { send() serve() feed() receive() watch() }
+schedule finish() { finish_up() }
+
+main {
+  start()
+  loop { frame() } until Web.left <= 0 || Web.frames > 1000
+  finish()
+}

@@ -5,7 +5,10 @@
 // a handle kept after its connection closed is not taken for another).
 // A row reads until a whole request is there, is handed to the program
 // (`serve_next`), waits for its answer, writes it, then reads the next
-// request where the client keeps the connection.
+// request where the client keeps the connection. An answer may also go
+// in pieces (serve_begin, serve_more, serve_end): its head, then each
+// piece a chunk as it is given (HTTP/1.0: the bytes, the connection
+// closed at the end), written while the program waits in serve_next.
 #include "ent_extern.h"
 
 #include <stdbool.h>
@@ -46,6 +49,18 @@ const ent_text *ent_serve_serve_body(int64_t asked) {
 bool ent_serve_serve_answer(int64_t asked, int32_t status, const ent_text *headers,
                             const ent_text *body) {
   (void)asked, (void)status, (void)headers, (void)body;
+  return false;
+}
+bool ent_serve_serve_begin(int64_t asked, int32_t status, const ent_text *headers) {
+  (void)asked, (void)status, (void)headers;
+  return false;
+}
+bool ent_serve_serve_more(int64_t asked, const ent_text *piece) {
+  (void)asked, (void)piece;
+  return false;
+}
+bool ent_serve_serve_end(int64_t asked) {
+  (void)asked;
   return false;
 }
 void ent_serve_serve_close(int64_t server) { (void)server; }
@@ -97,8 +112,8 @@ static void bytes_free(serve_bytes *b) {
 }
 
 // A connection: reading (1), its request asked (2), its answer being
-// written (3); free (0).
-enum { FREE, READING, ASKED, WRITING };
+// written (3), its answer going in pieces, more to come (4); free (0).
+enum { FREE, READING, ASKED, WRITING, STREAMING };
 typedef struct {
   int state;
   int fd, server;
@@ -108,6 +123,9 @@ typedef struct {
   // The request read: where it ends in `in`, and its parts.
   size_t used;
   bool handed, keep, head, continued;
+  // The request's version is 1.0 (no chunks); the answer in pieces has
+  // no body (HEAD, 204, 304).
+  bool old, bodiless;
   serve_bytes method, target, headers, body;
 } serve_row;
 
@@ -152,7 +170,7 @@ static const ent_text *text_of(const char *bytes, size_t length) {
 static void request_clear(serve_row *r) {
   r->method.length = r->target.length = r->headers.length = r->body.length = 0;
   r->used = 0;
-  r->handed = r->head = r->continued = false;
+  r->handed = r->head = r->continued = r->old = r->bodiless = false;
 }
 
 static void row_close(int row) {
@@ -278,6 +296,7 @@ static int row_parse(serve_row *r) {
   bytes_add(&r->method, line, (size_t)(sp1 - line));
   bytes_add(&r->target, sp1 + 1, (size_t)(sp2 - sp1 - 1));
   bool old = sp2[8] == '0';
+  r->old = old;
   r->keep = !old;
   r->head = strcmp(r->method.bytes, "HEAD") == 0;
   // The headers.
@@ -407,8 +426,8 @@ static void row_written(int row) {
     row_close(row);
 }
 
-static void answer_put(serve_row *r, int status, const char *headers, size_t headers_length,
-                       const char *body, size_t body_length) {
+// The status line and the program's headers.
+static void head_put(serve_row *r, int status, const char *headers, size_t headers_length) {
   r->out.length = r->out_at = 0;
   char line[96];
   snprintf(line, sizeof line, "HTTP/1.1 %d %s\r\n", status, reason(status));
@@ -428,6 +447,12 @@ static void answer_put(serve_row *r, int status, const char *headers, size_t hea
     bytes_add(&r->out, h, n);
     bytes_text(&r->out, "\r\n");
   }
+}
+
+static void answer_put(serve_row *r, int status, const char *headers, size_t headers_length,
+                       const char *body, size_t body_length) {
+  char line[96];
+  head_put(r, status, headers, headers_length);
   bool bodiless = status == 204 || status == 304 || (status >= 100 && status < 200);
   if (!bodiless) {
     snprintf(line, sizeof line, "Content-Length: %zu\r\n", body_length);
@@ -542,7 +567,8 @@ int64_t ent_serve_serve_next(int64_t number, double wait) {
     polled_rows[count++] = -1;
     for (int row = 0; row < row_count; row++) {
       serve_row *r = &rows[row];
-      if (r->server != number || (r->state != READING && r->state != WRITING))
+      if (r->server != number || (r->state != READING && r->state != WRITING &&
+                                  !(r->state == STREAMING && r->out_at < r->out.length)))
         continue;
       polled[count] = (struct pollfd){r->fd, r->state == READING ? POLLIN : POLLOUT, 0};
       polled_rows[count++] = row;
@@ -577,6 +603,9 @@ int64_t ent_serve_serve_next(int64_t number, double wait) {
           row_written(row);
         else if (done < 0)
           row_close(row);
+      } else if (r->state == STREAMING) {
+        if (row_flush(r) < 0)
+          row_close(row);
       }
     }
     if ((found = ready((int)number)) || now() >= until)
@@ -610,6 +639,69 @@ bool ent_serve_serve_answer(int64_t asked, int32_t status, const ent_text *heade
   serve_row *r = &rows[row];
   answer_put(r, status, headers ? (const char *)headers->bytes : "", headers ? headers->length : 0,
              body ? (const char *)body->bytes : "", body ? body->length : 0);
+  int done = row_flush(r);
+  if (done > 0)
+    row_written(row);
+  else if (done < 0)
+    row_close(row);
+  return true;
+}
+
+// An answer in pieces: its head now (Content-Length and Connection the
+// server's, the length left out: chunks, or for HTTP/1.0 the bytes until
+// the connection closes), each piece written as it is given, the end.
+bool ent_serve_serve_begin(int64_t asked, int32_t status, const ent_text *headers) {
+  int row = row_of(asked);
+  if (row < 0 || rows[row].state != ASKED || !rows[row].handed)
+    return false;
+  serve_row *r = &rows[row];
+  r->bodiless = r->head || status == 204 || status == 304 || (status >= 100 && status < 200);
+  if (r->old && !r->bodiless)
+    r->keep = false;
+  head_put(r, status, headers ? (const char *)headers->bytes : "", headers ? headers->length : 0);
+  if (!r->old && !(status == 204 || status == 304 || (status >= 100 && status < 200)))
+    bytes_text(&r->out, "Transfer-Encoding: chunked\r\n");
+  bytes_text(&r->out, r->keep ? "Connection: keep-alive\r\n\r\n" : "Connection: close\r\n\r\n");
+  r->state = STREAMING;
+  if (row_flush(r) < 0)
+    row_close(row);
+  return true;
+}
+
+bool ent_serve_serve_more(int64_t asked, const ent_text *piece) {
+  int row = row_of(asked);
+  if (row < 0 || rows[row].state != STREAMING)
+    return false;
+  serve_row *r = &rows[row];
+  size_t n = piece ? piece->length : 0;
+  if (!n || r->bodiless)
+    return true;
+  // (What was written already let go, before more is added.)
+  if (r->out_at == r->out.length)
+    r->out.length = r->out_at = 0;
+  if (!r->old) {
+    char size[32];
+    snprintf(size, sizeof size, "%zx\r\n", n);
+    bytes_text(&r->out, size);
+  }
+  bytes_add(&r->out, (const char *)piece->bytes, n);
+  if (!r->old)
+    bytes_text(&r->out, "\r\n");
+  if (row_flush(r) < 0) {
+    row_close(row);
+    return false;
+  }
+  return true;
+}
+
+bool ent_serve_serve_end(int64_t asked) {
+  int row = row_of(asked);
+  if (row < 0 || rows[row].state != STREAMING)
+    return false;
+  serve_row *r = &rows[row];
+  if (!r->old && !r->bodiless)
+    bytes_text(&r->out, "0\r\n\r\n");
+  r->state = WRITING;
   int done = row_flush(r);
   if (done > 0)
     row_written(row);

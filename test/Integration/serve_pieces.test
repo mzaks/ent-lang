@@ -1,0 +1,18 @@
+// The serve device answering in pieces and the http device reading them
+// as they come (`stream`), in one program over 127.0.0.1: the head and
+// the first piece before the end, on the main thread and on a session's
+// thread; HTTP/1.0 (no chunks); HEAD (no body); a request not streamed;
+// the next request on the same connection (Inputs/serve/pieces.ent).
+// RUN: %ent run %S/Inputs/serve/pieces.ent | sort | FileCheck %s --match-full-lines
+
+// (Sorted. Nothing said of a misuse: begun twice, answered while in
+// pieces, pieces of an answer given whole, a piece or the end refused.)
+// CHECK-NOT: {{.*(twice|while in pieces|answered whole|refused).*}}
+// CHECK: feed 200 head=true early=true type=true chunked=true length=false piece_early=true pieces=true taken=[data: a||data: b||data: c||] rest=[]
+// CHECK-NEXT: head 200 head=true early=false type=true chunked=true length=false piece_early=false pieces=false taken=[] rest=[]
+// CHECK-NEXT: left 0
+// CHECK-NEXT: next 200 head=true early=false type=false chunked=false length=true piece_early=false pieces=false taken=[whole] rest=[]
+// CHECK-NEXT: old 200 head=true early=true type=true chunked=false length=false piece_early=true pieces=true taken=[data: a||data: b||data: c||] rest=[]
+// CHECK-NEXT: thread 200 head=true early=true type=true chunked=true length=false piece_early=true pieces=true taken=[data: a||data: b||data: c||] rest=[]
+// CHECK-NEXT: threaded true
+// CHECK-NEXT: whole 200 head=true early=false type=true chunked=true length=false piece_early=false pieces=false taken=[] rest=[data: a||data: b||data: c||]
