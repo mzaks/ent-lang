@@ -10,7 +10,10 @@
 //
 // batches 1000 (0: none learned, both learning rates nought for one, the
 // untrained control), seed 1, lambda 10, beta 1, residual 1 (0: the plain
-// predictor, no gate), stop 0 (1: stop-gradient on the target), dim 32
+// predictor, no gate), stop 0 (1: stop-gradient on the target; 2, a
+// measure on the GPU: the prediction's error does not come to the
+// encoder back through the predictor's weights; 3: nor by the residual,
+// a latent learns of it as the guess's target alone), dim 32
 // (the latent's dimensions, at most 64), ceiling 0 (SVReg's on the
 // deviation along a direction; 0 none), goals 0 (after training, so
 // many goals to plan to in the maze, plan.ent: half across, half up or

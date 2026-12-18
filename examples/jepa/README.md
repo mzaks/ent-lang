@@ -2173,6 +2173,55 @@ through his own predictor and the heads while the encoder is trained
 (the spiking predictor is learned after, on the latents as they then
 are), and the heads themselves.
 
+### The prediction's error kept from going back through the predictor (a measure)
+
+Of the prediction's error a latent's readout had three shares
+(joint_gz_kernel): as the target of the guess made of it; as the
+latent a guess was made from, back through the predictor's weights
+(its hidden units, and its carried state's gates); and as that latent
+by the residual's straight way (the guess is the latent and a change:
+the error is the latent's as it is). learn_map's sixth argument, stop,
+at 2 leaves out the second (Model.cut 1), at 3 the third too: a latent
+then learns of the prediction as a guess's target alone. The variance
+floor, the slowness, the apart term and the heads' rows act at the
+readouts as they did. With the encoder by e-prop's gradient (the 67th
+argument), his own predictor learning its own weights as ever, trained
+from nothing, seeds 1 to 10 (`build/jepa/m/cut.sh`); pellets a life
+and mazes cleared of 100 in the second hundred lives:
+
+| seed | not through the predictor's weights (stop 2) | as the target alone (stop 3) |
+|---|---|---|
+| 1 | 147.3; 13 | 116.8; 7 |
+| 2 | 169.4; 17 | 161.8; 13 |
+| 3 | 137.1; 10 | 156.7; 18 |
+| 4 | 146.1; 6 | 155.2; 15 |
+| 5 | 129.6; 6 | 127.9; 7 |
+| 6 | 153.0; 12 | 147.2; 10 |
+| 7 | 154.5; 9 | 161.7; 11 |
+| 8 | 130.7; 4 | 143.7; 13 |
+| 9 | 148.4; 23 | 159.2; 17 |
+| 10 | 148.7; 17 | 140.8; 11 |
+| mean (deviation) | 146.5 (11.8); 11.7 (6.0) | 147.1 (15.2); 12.2 (3.8) |
+| the first hundred lives | 124.4 (15.8); 4.8 | 121.2 (16.6); 3.6 |
+| the loss at batch 6000 | 45.6 to 47.6 | 45.9 to 47.9 |
+
+The whole gradient has 147.1 (10.7); 12.0 and the encoder by e-prop
+with nothing left out 141.8 (9.5); 9.5. Seed by seed the whole gradient
+is 0.6 pellets and 0.3 mazes over stop 2 (the means' errors 3.0 and
+1.5) and nought and 0.2 mazes under stop 3 (4.5, 1.5); both are 5
+pellets and 2 or 3 mazes over the encoder by e-prop that had the
+predictor's way back (4.6 and 1.8; 4.4 and 1.3). So the encoder has no
+need of what comes back through the predictor: he plays as with
+backpropagation whole, and if anything better than with that way kept.
+The batches' loss is the same, the SVReg term as small and as many
+neurons silent: nothing gives way.
+
+What is then left of backpropagation in the encoder's learning is one
+row of weights: a head's error times its own row, at the readouts. His
+own predictor still learns its weights by it beside the encoder; the
+spiking one learned by e-prop was not put in its place in the batches,
+nor played on these encoders.
+
 `test/Integration/jepa_pacenv.test` runs `explore.ent` both ways and the
 check; `jepa_encoder.test` the encoder's; `jepa_predictor.test` the
 predictor's (where Mojo is); `jepa_learn_map.test` a few batches of the

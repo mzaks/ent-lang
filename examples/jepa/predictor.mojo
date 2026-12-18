@@ -500,6 +500,14 @@ struct Model(Movable):
     var wall: Float64  # the weight of a blocked move's guess (an action + 4)
     var residual: Bool  # zhat = z_t + c * f, else zhat = f
     var stop: Bool  # no gradient through the target z_{t+1}
+    # A measure (predictor_mode's stop at 2 or 3, the batches on the GPU
+    # alone): what of the prediction's error reaches the encoder. 1: not
+    # what comes back through the predictor's weights, its hidden units
+    # and its carried state: the latent a guess was made from learns of
+    # the guess's error by the residual's straight way alone, and the
+    # latent that was guessed by being the target. 2: not that straight
+    # way either: a latent learns of the prediction as its target alone.
+    var cut: Int
     var head: Head  # the distance head, and whether the planner costs by it
     var learnt: Bool
     var barred: Int  # the first actions the planner leaves out, a bit each
@@ -780,6 +788,7 @@ struct Model(Movable):
         self.wall = 1.0
         self.residual = True
         self.stop = False
+        self.cut = 0
         self.head = Head()
         self.learnt = False
         self.barred = 0
@@ -6826,20 +6835,23 @@ def joint_gz_kernel[
     var t = f % length
     var each = length - hist
     var g: Float32 = 0.0
-    if stop == 0 and t - 1 >= hist - 1:
+    # (stop: 1 no gradient through the target; 2 none back through the
+    # predictor's weights, Model.cut 1; 3 nor by the residual, cut 2)
+    if stop != 1 and t - 1 >= hist - 1:
         g -= dz[(r * each + t - hist) * d + j]
     for k in range(hist):
         var ti = t + hist - 1 - k
         if ti < hist - 1 or ti > length - 2:
             continue
         var b = r * each + ti - (hist - 1)
-        for q in range(hid):
-            g += w[q * nin + k * d + j] * dh[b * hid + q]
-        if k == hist - 1 and residual != 0:
+        if stop < 2:
+            for q in range(hid):
+                g += w[q * nin + k * d + j] * dh[b * hid + q]
+        if k == hist - 1 and residual != 0 and stop != 3:
             g += dz[b * d + j]
     # (through the carried state: the frame's latent into its three gates)
     var S = Int(s32)
-    if S > 0:
+    if S > 0 and stop < 2:
         var stride = d + S + 1
         var G = S * stride
         for q in range(S):
@@ -8114,7 +8126,7 @@ def joint_step(
         TileTensor(joint.ba, lb).as_imm(), TileTensor(joint.bew, lew).as_imm(),
         TileTensor(joint.brw, lrw).as_imm(), TileTensor(joint.bdl, ldl).as_imm(),
         d32, h32, e32, hid32, Int32(length), Int32(frames), Int32(model.dirs),
-        Int32(model.slow), residual, Int32(1 if model.stop else 0), Float32(model.beta),
+        Int32(model.slow), residual, Int32(1 if model.stop else (model.cut + 1 if model.cut > 0 else 0)), Float32(model.beta),
         Float32(model.apart), Float32(model.margin), Float32(model.eat), s32,
         Int32(model.place),
         grid_dim=ceildiv(frames * d, GBLOCK), block_dim=GBLOCK,
@@ -8672,7 +8684,10 @@ def predictor_set(
 def predictor_mode(handle: Int64, residual: Int32, stop: Int32) abi("C"):
     var model = model_at(handle)
     model[].residual = residual != 0
-    model[].stop = stop != 0
+    model[].stop = stop == 1
+    model[].cut = Int(stop) - 1 if stop >= 2 else 0
+    if model[].cut > 0:
+        print("predictor: a measure, the prediction's error does not reach the encoder back through the predictor's weights" + (", nor by the residual" if model[].cut > 1 else ""))
 
 
 @export("ent_predictor_predictor_plan")
