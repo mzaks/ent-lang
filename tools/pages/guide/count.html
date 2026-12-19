@@ -77,7 +77,7 @@
   <ul>
     <li><strong>The encoder is a spiking network</strong>, and everything he knows of the world passes through its 256 neurons. That part of the claim is true.</li>
     <li><strong>Compared with ordinary encoders, it holds its own and no more.</strong> The paper this follows used a conventional vision network. We tried two in the spiking network's place, and <a href="#spikes">the next section</a> has the numbers.</li>
-    <li><strong>It was trained by the least neuromorphic method there is.</strong> <a href="synapse.html">Chapter 3</a> promised local rules. The one place in this guide where a local rule was tried on something hard, the culture of <a href="pong.html">chapter 4</a>, it learned little.</li>
+    <li><strong>It was trained by the least neuromorphic method there is</strong> (until <a href="local.html">chapter 15</a>). <a href="synapse.html">Chapter 3</a> promised local rules. The one place in this guide where a local rule was tried on something hard, the culture of <a href="pong.html">chapter 4</a>, it learned little.</li>
     <li><strong>The predictor, the heads and the ghost model are not spiking at all.</strong></li>
   </ul>
   <p>What it does show is narrower: a spiking network <em>can</em> be the eyes of a world model, and a latent it makes can carry a map, four ghosts and their colours well enough to play on. Whether it can learn that without backpropagation is the open question it leaves.</p>
@@ -305,7 +305,7 @@
 <ul>
   <li><strong>Power pellets do nothing yet.</strong> In the real game they turn the hunters into prey. A world model would have to hold a mode that flips.</li>
   <li><strong>The networks do not learn while he plays.</strong> The map and the ghosts' habits do, and <a href="ghosts.html#learns">chapter 13</a> shows how much that is worth. But the encoder, the predictor and the heads are fixed after training: a maze with other walls would need the walk and the training again.</li>
-  <li><strong>A local learning rule.</strong> The whole of it rests on backpropagation.</li>
+  <li><strong>A local learning rule.</strong> The whole of it rests on backpropagation. <a href="local.html">Chapter 15</a> takes that up.</li>
   <li><strong>Ghosts by a circuit.</strong> The cells can find his way over the learned map, as <a href="#wave">the section above</a> shows, but no wave we tried handles ghosts as well as his learned weighing. A circuit that compares ways by their risk, and does not only block places, is not built.</li>
 </ul>
 
@@ -325,11 +325,11 @@
   <li>Before reading "Does it need spikes?", design the comparison yourself: a spiking and an ordinary encoder, the same size. What would you hold fixed? What result would persuade you that spikes cost nothing here, and what result that they help?</li>
 </ol>
 
-<h2>The end, for now</h2>
-<p>That is the guide: a neuron, a synapse, a culture that learned less than hoped, a resistor that remembers, two games steered by waves, a ledger, and a world model that took six chapters to get a maze in six against four ghosts. If one thing stays, let it be the habit of <a href="pong.html">chapter 4</a>, <a href="ledger.html">chapter 8</a> and this one: when something works, find out why, and say what did the work.</p>
+<h2>The end of the count</h2>
+<p>That is the count: six jobs learned and eight programmed, a staircase of what each idea bought, and a list of what did not work that is longer than the list of what did. One line of it, "a local learning rule", was too large to leave as a line. <a href="local.html">Chapter 15</a> is about that, and the guide ends there.</p>
 
 <nav class="chapters" aria-label="Chapters">
-  <p>The guide. All fourteen chapters are written.</p>
+  <p>The guide. All fifteen chapters are written.</p>
   <ol>
     <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
     <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
@@ -345,6 +345,7 @@
     <li><span>12</span><a href="layer.html">A map on top</a></li>
     <li><span>13</span><a href="ghosts.html">Ghosts</a></li>
     <li class="here"><span>14</span>What was learned, what was programmed, what it cost</li>
+    <li><span>15</span><a href="local.html">A rule of its own</a></li>
   </ol>
 </nav>
 </main>
@@ -370,7 +371,7 @@
     ["Ghosts", "Knowing that pink aims ahead of him", 0, "Weights fitted to the moves he watched. No rule of the game was given."],
     ["Ghosts", "Keeping a ghost in mind after it leaves his sight", 1, "A chance for every place, moved step by step. The arithmetic is a program's."],
     ["Ghosts", "Looking eight steps ahead for a way he survives", 1, "A search over his own moves, by a program."],
-    ["Learning", "Working out how each synapse should change", 1, "Backpropagation, on a graphics card. No synapse here learns by a rule of its own."]
+    ["Learning", "Working out how each synapse should change", 1, "Backpropagation, on a graphics card. No synapse here learns by a rule of its own. Chapter 15 tries one."]
   ];
   var root = document.querySelector("#quiz .quiz"), say = document.querySelector("#quiz .say"), right = 0, done = 0;
   jobs.forEach(function (job) {

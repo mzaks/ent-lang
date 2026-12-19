@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A rule of its own: learning without backpropagation</title>
+<meta name="description" content="The world model of the last chapters, taken off backpropagation piece by piece: a spiking predictor and then the spiking encoder learned by a rule each synapse can follow by itself, what each step cost in play, and what ten training runs say that three did not.">
+<link rel="icon" href="ent-lang.svg" type="image/svg+xml">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="crumbs"><a href="../"><img src="ent-lang.svg" alt="ent-lang"></a><span>A programmer's guide to neuromorphic computing</span><span>draft</span></div>
+    <p class="badge"><b>15</b> Chapter fifteen</p>
+    <h1>A rule of its <em>own</em></h1>
+    <p class="lead">Chapter 14 ended on an admission: every synapse in the world model was told how to change by backpropagation, on a graphics card. This chapter takes that away piece by piece, and counts what each piece costs him in the maze. It also contains a mistake of ours that lasted two days, because it is the more useful half.</p>
+  </div>
+  <svg class="braid" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-20 75H1220" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35" stroke="#3FC1C9" stroke-width="12"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#0F1C2E" stroke-width="26"/>
+      <path d="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115" stroke="#3FC1C9" stroke-width="12"/>
+    </g>
+    <g fill="#F2A541" stroke="#0F1C2E" stroke-width="4">
+      <circle r="11"><animateMotion dur="19s" begin="-2s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="19s" begin="-11s" repeatCount="indefinite" path="M-20 75H1220"/></circle>
+      <circle r="11"><animateMotion dur="23s" begin="-17s" repeatCount="indefinite" path="M-20 35C130 35 170 115 300 115S470 35 600 35S770 115 900 115S1070 35 1220 35"/></circle>
+      <circle r="11"><animateMotion dur="27s" begin="-6s" repeatCount="indefinite" path="M-20 115C130 115 170 35 300 35S470 115 600 115S770 35 900 35S1070 115 1220 115"/></circle>
+    </g>
+  </svg>
+</header>
+<div class="way" aria-hidden="true"><i></i></div>
+<main>
+
+<h2>What backpropagation asks of a synapse</h2>
+<p>A synapse sits between two neurons. What it can know by itself is what those two did, and when. Backpropagation asks it for more.</p>
+<ul>
+  <li><strong>What happened downstream.</strong> To know whether it should grow, a synapse needs the error of every neuron its signal eventually reaches, carried back through the same weights it went forward through.</li>
+  <li><strong>What happened later.</strong> In a network that runs over time, a spike now changes what its neighbours do in the next step, and the step after. The exact gradient follows all of that backwards, which means keeping the whole history and running it in reverse.</li>
+  <li><strong>Everything at once.</strong> In practice it is done for a batch of thousands of examples before any weight moves.</li>
+</ul>
+<p>None of this is available to a synapse on a chip, or in a brain. <a href="synapse.html">Chapter 3</a> showed a rule that is: spike timing, which needs only the two neurons. <a href="pong.html">Chapter 4</a> added a third ingredient, a broadcast signal saying "that was good", and the culture learned little with it. This chapter uses the same three ingredients with one change, and it is the change that makes the difference.</p>
+
+<h2>Three factors</h2>
+<p>The rule is called e-prop. Each synapse keeps a fading <em>trace</em>: how much it lately pushed its neuron towards firing. Each neuron receives a <em>learning signal</em>: its share of the error at the network's outputs. A weight changes by the one times the other.</p>
+<pre><code data-lang="ent">system learn() {
+  for e, n: Neuron {
+    for (pre)-[mut s: Synapse]->(e) {
+      if let t = Unit(pre).trace {
+        let elig = Net.kappa * s.elig + n.psi * t
+        s.elig = elig
+        s.grad += n.learn * elig
+      }
+    }
+  }
+}</code></pre>
+<p>That is the whole of it, as it runs here: for every neuron, for every synapse coming in, update the trace from what the sender just did and how near the receiver is to its threshold, and add trace times signal to the change. It runs forward with the network, one step at a time. Nothing is stored and nothing is replayed.</p>
+<p>What it gives up is the second item of the list above. It ignores how a spike changes the neighbours in later steps. Mathematically it is backpropagation through time with that one term deleted, and that is how we checked it: the two programs, with the term switched off in one, agree to three digits after a few thousand examples.</p>
+
+<h2>The predictor first</h2>
+<p>We began with the easier half. Take a finished encoder, freeze it, and record what it says of a hundred thousand frames. Then train a new predictor on those recordings: 512 spiking neurons that are given the latent and the move, run for eight steps, and must answer with the change to the next latent.</p>
+<p>The measure is the error left, as a share of the laziest answer, "nothing changes". Smaller is better; 1.0 is useless.</p>
+<table class="ledger">
+  <tr><th>The predictor</th><th>Error left</th><th>Of place alone</th></tr>
+  <tr><td>A straight-line fit per move</td><td>0.52</td><td>0.08</td></tr>
+  <tr><td>The model's own predictor (not spiking, with a memory)</td><td>0.49</td><td>0.08</td></tr>
+  <tr><td>Spiking, backpropagation through time</td><td>0.48</td><td>0.09</td></tr>
+  <tr><td><strong>Spiking, e-prop</strong></td><td><strong>0.48</strong></td><td><strong>0.09</strong></td></tr>
+  <tr><td>Spiking, e-prop, the error sent back over fixed random wires</td><td>0.57</td><td>0.16</td></tr>
+  <tr><td>Spiking, the hidden neurons not learning at all</td><td>0.67</td><td>0.58</td></tr>
+  <tr><td>Spiking, one "dopamine" number for all</td><td>0.66 to 0.75</td><td>0.47 to 0.66</td></tr>
+</table>
+<p>The three learning rows above "not learning at all" were each trained three times from different starting weights, and the runs agree to the second digit. The last two rows are one run each.</p>
+<ul>
+  <li><strong>E-prop does what backpropagation does.</strong> The term it drops is worth nothing measurable here.</li>
+  <li><strong>The wires back matter.</strong> E-prop as we ran it sends each neuron its error along the same weights the neuron's output uses. With fixed random wires in their place, which a chip could build more easily, it still learns and stays well behind.</li>
+  <li><strong>One number is not enough.</strong> The last row is the rule of chapter 4: every synapse hears the same "better or worse than expected". It can teach the hidden neurons, slowly: after six passes through the recording its error of place is 0.47, and e-prop was well past that within its first. What e-prop has over a dopamine level is an error for each neuron.</li>
+</ul>
+
+<h2>A good guess is not a good player</h2>
+<p>Then we let him play on the spiking predictor's guesses, and here the chapter turns into a cautionary tale.</p>
+<p>On three training runs he ate about 120 dots a life where the original model's three runs ate 150. The spiking predictor guessed as well as the original. So what was wrong with it? We spent two days finding out, and ruled out, by measurement, each of the following:</p>
+<ul>
+  <li>The search running on the processor and not the graphics card. Identical, to the last digit.</li>
+  <li>The missing memory. The original predictor with its memory switched off guesses far worse, and plays nearly as before.</li>
+  <li>Guesses several steps on. The same as the original's, one to four steps.</li>
+  <li>What the heads read from the guesses. The same.</li>
+  <li>How the four moves rank against each other. The same.</li>
+  <li>The frames he meets in play and not in the recording. The spiking predictor is <em>better</em> on those.</li>
+  <li>Its guess of place. We halved that error; he played no better.</li>
+</ul>
+<p>One change did help: giving the spiking predictor a set of outputs for each move, as the original has. But the real answer was not in the predictor at all. The original model's first three training runs happened to land within five dots of each other. When we finally trained ten, they spanned thirty-five.</p>
+<div class="note">
+  <p>A good part of the gap we had been explaining was three lucky seeds on the other side of the comparison. Every measurement in that list is true, and each was worth having. But the question they were meant to answer had been posed by too few runs, and no amount of care downstream repairs that. From here on, everything in this chapter is ten training runs.</p>
+</div>
+<p>What stays true from those two days: how close a guess is to the next frame does not tell you how well he plays on it. A predictor a fifth worse can play as well, and one twice as good at place plays no better. The planner needs something of its predictor that this error does not measure, and we did not find out what.</p>
+
+<h2>The encoder</h2>
+<p>The encoder is the larger prize: it is the part that sees. It turned out to be the easier one. It runs eight steps from rest for every frame, so the term that e-prop drops has only eight steps to matter in. The training code already had that term behind a switch.</p>
+<p>With the switch off, the training loss ends where it ended before, on every one of ten seeds. He eats 142 dots a life where 147, and clears nine or ten mazes in a hundred where twelve: a small cost, if it is one.</p>
+
+<h2>The last way back</h2>
+<p>One thing was still not local. The encoder learned partly from the prediction's error, and that error reached it by travelling back through the predictor, layer by layer: backpropagation through another network.</p>
+<p>So we cut it. The encoder may still learn from being <em>the target</em> of a guess, which is an error that arrives at its outputs directly: "you were expected to say this". It may no longer learn from having been the guess's <em>starting point</em>, which is the part that has to come back through the predictor.</p>
+<p>We expected this to cost something. As far as ten runs can tell it cost nothing: he plays as with full backpropagation, and a little better than with the way back kept. The latents do become harder to predict, by a tenth or so, since the encoder is no longer shaping them to suit the predictor. Once more that is not what play depends on.</p>
+
+<h2>All of it</h2>
+<div class="play" id="seeds">
+  <div class="stage"><canvas width="1296" height="640" aria-label="Ten training runs of each way of learning, as dots along a line, with their mean"></canvas></div>
+  <div class="bar">
+    <button type="button" name="dots">Dots eaten a life</button>
+    <button type="button" name="mazes">Mazes cleared of 100</button>
+  </div>
+  <div class="say" aria-live="polite"></div>
+</div>
+<p>Every dot is one model trained from nothing and then played for two hundred lives against four ghosts; the figure is of its second hundred. The bar is the mean of the ten.</p>
+<table class="ledger">
+  <tr><th>How it learned</th><th>Dots a life</th><th>Mazes of 100</th></tr>
+  <tr><td>Backpropagation throughout</td><td>147</td><td>12.0</td></tr>
+  <tr><td>The encoder by e-prop</td><td>142</td><td>9.5</td></tr>
+  <tr><td>The encoder by e-prop, the way back through the predictor cut</td><td>147</td><td>11.7</td></tr>
+  <tr><td>Encoder and predictor both by e-prop</td><td>138</td><td>7.6</td></tr>
+  <tr><td><strong>Both by e-prop, the way back cut</strong></td><td><strong>143</strong></td><td><strong>11.2</strong></td></tr>
+</table>
+<ul>
+  <li><strong>The last row is the result.</strong> Every synapse of the network that sees and of the network that guesses learned from its own trace and its neuron's error, and no error came back through a predictor. Seed by seed he is four dots a life and one maze behind full backpropagation, where ten runs can tell a difference of about six dots and one and a half mazes. They cannot tell these two apart.</li>
+  <li><strong>What it costs is evenness.</strong> Look at the spread of the dots in the last rows. With the spiking predictor his play depends far more on the luck of the training run: from 93 dots a life to 176, where backpropagation gives 130 to 165. The best run of all is one of these, and so is the worst.</li>
+  <li><strong>Cutting the way back helped.</strong> Both with the original predictor and with the spiking one, the encoders that learned without it play a little better. Not by enough to be sure of.</li>
+</ul>
+<div class="note">
+  <p>How far to trust it, and what "without backpropagation" does not yet mean here.</p>
+  <ul>
+    <li>The small readouts, the heads, still learn by their own error, and pass it to the encoder's outputs along one row of weights. That is the same step e-prop takes at an output, and no more.</li>
+    <li>While the encoder trains, the predictor beside it is the original one, learning its own weights by backpropagation. Nothing goes through it into the encoder, but it is there. The spiking predictor is trained afterwards, on the finished latents.</li>
+    <li>The errors still go back along the very weights the signals came forward on. With separate fixed wires, in the one place we tried it, the cost was large.</li>
+    <li>All of it was computed on an ordinary processor and a graphics card. That each synapse <em>needs</em> only local things has been shown; that a chip learns this way has not.</li>
+    <li>And he still does not learn while he plays, which is what a rule that runs forward in time is for.</li>
+  </ul>
+</div>
+
+<h2>What chapter 3 promised</h2>
+<p><a href="synapse.html">Chapter 3</a> said neurons could learn from what is at hand. <a href="pong.html">Chapter 4</a> tried it on something hard and got little. The difference between that and this chapter is one idea. A single broadcast number, however cleverly timed, leaves each synapse guessing whether the news concerns it. Give each neuron its own share of the error, and a rule that every synapse can follow by itself does what the graphics card did.</p>
+<p>The honest size of the claim: a world model of Pac-Man whose seeing and guessing networks were trained by a local rule plays as well, on average, as one trained by backpropagation, and less reliably. It was still trained beforehand, by a program, on a recording.</p>
+
+<details class="built">
+  <summary>How this was built</summary>
+  <div>
+    <p>The spiking network, e-prop and the backpropagation it is checked against are about six hundred lines of ent-lang (<a href="https://github.com/mzaks/ent-lang/tree/main/examples/snn_train">examples/snn_train</a>), written for another task and reused here unchanged. The predictor experiments add about six hundred more. The encoder's e-prop is one argument that switches a term off in the existing Mojo kernels, and cutting the way back is a second.</p>
+    <p>A predictor takes about a quarter of an hour to train on a laptop's processor, a whole model six minutes on its graphics card, and two hundred lives between half an hour and three hours. The ten-seed table is about a hundred such runs. The lab log has every one, with the two days of looking in the wrong place.</p>
+    <p>Source: <a href="https://github.com/mzaks/ent-lang/tree/main/examples/jepa">examples/jepa</a>.</p>
+  </div>
+</details>
+
+<h2>Try it</h2>
+<ol class="try">
+  <li>Before reading "Three factors" again: a synapse may know what its two neurons did, and one more thing. Which one more thing would you give it, and who has to compute it?</li>
+  <li>The dopamine row learned slowly, not never. Why does one number work at all? What would you expect if the network had ten times the neurons?</li>
+  <li>We compared three runs with three runs and chased the difference for two days. What should have made us suspicious on the first day? Name a check that would have cost an hour.</li>
+  <li>The encoder learned as well without the error that comes back through the predictor. Write down what that error would have told it that being the target of a guess does not.</li>
+  <li>In the picture, cover the means and look only at the dots. Which rows would you call different?</li>
+</ol>
+
+<h2>The end, for now</h2>
+<p>That is the guide: a neuron, a synapse, a culture that learned less than hoped, a resistor that remembers, two games steered by waves, a ledger, a world model that took six chapters to get a maze in six against four ghosts, and a rule that let it learn that without being told from behind. If one thing stays, let it be the habit of <a href="pong.html">chapter 4</a>, <a href="ledger.html">chapter 8</a> and <a href="count.html">chapter 14</a>, to which this chapter adds a clause: ask what did the work, check it against something slow and plain, and count your seeds before you explain a difference.</p>
+
+<nav class="chapters" aria-label="Chapters">
+  <p>The guide. All fifteen chapters are written.</p>
+  <ol>
+    <li><span>1</span><a href="why.html">Why a different kind of computer</a></li>
+    <li><span>2</span><a href="neuron.html">A neuron that spikes</a></li>
+    <li><span>3</span><a href="synapse.html">Neurons that talk, and learn from timing</a></li>
+    <li><span>4</span><a href="pong.html">Pong on 64 electrodes</a></li>
+    <li><span>5</span><a href="memristor.html">A resistor that remembers</a></li>
+    <li><span>6</span><a href="pacman.html">Pac-Man: search by a wave</a></li>
+    <li><span>7</span><a href="doom.html">Doom: a map you build as you go</a></li>
+    <li><span>8</span><a href="ledger.html">What was circuit, what was program</a></li>
+    <li><span>9</span><a href="worldmodel.html">A world model: predict, but not the pixels</a></li>
+    <li><span>10</span><a href="latent.html">What the latent knows</a></li>
+    <li><span>11</span><a href="planning.html">Planning, and why it kept failing</a></li>
+    <li><span>12</span><a href="layer.html">A map on top</a></li>
+    <li><span>13</span><a href="ghosts.html">Ghosts</a></li>
+    <li><span>14</span><a href="count.html">What was learned, what was programmed, what it cost</a></li>
+    <li class="here"><span>15</span>A rule of its own</li>
+  </ol>
+</nav>
+</main>
+<footer>
+  <p>Bellec, Scherr, Subramoney, Hajek, Salaj, Legenstein and Maass, "A solution to the learning dilemma for recurrent networks of spiking neurons" (2020), for e-prop. Fiete and Seung, "Gradient learning in spiking neural networks by dynamic perturbation of conductances" (2006), for learning from one number. Ren, Wang, Hoang, Kuang and LeCun, <a href="https://arxiv.org/abs/2611.35007">"The content-geometry tradeoff in world models: when JEPA learns latent maps"</a> (2026), for the model being trained.</p>
+</footer>
+
+<script src="guide.js"></script>
+<script>
+// Ten training runs of each way of learning: the second hundred lives
+// against four ghosts (examples/jepa's write-up).
+(function () {
+  var ROWS = [
+    ["Backpropagation throughout", [152.4,153.2,148.7,149.6,130.1,152.3,149.9,131.5,164.7,138.2], [17,13,14,10,11,12,10,7,14,12], 1],
+    ["The encoder by e-prop", [137.3,148.6,142.2,153.0,134.0,123.4,138.0,144.8,155.9,140.6], [10,16,14,8,9,3,8,7,14,6]],
+    ["The encoder by e-prop, the way back cut", [147.3,169.4,137.1,146.1,129.6,153.0,154.5,130.7,148.4,148.7], [13,17,10,6,6,12,9,4,23,17]],
+    ["The same, learning from the prediction as its target alone", [116.8,161.8,156.7,155.2,127.9,147.2,161.7,143.7,159.2,140.8], [7,13,18,15,7,10,11,13,17,11]],
+    ["Encoder and predictor both by e-prop", [156.1,153.3,140.9,148.1,121.7,119.5,119.4,160.7,123.6,139.1], [6,11,3,9,11,2,0,17,8,9]],
+    ["Both by e-prop, the way back cut", [137.6,176.0,131.9,150.4,153.8,146.5,150.1,93.0,169.2,123.4], [9,20,16,11,11,9,9,2,17,8], 2],
+    ["Both, learning from the prediction as its target alone", [112.0,145.5,160.8,132.9,141.1,112.2,138.0,156.2,155.7,156.8], [4,10,19,4,7,1,6,14,4,14]]
+  ];
+  var root = document.getElementById("seeds"), say = root.querySelector(".say"), canvas = root.querySelector("canvas"), g = canvas.getContext("2d"), pick = "dots";
+  function draw() {
+    var which = pick == "dots" ? 1 : 2, lo = pick == "dots" ? 80 : 0, hi = pick == "dots" ? 180 : 25;
+    var x0 = 60, x1 = 1236;
+    function at(v) { return x0 + (x1 - x0) * (v - lo) / (hi - lo); }
+    g.fillStyle = "#0F1C2E"; g.fillRect(0, 0, 1296, 640); g.textBaseline = "middle";
+    g.font = "500 18px system-ui, sans-serif"; g.fillStyle = "#7d8fa8"; g.textAlign = "center";
+    var step = pick == "dots" ? 20 : 5;
+    for (var v = lo; v <= hi; v += step) {
+      g.fillStyle = "#16263d"; g.fillRect(at(v), 30, 2, 580);
+      g.fillStyle = "#7d8fa8"; g.fillText(String(v), at(v), 622);
+    }
+    g.textAlign = "left";
+    ROWS.forEach(function (r, k) {
+      var y = 62 + k * 82, vals = r[which], mean = 0;
+      vals.forEach(function (v) { mean += v / vals.length; });
+      g.fillStyle = r[3] == 1 ? "#9fb0c6" : r[3] == 2 ? "#F2A541" : "#c9d6e8";
+      g.font = (r[3] ? "700" : "600") + " 21px system-ui, sans-serif"; g.fillText(r[0], x0, y - 22);
+      g.fillStyle = "#16263d"; g.fillRect(x0, y + 8, x1 - x0, 4);
+      vals.forEach(function (v) {
+        g.beginPath(); g.arc(at(v), y + 10, 9, 0, 6.283);
+        g.fillStyle = r[3] == 1 ? "rgba(159,176,198,0.75)" : r[3] == 2 ? "rgba(242,165,65,0.8)" : "rgba(63,193,201,0.75)"; g.fill();
+      });
+      g.fillStyle = "#ffffff"; g.fillRect(at(mean) - 2, y - 6, 4, 32);
+      g.font = "600 19px system-ui, sans-serif"; g.fillText(mean.toFixed(pick == "dots" ? 0 : 1), at(mean) + 10, y + 32);
+    });
+    say.textContent = (pick == "dots" ? "Dots eaten of 244 in a life" : "Mazes cleared of 100 lives") + ", his second hundred lives against four ghosts. Each dot is one training run; the white bar is the mean of ten.";
+    ["dots", "mazes"].forEach(function (k) { root.querySelector("[name=" + k + "]").setAttribute("aria-pressed", k == pick ? "true" : "false"); });
+  }
+  ["dots", "mazes"].forEach(function (k) { root.querySelector("[name=" + k + "]").addEventListener("click", function () { pick = k; draw(); }); });
+  draw();
+})();
+
+// How far down the page: the entity on the strand at the side.
+(function () {
+  var dot = document.querySelector(".way i");
+  function place() {
+    var room = document.documentElement.scrollHeight - innerHeight;
+    dot.style.top = (room > 0 ? 100 * scrollY / room : 0) + "%";
+  }
+  addEventListener("scroll", place, { passive: true }); place();
+})();
+</script>
+</body>
+</html>
