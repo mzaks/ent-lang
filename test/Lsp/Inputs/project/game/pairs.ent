@@ -1,0 +1,2 @@
+// Not the one in lib/.
+component Couple { of: i32 }

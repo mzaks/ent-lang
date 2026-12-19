@@ -1,0 +1,89 @@
+// Modules an editor is not told the directory of, and files that do not
+// parse: one finds one's way all the same.
+// RUN: sed 's|@DIR@|%S/Inputs/project|g' %s | ent-lsp -lit-test | FileCheck %s
+{"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"processId": 1, "capabilities": {}, "rootUri": "file://@DIR@"}}
+// -----
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://@DIR@/check/round.ent", "languageId": "ent", "version": 1, "text": "import shapes\nimport sizes\n\nsystem grow() {\n  for c: mut Circle { c.r = c.r * Scale }\n}\n\nworld { spawn { Circle { r: 1.0 } } }\n\nmain { grow() }\n"}}}
+// `game` has both modules, `other` (as near) one, and what is in `build`
+// does not count. Said once, at the first import it is needed for.
+// CHECK:      "method": "textDocument/publishDiagnostics"
+// CHECK:          "message": "module 'shapes' found in 'game'; build with '-I game'",
+// CHECK-NEXT:     "range": {
+// CHECK-NEXT:       "end": {
+// CHECK-NEXT:         "character": 13,
+// CHECK-NEXT:         "line": 0
+// CHECK:          "severity": 3,
+// CHECK-NOT:      "message"
+// CHECK:        "version": 1
+// -----
+{"jsonrpc": "2.0", "id": 1, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://@DIR@/check/round.ent"}, "position": {"line": 4, "character": 15}}}
+// CHECK:      "id": 1
+// CHECK:          "line": 3
+// CHECK:      "uri": "file://{{.*}}/project/game/shapes.ent"
+// -----
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent", "languageId": "ent", "version": 1, "text": "import nowhere\nimport shapes\n\n// Does what it can.\nsystem grow() {\n  for c: mut Circle { c.r = 2.0 }\n}\n\nrelation (Circle)-[Holds]->(Circle)\n\nsystem open() {\n  if {\n\nschedule frame() { grow() }\n"}}}
+// A module that is nowhere is still an error.
+// CHECK:      "method": "textDocument/publishDiagnostics"
+// CHECK:          "message": "cannot find module 'nowhere'
+// CHECK:          "severity": 1,
+// CHECK:        "version": 1
+// -----
+{"jsonrpc": "2.0", "id": 2, "method": "textDocument/documentSymbol", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent"}}}
+// What the file declares is there, also after a bracket left open.
+// CHECK:      "id": 2
+// CHECK:      "name": "grow",
+// CHECK:      "detail": "relation",
+// CHECK:      "name": "Holds",
+// CHECK:      "name": "open",
+// CHECK:      "detail": "schedule",
+// CHECK:      "name": "frame",
+// -----
+{"jsonrpc": "2.0", "id": 3, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent"}, "position": {"line": 13, "character": 20}}}
+// CHECK:      "id": 3
+// CHECK:      "value": "```ent\nsystem grow()\n```\nDoes what it can.\n\n"
+// -----
+{"jsonrpc": "2.0", "id": 4, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent"}, "position": {"line": 5, "character": 15}}}
+// And what the modules that are there declare.
+// CHECK:      "id": 4
+// CHECK:      "value": "```ent\ncomponent Circle { r: f32 } capacity 8\n```\nFrom the module `shapes`.\n\nSomething round.\n\n"
+// -----
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://@DIR@/check/couple.ent", "languageId": "ent", "version": 1, "text": "import pairs\nimport shapes\n\ncomponent Key { k: i32 }\nindex ByKey of Key by k unique\n\nfn odd(n: i32) -> bool\nfn odd(n: i32) -> bool { true }\nsystem look() { for c: Couple { } }\n)\n"}}}
+// CHECK:      "method": "textDocument/publishDiagnostics"
+// -----
+{"jsonrpc": "2.0", "id": 5, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://@DIR@/check/couple.ent"}, "position": {"line": 8, "character": 25}}}
+// A directory that is taken comes before the compiler's own, as with -I:
+// lib/ has a `pairs` too.
+// CHECK:      "id": 5
+// CHECK:      "uri": "file://{{.*}}/project/game/pairs.ent"
+// -----
+{"jsonrpc": "2.0", "id": 6, "method": "textDocument/documentSymbol", "params": {"textDocument": {"uri": "file://@DIR@/check/couple.ent"}}}
+// An index's `unique` declares nothing, and a fn is where its body is.
+// CHECK:      "id": 6
+// CHECK-NOT:  "detail": "unique"
+// CHECK:      "name": "odd",
+// CHECK:        "line": 7
+// CHECK-NOT:  "name": "odd",
+// CHECK:      "name": "look",
+// -----
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://@DIR@/check/dots.ent", "languageId": "ent", "version": 1, "text": "component Dot { x: i32 }\nindex ByX of Dot by x\nsystem make() { spawn { Dot { x: 1 } } }\n"}}}
+// A module need not say how many there may be, for what it spawns or for
+// an index: that is for the program that imports it.
+// CHECK:      "method": "textDocument/publishDiagnostics"
+// CHECK-NEXT: "params": {
+// CHECK-NEXT:   "diagnostics": [],
+// CHECK-NEXT:   "uri": "file://{{.*}}/dots.ent"
+// -----
+{"jsonrpc": "2.0", "id": 7, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://@DIR@/check/dots.ent"}, "position": {"line": 2, "character": 8}}}
+// CHECK:      "id": 7
+// CHECK:      "value": "{{.*}}**writes** `Dot.{x,
+// -----
+{"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://@DIR@/check/dots.ent", "version": 2}, "contentChanges": [{"text": "component Dot { x: i32 }\nsystem make() { spawn { Dot { x: 1 } } }\nschedule frame() { make() }\nmain { frame() }\n"}]}}
+// A program has to say it.
+// CHECK:      "method": "textDocument/publishDiagnostics"
+// CHECK:          "message": "{{.*}}with no capacity
+// CHECK:          "severity": 1,
+// CHECK:        "version": 2
+// -----
+{"jsonrpc": "2.0", "id": 8, "method": "shutdown"}
+// -----
+{"jsonrpc": "2.0", "method": "exit"}

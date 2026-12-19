@@ -13,8 +13,14 @@
 //
 // Modules are found as `tools/ent` finds them: next to the importing file,
 // in the `-I` directories, and in the devices and library modules that
-// come with the compiler.
+// come with the compiler. One that is in none of these (its directory is
+// given with `-I` when the program is built, which an editor does not know)
+// is looked for in the whole project, and a note says where it was found.
 // An imported file is read as it is on disk.
+//
+// While a file does not parse, its words alone say what it and its modules
+// declare: enough for the outline, for going to a definition and for
+// showing one.
 
 #include "Ent/Access.h"
 #include "Ent/EntDialect.h"
@@ -28,6 +34,8 @@
 #include "mlir/Pass/PassManager.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/ADT/StringMap.h"
+#include "llvm/ADT/StringSet.h"
+#include "llvm/ADT/StringSwitch.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/InitLLVM.h"
@@ -38,6 +46,8 @@
 #include "llvm/Support/Path.h"
 #include "llvm/Support/Program.h"
 #include "llvm/Support/SourceMgr.h"
+
+#include <chrono>
 
 using namespace mlir;
 using namespace mlir::ent;
@@ -175,10 +185,300 @@ std::string summarize(const llvm::SetVector<Column> &columns, bool writes) {
   return text.empty() ? std::string("nothing") : text;
 }
 
+//===----------------------------------------------------------------------===//
+// Modules somewhere in the project
+//===----------------------------------------------------------------------===//
+
+/// The `.ent` files of the projects that are open: the directories that
+/// have a module of a name.
+class ProjectFiles {
+public:
+  /// The folders open in the editor.
+  std::vector<std::string> folders;
+
+  /// The project a file belongs to: the repository it is in, inside the
+  /// open folder if there is one; else that folder. Empty if neither.
+  std::string projectOf(StringRef file) const {
+    std::string open;
+    for (const std::string &folder : folders)
+      if (isInside(file, folder) && folder.size() > open.size())
+        open = folder;
+    for (StringRef dir = llvm::sys::path::parent_path(file); !dir.empty();
+         dir = llvm::sys::path::parent_path(dir)) {
+      SmallString<256> git(dir);
+      llvm::sys::path::append(git, ".git");
+      if (llvm::sys::fs::exists(git))
+        return dir.str();
+      if (dir == open)
+        break;
+    }
+    return open;
+  }
+
+  /// The directories of `project` with a file `name`.ent.
+  ArrayRef<std::string> directoriesOf(StringRef project, StringRef name) {
+    Listing &listing = listings[project];
+    auto now = std::chrono::steady_clock::now();
+    if (!listing.read || now - listing.at > std::chrono::seconds(5)) {
+      list(project, listing);
+      listing.read = true;
+      listing.at = std::chrono::steady_clock::now();
+    }
+    auto found = listing.directories.find(name);
+    if (found == listing.directories.end())
+      return {};
+    return found->second;
+  }
+
+private:
+  struct Listing {
+    llvm::StringMap<std::vector<std::string>> directories;
+    std::chrono::steady_clock::time_point at;
+    bool read = false;
+  };
+
+  static bool isInside(StringRef file, StringRef folder) {
+    return file.consume_front(folder) &&
+           (folder.ends_with("/") || file.starts_with("/"));
+  }
+
+  static void list(StringRef project, Listing &listing) {
+    listing.directories.clear();
+    // Not what is hidden, built or fetched; and not without end.
+    unsigned left = 200000;
+    std::error_code problem;
+    for (llvm::sys::fs::recursive_directory_iterator
+             entry(project, problem, /*follow_symlinks=*/false),
+         end;
+         entry != end && left; entry.increment(problem), --left) {
+      // (A directory that cannot be read is passed by.)
+      problem.clear();
+      StringRef path = entry->path();
+      StringRef name = llvm::sys::path::filename(path);
+      if (entry->type() == llvm::sys::fs::file_type::directory_file) {
+        if (name.starts_with(".") || name == "build" || name == "dist" ||
+            name == "node_modules" || name == "target")
+          entry.no_push();
+      } else if (name.consume_back(".ent")) {
+        listing.directories[name].push_back(
+            llvm::sys::path::parent_path(path).str());
+      }
+    }
+    for (auto &entry : listing.directories)
+      llvm::sort(entry.second);
+  }
+
+  llvm::StringMap<Listing> listings;
+};
+
+bool hasModule(StringRef directory, StringRef name) {
+  SmallString<256> path(directory);
+  llvm::sys::path::append(path, name + ".ent");
+  return llvm::sys::fs::is_regular_file(path);
+}
+
+/// How many steps it is from one directory to another.
+int stepsBetween(StringRef a, StringRef b) {
+  auto i = llvm::sys::path::begin(a), aEnd = llvm::sys::path::end(a);
+  auto j = llvm::sys::path::begin(b), bEnd = llvm::sys::path::end(b);
+  while (i != aEnd && j != bEnd && *i == *j) {
+    ++i;
+    ++j;
+  }
+  return std::distance(i, aEnd) + std::distance(j, bEnd);
+}
+
+/// Finds the modules of one program that are in no directory they are
+/// looked for in, as `-I` would have: a directory, once taken, is there
+/// for every import after it.
+class ModuleSearch {
+public:
+  ModuleSearch(ProjectFiles &files, StringRef program)
+      : files(files), project(files.projectOf(program)) {}
+
+  /// A directory that was taken, and the import it was taken for.
+  struct Guess {
+    Place place;
+    std::string message;
+  };
+  std::vector<Guess> guesses;
+
+  /// The file of a module that is not next to `importer`: in a directory
+  /// that was taken, for this import or for another of the file's, else
+  /// nowhere (it may still be in one of `searched`).
+  std::string find(StringRef name, StringRef importer, StringRef text,
+                   ArrayRef<std::string> searched) {
+    // First all this file does not find: a module of the compiler's may
+    // have its name in a directory taken for another, which `-I` puts first.
+    if (!project.empty() && asked.insert(importer).second)
+      takeFor(importer, text, searched);
+    for (const std::string &directory : taken)
+      if (hasModule(directory, name)) {
+        SmallString<256> path(directory);
+        llvm::sys::path::append(path, name + ".ent");
+        return std::string(path);
+      }
+    return {};
+  }
+
+private:
+  /// Take the directories that have what `importer` imports and does not
+  /// find: the one that has the most of it, then the nearest.
+  void takeFor(StringRef importer, StringRef text,
+               ArrayRef<std::string> searched) {
+    std::vector<SourceScan::Word> missing;
+    llvm::StringMap<int> has;
+    for (SourceScan::Word &import : scanEnt(text).imports) {
+      auto there = [&](const std::string &directory) {
+        return hasModule(directory, import.name);
+      };
+      if (llvm::any_of(searched, there) || llvm::any_of(taken, there) ||
+          llvm::any_of(missing, [&](const SourceScan::Word &other) {
+            return other.name == import.name;
+          }))
+        continue;
+      for (const std::string &directory :
+           files.directoriesOf(project, import.name))
+        ++has[directory];
+      missing.push_back(std::move(import));
+    }
+    StringRef from = llvm::sys::path::parent_path(importer);
+    for (const SourceScan::Word &import : missing) {
+      if (llvm::any_of(taken, [&](const std::string &directory) {
+            return hasModule(directory, import.name);
+          }))
+        continue;
+      std::vector<std::string> best;
+      std::pair<int, int> bestRank;
+      for (const std::string &directory :
+           files.directoriesOf(project, import.name)) {
+        // (The listing may be older than the files.)
+        if (!hasModule(directory, import.name))
+          continue;
+        std::pair<int, int> rank(has.lookup(directory),
+                                 -stepsBetween(from, directory));
+        if (best.empty() || rank > bestRank) {
+          best.clear();
+          bestRank = rank;
+        }
+        if (rank == bestRank)
+          best.push_back(directory);
+      }
+      if (best.empty())
+        continue;
+      taken.push_back(best.front());
+      std::string message = "module '" + import.name + "' found in '" +
+                            shown(best.front()) + "'; build with '-I " +
+                            shown(best.front()) + "'";
+      if (best.size() > 1) {
+        message += " (as likely: ";
+        for (size_t i = 1; i < best.size(); ++i)
+          message += (i > 1 ? ", '" : "'") + shown(best[i]) + "'";
+        message += ")";
+      }
+      guesses.push_back(
+          {{importer.str(), import.line, import.column}, std::move(message)});
+    }
+  }
+
+  /// A directory as it is called from the project's own.
+  std::string shown(StringRef directory) const {
+    if (directory == project)
+      return ".";
+    directory.consume_front(project);
+    return directory.ltrim('/').str();
+  }
+
+  ProjectFiles &files;
+  std::string project;
+  std::vector<std::string> taken;
+  /// The files whose imports were looked for.
+  llvm::StringSet<> asked;
+};
+
+/// What the words of a file that does not parse declare, and those of the
+/// modules it imports that can be found.
+void scanProgram(StringRef path, StringRef text, StringRef module,
+                 ArrayRef<std::string> directories, ModuleSearch &search,
+                 llvm::StringSet<> &visited,
+                 std::vector<Declaration> &declarations) {
+  SourceScan scan = scanEnt(text);
+  // (A fn said before it is given a body is where its body is.)
+  llvm::StringMap<size_t> functions;
+  for (const SourceScan::Word &word : scan.declarations) {
+    Declaration declaration;
+    StringRef name = word.name;
+    // As the importer names the system it makes of a `world`.
+    bool world = word.keyword == "world";
+    declaration.symbol = (module.empty() ? "" : module.str() + ".") +
+                         (world ? "world_setup" : name.str());
+    // (One of those `describe` has, which stay.)
+    using Kind = std::pair<StringRef, lsp::SymbolKind>;
+    std::tie(declaration.keyword, declaration.kind) =
+        llvm::StringSwitch<Kind>(word.keyword)
+            .Case("component", {"component", lsp::SymbolKind::Struct})
+            .Case("tag", {"tag", lsp::SymbolKind::Struct})
+            .Case("unique", {"unique", lsp::SymbolKind::Variable})
+            .Case("buffer", {"buffer", lsp::SymbolKind::Array})
+            .Case("set", {"buffer", lsp::SymbolKind::Array})
+            .Case("index", {"index", lsp::SymbolKind::Array})
+            .Case("relation", {"relation", lsp::SymbolKind::Interface})
+            .Case("archetype", {"archetype", lsp::SymbolKind::Class})
+            .Case("enum", {"enum", lsp::SymbolKind::Enum})
+            .Case("system", {"system", lsp::SymbolKind::Function})
+            .Case("world", {"system", lsp::SymbolKind::Function})
+            .Case("extern system",
+                  {"extern system", lsp::SymbolKind::Function})
+            .Case("fn", {"fn", lsp::SymbolKind::Method})
+            .Case("proc", {"fn", lsp::SymbolKind::Method})
+            .Case("extern fn", {"extern fn", lsp::SymbolKind::Method})
+            .Case("extern proc", {"extern proc", lsp::SymbolKind::Method})
+            .Case("schedule", {"schedule", lsp::SymbolKind::Event})
+            .Default({"main", lsp::SymbolKind::Namespace});
+    declaration.place = {path.str(), word.line, word.column};
+    if (word.keyword == "fn" || word.keyword == "proc") {
+      auto [known, added] =
+          functions.try_emplace(word.name, declarations.size());
+      if (!added) {
+        declarations[known->second] = std::move(declaration);
+        continue;
+      }
+    }
+    declarations.push_back(std::move(declaration));
+  }
+  SmallVector<std::string> first = moduleDirectories(path);
+  SmallVector<std::string> searched(first);
+  llvm::append_range(searched, directories);
+  for (const SourceScan::Word &import : scan.imports) {
+    auto fileIn = [&](ArrayRef<std::string> places) -> std::string {
+      for (const std::string &directory : places)
+        if (hasModule(directory, import.name)) {
+          SmallString<256> file(directory);
+          llvm::sys::path::append(file, import.name + ".ent");
+          return std::string(file);
+        }
+      return {};
+    };
+    std::string file = fileIn(first);
+    if (file.empty())
+      file = search.find(import.name, path, text, searched);
+    if (file.empty())
+      file = fileIn(directories);
+    SmallString<256> real;
+    if (file.empty() || llvm::sys::fs::real_path(file, real) ||
+        !visited.insert(real).second)
+      continue;
+    if (auto buffer = llvm::MemoryBuffer::getFile(real))
+      scanProgram(real, (*buffer)->getBuffer(), import.name, directories,
+                  search, visited, declarations);
+  }
+}
+
 /// Run the front end over `text`, the contents of the file `path`.
 Analysis analyze(StringRef path, StringRef text,
-                 ArrayRef<std::string> directories) {
+                 ArrayRef<std::string> directories, ProjectFiles &files) {
   Analysis analysis;
+  ModuleSearch search(files, path);
   MLIRContext context;
   // Remarks are answers to what the server asked (who waits for whom);
   // the rest is for the reader.
@@ -219,7 +519,27 @@ Analysis analyze(StringRef path, StringRef text,
   llvm::SourceMgr sourceMgr;
   sourceMgr.AddNewSourceBuffer(llvm::MemoryBuffer::getMemBufferCopy(text, path),
                                llvm::SMLoc());
-  OwningOpRef<ModuleOp> module = importEnt(sourceMgr, &context, directories);
+  OwningOpRef<ModuleOp> module = importEnt(
+      sourceMgr, &context, directories, /*files=*/nullptr,
+      [&](StringRef name, StringRef importer, StringRef source,
+          ArrayRef<std::string> searched) {
+        return search.find(name, importer, source, searched);
+      },
+      // A module may leave capacities to the programs that import it.
+      /*moduleCapacity=*/1024);
+  if (!module) {
+    llvm::StringSet<> visited;
+    SmallString<256> real;
+    if (!llvm::sys::fs::real_path(path, real))
+      visited.insert(real);
+    scanProgram(path, text, /*module=*/"", directories, search, visited,
+                analysis.declarations);
+  }
+  for (ModuleSearch::Guess &guess : search.guesses)
+    analysis.findings.push_back({DiagnosticSeverity::Remark,
+                                 std::move(guess.place),
+                                 std::move(guess.message),
+                                 {}});
   if (!module)
     return analysis;
   analysis.parsed = true;
@@ -388,17 +708,50 @@ std::pair<std::string, std::string> excerpt(const std::vector<StringRef> &lines,
 struct Document {
   std::string text;
   int64_t version = 0;
-  /// The last analysis, and the last that got through the importer: while
-  /// a file does not parse, one still finds one's way by the old one.
-  Analysis latest, parsed;
+  Analysis latest;
+  /// What there is to find. While the file does not parse: what its words
+  /// say, with what the systems were last known to read and write.
+  std::vector<Declaration> declarations;
 };
+
+/// What the editor says first: of that, the folders that are open. (LLVM's
+/// InitializeParams leaves them out.)
+struct OpenFolders {
+  std::vector<std::string> folders;
+};
+
+bool fromJSON(const llvm::json::Value &value, OpenFolders &result,
+              llvm::json::Path) {
+  const llvm::json::Object *params = value.getAsObject();
+  if (!params)
+    return true;
+  auto add = [&](std::optional<StringRef> text) {
+    if (!text)
+      return;
+    llvm::Expected<lsp::URIForFile> uri = lsp::URIForFile::fromURI(*text);
+    if (!uri)
+      return llvm::consumeError(uri.takeError());
+    StringRef folder = uri->file();
+    if (folder.size() > 1)
+      folder = folder.rtrim('/');
+    if (!folder.empty())
+      result.folders.push_back(folder.str());
+  };
+  if (const llvm::json::Array *folders = params->getArray("workspaceFolders"))
+    for (const llvm::json::Value &folder : *folders)
+      if (const llvm::json::Object *object = folder.getAsObject())
+        add(object->getString("uri"));
+  if (result.folders.empty())
+    add(params->getString("rootUri"));
+  return true;
+}
 
 class Server {
 public:
   Server(std::vector<std::string> directories)
       : directories(std::move(directories)) {}
 
-  void onInitialize(const lsp::InitializeParams &params,
+  void onInitialize(const OpenFolders &params,
                     lsp::Callback<llvm::json::Value> reply);
   void onInitialized(const lsp::InitializedParams &) {}
   void onShutdown(const lsp::NoParams &, lsp::Callback<std::nullptr_t> reply) {
@@ -428,6 +781,7 @@ private:
                                   std::string &storage);
 
   std::vector<std::string> directories;
+  ProjectFiles files;
   llvm::StringMap<Document> documents;
 };
 
@@ -453,8 +807,9 @@ StringRef written(const Declaration &declaration) {
   return symbol.contains('.') ? symbol.rsplit('.').second : symbol;
 }
 
-void Server::onInitialize(const lsp::InitializeParams &,
+void Server::onInitialize(const OpenFolders &params,
                           lsp::Callback<llvm::json::Value> reply) {
+  files.folders = params.folders;
   llvm::json::Object capabilities{
       {"textDocumentSync",
        llvm::json::Object{
@@ -475,9 +830,19 @@ void Server::onInitialize(const lsp::InitializeParams &,
 void Server::update(const lsp::URIForFile &uri, int64_t version) {
   Document &document = documents[uri.file()];
   document.version = version;
-  document.latest = analyze(uri.file(), document.text, directories);
-  if (document.latest.parsed)
-    document.parsed = document.latest;
+  document.latest = analyze(uri.file(), document.text, directories, files);
+  std::vector<Declaration> known = std::move(document.declarations);
+  document.declarations = std::move(document.latest.declarations);
+  if (!document.latest.parsed) {
+    llvm::StringMap<Declaration *> before;
+    for (Declaration &declaration : known)
+      before[declaration.symbol] = &declaration;
+    for (Declaration &declaration : document.declarations)
+      if (Declaration *old = before.lookup(declaration.symbol)) {
+        declaration.access = std::move(old->access);
+        declaration.waits = std::move(old->waits);
+      }
+  }
 
   lsp::PublishDiagnosticsParams params(uri, version);
   for (const Finding &finding : document.latest.findings) {
@@ -550,7 +915,7 @@ void Server::onSymbols(const lsp::DocumentSymbolParams &params,
   // Its own, and not what the compiler makes of `world`; in the order they
   // stand in the file.
   std::vector<const Declaration *> own;
-  for (const Declaration &declaration : document.parsed.declarations)
+  for (const Declaration &declaration : document.declarations)
     if (declaration.place.file == params.textDocument.uri.file() &&
         declaration.symbol != "world_init")
       own.push_back(&declaration);
@@ -597,7 +962,7 @@ const Declaration *Server::find(const Document &document,
     return nullptr;
   word = *at;
   const Declaration *imported = nullptr;
-  for (const Declaration &declaration : document.parsed.declarations) {
+  for (const Declaration &declaration : document.declarations) {
     if (declaration.symbol == word.name)
       return &declaration;
     if (!imported && !StringRef(word.name).contains('.') &&

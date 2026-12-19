@@ -450,6 +450,10 @@ public:
   OwningOpRef<ModuleOp> parseModule();
   /// Where what the program is made of is written, if anyone asks.
   ImportedFiles *files = nullptr;
+  /// Asked before `directories` are looked through (an editor's guess).
+  ModuleFinder finder;
+  /// The default_capacity of a source without `main` that says none, or 0.
+  int64_t moduleCapacity = 0;
 
 private:
   //===--------------------------------------------------------------===//
@@ -1053,7 +1057,7 @@ private:
   llvm::SourceMgr &sourceMgr;
   MLIRContext *context;
   /// Where imported modules are looked for, after the importer's own
-  /// directory and before those of `-I`.
+  /// directory and those of `-I`.
   SmallVector<std::string> directories;
   Lexer lexer;
   /// Whether the declaration that is read now is marked `transient`.
@@ -1313,6 +1317,9 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
              "in C)";
       return nullptr;
     }
+  if (moduleCapacity && !hasMain && !module->hasAttr("ent.default_capacity"))
+    module->setAttr("ent.default_capacity",
+                    builder.getI64IntegerAttr(moduleCapacity));
   root->loading = false;
   finished.push_back(root);
   if (failed(finishRowKinds()) || failed(finishRows()) ||
@@ -1735,16 +1742,23 @@ LogicalResult Parser::parseImport() {
   if (StringRef(*name).contains("::"))
     return error(at, "expected a module name");
 
-  SmallVector<std::string> dirs;
-  StringRef importer =
-      sourceMgr.getMemoryBuffer(sourceMgr.FindBufferContainingLoc(at))
-          ->getBufferIdentifier();
-  dirs.push_back(llvm::sys::path::parent_path(importer).str());
+  const llvm::MemoryBuffer *importer =
+      sourceMgr.getMemoryBuffer(sourceMgr.FindBufferContainingLoc(at));
+  SmallVector<std::string> dirs =
+      moduleDirectories(importer->getBufferIdentifier());
+  size_t first = dirs.size();
   llvm::append_range(dirs, directories);
-  llvm::append_range(dirs, importDirs);
   SmallString<256> path;
   bool found = false;
   for (auto [index, dir] : llvm::enumerate(dirs)) {
+    if (index == first && !found && finder) {
+      std::string guess = finder(*name, importer->getBufferIdentifier(),
+                                 importer->getBuffer(), dirs);
+      if (!guess.empty() && !llvm::sys::fs::real_path(guess, path)) {
+        found = true;
+        break;
+      }
+    }
     SmallString<256> candidate(dir);
     llvm::sys::path::append(candidate, *name + ".ent");
     SmallString<256> real;
@@ -17010,12 +17024,22 @@ FailureOr<mlir::Value> Parser::emitSpawn(const Expr &expr) {
       });
 }
 
+SmallVector<std::string> mlir::ent::moduleDirectories(StringRef importer) {
+  SmallVector<std::string> dirs;
+  dirs.push_back(llvm::sys::path::parent_path(importer).str());
+  llvm::append_range(dirs, importDirs);
+  return dirs;
+}
+
 OwningOpRef<ModuleOp>
 mlir::ent::importEnt(llvm::SourceMgr &sourceMgr, MLIRContext *context,
-                     ArrayRef<std::string> directories, ImportedFiles *files) {
+                     ArrayRef<std::string> directories, ImportedFiles *files,
+                     ModuleFinder find, int64_t moduleCapacity) {
   context->loadDialect<EntDialect, arith::ArithDialect, math::MathDialect,
                        memref::MemRefDialect, scf::SCFDialect>();
   Parser parser(sourceMgr, context, directories);
   parser.files = files;
+  parser.finder = std::move(find);
+  parser.moduleCapacity = moduleCapacity;
   return parser.parseModule();
 }

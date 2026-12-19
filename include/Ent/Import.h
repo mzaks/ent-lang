@@ -4,6 +4,8 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/OwningOpRef.h"
 
+#include <functional>
+
 namespace llvm {
 class SourceMgr;
 } // namespace llvm
@@ -20,16 +22,49 @@ struct ImportedFiles {
   std::vector<std::pair<std::string, std::string>> assets;
 };
 
+/// Asked for a module that is neither next to the file that imports it nor
+/// in an `-I` directory: its name, that file and its text, and all the
+/// directories modules are looked for in. Gives the path of the module's
+/// file, or nothing: then it is looked for in those that are left.
+using ModuleFinder =
+    std::function<std::string(StringRef name, StringRef importer,
+                              StringRef text, ArrayRef<std::string> searched)>;
+
+/// Where the modules `importer` imports are looked for first, in order:
+/// next to it, then in the directories the `-I` option names.
+SmallVector<std::string> moduleDirectories(StringRef importer);
+
+/// What the words of a source say it declares and imports, whether or not
+/// it parses.
+struct SourceScan {
+  struct Word {
+    /// What it is declared with (`component`, `extern fn`); empty for an
+    /// import.
+    std::string keyword;
+    std::string name;
+    /// Where the name stands, counted from 0.
+    int line = 0, column = 0;
+  };
+  std::vector<Word> declarations, imports;
+};
+SourceScan scanEnt(StringRef text);
+
 /// Parse ent-lang source (a `.ent` file, the main buffer of `sourceMgr`)
 /// into a module of the `ent` dialect, with locations pointing into the
 /// source. Reports errors through the context's diagnostics and returns
 /// null if there are any. Imported modules are looked for next to the
-/// importing file, then in `directories`, then in those the `-I` option
-/// names. With `files`, what the program is made of is written there.
+/// importing file, then in the directories the `-I` option names, then by
+/// `find`, if there is one, then in `directories` (as `tools/ent` has them:
+/// those of the compiler last). With `files`, what the program is made of
+/// is written there. `moduleCapacity`, if not 0, is the `default_capacity`
+/// of a source without `main` that says none: how many there may be is for
+/// the program that imports it to say (an editor shows it by itself).
 OwningOpRef<ModuleOp> importEnt(llvm::SourceMgr &sourceMgr,
                                 MLIRContext *context,
                                 ArrayRef<std::string> directories = {},
-                                ImportedFiles *files = nullptr);
+                                ImportedFiles *files = nullptr,
+                                ModuleFinder find = {},
+                                int64_t moduleCapacity = 0);
 
 } // namespace mlir::ent
 

@@ -1,0 +1,4 @@
+import sizes
+
+// Something round.
+component Circle { r: f32 } capacity 8

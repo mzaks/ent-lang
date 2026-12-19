@@ -17,11 +17,25 @@ Three things, which the editors share:
   It knows what a program declares at its top level (components, uniques,
   enums, relations, archetypes, systems, fns, schedules), not yet locals,
   parameters, fields or the cases of an enum. It reports the first error
-  of a file, as the compiler does, and while a file does not parse it
-  answers from the last version that did. An imported module is read as it
-  is on disk. Modules are looked for next to the importing file, in the
-  directories given with `-I`, in `devices/` and in `lib/` (next to
-  `build/`, or where `ENT_DEVICES` and `ENT_LIB` say).
+  of a file, as the compiler does. While a file does not parse, its words
+  alone say what it and the modules it imports declare: the outline, going
+  to a definition and the declaration on hovering stay, and what a system
+  reads and writes is what it was when the file last parsed. An imported
+  module is read as it is on disk.
+
+  Modules are looked for next to the importing file, in the directories
+  given with `-I`, in `devices/` and in `lib/` (next to `build/`, or where
+  `ENT_DEVICES` and `ENT_LIB` say). One that is in none of these is looked
+  for in the whole project (the folder that is open, or the repository in
+  it that the file is in; not in hidden folders, `build`, `dist`,
+  `node_modules` and `target`): in the folder that has the most of what the
+  file does not find, then the nearest. A note at the import says which it
+  is and the `-I` to build with. `tools/ent` does not guess: it needs that
+  `-I`.
+
+  A file without `main` is a module: that a component of it has no capacity
+  is no error there, as the program that imports it may give one
+  (`default_capacity`, `capacity Name N`). In a file with `main` it is.
 
 - `editors/tree-sitter-ent`, the grammar for tree-sitter with its queries
   (colours, outline, brackets, indentation), for Zed and the other editors
