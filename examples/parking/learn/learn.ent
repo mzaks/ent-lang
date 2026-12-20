@@ -1,0 +1,128 @@
+// The belief learned on the GPU (belief.ent) from a parking.bin, held
+// against another, its weights written to belief.bin where the program
+// was started (check/belief.py judges them: `python3 belief.py judge
+// test.bin belief.bin`).
+//
+//   tools/ent run -I examples/parking examples/parking/learn/learn.ent -- \
+//     train.bin test.bin [epochs [hidden [seed [batch [check]]]]]
+//
+// epochs 20 (an epoch: as many batches as show every record twice),
+// hidden 384, seed 1, batch 128 windows; check 1 holds the gradients
+// against differences after the first epoch.
+import console
+import files
+import text
+import belief
+
+capacity Bytes 1000000000
+
+unique Run { epochs: i32, hidden: i32, seed: i64, batch: i32, check: bool, model: i64, train: i64, test: i64,
+             per: i32, epoch: i32, loss: f64, held: f64, failed: bool }
+
+world {
+  Run.epochs = 20
+  Run.hidden = 384
+  Run.seed = 1
+  Run.batch = 128
+}
+
+system open() {
+  if argument_count() < 2 {
+    put_error("give the file to learn from and the file to be held against")
+    Run.failed = true
+  }
+  if argument_count() > 2 { Run.epochs = number(argument(2)) as i32 }
+  if argument_count() > 3 { Run.hidden = number(argument(3)) as i32 }
+  if argument_count() > 4 { Run.seed = number(argument(4)) }
+  if argument_count() > 5 { Run.batch = number(argument(5)) as i32 }
+  if argument_count() > 6 { Run.check = number(argument(6)) != 0 }
+  if !Run.failed {
+    Run.model = belief_open(Run.hidden, Run.batch, Run.seed)
+    if Run.model == 0 {
+      put_error("no GPU")
+      Run.failed = true
+    }
+  }
+}
+
+system load_train() {
+  if !Run.failed {
+    let size = read_file(argument(0), Bytes)
+    if size < 0 || size > len(Bytes) {
+      put_error("{argument(0)}: not there, or more than a gigabyte")
+      Run.failed = true
+    } else {
+      Run.train = belief_data(Run.model, Bytes)
+      if Run.train == 0 { Run.failed = true }
+    }
+  }
+}
+
+system load_test() {
+  if !Run.failed {
+    let size = read_file(argument(1), Bytes)
+    if size < 0 || size > len(Bytes) {
+      put_error("{argument(1)}: not there, or more than a gigabyte")
+      Run.failed = true
+    } else {
+      Run.test = belief_data(Run.model, Bytes)
+      if Run.test == 0 { Run.failed = true }
+    }
+  }
+  if !Run.failed {
+    let records = belief_count(Run.train, 0)
+    Run.per = max(1, 2 * records / (Run.batch * 40))
+    put("{records} records to learn from ({belief_count(Run.train, 1)} windows), {belief_count(Run.test, 0)} to be held against; {Run.hidden} hidden, batches of {Run.batch}, {Run.per} an epoch")
+    put("before: held out {belief_held(Run.model, Run.test)}")
+  }
+}
+
+// An epoch: the rate rises over the first two and halves each quarter of
+// them all.
+system epoch() {
+  if !Run.failed {
+    let quarter = max(Run.epochs / 4, 1)
+    var rate = 0.001
+    if Run.epoch == 0 { rate = 0.0005 }
+    for k in 0..Run.epoch / quarter { rate = rate * 0.5 }
+    Run.loss = belief_train(Run.model, Run.train, Run.per, rate as f32, 1.0)
+    Run.held = belief_held(Run.model, Run.test)
+    Run.epoch += 1
+    put("epoch {Run.epoch}: loss {Run.loss}, held out {Run.held}")
+    // (After an epoch: before any, the head's last weights are nought,
+    // and so is every gradient but theirs.)
+    if Run.check && Run.epoch == 1 {
+      let off = belief_check(Run.model, Run.train)
+      put("gradients against differences: off by {off} at the worst")
+    }
+    if Run.loss < 0.0 { Run.failed = true }
+  }
+}
+
+system keep() {
+  if Run.failed {
+    exit_status(1)
+  } else {
+    let size = belief_keep(Run.model, Bytes)
+    if size == 0 || !write_bytes("belief.bin", Bytes, 0, size, false) {
+      put_error("belief.bin could not be written")
+      exit_status(1)
+    } else {
+      put("belief.bin: {size} bytes")
+    }
+  }
+}
+
+schedule first() { open() }
+schedule second() { load_train() }
+schedule third() { load_test() }
+schedule turn() { epoch() }
+schedule last() { keep() }
+
+main {
+  first()
+  second()
+  third()
+  loop { turn() } until Run.epoch >= Run.epochs || Run.failed
+  last()
+}

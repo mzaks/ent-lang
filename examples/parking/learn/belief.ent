@@ -1,0 +1,41 @@
+// The learned belief on the GPU, in Mojo (belief.mojo, built by
+// belief.build with examples/mojo/build.sh; README.md). The network of
+// check/belief.py: an encoder of what a record's sensors and grid say, a
+// carried state (a GRU), a head that says what is along the 360 rays as
+// a change to what the grid says, and guesses of the state 1 and 2
+// seconds on, each read by the same head and pulled to the state the
+// network itself has then, held still.
+//
+// A batch is `batch` windows of 40 records and the 10 after them (what
+// the guesses ahead are held against). In f32; not the same numbers from
+// one kind of GPU to another.
+import files
+
+// A network of `hidden` units, its first weights by `seed`; 0 where
+// there is no GPU.
+extern proc belief_open(hidden: i32, batch: i32, seed: i64) -> i64
+
+// The records of a parking.bin (record.ent), read into `bytes`, made
+// into what the network is given and put on the GPU: a set. 0 where the
+// bytes are not such a file's.
+extern proc belief_data(model: i64, bytes: Bytes) -> i64
+// How many records a set has (`what` 0) and how many windows (1).
+extern fn belief_count(set: i64, what: i32) -> i32
+
+// `steps` batches of windows drawn anywhere in the set, a step of Adam
+// at `rate` each; `latent`: how much the pull of a guess to the state
+// that comes counts. The mean loss of every eighth batch (without that
+// pull); -1 where it failed.
+extern proc belief_train(model: i64, set: i64, steps: i32, rate: f32, latent: f32) -> f64
+// The loss of one batch of windows spread evenly over the set, the same
+// each time; nothing is learned.
+extern proc belief_held(model: i64, set: i64) -> f64
+// The gradients of that batch against differences of its loss, three
+// weights of each of the nine kinds, which it prints: how far off at
+// the worst, relative.
+extern proc belief_check(model: i64, set: i64) -> f64
+
+// The weights as a file's bytes into `into` (belief.mojo says how they
+// lie; check/belief.py reads them): how many, 0 where it has not the
+// room.
+extern proc belief_keep(model: i64, into: mut Bytes) -> i32

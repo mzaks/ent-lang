@@ -1,0 +1,448 @@
+// Vehicles parked by the automatic parker in places made at random
+// (yards.ent), for data to learn a belief from: what the sensors
+// reported, how the vehicle moved, and what was truly round it, five
+// times a second, written to parking.bin where the program was started.
+//
+//   ENT_PARALLEL_MIN=1 tools/ent run --parallel -I examples/parking \
+//     examples/parking/learn/record.ent -- [vehicles [rounds [seed [seconds]]]]
+//
+// vehicles 32 (each in a place of its own, 60 MB each), rounds 4 (every
+// round other places), seed 1, seconds 100 (a round ends then, or when
+// every parker is done or has given up). The same file on one core and
+// on all.
+//
+// The vehicle is driven by parker.ent on believe.ent's grid, with the
+// sensors' errors on: the drives are those a parker makes, and the grid
+// is in the file too, as what a learned belief is held against.
+//
+// parking.bin, little endian: 64 bytes, then the records, those of an
+// episode (a vehicle's round) one after another.
+//
+//   0   "PRKJ"            4   version (1)     8   record bytes
+//   12  rays (rows of `Rays` a vehicle)       16  directions (360)
+//   20  steps a record (24: 0.2 s)            24  vehicles
+//   28  seed              32  the furthest range, mm (15000)
+//   36  a range's unit, micrometres (5000)    40..63  0
+//
+//   a record:
+//   0   bit 0: the episode's first; bit 1: it touched something since
+//       the record before; bit 2: the episode's last (the parker is
+//       done or gave up); bit 3: parked, by the truth; bit 4: gave up;
+//       bit 5: it stands because the step would have touched
+//   1   the vehicle (a row of `vehicles`)     2   its suite
+//   3   the parker's phase
+//   4   which vehicle of the run (2 bytes)    6   the round (2 bytes)
+//   8   seconds since the episode began (f32, as all below to 216)
+//   12  the true pose: x, y (from the place's middle), heading
+//   24  the believed pose, the same way
+//   36  the slot: x, y, heading, length, width
+//   56  how fast it goes and where its wheels are (radians); the speed
+//       and the wheel (-1 to 1) asked of it
+//   72  how near the body is to the nearest thing, the tyres to the
+//       nearest kerb (the truth); what the grid says of the body
+//   84  how often it has touched (i32)
+//   88  what moves, 4 of 32 bytes: the kind (scenes.ent's `Mover`; -1:
+//       none), x, y, heading, length, width, and how fast it moves
+//       along x and y (m/s), all as f32
+//   216 the rays' ranges, 2 bytes each in units of 5 mm, in the order of
+//       the vehicle's rows of `Rays` (sense.ent)
+//   ..  the rays' sights (sense.ent's `Sight`), a byte each; then to a
+//       multiple of four
+//   ..  the truth: from the middle of the body, a ray every degree
+//       (the first straight ahead, on anticlockwise): how far the
+//       nearest thing is that the body can touch, 2 bytes each (65535:
+//       nothing up to 15 m); then how far the nearest kerb, the same;
+//       then which mover the first is of and one (0: none), a byte each
+//   ..  the grid: the same two ranges, of what believe.ent's grid holds
+//       along those rays from where the vehicle believes itself to be
+//
+// For a model: the rays, and the believed pose's change from one record
+// to the next (what the wheels and the gyroscope measured). The rest is
+// what it is to say, or to be held against.
+import console
+import files
+import text
+import math
+import wyhash
+import vehicles
+import park
+import scenes
+import sense
+import believe
+import parker
+import yards
+
+const FRAME: i64 = 24
+const DIRS: i32 = 360
+const FAR: f32 = 15.0
+const HEAD: i32 = 64
+const MOST_VEHICLES: i32 = 64
+// The most records an episode has (125 s), and bytes a record.
+const MOST: i32 = 626
+
+capacity Bytes 300000000
+
+unique Run { vehicles: i32, rounds: i32, cap: i64, from: i64, busy: i32, rec: i32, rays: i32,
+             at_rays: i32, at_truth: i32, at_grid: i32, tape: i32, wrote: i64, episodes: i32,
+             parked: i32, gave_up: i32, touched: i32, frames: i64, sum: u64 }
+// A vehicle's episode: how many records it has, whether it is over, how
+// often the vehicle had touched at the record before, and where its
+// place's middle is.
+component Rec { frames: i32, done: bool, hits: i32, ox: f32, oy: f32 } capacity 1024
+buffer Taken { frames: i32 } capacity 1024
+unique Round { parked: i32, gave: i32, touched: i32 }
+
+world {
+  Sim.dt = 1.0 / 120.0
+  Sensing.seed = 1
+  Sensing.errors = true
+  Run.vehicles = 32
+  Run.rounds = 4
+  Run.cap = 100
+  Yards.seed = 1
+}
+
+proc w8(t: mut Bytes[], at: i32, v: i32) {
+  t[at].value = (v & 255) as u8
+}
+proc w16(t: mut Bytes[], at: i32, v: i32) {
+  t[at].value = (v & 255) as u8
+  t[at + 1].value = ((v >> 8) & 255) as u8
+}
+proc w32(t: mut Bytes[], at: i32, v: i64) {
+  t[at].value = (v & 255) as u8
+  t[at + 1].value = ((v >> 8) & 255) as u8
+  t[at + 2].value = ((v >> 16) & 255) as u8
+  t[at + 3].value = ((v >> 24) & 255) as u8
+}
+proc wf(t: mut Bytes[], at: i32, x: f32) {
+  w32(t, at, bits_of(x) as i64)
+}
+// A range in units of 5 mm; 65535 from `FAR` on.
+fn units(range: f32) -> i32 {
+  if range >= FAR { 65535 } else { min(65534.0, floor(range * 200.0 + 0.5)) as i32 }
+}
+
+system configure() {
+  if argument_count() > 0 { Run.vehicles = number(argument(0)) as i32 }
+  if argument_count() > 1 { Run.rounds = number(argument(1)) as i32 }
+  if argument_count() > 2 {
+    Yards.seed = number(argument(2)) as u64
+    Sensing.seed = number(argument(2)) as u64
+  }
+  if argument_count() > 3 { Run.cap = number(argument(3)) }
+  Run.vehicles = max(1, min(Run.vehicles, MOST_VEHICLES))
+  Run.cap = max(5, min(Run.cap, 124))
+  for i in 0..Run.vehicles { Fleet += { kind: 1, x: 0.0, y: 0.0, heading: 0.0 } }
+}
+
+// Every vehicle its episode, the tape, and the file's first 64 bytes.
+system open() {
+  for e, c: Car { e.add(Rec { frames: 0, done: false, hits: 0, ox: 0.0, oy: 0.0 }) }
+  var rays = 0
+  for spec in sensors { rays += rows_of(spec) }
+  Run.rays = rays
+  Run.at_rays = 216
+  Run.at_truth = 216 + (3 * rays + 3) / 4 * 4
+  Run.at_grid = Run.at_truth + 5 * DIRS
+  Run.rec = Run.at_grid + 4 * DIRS
+  Run.tape = MOST * Run.rec
+  Bytes = [{ value: 0 as u8 }; Run.tape * Run.vehicles]
+  Taken = [{ frames: 0 }; Run.vehicles]
+  Bytes[0].value = 'P' as u8
+  Bytes[1].value = 'R' as u8
+  Bytes[2].value = 'K' as u8
+  Bytes[3].value = 'J' as u8
+  w32(Bytes, 4, 1)
+  w32(Bytes, 8, Run.rec as i64)
+  w32(Bytes, 12, rays as i64)
+  w32(Bytes, 16, DIRS as i64)
+  w32(Bytes, 20, FRAME)
+  w32(Bytes, 24, Run.vehicles as i64)
+  w32(Bytes, 28, Yards.seed as i64)
+  w32(Bytes, 32, 15000)
+  w32(Bytes, 36, 5000)
+  if !write_bytes("parking.bin", Bytes, 0, HEAD, false) {
+    put_error("parking.bin could not be written")
+    exit_status(1)
+  }
+  for i in 0..HEAD { Bytes[i].value = 0 as u8 }
+}
+
+// A round's start: the parkers off, the episodes empty.
+system begin() {
+  for c: Car, p: mut Parker, r: mut Rec {
+    p.phase = Phase.Off
+    p.searches = 0
+    r.frames = 0
+    r.done = false
+    r.hits = 0
+    r.ox = APART * (c.number % 8) as f32
+    r.oy = APART * (c.number / 8) as f32
+  }
+  Run.from = Sim.step
+  Run.busy = Run.vehicles
+}
+
+// A second of looking round before they start, all at once.
+system look_first() {
+  let now = Sim.step - Run.from == 120
+  for p: mut Parker where now { p.phase = Phase.Plan }
+}
+
+// A record's first part: what the vehicle is and does, where it is and
+// where it believes itself, the slot, and what moves.
+system record_state() {
+  let rec = Run.rec
+  let round = Yards.round
+  let clock = (Sim.step - Run.from) as f32 * Sim.dt
+  for c: Car, p: Pose, b: Belief, m: Motion, a: Ask, n: Near, g: Goal, pk: Parker, su: Suite, r: mut Rec,
+      d: Drifts[c.number * MOVERS, MOVERS], t: mut Bytes[c.number * Run.tape, Run.tape] where !r.done {
+    let at = r.frames * rec
+    let over = pk.phase == Phase.Done || pk.phase == Phase.GaveUp
+    var flags = 0
+    if r.frames == 0 { flags = flags | 1 }
+    if n.hits > r.hits { flags = flags | 2 }
+    if over { flags = flags | 4 }
+    if g.parked { flags = flags | 8 }
+    if pk.phase == Phase.GaveUp { flags = flags | 16 }
+    if n.stopped { flags = flags | 32 }
+    r.hits = n.hits
+    var kind = 0
+    for k, row in vehicles { if row.length == c.kind.length { kind = k } }
+    w8(t, at, flags)
+    w8(t, at + 1, kind)
+    w8(t, at + 2, su.which)
+    w8(t, at + 3, pk.phase as i32)
+    w16(t, at + 4, c.number)
+    w16(t, at + 6, round)
+    wf(t, at + 8, clock)
+    wf(t, at + 12, p.x as f32 - r.ox)
+    wf(t, at + 16, p.y as f32 - r.oy)
+    wf(t, at + 20, p.heading as f32)
+    wf(t, at + 24, b.x as f32 - r.ox)
+    wf(t, at + 28, b.y as f32 - r.oy)
+    wf(t, at + 32, b.heading as f32)
+    wf(t, at + 36, g.x - r.ox)
+    wf(t, at + 40, g.y - r.oy)
+    wf(t, at + 44, g.heading)
+    wf(t, at + 48, g.length)
+    wf(t, at + 52, g.width)
+    wf(t, at + 56, m.v)
+    wf(t, at + 60, m.steer)
+    wf(t, at + 64, a.v)
+    wf(t, at + 68, a.steer)
+    wf(t, at + 72, n.gap)
+    wf(t, at + 76, n.kerb)
+    wf(t, at + 80, b.reads)
+    w32(t, at + 84, n.hits as i64)
+    for i in 0..MOVERS {
+      let q = at + 88 + 32 * i
+      wf(t, q, d[i].kind as f32)
+      wf(t, q + 4, d[i].now_x - r.ox)
+      wf(t, q + 8, d[i].now_y - r.oy)
+      wf(t, q + 12, d[i].heading)
+      wf(t, q + 16, d[i].length)
+      wf(t, q + 20, d[i].width)
+      wf(t, q + 24, d[i].vx)
+      wf(t, q + 28, d[i].vy)
+    }
+  }
+}
+
+// Its second: what the sensors report, and the truth along a ray every
+// degree from the body's middle.
+system record_rays() {
+  let rec = Run.rec
+  let at_rays = Run.at_rays
+  let at_truth = Run.at_truth
+  for c: Car, p: Pose, pl: Place, ey: Eyes, r: Rec, rays: Rays[ey.first, ey.rows],
+      e: Edges[pl.first, pl.count], t: mut Bytes[c.number * Run.tape, Run.tape] where !r.done {
+    let at = r.frames * rec
+    let count = len(rays)
+    for i in 0..count {
+      let off = rays[i].sight == Sight.Off
+      w16(t, at + at_rays + 2 * i, if off { 0 } else { min(65535.0, floor(rays[i].range * 200.0 + 0.5)) as i32 })
+      w8(t, at + at_rays + 2 * count + i, rays[i].sight as i32)
+    }
+    let middle = (c.kind.wheelbase + c.kind.front - c.kind.rear) * 0.5
+    let heading = p.heading as f32
+    let x = p.x as f32 + middle * cos(heading)
+    let y = p.y as f32 + middle * sin(heading)
+    for k in 0..DIRS {
+      let angle = heading + radians(k as f32)
+      let dx = cos(angle)
+      let dy = sin(angle)
+      var body = FAR
+      var kerb = FAR
+      var who = 0
+      for i in 0..len(e) {
+        let ex = e[i].x1 - e[i].x0
+        let ey1 = e[i].y1 - e[i].y0
+        let cross = dx * ey1 - dy * ex
+        if cross != 0.0 {
+          let px = e[i].x0 - x
+          let py = e[i].y0 - y
+          let far = (px * ey1 - py * ex) / cross
+          let u = (px * dy - py * dx) / cross
+          if far > 0.0 && u >= 0.0 && u <= 1.0 {
+            if e[i].height == Height.Kerb {
+              kerb = min(kerb, far)
+            } else if far < body {
+              body = far
+              who = if i >= 4 * STATICS { (i - 4 * STATICS) / 4 + 1 } else { 0 }
+            }
+          }
+        }
+      }
+      w16(t, at + at_truth + 2 * k, units(body))
+      w16(t, at + at_truth + 2 * DIRS + 2 * k, units(kerb))
+      w8(t, at + at_truth + 4 * DIRS + k, if body < FAR { who } else { 0 })
+    }
+  }
+}
+
+// Its third: what the grid holds along those rays, from where the
+// vehicle believes itself. Then the record is taken; the episode is
+// over with the record at which the parker was done.
+system record_grid() {
+  let rec = Run.rec
+  let at_grid = Run.at_grid
+  for c: Car, b: Belief, pk: Parker, r: mut Rec, ey: mut Eyes, cells: Cells[c.number * GRID, GRID],
+      tk: mut Taken[c.number, 1], t: mut Bytes[c.number * Run.tape, Run.tape] where !r.done {
+    let at = r.frames * rec
+    let middle = (c.kind.wheelbase + c.kind.front - c.kind.rear) * 0.5
+    let heading = b.heading as f32
+    let x = b.x as f32 + middle * cos(heading)
+    let y = b.y as f32 + middle * sin(heading)
+    let gx = b.gx
+    let gy = b.gy
+    let steps = (FAR / (CELL * 0.5)) as i32
+    for k in 0..DIRS {
+      let angle = heading + radians(k as f32)
+      let dx = cos(angle)
+      let dy = sin(angle)
+      var body = FAR
+      var kerb = FAR
+      var n = 0
+      loop {
+        let far = CELL * 0.5 * (n as f32 + 0.5)
+        let cell = cell_of(x + dx * far, y + dy * far, gx, gy)
+        if cell >= 0 {
+          if cells[cell].sure >= SURE {
+            if cells[cell].sight == Sight.Kerb { kerb = min(kerb, far) } else { body = min(body, far) }
+          }
+        }
+        n += 1
+      } until n >= steps || body < FAR
+      w16(t, at + at_grid + 2 * k, units(body))
+      w16(t, at + at_grid + 2 * DIRS + 2 * k, units(kerb))
+    }
+    r.frames += 1
+    tk[0].frames = r.frames
+    if pk.phase == Phase.Done || pk.phase == Phase.GaveUp || r.frames >= MOST {
+      r.done = true
+      ey.asleep = true
+    }
+  }
+}
+
+system tally() {
+  Run.busy = 0
+  for r: Rec where !r.done { Run.busy += 1 }
+}
+
+// The round's episodes to the file, one after another.
+system flush() {
+  var frames = 0
+  for i in 0..Run.vehicles {
+    let count = Taken[i].frames * Run.rec
+    if !write_bytes("parking.bin", Bytes, i * Run.tape, count, true) {
+      put_error("parking.bin could not be written")
+      exit_status(1)
+    }
+    for k in 0..count { Run.sum = wyhash64(Run.sum, Bytes[i * Run.tape + k].value as u64) }
+    frames += Taken[i].frames
+    Run.wrote += count as i64
+    Taken[i].frames = 0
+  }
+  Round.parked = 0
+  Round.gave = 0
+  Round.touched = 0
+  for n: Near, g: Goal, pk: Parker {
+    if g.parked { Round.parked += 1 }
+    if pk.phase == Phase.GaveUp { Round.gave += 1 }
+    if n.hits > 0 { Round.touched += 1 }
+  }
+  let parked = Round.parked
+  let gave = Round.gave
+  let touched = Round.touched
+  Run.frames += frames as i64
+  Run.episodes += Run.vehicles
+  Run.parked += parked
+  Run.gave_up += gave
+  Run.touched += touched
+  let seconds = (Sim.step - Run.from) / 120
+  put("round {Yards.round + 1}: {seconds} s, {frames} records, parked {parked} of {Run.vehicles}, gave up {gave}, touched {touched}")
+  Yards.round += 1
+}
+
+system finish() {
+  put("{Run.episodes} episodes, {Run.frames} records of {Run.rec} bytes ({Run.rays} rays), parked {Run.parked}, gave up {Run.gave_up}, touched {Run.touched}")
+  put("{Run.wrote + HEAD as i64} bytes, checksum {Run.sum}")
+}
+
+schedule record() {
+  record_state()
+  record_rays()
+  record_grid()
+}
+
+schedule start() {
+  yards()
+  measure()
+  recall()
+  begin()
+  sense()
+  chart()
+  read()
+  record()
+}
+
+schedule go() {
+  look_first()
+  drift()
+  park_step()
+  step()
+  reckon()
+  sense() run_if Sim.step % 4 == 0
+  chart() run_if Sim.step % 4 == 0
+  read() run_if Sim.step % 4 == 0
+  judge()
+  record_state() run_if Sim.step % FRAME == 0
+  record_rays() run_if Sim.step % FRAME == 0
+  record_grid() run_if Sim.step % FRAME == 0
+  tally() run_if Sim.step % FRAME == 0
+}
+
+schedule first() { configure() }
+schedule sensors() {
+  fit()
+  minds()
+  minds_park()
+  open()
+}
+schedule round_end() { flush() }
+schedule end() { finish() }
+
+main {
+  first()
+  setup()
+  sensors()
+  loop {
+    start()
+    loop { go() } until Sim.step % FRAME == 0 && (Run.busy == 0 || Sim.step - Run.from >= Run.cap * 120)
+    round_end()
+  } until Yards.round >= Run.rounds
+  end()
+}

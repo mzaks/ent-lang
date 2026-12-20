@@ -1,0 +1,17 @@
+// Three vehicles driven by the automatic parker for twelve seconds in
+// places made at random, with things that move, two rounds
+// (examples/parking/learn/record.ent): what their sensors reported, the
+// truth round them and what the belief grid holds, five times a second,
+// written to parking.bin. The same file on one core and with the loops
+// over the vehicles on three threads.
+// RUN: rm -rf %t && mkdir -p %t/one %t/all
+// RUN: cd %t/one && %ent run -I %S/../../examples/parking %S/../../examples/parking/learn/record.ent -- 3 2 7 12 2>/dev/null > %t/one.txt
+// RUN: cd %t/all && env ENT_PARALLEL_MIN=1 OMP_NUM_THREADS=3 %ent run --parallel -I %S/../../examples/parking %S/../../examples/parking/learn/record.ent -- 3 2 7 12 2>/dev/null > %t/all.txt
+// RUN: diff %t/one.txt %t/all.txt
+// RUN: cmp %t/one/parking.bin %t/all/parking.bin
+// RUN: FileCheck %s --input-file=%t/one.txt
+
+// CHECK: round 1: 12 s, 183 records,
+// CHECK: round 2: 12 s, 183 records,
+// CHECK: 6 episodes, 366 records of 5660 bytes (734 rays),
+// CHECK: 2071624 bytes, checksum 16769503019265456202

@@ -1,0 +1,403 @@
+// Places made at random, one for every vehicle, to learn a belief from
+// (examples/parking/learn/README.md): each vehicle has a place of its
+// own, with a slot to park in, things that stand and things that move,
+// other each round. The places of scenes.ent are twelve, by hand; a
+// model that is to say what is round a vehicle needs to have seen
+// thousands.
+//
+// A place is `BOXES` boxes: the first `STATICS` stand (those not used
+// are nothing, far away), the last `MOVERS` move (`Drifts`). Its edges
+// are its vehicle's `Place` (park.ent), so a vehicle senses and touches
+// its own place alone, and every vehicle is a thread's work.
+//
+// Two kinds, each turned by any angle about its middle, so that nothing
+// lies along the grid's rows:
+//
+// - bays: a row of bays 2.4 to 2.9 m wide and 5 m deep at a wall (or at
+//   a kerb with the wall a metre behind), the free one in the middle,
+//   three of four of the others taken; an aisle of 6 to 11 m, and across
+//   it a wall or another row of parked cars. In the free bay, at times,
+//   a bollard in a corner, a wheel stop, or a pillar at its mouth. The
+//   vehicle starts in the aisle 5 to 9 m to either side, headed either
+//   way along it.
+// - a gap at the kerb: 1.3 to 2.6 m longer than the vehicle, a car
+//   before it and one behind (each there six times in seven), more
+//   along the kerb; the street 6.5 to 9 m wide, a wall or parked cars
+//   on its other side. The vehicle starts beside the car ahead of the
+//   gap, or some metres before the gap.
+//
+// What moves: someone walking (along the aisle or the street, on the
+// pavement, or across), a trolley that rolls to where it is left, and a
+// car that passes in the far lane where there is one. Each sets out
+// some seconds after the round began and, but for the trolley, comes
+// again. As scenes.ent's movers, none goes on while the vehicle is
+// close before it.
+import math
+import wyhash
+import vehicles
+import park
+import sense
+import scenes
+
+const STATICS: i32 = 16
+const MOVERS: i32 = 4
+const BOXES: i32 = 20
+// How far apart the places' middles are.
+const APART: f32 = 150.0
+
+// The seed of the places and which round this is: other places each.
+unique Yards { seed: u64, round: i32, clock: f32 }
+
+// Where the n-th vehicle starts, what it is, and its slot.
+buffer Starts { kind: i32, suite: i32, x: f32, y: f32, heading: f32,
+                slot_x: f32, slot_y: f32, slot_heading: f32, slot_length: f32, slot_width: f32,
+                bays: bool } capacity 1024
+
+// What moves, `MOVERS` rows a vehicle: its kind (-1: none), its box's
+// size, from where to where it goes and how fast (m/s), when it sets out
+// (seconds from the round's start) and after how long at its end it is
+// back at its start (0: it stays); where its middle is now and how fast
+// that moves (m/s, in the place), how far it has gone and how long it
+// has rested.
+buffer Drifts { kind: i32, length: f32, width: f32, height: Height,
+                x: f32, y: f32, to_x: f32, to_y: f32, speed: f32, after: f32, again: f32,
+                now_x: f32, now_y: f32, heading: f32, vx: f32, vy: f32, gone: f32, rest: f32 } capacity 4096
+
+// A number from 0 to 1, the k-th of a place's.
+fn roll(key: u64, k: i64) -> f32 { wyrand_unit(key, k) as f32 }
+// One from a to b.
+fn span(key: u64, k: i64, a: f32, b: f32) -> f32 { a + (b - a) * roll(key, k) }
+
+// A box of a place: given in the place's own frame, put where the place
+// is (its middle at (ox, oy), turned by the angle whose cosine and sine
+// are c and s).
+proc set_box(edges: mut Edges, ox: f32, oy: f32, c: f32, s: f32, turn: f32, x: f32, y: f32, heading: f32,
+             length: f32, width: f32, height: Height, plain: bool) {
+  box(edges, ox + x * c - y * s, oy + x * s + y * c, radians(heading) + turn, length, width, height, plain)
+}
+
+// The places of this round and what moves in them, and every vehicle at
+// its start: standing, its wheels straight.
+system yards() {
+  Edges = []
+  Starts = []
+  Drifts = []
+  let cars = len(Cars)
+  for n in 0..cars {
+    let key = wyhash64(wyhash64(Yards.seed, Yards.round as u64 + 1), n as u64 + 1)
+    let ox = APART * (n % 8) as f32
+    let oy = APART * (n / 8) as f32
+    let turn = span(key, 0, 0.0, tau())
+    let c = cos(turn)
+    let s = sin(turn)
+    let bays = roll(key, 1) < 0.6
+    // Which vehicle: the Model 3s and the smart; a Model 3 of 2024 has
+    // the bumper camera every other time.
+    let pick = roll(key, 2)
+    let kind = if pick < 0.3 { 0 } else if pick < 0.8 { 1 } else { 2 }
+    let suite = if kind == 1 && roll(key, 3) < 0.5 { 2 } else { 1 }
+    let car = vehicles[kind]
+    let first = len(Edges)
+    // The place's own frame: the slot's middle at x 0, the bays' wall or
+    // the kerb along x at y 0.
+    var sx = 0.0
+    var sy = 0.0
+    var sh = 0.0
+    var slot_y = 0.0
+    var slot_heading = 0.0
+    var slot_length = 0.0
+    var slot_width = 0.0
+    // Where the lanes are, for what moves: the near one's middle, the far
+    // one's (0: there is none), and the far side.
+    var near_lane = 0.0
+    var far_lane = 0.0
+    var far_side = 0.0
+    if bays {
+      let bay = span(key, 10, 2.4, 2.9)
+      let aisle = span(key, 11, 6.0, 11.0)
+      let kerbed = roll(key, 12) < 0.2
+      if kerbed {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, -0.075, 0.0, 30.0, 0.15, Height.Kerb, false)
+        set_box(Edges, ox, oy, c, s, turn, 0.0, -1.1, 0.0, 30.0, 0.2, Height.Tall, roll(key, 13) < 0.15)
+      } else {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, -0.1, 0.0, 30.0, 0.2, Height.Tall, roll(key, 13) < 0.15)
+      }
+      // The bays beside the free one.
+      for b in 0..6 {
+        let at = if b < 3 { b - 3 } else { b - 2 }
+        let k = 20 + 8 * b as i64
+        if roll(key, k) < 0.75 {
+          let van = roll(key, k + 1) < 0.15
+          set_box(Edges, ox, oy, c, s, turn, bay * at as f32 + span(key, k + 2, -0.12, 0.12),
+              (if van { 2.9 } else { 2.5 }) + span(key, k + 3, -0.2, 0.2), 90.0 + span(key, k + 4, -3.0, 3.0),
+              if van { span(key, k + 5, 5.2, 5.9) } else { span(key, k + 5, 3.6, 4.9) },
+              if van { 2.0 } else { span(key, k + 6, 1.7, 1.95) }, Height.Tall, false)
+        }
+      }
+      // Across the aisle: a wall, or parked cars before one.
+      let top = 5.0 + aisle
+      if roll(key, 70) < 0.5 {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, top + 0.1, 0.0, 30.0, 0.2, Height.Tall, roll(key, 71) < 0.15)
+      } else {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, top + 5.1, 0.0, 30.0, 0.2, Height.Tall, false)
+        for b in 0..5 {
+          let k = 80 + 8 * b as i64
+          if roll(key, k) < 0.7 {
+            set_box(Edges, ox, oy, c, s, turn, bay * (b - 2) as f32 + span(key, k + 2, -0.12, 0.12),
+                top + 2.5 + span(key, k + 3, -0.2, 0.2), 90.0 + span(key, k + 4, -3.0, 3.0),
+                span(key, k + 5, 3.6, 4.9), span(key, k + 6, 1.7, 1.95), Height.Tall, false)
+          }
+        }
+      }
+      // In the free bay.
+      let extra = roll(key, 130)
+      let side = if roll(key, 131) < 0.5 { 1.0 } else { -1.0 }
+      if extra < 0.2 {
+        set_box(Edges, ox, oy, c, s, turn, side * (bay * 0.5 - 0.15), span(key, 132, 0.4, 0.9), 0.0, 0.15, 0.15,
+            Height.Low, false)
+      } else if extra < 0.35 {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, span(key, 132, 0.5, 0.8), 0.0, 1.8, 0.15, Height.Kerb, false)
+      } else if extra < 0.5 {
+        set_box(Edges, ox, oy, c, s, turn, side * bay * 0.5, span(key, 132, 4.2, 4.9), 0.0, 0.35, 0.35,
+            Height.Tall, false)
+      }
+      let ahead = roll(key, 140) < 0.5
+      let left = roll(key, 141) < 0.5
+      sx = span(key, 142, 5.0, 9.0) * (if left { -1.0 } else { 1.0 })
+      sy = 5.0 + span(key, 143, 1.4, min(aisle - 1.4, 4.2))
+      sh = (if ahead { 0.0 } else { 180.0 }) + span(key, 144, -4.0, 4.0)
+      slot_y = 2.5
+      slot_heading = 90.0
+      slot_length = 5.0
+      slot_width = bay
+      near_lane = 5.0 + min(aisle * 0.5, 2.8)
+      far_lane = if aisle >= 9.5 { top - 1.5 } else { 0.0 }
+      far_side = top
+    } else {
+      let gap = car.length + span(key, 10, 1.3, 2.6)
+      let street = span(key, 11, 6.5, 9.0)
+      set_box(Edges, ox, oy, c, s, turn, 0.0, -0.075, 0.0, 40.0, 0.15, Height.Kerb, false)
+      // The cars at the kerb: one each side of the gap, and more along.
+      for b in 0..4 {
+        let k = 20 + 8 * b as i64
+        let far = b >= 2
+        let before = b % 2 == 0
+        if roll(key, k) < (if far { 0.6 } else { 0.86 }) {
+          let length = span(key, k + 1, 3.6, 4.9)
+          let from = gap * 0.5 + (if far { 5.4 + span(key, k + 2, 0.0, 1.5) } else { 0.0 })
+          set_box(Edges, ox, oy, c, s, turn, (from + length * 0.5) * (if before { -1.0 } else { 1.0 }),
+              1.1 + span(key, k + 3, -0.12, 0.12), span(key, k + 4, -2.0, 2.0), length,
+              span(key, k + 5, 1.7, 1.95), Height.Tall, false)
+        }
+      }
+      if roll(key, 70) < 0.5 {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, street + 0.1, 0.0, 40.0, 0.2, Height.Tall, roll(key, 71) < 0.15)
+      } else {
+        set_box(Edges, ox, oy, c, s, turn, 0.0, street + 2.3, 0.0, 40.0, 0.2, Height.Tall, false)
+        for b in 0..4 {
+          let k = 80 + 8 * b as i64
+          if roll(key, k) < 0.7 {
+            set_box(Edges, ox, oy, c, s, turn, 5.6 * (b as f32 - 1.5) + span(key, k + 2, -0.4, 0.4),
+                street + 1.1 + span(key, k + 3, -0.1, 0.1), span(key, k + 4, -2.0, 2.0),
+                span(key, k + 5, 3.6, 4.9), span(key, k + 6, 1.7, 1.95), Height.Tall, false)
+          }
+        }
+      }
+      sx = if roll(key, 140) < 0.6 { gap * 0.5 + span(key, 142, 0.5, 2.5) }
+           else { 0.0 - gap * 0.5 - span(key, 142, 3.0, 6.0) }
+      sy = span(key, 143, 3.2, 3.6)
+      sh = span(key, 144, -3.0, 3.0)
+      slot_y = 1.1
+      slot_heading = 0.0
+      slot_length = gap
+      slot_width = 2.2
+      near_lane = 3.4
+      far_lane = if street >= 7.4 { street - 1.4 } else { 0.0 }
+      far_side = street
+    }
+    // The boxes that are nothing: no size, far away.
+    for b in (len(Edges) - first) / 4..STATICS {
+      box(Edges, ox + 5000.0, oy + 5000.0, 0.0, 0.0, 0.0, Height.Tall, false)
+    }
+    // What moves.
+    for m in 0..MOVERS {
+      let k = 200 + 16 * m as i64
+      var kind = -1
+      var length = 0.0
+      var width = 0.0
+      var height = Height.Tall
+      var x = 5000.0
+      var y = 5000.0
+      var to_x = 5000.0
+      var to_y = 5000.0
+      var speed = 0.0
+      var again = 0.0
+      if roll(key, k) < 0.45 {
+        let what = roll(key, k + 1)
+        let way = if roll(key, k + 2) < 0.5 { 1.0 } else { -1.0 }
+        if what < 0.3 && far_lane > 0.0 {
+          // A car in the far lane (on a street: against the vehicle).
+          kind = Mover.Drive as i32
+          length = span(key, k + 3, 3.8, 4.8)
+          width = 1.8
+          let dir = if bays { way } else { -1.0 }
+          x = -24.0 * dir
+          to_x = 24.0 * dir
+          y = far_lane
+          to_y = far_lane
+          speed = span(key, k + 4, 2.0, 4.0)
+          again = span(key, k + 5, 6.0, 15.0)
+        } else if what < 0.5 {
+          // A trolley, left somewhere in the lanes.
+          kind = Mover.Roll as i32
+          length = 0.9
+          width = 0.55
+          height = Height.Low
+          x = 12.0 * way
+          y = far_side - 0.6
+          to_x = span(key, k + 3, -7.0, 7.0)
+          to_y = span(key, k + 4, near_lane - 1.0, far_side - 0.8)
+          speed = span(key, k + 5, 0.5, 1.2)
+        } else {
+          // Someone walking: along the lanes, behind the kerb or the
+          // bays' wall, or across.
+          kind = Mover.Walk as i32
+          length = 0.45
+          width = 0.45
+          let how = roll(key, k + 3)
+          x = -14.0 * way
+          to_x = 14.0 * way
+          if how < 0.55 {
+            y = span(key, k + 4, (if bays { 5.25 } else { 2.4 }), far_side - 0.4)
+            to_y = y
+          } else if how < 0.75 && !bays {
+            y = span(key, k + 4, -1.6, -0.5)
+            to_y = y
+          } else {
+            x = span(key, k + 4, -9.0, 9.0)
+            to_x = x + span(key, k + 5, -4.0, 4.0)
+            y = far_side - 0.4
+            to_y = if bays { 5.3 } else { -1.0 }
+          }
+          speed = span(key, k + 6, 0.8, 1.6)
+          again = span(key, k + 7, 4.0, 20.0)
+        }
+      }
+      let wx = ox + x * c - y * s
+      let wy = oy + x * s + y * c
+      let wtx = ox + to_x * c - to_y * s
+      let wty = oy + to_x * s + to_y * c
+      let heading = if kind < 0 { 0.0 } else { atan2(wty - wy, wtx - wx) }
+      Drifts += { kind: kind, length: length, width: width, height: height, x: wx, y: wy, to_x: wtx, to_y: wty,
+                  speed: speed, after: span(key, k + 8, 0.0, 45.0), again: again, now_x: wx, now_y: wy,
+                  heading: heading, vx: 0.0, vy: 0.0, gone: 0.0, rest: 0.0 }
+      box(Edges, wx, wy, heading, length, width, height, false)
+    }
+    Starts += { kind: kind, suite: suite, x: ox + sx * c - sy * s, y: oy + sx * s + sy * c,
+                heading: radians(sh) + turn, slot_x: ox - slot_y * s, slot_y: oy + slot_y * c,
+                slot_heading: radians(slot_heading) + turn, slot_length: slot_length, slot_width: slot_width,
+                bays: bays }
+  }
+  Yards.clock = 0.0
+  for cr: mut Car, ch: mut Chassis, p: mut Pose, m: mut Motion, a: mut Ask, n: mut Near, pl: mut Place,
+      g: mut Goal, su: mut Suite, ey: mut Eyes, tr: mut Trailer {
+    let i = cr.number
+    let kind = vehicles[Starts[i].kind]
+    let lock = lock_of(kind)
+    var heading = Starts[i].heading
+    if heading > pi() { heading -= tau() }
+    if heading > pi() { heading -= tau() }
+    cr.kind = kind
+    ch.lock = lock
+    ch.back = radians(kind.rear_steer) / lock
+    ch.rate = 2.0 * lock / LOCK_TO_LOCK
+    p.x = Starts[i].x as f64
+    p.y = Starts[i].y as f64
+    p.heading = heading as f64
+    m.v = 0.0
+    m.steer = 0.0
+    m.ds = 0.0
+    m.bend = 0.0
+    a.v = 0.0
+    a.steer = 0.0
+    n.hits = 0
+    pl.first = 4 * BOXES * cr.number
+    pl.count = 4 * BOXES
+    pl.body = 0
+    pl.rows = 0
+    g.x = Starts[i].slot_x
+    g.y = Starts[i].slot_y
+    g.heading = Starts[i].slot_heading
+    g.length = Starts[i].slot_length
+    g.width = Starts[i].slot_width
+    g.turned = false
+    g.parked = false
+    su.which = Starts[i].suite
+    ey.asleep = false
+    tr.kind = -1
+  }
+}
+
+// A step of all that moves (before the vehicles' step). A mover does
+// not go on where the vehicle's body or mirrors would be within 30 cm of
+// a point before it (someone on foot: 12 cm of the body), as scenes.ent
+// has it.
+system drift() {
+  let dt = Sim.dt
+  Yards.clock += dt
+  let clock = Yards.clock
+  for cr: Car, p: Pose, pl: Place, d: mut Drifts[cr.number * MOVERS, MOVERS],
+      e: mut Edges[pl.first, pl.count] {
+    let car = cr.kind
+    let c = cos(p.heading as f32)
+    let s = sin(p.heading as f32)
+    let px = p.x as f32
+    let py = p.y as f32
+    for i in 0..MOVERS {
+      d[i].vx = 0.0
+      d[i].vy = 0.0
+      if d[i].kind >= 0 {
+        let walks = d[i].kind == Mover.Walk as i32
+        let half = if walks { car.width * 0.5 } else { car.mirrors * 0.5 }
+        let least = if walks { 0.12 } else { 0.3 }
+        let wx = d[i].to_x - d[i].x
+        let wy = d[i].to_y - d[i].y
+        let whole = max(sqrt(wx * wx + wy * wy), 0.001)
+        let ux = wx / whole
+        let uy = wy / whole
+        if clock >= d[i].after && d[i].gone < whole {
+          let more = min(d[i].gone + d[i].speed * dt, whole)
+          let x = d[i].x + ux * more
+          let y = d[i].y + uy * more
+          let ahead = if d[i].kind == Mover.Drive as i32 { 5.0 } else { 0.4 + d[i].speed * d[i].speed / 6.0 }
+          var free = true
+          for k in 0..9 {
+            let far = d[i].length * 0.5 + ahead * (k / 3 + 1) as f32 / 3.0
+            let side = d[i].width * 0.5 * (k % 3 - 1) as f32
+            let qx = x + ux * far - uy * side - px
+            let qy = y + uy * far + ux * side - py
+            if point_box(qx * c + qy * s, qy * c - qx * s, 0.0 - car.rear, 0.0 - half, car.wheelbase + car.front,
+                         half) < least { free = false }
+          }
+          if free {
+            d[i].vx = (x - d[i].now_x) / dt
+            d[i].vy = (y - d[i].now_y) / dt
+            d[i].now_x = x
+            d[i].now_y = y
+            d[i].gone = more
+            box_at(e, 4 * (STATICS + i), x, y, d[i].heading, d[i].length, d[i].width)
+          }
+        } else if d[i].gone >= whole && d[i].again > 0.0 {
+          d[i].rest += dt
+          if d[i].rest >= d[i].again {
+            d[i].now_x = d[i].x
+            d[i].now_y = d[i].y
+            d[i].gone = 0.0
+            d[i].rest = 0.0
+            box_at(e, 4 * (STATICS + i), d[i].x, d[i].y, d[i].heading, d[i].length, d[i].width)
+          }
+        }
+      }
+    }
+  }
+}

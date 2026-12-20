@@ -1,0 +1,20 @@
+// The learned belief's training on the GPU (examples/parking/learn:
+// learn.ent, belief.ent, belief.mojo): a small recording made, a small
+// network trained on it for two epochs, its weights written. The numbers
+// are a GPU's in f32 and are not held here; that the gradients agree with
+// differences of the loss is, to under a tenth.
+//
+// REQUIRES: mojo, gpu
+// RUN: rm -rf %t && mkdir -p %t && cd %t
+// RUN: %ent build -I %S/../../examples/parking %S/../../examples/parking/learn/record.ent -o %t/record
+// RUN: %t/record 3 2 7 12 > /dev/null
+// RUN: %ent run -I %S/../../examples/parking %S/../../examples/parking/learn/learn.ent -- \
+// RUN:   parking.bin parking.bin 2 32 1 8 1 | FileCheck %s
+// RUN: test -s belief.bin
+//
+// CHECK: 366 records to learn from (66 windows), 366 to be held against; 32 hidden, batches of 8, 2 an epoch
+// CHECK: before: held out
+// CHECK: epoch 1: loss
+// CHECK: gradients against differences: off by 0.0
+// CHECK: epoch 2: loss
+// CHECK: belief.bin: 694736 bytes
