@@ -70,10 +70,17 @@ def prepare(d):
     d["mid"] = np.stack([b[:, 0] + mid * np.cos(b[:, 2]), b[:, 1] + mid * np.sin(b[:, 2]), b[:, 2]], 1)
     # What the cameras have now along the 360, and the nearer of that and
     # the grid: what is known, which the network's word is a change to.
-    d["cams"] = data.cameras_now(d)
+    d["cams"] = mm(data.cameras_now(d))
     d["known"] = np.minimum(d["grid"], d["cams"])
     p = d["pose"]
     d["true_mid"] = np.stack([p[:, 0] + mid * np.cos(p[:, 2]), p[:, 1] + mid * np.sin(p[:, 2]), p[:, 2]], 1)
+
+
+def mm(r):
+    """To the millimetre, as belief.mojo keeps it (u16); inf stays."""
+    fin = np.isfinite(r)
+    q = np.minimum(np.floor(np.where(fin, r, 0).astype(np.float64) * 1000 + 0.5), 65534)
+    return np.where(fin, q.astype(np.float32) * np.float32(0.001), np.inf).astype(np.float32)
 
 
 def still(rng, frm, to, dirs=360):
@@ -89,7 +96,7 @@ def still(rng, frm, to, dirs=360):
     fin = np.isfinite(r)
     rows = np.broadcast_to(np.arange(len(rng))[:, None], rng.shape)
     np.minimum.at(out, (rows[fin], k[fin]), r[fin].astype(np.float32))
-    return out
+    return mm(out)
 
 
 def move_between(d, i, j):

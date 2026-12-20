@@ -44,7 +44,7 @@ ENT_PARALLEL_MIN=1 tools/ent build --parallel -I examples/parking \
 OMP_NUM_THREADS=10 ./record 32 18 1 100     # 32 vehicles (4 GB), 18 rounds, seed 1
 python3 examples/parking/learn/check/bar.py parking.bin
 tools/ent run -I examples/parking examples/parking/learn/learn.ent -- \
-  train/parking.bin test/parking.bin 200 384 1 128   # epochs, hidden, seed, batch
+  test/parking.bin 100 384 1 128 0 train1/parking.bin train2/parking.bin   # held out, epochs, hidden, seed, batch, check, what to learn from
 python3 examples/parking/learn/check/belief.py judge test/parking.bin belief.bin 128
 ```
 
@@ -130,3 +130,33 @@ it is worse than a still world (what moves, 1 s on, more than 25 cm off:
   truth has nothing (the grid 0.7%): the cameras' points include what the
   truth along the rays does not count (to be looked into: kerbs, most
   likely), and the network inherits it.
+
+## Four times the episodes (2026-12-20)
+
+Three more recordings (seeds 3, 4, 5): 2,304 episodes to learn from,
+575,182 records. For them to fit the card's 6 GB the records lie there in
+16 bits (5 kB each, 2.9 GB), and `learn.ent` takes any number of files.
+100 epochs (22,400 batches) in about 25 minutes. It no longer learns the
+records by heart: the loss on what it learns from 0.440, held out 0.448
+(with 576 episodes 0.396 and 0.490), flat from epoch 60.
+
+One seed, the same held-out records:
+
+| | the grid | what is known | 576 episodes | 2,304 |
+|---|---|---|---|---|
+| rays with nothing where there is something | 12.1% | 8.4% | 2.5% | 2.3% |
+| the same within 0.5 m of the body | 8.8% | 8.0% | 2.4% | 1.5% |
+| range off, median / nine in ten | 2.0 / 7.5 cm | 2.9 / 11.9 cm | 3.6 / 31.9 cm | 3.3 / 25.4 cm |
+| the same within 2 m of the body | 2.0 / 5.5 cm | 2.0 / 5.5 cm | 2.4 / 10.6 cm | 2.2 / 7.8 cm |
+| what moves: nothing / more than 25 cm off | 15.0% / 16.9% | 6.1% / 10.0% | 16.0% / 15.5% | 13.9% / 14.6% |
+| something where there is nothing | 0.7% | 7.8% | 7.5% | 6.3% |
+| 10 cm or more too little room (near records) | 1.1% | 1.2% | 19.3% | 13.6% |
+
+Better on every line, and still under the bar on all but the first two.
+More episodes of the same will not do it: the two losses have met, so
+what is left is what this network cannot say, not what it has not seen.
+Where nothing is known its ranges are no nearer (3.8 m off at the
+median), what moves is still worse than the cameras' points alone, and
+ahead a still world still wins (what moves, 1 s on, more than 25 cm off:
+41% against 36%). Next: the head a ray at a time, and the false points
+in "what is known".

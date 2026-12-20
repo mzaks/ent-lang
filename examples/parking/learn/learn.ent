@@ -1,14 +1,14 @@
-// The belief learned on the GPU (belief.ent) from a parking.bin, held
-// against another, its weights written to belief.bin where the program
-// was started (check/belief.py judges them: `python3 belief.py judge
-// test.bin belief.bin`).
+// The belief learned on the GPU (belief.ent) from one or more
+// parking.bin, held against another, its weights written to belief.bin
+// where the program was started (check/belief.py judges them: `python3
+// belief.py judge held.bin belief.bin`).
 //
 //   tools/ent run -I examples/parking examples/parking/learn/learn.ent -- \
-//     train.bin test.bin [epochs [hidden [seed [batch [check]]]]]
+//     held.bin epochs hidden seed batch check train.bin [more.bin ...]
 //
-// epochs 20 (an epoch: as many batches as show every record twice),
-// hidden 384, seed 1, batch 128 windows; check 1 holds the gradients
-// against differences after the first epoch.
+// An epoch: as many batches as show every record twice. As run so far:
+// 200 epochs, 384 hidden, batches of 128 windows. check 1 holds the
+// gradients against differences after the first epoch.
 import console
 import files
 import text
@@ -17,26 +17,19 @@ import belief
 capacity Bytes 1000000000
 
 unique Run { epochs: i32, hidden: i32, seed: i64, batch: i32, check: bool, model: i64, train: i64, test: i64,
-             per: i32, epoch: i32, loss: f64, held: f64, failed: bool }
-
-world {
-  Run.epochs = 20
-  Run.hidden = 384
-  Run.seed = 1
-  Run.batch = 128
-}
+             per: i32, epoch: i32, file: i32, files: i32, loss: f64, held: f64, failed: bool }
 
 system open() {
-  if argument_count() < 2 {
-    put_error("give the file to learn from and the file to be held against")
+  if argument_count() < 7 {
+    put_error("give: held.bin epochs hidden seed batch check train.bin [more.bin ...]")
     Run.failed = true
-  }
-  if argument_count() > 2 { Run.epochs = number(argument(2)) as i32 }
-  if argument_count() > 3 { Run.hidden = number(argument(3)) as i32 }
-  if argument_count() > 4 { Run.seed = number(argument(4)) }
-  if argument_count() > 5 { Run.batch = number(argument(5)) as i32 }
-  if argument_count() > 6 { Run.check = number(argument(6)) != 0 }
-  if !Run.failed {
+  } else {
+    Run.files = argument_count()
+    Run.epochs = number(argument(1)) as i32
+    Run.hidden = number(argument(2)) as i32
+    Run.seed = number(argument(3))
+    Run.batch = number(argument(4)) as i32
+    Run.check = number(argument(5)) != 0
     Run.model = belief_open(Run.hidden, Run.batch, Run.seed)
     if Run.model == 0 {
       put_error("no GPU")
@@ -45,34 +38,30 @@ system open() {
   }
 }
 
-system load_train() {
+// A file a turn (each is read into the same bytes).
+system load() {
   if !Run.failed {
-    let size = read_file(argument(0), Bytes)
+    let size = read_file(argument(Run.file), Bytes)
     if size < 0 || size > len(Bytes) {
-      put_error("{argument(0)}: not there, or more than a gigabyte")
+      put_error("{argument(Run.file)}: not there, or more than a gigabyte")
       Run.failed = true
+    } else if Run.file == 0 {
+      Run.test = belief_add(Run.model, 0, Bytes)
+      if Run.test == 0 { Run.failed = true }
+      Run.file = 6
     } else {
-      Run.train = belief_data(Run.model, Bytes)
+      Run.train = belief_add(Run.model, Run.train, Bytes)
       if Run.train == 0 { Run.failed = true }
+      Run.file += 1
     }
   }
 }
 
-system load_test() {
-  if !Run.failed {
-    let size = read_file(argument(1), Bytes)
-    if size < 0 || size > len(Bytes) {
-      put_error("{argument(1)}: not there, or more than a gigabyte")
-      Run.failed = true
-    } else {
-      Run.test = belief_data(Run.model, Bytes)
-      if Run.test == 0 { Run.failed = true }
-    }
-  }
+system begin() {
   if !Run.failed {
     let records = belief_count(Run.train, 0)
     Run.per = max(1, 2 * records / (Run.batch * 40))
-    put("{records} records to learn from ({belief_count(Run.train, 1)} windows), {belief_count(Run.test, 0)} to be held against; {Run.hidden} hidden, batches of {Run.batch}, {Run.per} an epoch")
+    put("{belief_count(Run.train, 2)} episodes to learn from ({records} records, {belief_count(Run.train, 1)} windows), {belief_count(Run.test, 2)} to be held against ({belief_count(Run.test, 0)} records); {Run.hidden} hidden, batches of {Run.batch}, {Run.per} an epoch")
     put("before: held out {belief_held(Run.model, Run.test)}")
   }
 }
@@ -114,15 +103,15 @@ system keep() {
 }
 
 schedule first() { open() }
-schedule second() { load_train() }
-schedule third() { load_test() }
+schedule read() { load() }
+schedule second() { begin() }
 schedule turn() { epoch() }
 schedule last() { keep() }
 
 main {
   first()
+  loop { read() } until Run.failed || Run.file >= Run.files
   second()
-  third()
   loop { turn() } until Run.epoch >= Run.epochs || Run.failed
   last()
 }

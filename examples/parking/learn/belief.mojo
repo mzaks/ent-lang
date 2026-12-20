@@ -26,26 +26,22 @@ comptime NIN = 4 * RAYS + 4 * D + 8
 comptime T = 40
 comptime A = 10
 comptime SCALE = 15.0
-# A record on the device: the rays' ranges as given (0 to 1), their
-# sights, the grid and the truth along the 360 (metres, -1: nothing),
-# what was known 5 and 10 records before seen from here, what the cameras
-# have now along the 360, the nearer of that and the grid (what is known:
-# what the network's word is a change to), how the car moved
-# since the record before, its speed and wheel, which vehicle, and how
-# it moves in the next 5 and 10 records.
+# A record on the device, in u16: the rays' ranges (5 mm; the low 12
+# bits, at most 15 m) with their sights above them; the grid and the
+# truth along the 360 (5 mm, 65535: nothing); what was known 5 and 10
+# records before seen from here, and what the cameras have now along the
+# 360 (mm, 65535: nothing). And in f32, 12 a record: how the car moved
+# since the record before, its speed and wheel, which vehicle, and how it
+# moves in the next 5 and 10 records.
 comptime O_R = 0
-comptime O_S = RAYS
-comptime O_G = 2 * RAYS
+comptime O_G = RAYS
 comptime O_T = O_G + D
 comptime O_B5 = O_T + D
 comptime O_B10 = O_B5 + D
 comptime O_C = O_B10 + D
-comptime O_F = O_C + D
-comptime O_M = O_F + D
-comptime O_V5 = O_M + 6
-comptime O_V10 = O_V5 + 3
-comptime STRIDE = O_V10 + 3
-
+comptime STRIDE = O_C + D
+comptime AUX = 12
+comptime NONE = 65535
 
 def mix(x: UInt64) -> UInt64:
     var z = x + 0x9E3779B97F4A7C15
@@ -72,7 +68,8 @@ def sigmoid32(x: Float32) -> Float32:
 def feat_kernel[
     LT: TensorLayout
 ](
-    data: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    data: ImmTileTensor[.uint16, LT, ImmUntrackedOrigin],
+    aux: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     starts: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     x: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     batch: Int32, rows: Int32,
@@ -83,39 +80,46 @@ def feat_kernel[
         return
     var row = tid // NIN
     var j = tid % NIN
-    var at = (Int(starts[row % Int(batch)]) + row // Int(batch)) * STRIDE
+    var rec = Int(starts[row % Int(batch)]) + row // Int(batch)
+    var at = rec * STRIDE
     var v: Float32 = 0.0
-    if j < RAYS:
-        if data[at + O_S + j] >= 5.0:
-            v = 1.0
-    elif j < 2 * RAYS:
-        v = data[at + O_R + j - RAYS]
-    elif j < 3 * RAYS:
-        if data[at + O_S + j - 2 * RAYS] == 5.0:
-            v = 1.0
-    elif j < 4 * RAYS:
-        if data[at + O_S + j - 3 * RAYS] == 0.0:
+    if j < 4 * RAYS:
+        var word = Int(data[at + O_R + j % RAYS])
+        var sight = word >> 12
+        var what = j // RAYS
+        if what == 0:
+            if sight >= 5:
+                v = 1.0
+        elif what == 1:
+            if sight != 0:
+                v = Float32(word & 4095) * 0.005 / Float32(SCALE)
+                if v > 1.0:
+                    v = 1.0
+        elif what == 2:
+            if sight == 5:
+                v = 1.0
+        elif sight == 0:
             v = 1.0
     elif j < 4 * RAYS + D:
-        if data[at + O_G + j - 4 * RAYS] >= 0.0:
+        if Int(data[at + O_G + j - 4 * RAYS]) != NONE:
             v = 1.0
     elif j < 4 * RAYS + 2 * D:
-        var g = data[at + O_G + j - 4 * RAYS - D]
+        var g = Int(data[at + O_G + j - 4 * RAYS - D])
         v = 1.0
-        if g >= 0.0:
-            v = g / Float32(SCALE)
+        if g != NONE:
+            v = Float32(g) * 0.005 / Float32(SCALE)
     elif j < 4 * RAYS + 3 * D:
-        if data[at + O_C + j - 4 * RAYS - 2 * D] >= 0.0:
+        if Int(data[at + O_C + j - 4 * RAYS - 2 * D]) != NONE:
             v = 1.0
     elif j < 4 * RAYS + 4 * D:
-        var c = data[at + O_C + j - 4 * RAYS - 3 * D]
+        var c = Int(data[at + O_C + j - 4 * RAYS - 3 * D])
         v = 1.0
-        if c >= 0.0:
-            v = c / Float32(SCALE)
+        if c != NONE:
+            v = Float32(c) * 0.001 / Float32(SCALE)
     elif j < 4 * RAYS + 4 * D + 5:
-        v = data[at + O_M + j - 4 * RAYS - 4 * D]
+        v = aux[rec * AUX + j - 4 * RAYS - 4 * D]
     else:
-        if Int(data[at + O_M + 5]) == j - 4 * RAYS - 4 * D - 5:
+        if Int(aux[rec * AUX + 5]) == j - 4 * RAYS - 4 * D - 5:
             v = 1.0
     x[tid] = v
 
@@ -236,7 +240,7 @@ def ci_kernel[
     LT: TensorLayout
 ](
     hall: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
-    data: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    aux: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     starts: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     ci: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     k: Int32, batch: Int32, rows: Int32, hid32: Int32,
@@ -252,9 +256,9 @@ def ci_kernel[
     if j < hid:
         ci[tid] = hall[row * hid + j]
     else:
-        var at = (Int(starts[row % Int(batch)]) + row // Int(batch)) * STRIDE
-        var o = O_V5 if k == 5 else O_V10
-        ci[tid] = data[at + o + j - hid]
+        var at = (Int(starts[row % Int(batch)]) + row // Int(batch)) * AUX
+        var o = 6 if k == 5 else 9
+        ci[tid] = aux[at + o + j - hid]
 
 
 # The loss along a row's rays and what it asks of the head's output, as
@@ -264,7 +268,7 @@ def loss_kernel[
 ](
     o: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
     rest: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
-    data: ImmTileTensor[.float32, LT, ImmUntrackedOrigin],
+    data: ImmTileTensor[.uint16, LT, ImmUntrackedOrigin],
     starts: ImmTileTensor[.int32, LT, ImmUntrackedOrigin],
     dout: MutTileTensor[.float32, LT, MutUntrackedOrigin],
     doutt: MutTileTensor[.float32, LT, MutUntrackedOrigin],
@@ -284,12 +288,26 @@ def loss_kernel[
     var dr: Float32 = 0.0
     if t < T:
         var at = (Int(starts[row % b]) + t + Int(k)) * STRIDE
-        var g = data[at + O_F + d]
-        if k == 5:
-            g = data[at + O_B5 + d]
-        elif k == 10:
-            g = data[at + O_B10 + d]
-        var truth = data[at + O_T + d]
+        # What is known, metres (-1: nothing): now the nearer of the grid
+        # and the cameras' points, ahead what was known seen from here.
+        var g: Float32 = -1.0
+        if k == 0:
+            var gw = Int(data[at + O_G + d])
+            var cw = Int(data[at + O_C + d])
+            if gw != NONE:
+                g = Float32(gw) * 0.005
+            if cw != NONE:
+                var c = Float32(cw) * 0.001
+                if g < 0.0 or c < g:
+                    g = c
+        else:
+            var bw = Int(data[at + (O_B5 if k == 5 else O_B10) + d])
+            if bw != NONE:
+                g = Float32(bw) * 0.001
+        var truth: Float32 = -1.0
+        var tw = Int(data[at + O_T + d])
+        if tw != NONE:
+            truth = Float32(tw) * 0.005
         var bo = 5 * Int(hid32)
         var logit = o[row * 2 * D + d] + rest[bo + d]
         var base: Float32 = 1.0
@@ -563,6 +581,7 @@ def adam_kernel[
 
 
 comptime FB = DeviceBuffer[DType.float32]
+comptime UB = DeviceBuffer[DType.uint16]
 
 
 def held(x: List[Float32]):
@@ -585,15 +604,28 @@ def begin(ctx: DeviceContext, seed: UInt64, buf: FB, n: Int, inputs: Int, gain: 
     held(w)
 
 
-# A set of records on the device, and where its windows begin.
+# A set of records: made here file by file, then on the device; and where
+# its windows begin.
 struct Data(Movable):
     var n: Int
-    var buf: FB
+    var episodes: Int
+    var sent: Bool
+    var host: List[UInt16]
+    var hostaux: List[Float32]
+    var episode: List[Int32]
+    var buf: UB
+    var aux: FB
     var windows: List[Int32]
 
-    def __init__(out self, ctx: DeviceContext, n: Int) raises:
-        self.n = n
-        self.buf = ctx.enqueue_create_buffer[.float32](n * STRIDE)
+    def __init__(out self, ctx: DeviceContext) raises:
+        self.n = 0
+        self.episodes = 0
+        self.sent = False
+        self.host = List[UInt16]()
+        self.hostaux = List[Float32]()
+        self.episode = List[Int32]()
+        self.buf = ctx.enqueue_create_buffer[.uint16](1)
+        self.aux = ctx.enqueue_create_buffer[.float32](1)
         self.windows = List[Int32]()
 
 
@@ -822,7 +854,7 @@ struct Net(Movable):
 # The head from `inp` (h, or a guess of it), the loss of pass k, and
 # back: the head's gradients (added where `more`), and into dhh what is
 # asked of `inp`.
-def head(m: MutPointer[Net, MutUntrackedOrigin], data: FB, mut inp: FB, k: Int, weight: Float32, more: Int32, learn: Bool) raises:
+def head(m: MutPointer[Net, MutUntrackedOrigin], data: UB, aux: FB, mut inp: FB, k: Int, weight: Float32, more: Int32, learn: Bool) raises:
     var hid = m[].hid
     var rows = m[].rows
     var h32 = Int32(hid)
@@ -902,7 +934,7 @@ def head(m: MutPointer[Net, MutUntrackedOrigin], data: FB, mut inp: FB, k: Int, 
 
 # A guess ahead by k records (its weights wp, their gradient gp, its
 # bias at `off`): forward, the head on it, and back into dh.
-def ahead(m: MutPointer[Net, MutUntrackedOrigin], data: FB, mut wp: FB, mut gp: FB, off: Int, k: Int, latent: Float32, learn: Bool) raises:
+def ahead(m: MutPointer[Net, MutUntrackedOrigin], data: UB, aux: FB, mut wp: FB, mut gp: FB, off: Int, k: Int, latent: Float32, learn: Bool) raises:
     var hid = m[].hid
     var rows = m[].rows
     var wide = hid + 3
@@ -918,7 +950,7 @@ def ahead(m: MutPointer[Net, MutUntrackedOrigin], data: FB, mut wp: FB, mut gp: 
     comptime add = add_kernel[type_of(lf)]
     comptime sumk = sum_kernel[type_of(lf)]
     m[].ctx.enqueue_function[ci](
-        TileTensor(m[].hall, lf).as_imm(), TileTensor(data, row_major(1)).as_imm(),
+        TileTensor(m[].hall, lf).as_imm(), TileTensor(aux, row_major(1)).as_imm(),
         TileTensor(m[].bstarts, row_major(m[].batch)).as_imm(), TileTensor(m[].ci, lc),
         Int32(k), b32, r32, h32,
         grid_dim=ceildiv(rows * wide, GBLOCK), block_dim=GBLOCK,
@@ -931,7 +963,7 @@ def ahead(m: MutPointer[Net, MutUntrackedOrigin], data: FB, mut wp: FB, mut gp: 
         Int32(off), h32, Int32(rows * hid), Int32(1),
         grid_dim=ceildiv(rows * hid, GBLOCK), block_dim=GBLOCK,
     )
-    head(m, data, m[].c, k, 0.5, 1, learn)
+    head(m, data, aux, m[].c, k, 0.5, 1, learn)
     if not learn:
         return
     m[].ctx.enqueue_function[dp](
@@ -966,7 +998,7 @@ def one_adam(m: MutPointer[Net, MutUntrackedOrigin], mut g: FB, mut w: FB, mut m
 # A batch from m[].starts: forward, the loss (into m[].loss, a number a row
 # and ray), and where `learn`, the gradients of all weights; with a rate
 # above nought, a step of Adam.
-def batch_step(m: MutPointer[Net, MutUntrackedOrigin], data: FB, learn: Bool, rate: Float32, latent: Float32) raises:
+def batch_step(m: MutPointer[Net, MutUntrackedOrigin], data: UB, aux: FB, learn: Bool, rate: Float32, latent: Float32) raises:
     var hid = m[].hid
     var b = m[].batch
     var rows = m[].rows
@@ -993,7 +1025,8 @@ def batch_step(m: MutPointer[Net, MutUntrackedOrigin], data: FB, learn: Bool, ra
     m[].ctx.synchronize()
     m[].loss.enqueue_fill(0.0)
     m[].ctx.enqueue_function[feat](
-        TileTensor(data, row_major(1)).as_imm(), TileTensor(m[].bstarts, row_major(b)).as_imm(),
+        TileTensor(data, row_major(1)).as_imm(), TileTensor(aux, row_major(1)).as_imm(),
+        TileTensor(m[].bstarts, row_major(b)).as_imm(),
         TileTensor(m[].x, row_major(rows * NIN)), b32, r32,
         grid_dim=ceildiv(rows * NIN, GBLOCK), block_dim=GBLOCK,
     )
@@ -1033,15 +1066,15 @@ def batch_step(m: MutPointer[Net, MutUntrackedOrigin], data: FB, learn: Bool, ra
             grid_dim=ceildiv(b * hid, GBLOCK), block_dim=GBLOCK,
         )
     # The heads: now (its dhh is all of dh so far), then ahead.
-    head(m, data, m[].hall, 0, 1.0, 0, learn)
+    head(m, data, aux, m[].hall, 0, 1.0, 0, learn)
     if learn:
         m[].dh.enqueue_fill(0.0)
         m[].ctx.enqueue_function[add](
             TileTensor(m[].dhh, lf).as_imm(), TileTensor(m[].dh, lf), r32, h32, h32,
             grid_dim=ceildiv(rows * hid, GBLOCK), block_dim=GBLOCK,
         )
-    ahead(m, data, m[].wp, m[].gp, 5 * hid + 2 * D, 5, latent, learn)
-    ahead(m, data, m[].wq, m[].gq, 6 * hid + 2 * D, 10, latent, learn)
+    ahead(m, data, aux, m[].wp, m[].gp, 5 * hid + 2 * D, 5, latent, learn)
+    ahead(m, data, aux, m[].wq, m[].gq, 6 * hid + 2 * D, 10, latent, learn)
     if not learn:
         return
     # Back through the steps.
@@ -1161,10 +1194,18 @@ def wrapped(a: Float64) -> Float64:
     return atan2(sin(a), cos(a))
 
 
-# A parking.bin (record.ent) made into the records the network is given,
-# on the device. 0 where it is none, or there is no GPU.
-@export("ent_belief_belief_data")
-def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -> Int64:
+def mm(far: Float64) -> UInt16:
+    var v = Int(far * 1000.0 + 0.5)
+    if v > 65534:
+        v = 65534
+    return UInt16(v)
+
+
+# A parking.bin (record.ent) made into the records the network is given
+# and added to a set (`set` 0: a new one). The set; 0 where the bytes
+# are no such file's, or the set is on the GPU already.
+@export("ent_belief_belief_add")
+def belief_add(handle: Int64, set: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -> Int64:
     var net = net_at(handle)
     var size = Int(count)
     if size < 64 or Int(p[unsafe_offset=0]) != 80 or Int(p[unsafe_offset=3]) != 74:
@@ -1174,18 +1215,28 @@ def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -
     if i32_at(p, 12) != RAYS or i32_at(p, 16) != D:
         print("belief: the file's rays are not this network's")
         return 0
-    var n = (size - 64) // rec
+    var more = (size - 64) // rec
     var at_rays = 216
     var at_truth = at_rays + (3 * RAYS + 3) // 4 * 4
     var at_grid = at_truth + 5 * D
     try:
-        var memory = alloc(Layout[Data](count=1))
-        var data = memory^.unsafe_leak()
-        data.unsafe_write(Data(net[].ctx, n))
-        var out = List[Float32](length=n * STRIDE, fill=0.0)
-        var episode = List[Int32](length=n, fill=0)
-        var mid = List[Float64](length=n * 3, fill=0.0)
-        var bel = List[Float64](length=n * 3, fill=0.0)
+        var made = set
+        if made == 0:
+            var memory = alloc(Layout[Data](count=1))
+            var fresh = memory^.unsafe_leak()
+            fresh.unsafe_write(Data(net[].ctx))
+            made = Int64(Int(fresh))
+        var data = data_at(made)
+        if data[].sent:
+            print("belief: the set is on the GPU already")
+            return 0
+        var n0 = data[].n
+        var n = n0 + more
+        data[].host.resize(n * STRIDE, UInt16(NONE))
+        data[].hostaux.resize(n * AUX, Float32(0.0))
+        data[].episode.resize(n, Int32(0))
+        var mid = List[Float64](length=more * 3, fill=0.0)
+        var bel = List[Float64](length=more * 3, fill=0.0)
         var middle: List[Float64] = [
             (2.875 + 0.841 - 0.978) / 2.0, (2.875 + 0.868 - 0.977) / 2.0, (1.873 + 0.424 - 0.398) / 2.0,
         ]
@@ -1198,43 +1249,43 @@ def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -
             0.6, 0.0, 0.0, 120.0, 0.47, -0.92, -70.0, 90.0, 0.47, 0.92, 70.0, 90.0, 0.72, -1.0, -150.0, 75.0,
             0.72, 1.0, 150.0, 75.0, 0.0, 0.0, 180.0, 140.0, 1.0, 0.0, 0.0, 120.0,
         ]
-        var ep = -1
-        for i in range(n):
+        # The cosines and sines of the 360 rays.
+        var ct = List[Float64](length=D, fill=0.0)
+        var st = List[Float64](length=D, fill=0.0)
+        for a in range(D):
+            ct[a] = cos(Float64(a) * 0.017453292519943295)
+            st[a] = sin(Float64(a) * 0.017453292519943295)
+        # What is known at each record, metres (-1: nothing).
+        var known = List[Float32](length=more * D, fill=-1.0)
+        var near = List[Float32](length=D, fill=-1.0)
+        for i in range(more):
             var b = 64 + i * rec
-            var o = i * STRIDE
+            var o = (n0 + i) * STRIDE
+            var oa = (n0 + i) * AUX
             var start = (Int(p[unsafe_offset=b]) & 1) != 0
-            if start:
-                ep += 1
-            episode[i] = Int32(ep)
+            if start or i == 0:
+                data[].episodes += 1
+            data[].episode[n0 + i] = Int32(data[].episodes)
             var kind = Int(p[unsafe_offset=b + 1])
             for k in range(RAYS):
                 var sight = Int(p[unsafe_offset=b + at_rays + 2 * RAYS + k])
-                var r = Float32(u16_at(p, b + at_rays + 2 * k)) * 0.005 / Float32(SCALE)
-                if r > 1.0:
-                    r = 1.0
-                if sight == 0:
-                    r = 0.0
-                out[o + O_R + k] = r
-                out[o + O_S + k] = Float32(sight)
+                var r = u16_at(p, b + at_rays + 2 * k)
+                if r > 3000:
+                    r = 3000
+                if sight > 15:
+                    sight = 15
+                data[].host[o + O_R + k] = UInt16(r + sight * 4096)
             for k in range(D):
-                var g = u16_at(p, b + at_grid + 2 * k)
-                var t = u16_at(p, b + at_truth + 2 * k)
-                out[o + O_G + k] = Float32(g) * 0.005
-                if g == 65535:
-                    out[o + O_G + k] = -1.0
-                out[o + O_T + k] = Float32(t) * 0.005
-                if t == 65535:
-                    out[o + O_T + k] = -1.0
-                out[o + O_B5 + k] = -1.0
-                out[o + O_B10 + k] = -1.0
-                out[o + O_C + k] = -1.0
+                data[].host[o + O_G + k] = UInt16(u16_at(p, b + at_grid + 2 * k))
+                data[].host[o + O_T + k] = UInt16(u16_at(p, b + at_truth + 2 * k))
+                near[k] = -1.0
             # The cameras' points of now along the 360 (sense.ent has where
             # each ray begins and looks; check/data.py the same).
             var col = 12
             for cam in range(7):
                 var across = cams[4 * cam + 3]
-                var count = Int(across / 2.0) + 1
-                for k in range(count):
+                var count_rays = Int(across / 2.0) + 1
+                for k in range(count_rays):
                     var ang = (cams[4 * cam + 2] - across / 2.0 + 2.0 * Float64(k)) * 0.017453292519943295
                     for half in range(2):
                         var c = col + 2 * k + half
@@ -1247,15 +1298,21 @@ def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -
                         deg = deg - 360.0 * floor(deg / 360.0)
                         var slot = Int(deg) % D
                         var far = Float32(sqrt(x * x + y * y))
-                        if out[o + O_C + slot] < 0.0 or far < out[o + O_C + slot]:
-                            out[o + O_C + slot] = far
-                col += 2 * count
+                        if near[slot] < 0.0 or far < near[slot]:
+                            near[slot] = far
+                col += 2 * count_rays
             for k in range(D):
-                var g = out[o + O_G + k]
-                var c = out[o + O_C + k]
-                out[o + O_F + k] = g
-                if g < 0.0 or (c >= 0.0 and c < g):
-                    out[o + O_F + k] = c
+                var g: Float32 = -1.0
+                var gw = Int(data[].host[o + O_G + k])
+                if gw != NONE:
+                    g = Float32(gw) * 0.005
+                if near[k] >= 0.0:
+                    var cw = mm(Float64(near[k]))
+                    data[].host[o + O_C + k] = cw
+                    var c = Float32(Int(cw)) * 0.001
+                    if g < 0.0 or c < g:
+                        g = c
+                known[i * D + k] = g
             var bx = Float64(f32_at(p, b + 24))
             var by = Float64(f32_at(p, b + 28))
             var bh = Float64(f32_at(p, b + 32))
@@ -1269,38 +1326,34 @@ def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -
                 var hp = bel[3 * i - 1]
                 var dx = bx - bel[3 * i - 3]
                 var dy = by - bel[3 * i - 2]
-                out[o + O_M] = Float32((dx * cos(hp) + dy * sin(hp)) * 2.0)
-                out[o + O_M + 1] = Float32((dy * cos(hp) - dx * sin(hp)) * 2.0)
-                out[o + O_M + 2] = Float32(wrapped(bh - hp) * 5.0)
-            out[o + O_M + 3] = f32_at(p, b + 56)
-            out[o + O_M + 4] = f32_at(p, b + 60)
-            out[o + O_M + 5] = Float32(kind)
-        # The cosines and sines of the 360 rays.
-        var ct = List[Float64](length=D, fill=0.0)
-        var st = List[Float64](length=D, fill=0.0)
-        for a in range(D):
-            ct[a] = cos(Float64(a) * 0.017453292519943295)
-            st[a] = sin(Float64(a) * 0.017453292519943295)
-        for i in range(n):
+                data[].hostaux[oa] = Float32((dx * cos(hp) + dy * sin(hp)) * 2.0)
+                data[].hostaux[oa + 1] = Float32((dy * cos(hp) - dx * sin(hp)) * 2.0)
+                data[].hostaux[oa + 2] = Float32(wrapped(bh - hp) * 5.0)
+            data[].hostaux[oa + 3] = f32_at(p, b + 56)
+            data[].hostaux[oa + 4] = f32_at(p, b + 60)
+            data[].hostaux[oa + 5] = Float32(kind)
+        var best = List[Float32](length=D, fill=-1.0)
+        for i in range(more):
             for which in range(2):
                 var k = 5 if which == 0 else 10
                 var j = i + k
-                if j >= n or episode[j] != episode[i]:
+                if j >= more or data[].episode[n0 + j] != data[].episode[n0 + i]:
                     continue
                 # How the car moves from i to j, in its frame at i.
                 var ah = bel[3 * i + 2]
                 var dx = bel[3 * j] - bel[3 * i]
                 var dy = bel[3 * j + 1] - bel[3 * i + 1]
-                var ov = (O_V5 if which == 0 else O_V10) + i * STRIDE
-                out[ov] = Float32((dx * cos(ah) + dy * sin(ah)) * 0.5)
-                out[ov + 1] = Float32((dy * cos(ah) - dx * sin(ah)) * 0.5)
-                out[ov + 2] = Float32(wrapped(bel[3 * j + 2] - ah) * 2.0)
+                var ov = (n0 + i) * AUX + (6 if which == 0 else 9)
+                data[].hostaux[ov] = Float32((dx * cos(ah) + dy * sin(ah)) * 0.5)
+                data[].hostaux[ov + 1] = Float32((dy * cos(ah) - dx * sin(ah)) * 0.5)
+                data[].hostaux[ov + 2] = Float32(wrapped(bel[3 * j + 2] - ah) * 2.0)
                 # What is known at i as seen from j, were nothing to move.
-                var ob = (O_B5 if which == 0 else O_B10) + j * STRIDE
+                for a in range(D):
+                    best[a] = -1.0
                 var ch = cos(mid[3 * i + 2])
                 var sh = sin(mid[3 * i + 2])
                 for a in range(D):
-                    var r = Float64(out[i * STRIDE + O_F + a])
+                    var r = Float64(known[i * D + a])
                     if r < 0.0:
                         continue
                     var qx = mid[3 * i] + r * (ch * ct[a] - sh * st[a]) - mid[3 * j]
@@ -1309,26 +1362,44 @@ def belief_data(handle: Int64, count: Int32, p: ImmPointer[UInt8, _]) abi("C") -
                     deg = deg - 360.0 * floor(deg / 360.0)
                     var slot = Int(deg) % D
                     var far = Float32(sqrt(qx * qx + qy * qy))
-                    if out[ob + slot] < 0.0 or far < out[ob + slot]:
-                        out[ob + slot] = far
-        for i in range(n - T - A):
-            if episode[i] == episode[i + T + A]:
+                    if best[slot] < 0.0 or far < best[slot]:
+                        best[slot] = far
+                var ob = (O_B5 if which == 0 else O_B10) + (n0 + j) * STRIDE
+                for a in range(D):
+                    if best[a] >= 0.0:
+                        data[].host[ob + a] = mm(Float64(best[a]))
+        for i in range(n0, n - T - A):
+            if data[].episode[i] == data[].episode[i + T + A]:
                 data[].windows.append(Int32(i))
-        net[].ctx.enqueue_copy(dst_buf=data[].buf, src_ptr=out.unsafe_ptr())
-        net[].ctx.synchronize()
-        held(out)
-        return Int64(Int(data))
+        data[].n = n
+        return made
     except e:
-        print("belief: the records did not get to the GPU:", String(e))
+        print("belief: the records were not taken:", String(e))
         return 0
 
 
-# 0: how many records a set has; 1: how many windows.
+# The set to the device, where it is not there yet.
+def send(net: MutPointer[Net, MutUntrackedOrigin], data: MutPointer[Data, MutUntrackedOrigin]) raises:
+    if data[].sent or data[].n == 0:
+        return
+    data[].buf = net[].ctx.enqueue_create_buffer[.uint16](data[].n * STRIDE)
+    data[].aux = net[].ctx.enqueue_create_buffer[.float32](data[].n * AUX)
+    net[].ctx.enqueue_copy(dst_buf=data[].buf, src_ptr=data[].host.unsafe_ptr())
+    net[].ctx.enqueue_copy(dst_buf=data[].aux, src_ptr=data[].hostaux.unsafe_ptr())
+    net[].ctx.synchronize()
+    data[].sent = True
+    data[].host = List[UInt16]()
+    data[].hostaux = List[Float32]()
+
+
+# 0: how many records a set has; 1: how many windows; 2: how many episodes.
 @export("ent_belief_belief_count")
 def belief_count(handle: Int64, what: Int32) abi("C") -> Int32:
     var data = data_at(handle)
     if what == 0:
         return Int32(data[].n)
+    if what == 2:
+        return Int32(data[].episodes)
     return Int32(len(data[].windows))
 
 
@@ -1343,6 +1414,7 @@ def belief_train(handle: Int64, set: Int64, steps: Int32, rate: Float32, latent:
     if count < 1:
         return -1.0
     try:
+        send(net, data)
         var total = 0.0
         var counted = 0
         for s in range(Int(steps)):
@@ -1350,7 +1422,7 @@ def belief_train(handle: Int64, set: Int64, steps: Int32, rate: Float32, latent:
                 var r = mix(net[].seed ^ mix(UInt64(net[].drawn) * 0x100000 + UInt64(b)))
                 net[].starts[b] = data[].windows[Int(r % UInt64(count))]
             net[].drawn += 1
-            batch_step(net, data[].buf, True, rate, latent)
+            batch_step(net, data[].buf, data[].aux, True, rate, latent)
             if s % 8 == 7 or s == Int(steps) - 1:
                 total += loss_of(net)
                 counted += 1
@@ -1376,8 +1448,9 @@ def belief_held(handle: Int64, set: Int64) abi("C") -> Float64:
     if len(data[].windows) < 1:
         return -1.0
     try:
+        send(net, data)
         spread(net, data[].windows)
-        batch_step(net, data[].buf, False, 0.0, 0.0)
+        batch_step(net, data[].buf, data[].aux, False, 0.0, 0.0)
         return loss_of(net)
     except e:
         print("belief: a batch failed:", String(e))
@@ -1385,12 +1458,12 @@ def belief_held(handle: Int64, set: Int64) abi("C") -> Float64:
 
 
 # One weight's gradient against the loss's difference when it is moved.
-def probe(net: MutPointer[Net, MutUntrackedOrigin], data: FB, mut w: FB, mut g: FB, n: Int, which: Int, before: Float64) raises -> Float64:
+def probe(net: MutPointer[Net, MutUntrackedOrigin], data: UB, aux: FB, mut w: FB, mut g: FB, n: Int, which: Int, before: Float64) raises -> Float64:
     var worst = before
     var host = List[Float32](length=n, fill=0.0)
     var grad = List[Float32](length=n, fill=0.0)
     for trial in range(3):
-        batch_step(net, data, True, 0.0, 0.0)
+        batch_step(net, data, aux, True, 0.0, 0.0)
         net[].ctx.enqueue_copy(dst_ptr=grad.unsafe_ptr(), src_buf=g)
         net[].ctx.enqueue_copy(dst_ptr=host.unsafe_ptr(), src_buf=w)
         net[].ctx.synchronize()
@@ -1412,12 +1485,12 @@ def probe(net: MutPointer[Net, MutUntrackedOrigin], data: FB, mut w: FB, mut g: 
         host[i] = old + eps
         net[].ctx.enqueue_copy(dst_buf=w, src_ptr=host.unsafe_ptr())
         net[].ctx.synchronize()
-        batch_step(net, data, False, 0.0, 0.0)
+        batch_step(net, data, aux, False, 0.0, 0.0)
         var up = loss_of(net)
         host[i] = old - eps
         net[].ctx.enqueue_copy(dst_buf=w, src_ptr=host.unsafe_ptr())
         net[].ctx.synchronize()
-        batch_step(net, data, False, 0.0, 0.0)
+        batch_step(net, data, aux, False, 0.0, 0.0)
         var down = loss_of(net)
         host[i] = old
         net[].ctx.enqueue_copy(dst_buf=w, src_ptr=host.unsafe_ptr())
@@ -1444,17 +1517,18 @@ def belief_check(handle: Int64, set: Int64) abi("C") -> Float64:
     if len(data[].windows) < 1:
         return -1.0
     try:
+        send(net, data)
         spread(net, data[].windows)
         var worst = 0.0
-        worst = probe(net, data[].buf, net[].w1, net[].g1, hid * NIN, 1, worst)
-        worst = probe(net, data[].buf, net[].wg, net[].gg, 4 * hid * hid, 2, worst)
-        worst = probe(net, data[].buf, net[].wx, net[].gx, hid * hid, 3, worst)
-        worst = probe(net, data[].buf, net[].wh, net[].gh, hid * hid, 4, worst)
-        worst = probe(net, data[].buf, net[].wa, net[].ga, hid * hid, 5, worst)
-        worst = probe(net, data[].buf, net[].wo, net[].go, 2 * D * hid, 6, worst)
-        worst = probe(net, data[].buf, net[].wp, net[].gp, hid * (hid + 3), 7, worst)
-        worst = probe(net, data[].buf, net[].wq, net[].gq, hid * (hid + 3), 8, worst)
-        worst = probe(net, data[].buf, net[].wr, net[].gr, 7 * hid + 2 * D, 9, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].w1, net[].g1, hid * NIN, 1, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wg, net[].gg, 4 * hid * hid, 2, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wx, net[].gx, hid * hid, 3, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wh, net[].gh, hid * hid, 4, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wa, net[].ga, hid * hid, 5, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wo, net[].go, 2 * D * hid, 6, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wp, net[].gp, hid * (hid + 3), 7, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wq, net[].gq, hid * (hid + 3), 8, worst)
+        worst = probe(net, data[].buf, data[].aux, net[].wr, net[].gr, 7 * hid + 2 * D, 9, worst)
         return worst
     except e:
         print("belief: a batch failed:", String(e))

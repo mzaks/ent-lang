@@ -9,10 +9,10 @@
 // RUN: %ent build -I %S/../../examples/parking %S/../../examples/parking/learn/record.ent -o %t/record
 // RUN: %t/record 3 2 7 12 > /dev/null
 // RUN: %ent run -I %S/../../examples/parking %S/../../examples/parking/learn/learn.ent -- \
-// RUN:   parking.bin parking.bin 2 32 1 8 1 | FileCheck %s
+// RUN:   parking.bin 2 32 1 8 1 parking.bin | FileCheck %s
 // RUN: test -s belief.bin
 //
-// CHECK: 366 records to learn from (66 windows), 366 to be held against; 32 hidden, batches of 8, 2 an epoch
+// CHECK: 6 episodes to learn from (366 records, 66 windows), 6 to be held against (366 records); 32 hidden, batches of 8, 2 an epoch
 // CHECK: before: held out
 // CHECK: epoch 1: loss
 // CHECK: gradients against differences: off by 0.0

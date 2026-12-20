@@ -16,10 +16,13 @@ import files
 extern proc belief_open(hidden: i32, batch: i32, seed: i64) -> i64
 
 // The records of a parking.bin (record.ent), read into `bytes`, made
-// into what the network is given and put on the GPU: a set. 0 where the
-// bytes are not such a file's.
-extern proc belief_data(model: i64, bytes: Bytes) -> i64
-// How many records a set has (`what` 0) and how many windows (1).
+// into what the network is given and added to a set (`set` 0: a new
+// one), which goes to the GPU when it is first learned from or held
+// against, and takes no more then. The set; 0 where the bytes are not
+// such a file's.
+extern proc belief_add(model: i64, set: i64, bytes: Bytes) -> i64
+// How many records a set has (`what` 0), how many windows (1), how many
+// episodes (2).
 extern fn belief_count(set: i64, what: i32) -> i32
 
 // `steps` batches of windows drawn anywhere in the set, a step of Adam
