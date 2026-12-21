@@ -15,3 +15,4 @@
 (schedule "schedule" @context name: (identifier) @name) @item
 (world "world" @name) @item
 (main "main" @name) @item
+(test "test" @context name: (string) @name) @item

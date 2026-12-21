@@ -199,6 +199,93 @@
     }
   },
   {
+    "type": "assertion",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "binary",
+          "named": true
+        },
+        {
+          "type": "boolean",
+          "named": true
+        },
+        {
+          "type": "call",
+          "named": true
+        },
+        {
+          "type": "cast",
+          "named": true
+        },
+        {
+          "type": "character",
+          "named": true
+        },
+        {
+          "type": "field_expression",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "if_expression",
+          "named": true
+        },
+        {
+          "type": "index",
+          "named": true
+        },
+        {
+          "type": "integer",
+          "named": true
+        },
+        {
+          "type": "let",
+          "named": true
+        },
+        {
+          "type": "parenthesized",
+          "named": true
+        },
+        {
+          "type": "qualified_name",
+          "named": true
+        },
+        {
+          "type": "query_for",
+          "named": true
+        },
+        {
+          "type": "spawn",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "tuple",
+          "named": true
+        },
+        {
+          "type": "unary",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "asset",
     "named": true,
     "fields": {
@@ -735,6 +822,10 @@
       "required": false,
       "types": [
         {
+          "type": "assertion",
+          "named": true
+        },
+        {
           "type": "assignment",
           "named": true
         },
@@ -812,6 +903,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "test_run",
           "named": true
         },
         {
@@ -3956,6 +4051,21 @@
     }
   },
   {
+    "type": "scenario",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "schedule",
     "named": true,
     "fields": {
@@ -4093,6 +4203,10 @@
         },
         {
           "type": "tag",
+          "named": true
+        },
+        {
+          "type": "test",
           "named": true
         },
         {
@@ -4492,6 +4606,66 @@
       "types": [
         {
           "type": "capacity",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "test",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          },
+          {
+            "type": "scenario",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "test_run",
+    "named": true,
+    "fields": {
+      "system": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "qualified_name",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "arguments",
           "named": true
         }
       ]
@@ -5423,6 +5597,10 @@
     "named": false
   },
   {
+    "type": "assert",
+    "named": false
+  },
+  {
     "type": "asset",
     "named": false
   },
@@ -5529,6 +5707,10 @@
   },
   {
     "type": "for",
+    "named": false
+  },
+  {
+    "type": "given",
     "named": false
   },
   {
@@ -5656,6 +5838,10 @@
     "named": false
   },
   {
+    "type": "run",
+    "named": false
+  },
+  {
     "type": "run_if",
     "named": false
   },
@@ -5688,7 +5874,15 @@
     "named": false
   },
   {
+    "type": "test",
+    "named": false
+  },
+  {
     "type": "text",
+    "named": false
+  },
+  {
+    "type": "then",
     "named": false
   },
   {
@@ -5741,6 +5935,10 @@
   },
   {
     "type": "var",
+    "named": false
+  },
+  {
+    "type": "when",
     "named": false
   },
   {

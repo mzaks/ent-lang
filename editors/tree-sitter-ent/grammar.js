@@ -59,6 +59,7 @@ module.exports = grammar({
         $.schedule,
         $.world,
         $.main,
+        $.test,
         $.default_capacity,
         $.capacity_of,
         $.transient_of,
@@ -186,6 +187,15 @@ module.exports = grammar({
                      optional($.run_if), optional(';'))),
     run_if: ($) => seq('run_if', $._expression),
 
+    test: ($) => seq('test', field('name', $.string),
+                     field('body', choice($.block, $.scenario))),
+    scenario: ($) =>
+      seq('{', optional(seq('given', $.block)), 'when', $.block,
+          'then', $.block, '}'),
+    test_run: ($) =>
+      prec.right(seq('run', field('system', $._name), optional($.arguments))),
+    assertion: ($) => seq('assert', choice($.let, $._expression)),
+
     world: ($) => seq('world', field('body', $.block)),
 
     main: ($) => seq('main', field('body', $.main_block)),
@@ -232,6 +242,8 @@ module.exports = grammar({
 
     _statement: ($) =>
       choice(
+        $.assertion,
+        $.test_run,
         $.let,
         $.var,
         $.counted_for,
