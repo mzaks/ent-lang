@@ -65,12 +65,30 @@ property "nonpositive" {
     data = json.loads(report.read_text())
     assert data["files"] == [dict(file=str(source.resolve()), missed=[6, 13],
                                   sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-                                  covered=[2, 3, 10, 11])], data
+                                  covered=[2, 3, 10, 11],
+                                  branches=[dict(line=10, column=6, true=True, false=False)])], data
+    assert (data["branches_covered"], data["branches_total"]) == (1, 2)
+    assert "false branch not taken" in output
     assert json.loads(Path("tests.jsonl").read_text())["passed"]
     assert "new file" in run("--coverage-report", report, status=2)
     assert "cannot be combined" in run("--list", "--coverage", status=2)
-    assert "Coverage: 6/6" in run("--coverage", "--cases", "2")
+    output = run("--coverage", "--cases", "2")
+    assert "Coverage: 6/6" in output and "Branches: 2/2" in output, output
     first.write_text(first.read_text().replace("Score == 2", "Score == 3"))
     assert "Coverage: 4/6" in run(first, "--coverage", status=1)
     first.write_text('test "plain" { assert true }')
     assert "Coverage: 0/0" in run(first, "--coverage")
+
+    first.write_text('''fn magnitude(n: i32) -> i32 { if n < 0 { -n } else { n } }
+unique Points: i32
+system add(n: i32) {
+  if n > 0 { Points = magnitude(n) }
+}
+test "one" {
+  when { run add(1) }
+  then { assert Points == 1 }
+}
+''')
+    output = run(first, "--coverage")
+    assert "Coverage: 2/2" in output and "Branches: 2/4" in output, output
+    assert "true branch not taken" in output and "false branch not taken" in output, output

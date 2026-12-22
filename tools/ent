@@ -3491,20 +3491,37 @@ def editor_coverage_path():
 
 def write_coverage(options, lines, hits, hashes):
     records = []
+    total = reached = branches = taken = 0
     for path in sorted(lines):
-        covered = sorted(lines[path] & hits.get(path, set()))
-        missed = sorted(lines[path] - hits.get(path, set()))
-        name = os.path.relpath(path)
-        print(f"{name}  {len(covered)}/{len(lines[path])} lines")
+        seen = hits.get(path, set())
+        covered, missed, decisions = [], [], {}
+        for site in sorted(lines[path]):
+            line, column, outcome = site
+            if column:
+                decisions.setdefault((line, column), {})[outcome] = site in seen
+            else:
+                (covered if site in seen else missed).append(line)
+        total += len(covered) + len(missed)
+        reached += len(covered)
+        print(f"{os.path.relpath(path)}  {len(covered)}/{len(covered) + len(missed)} lines")
         for line in missed:
             print(f"{path}:{line}:1: uncovered")
+        outcomes = []
+        for (line, column), arms in decisions.items():
+            branches += len(arms)
+            taken += sum(arms.values())
+            outcomes.append(dict(line=line, column=column, **arms))
+            for arm, hit in arms.items():
+                if not hit:
+                    print(f"{path}:{line}:{column}: {arm} branch not taken")
         records.append(dict(file=path, sha256=hashes[path], missed=missed,
-                            covered=covered))
-    total = sum(len(sites) for sites in lines.values())
-    reached = sum(len(item["covered"]) for item in records)
+                            covered=covered, branches=outcomes))
     percent = f" ({100 * reached / total:.1f}%)" if total else ""
     print(f"Coverage: {reached}/{total} executable lines{percent}")
-    data = dict(files=records, covered=reached, total=total)
+    if branches:
+        print(f"Branches: {taken}/{branches} outcomes ({100 * taken / branches:.1f}%)")
+    data = dict(files=records, covered=reached, total=total,
+                branches_covered=taken, branches_total=branches)
     if options.coverage_report:
         with open(options.coverage_report, "x", encoding="utf-8") as out:
             json.dump(data, out)
@@ -3531,8 +3548,11 @@ def coverage_map(path, sources, lines, hashes):
             if file not in hashes:
                 with open(file, "rb") as source:
                     hashes[file] = hashlib.sha256(source.read()).hexdigest()
-            lines.setdefault(file, set()).add(int(number))
-            sites[int(key)] = file, int(number)
+            line, _, arm = number.partition(":")
+            column, _, outcome = arm.partition(":")
+            site = int(line), int(column or 0), outcome
+            lines.setdefault(file, set()).add(site)
+            sites[int(key)] = file, site
     return sites
 
 

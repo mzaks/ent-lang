@@ -1625,8 +1625,15 @@ ent test --coverage-report coverage.json --report tests.jsonl
 The runner counts the starting line of each executable statement in
 systems, world initializers, functions and procedures, plus the final
 result expression of each function or procedure. A line counts once if
-any statement there runs. This measures line coverage. It cannot tell
-whether both sides of a condition on the same line ran.
+any statement there runs.
+
+Branch coverage counts the true and false outcomes of each `if` statement,
+`if let`, conditional expression and conditional spawn or add entry.
+The false path counts even without an `else`. Columns distinguish decisions
+on the same line. The compiler records the result of the original condition
+once. Short-circuit operands and loop iteration counts are outside this metric.
+For example, calling `if n < 0 { -n } else { n }` only with positive numbers
+covers the line and one of its two outcomes.
 
 The total includes imported Ent modules reached by the selected suites
 and ordinary helper procedures. It excludes test and property bodies,
@@ -1639,6 +1646,9 @@ contribute hits.
 `--coverage-report` implies `--coverage` and creates a new JSON file.
 It contains `covered` and `total` counts plus a `files` array with absolute
 paths, source hashes and sorted one-based `covered` and `missed` line numbers.
+The report also gives `branches_covered` and `branches_total`. Each file's
+`branches` array lists the line, UTF-8 byte column and whether the `true`
+and `false` outcomes ran.
 Use a separate path for the test results written by `--report`.
 
 Run `ent test --editor-coverage` from the workspace root to share results

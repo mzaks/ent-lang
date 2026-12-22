@@ -1171,7 +1171,11 @@ class Coverage {
   };
   struct Report {
     llvm::sys::TimePoint<> modified{};
-    llvm::StringMap<std::pair<std::string, std::vector<int>>> files;
+    struct Miss {
+      unsigned row;
+      std::string message;
+    };
+    llvm::StringMap<std::pair<std::string, std::vector<Miss>>> files;
   };
   std::map<std::string, Report> reports;
   std::map<std::string, Snapshot> snapshots;
@@ -1210,7 +1214,21 @@ class Coverage {
       entry.first = file->getString("sha256")->str();
       for (auto &line : *file->getArray("missed"))
         if (auto n = line.getAsInteger(); n && *n > 0 && *n <= INT_MAX)
-          entry.second.push_back(*n - 1);
+          entry.second.push_back({unsigned(*n - 1), "Line not reached by the selected tests"});
+      if (auto *branches = file->getArray("branches"))
+        for (auto &value : *branches) {
+          auto *branch = value.getAsObject();
+          if (!branch)
+            continue;
+          auto line = branch->getInteger("line");
+          auto column = branch->getInteger("column");
+          if (!line || *line <= 0 || *line > INT_MAX || !column)
+            continue;
+          for (StringRef arm : {"true", "false"})
+            if (branch->getBoolean(arm) == false)
+              entry.second.push_back({unsigned(*line - 1),
+                  (arm + " branch not taken at column " + Twine(*column)).str()});
+        }
     }
     return true;
   }
@@ -1222,12 +1240,12 @@ class Coverage {
       auto it = files.find(snapshot.path);
       if (it == files.end() || it->second.first != snapshot.hash)
         continue;
-      for (unsigned row : it->second.second) {
+      for (const auto &[row, message] : it->second.second) {
         if (row >= snapshot.ranges.size())
           continue;
         auto &diagnostic = params.diagnostics.emplace_back();
         diagnostic.source = "Ent coverage";
-        diagnostic.message = "Line not reached by the selected tests";
+        diagnostic.message = message;
         diagnostic.severity = lsp::DiagnosticSeverity::Warning;
         diagnostic.range = snapshot.ranges[row];
       }

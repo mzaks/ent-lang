@@ -750,7 +750,7 @@ private:
   LogicalResult parseUnique();
   LogicalResult parseArchetype();
   llvm::StringSet<> testNames;
-  void cover(llvm::SMLoc at);
+  void cover(llvm::SMLoc at, Value condition = {});
   llvm::StringMap<int32_t> coverageLines;
   bool appliedMutation = false;
   llvm::StringMap<int32_t> selectors;
@@ -8416,7 +8416,7 @@ LogicalResult Parser::parseRunning(llvm::SMLoc at) {
 
 // A hit identifies one source line even when several statements share it.
 // Emit inside the current block so a skipped branch stays uncovered.
-void Parser::cover(llvm::SMLoc at) {
+void Parser::cover(llvm::SMLoc at, Value condition) {
   if (coverageFile.empty() || !inSystem || inTest || !generatorName.empty())
     return;
   auto place = dyn_cast<FileLineColLoc>(loc(at));
@@ -8424,9 +8424,22 @@ void Parser::cover(llvm::SMLoc at) {
     return;
   std::string key = (place.getFilename().getValue() + "\t" +
                      Twine(place.getLine())).str();
-  auto entry = coverageLines.try_emplace(key, coverageLines.size() + 1);
-  Value id = arith::ConstantIntOp::create(builder, place,
-                                          entry.first->getValue(), 32);
+  auto number = [&](StringRef site) -> Value {
+    auto entry = coverageLines.try_emplace(site, coverageLines.size() + 1);
+    return arith::ConstantIntOp::create(builder, place,
+                                        entry.first->getValue(), 32);
+  };
+  Value id;
+  if (condition) {
+    // Select a counter using the existing condition, even with no else
+    // block. Source columns distinguish nested decisions on one line.
+    key += ":" + std::to_string(place.getColumn());
+    Value yes = number(key + ":true");
+    Value no = number(key + ":false");
+    id = arith::SelectOp::create(builder, place, condition, yes, no);
+  } else {
+    id = number(key);
+  }
   auto hit = InvokeOp::create(builder, place, builder.getI32Type(),
                               FlatSymbolRefAttr::get(context, "__test_cover"),
                               ValueRange{id}, UnitAttr());
@@ -13051,6 +13064,7 @@ LogicalResult Parser::parseIf() {
     return failure();
   if (!value->getType().isInteger(1))
     return error(at, "an 'if' condition must be a bool");
+  cover(at, *value);
   bool hasElse = false;
   auto branch = scf::IfOp::create(builder, loc(at), *value,
                                   /*withElseRegion=*/true);
@@ -13171,6 +13185,7 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at, bool assertion) {
     all = all ? arith::AndIOp::create(builder, loc(at), all, there).getResult()
               : there;
   } while (consumeIf(Token::Comma) && succeeded(expectKeyword("let")));
+  cover(at, all);
   auto branch = scf::IfOp::create(builder, loc(at), all,
                                   /*withElseRegion=*/true);
   SmallVector<VarState> before = captureVars();
@@ -14316,6 +14331,7 @@ LogicalResult Parser::emitAddEntries(const std::vector<SpawnEntry> &entries,
       if (!condition->getType().isInteger(1))
         return error(entry.condition->loc,
                      "an 'if' condition must be a bool");
+      cover(entry.loc, *condition);
       auto branch = scf::IfOp::create(builder, loc(entry.loc), *condition,
                                       /*withElseRegion=*/true);
       for (bool taken : {true, false}) {
@@ -17634,6 +17650,7 @@ FailureOr<mlir::Value> Parser::emitIf(const Expr &expr, Type expected) {
   }
   if (!type)
     type = expected ? expected : defaultType(*expr.thenBranch->value);
+  cover(expr.loc, *condition);
   auto branch = scf::IfOp::create(builder, at, TypeRange{type}, *condition,
                                   /*withElseRegion=*/true);
   for (auto [block, part] :
@@ -17793,6 +17810,7 @@ Parser::emitSpawnEntries(const std::vector<SpawnEntry> &entries, size_t from,
       return failure();
     if (!condition->getType().isInteger(1))
       return error(entry.condition->loc, "an 'if' condition must be a bool");
+    cover(entry.loc, *condition);
     auto branch =
         scf::IfOp::create(builder, loc(entry.loc), EntityType::get(context),
                           *condition, /*withElseRegion=*/true);
