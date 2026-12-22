@@ -1,0 +1,45 @@
+[
+  {
+    "label": "Ent: test $ZED_CUSTOM_ent_test",
+    "tags": [
+      "ent-test"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_TITLE": "$ZED_CUSTOM_ent_test"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: test file $ZED_FILENAME",
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test \"$ENT_SOURCE\"",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: list tests",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --list --locations",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: test project",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    }
+  }
+]

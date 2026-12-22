@@ -8,3 +8,4 @@
 // FILTER: PASS {{.*}}motion_test.ent  a moving ball has a position and velocity
 // FILTER: 1 passed, 0 failed
 // RUN: %python %S/Inputs/native_tests.py %S/../../tools/ent ent-translate clang
+// RUN: %python %S/Inputs/zed_tests.py ent-translate clang

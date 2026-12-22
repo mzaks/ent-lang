@@ -4,6 +4,8 @@
 // RUN: cmp %S/../../editors/tree-sitter-ent/queries/outline.scm %S/../../editors/zed/languages/ent/outline.scm
 // RUN: cmp %S/../../editors/tree-sitter-ent/queries/brackets.scm %S/../../editors/zed/languages/ent/brackets.scm
 // RUN: cmp %S/../../editors/tree-sitter-ent/queries/indents.scm %S/../../editors/zed/languages/ent/indents.scm
+// RUN: cmp %S/../../editors/tree-sitter-ent/queries/runnables.scm %S/../../editors/zed/languages/ent/runnables.scm
+// RUN: sh %S/Inputs/check_test_queries.sh %S/../../editors/tree-sitter-ent
 // And they are queries of the grammar as it is: one that names something
 // the grammar has not makes Zed drop all of them. (Asked of tree-sitter
 // where that is there.)

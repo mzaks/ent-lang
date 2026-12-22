@@ -116,3 +116,9 @@
 
 [ "(" ")" "[" "]" "{" "}" ] @punctuation.bracket
 [ "," ":" ";" "." ] @punctuation.delimiter
+
+[ "test" "given" "when" "then" "assert" "run" ] @keyword
+(test_run system: (identifier) @function)
+(test_run system: (qualified_name name: (identifier) @function))
+(assertion (call function: (identifier) @function.builtin
+  (#eq? @function.builtin "near")))

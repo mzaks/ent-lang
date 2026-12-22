@@ -128,6 +128,26 @@ The extension starts the server the settings name, else `ent-lsp` from the
 { "lsp": { "ent-lsp": { "binary": { "path": "/path/to/build/bin/ent-lsp" } } } }
 ```
 
+### Running tests in Zed
+
+Open an Ent project and use the outline to find a `test` by title.
+Click the run button beside its declaration to run just that case.
+The task passes the quoted source title through the environment and
+matches it exactly, including any escapes. In the task picker, choose
+**Ent: test file** for the active file, **Ent: list tests** for the
+project's test locations or **Ent: test project** for all discovered cases.
+The tasks save edited buffers first and use `sh` and the worktree's
+`./tools/ent` if present, otherwise `ent` on PATH. Open the repository
+root to use the checkout's driver.
+
+The terminal prints `file:line:column` for declarations and failed
+assertions. Use Zed's terminal link action to jump to the source.
+To try the same commands from a checkout, run
+`tools/ent test --list --locations` or
+`tools/ent test --exact "distance scales with time" examples/testing`.
+
+### Grammar and icons
+
 The queries in `editors/zed/languages/ent` are copies of those in
 `editors/tree-sitter-ent/queries`; a test keeps them the same.
 

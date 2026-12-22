@@ -1,5 +1,6 @@
 [
   (block)
+  (scenario)
   (schedule_block)
   (main_block)
   (fields)
