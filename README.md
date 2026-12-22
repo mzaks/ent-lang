@@ -234,6 +234,16 @@ selected tests reach. In Zed or VS Code, choose **Coverage for Test File**
 or **Coverage for Project** to highlight missed lines. See
 [line coverage](docs/syntax.md#line-coverage) for JSON reports and scope.
 
+### Continuous integration
+
+```sh
+ent test --min-coverage 85 --min-branch-coverage 75 --report-junit results.xml
+ent mutate --min-score 80
+```
+
+See [CI reporting and thresholds](docs/syntax.md#continuous-integration) for
+how coverage and mutation scores affect the exit status.
+
 ### Mutation testing
 
 Run `tools/ent mutate --list examples/testing` to preview changes, then

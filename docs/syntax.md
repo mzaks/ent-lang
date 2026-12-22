@@ -1657,6 +1657,30 @@ shows warnings in open files whose contents still match the saved report.
 Results persist in the Ent cache until replaced or cleared. Run
 `ent test --clear-coverage` from the same directory to remove them.
 
+### Continuous integration
+
+```sh
+ent test --seed 42 --min-coverage 85 --min-branch-coverage 75 --report-junit results.xml
+ent mutate --min-score 80 --report mutations.jsonl
+```
+
+All three thresholds accept percentages from 0 to 100 and compare the
+counts before display rounding. The coverage thresholds enable measurement
+and apply across the selected suites. A requested metric with no measurable
+sites fails the check. Assertion failures and file errors still fail the run.
+
+`--report-junit` writes one XML test case per test or property. Failed
+properties include the counterexample and replay information. Suite
+compilation errors produce error entries. The XML, coverage JSON and test
+JSON Lines reports can be requested together with distinct new paths.
+Use a fresh output directory for each CI run.
+
+The mutation score is the percentage of selected mutations killed.
+An uncovered mutation counts as a survivor. The default requires all
+mutations to be killed. With `--min-score`, survivors are allowed if the
+score meets the threshold. A timeout, build error or failing baseline
+always fails the run.
+
 ### Mutation testing
 
 `ent mutate` checks how well your tests detect small changes in behavior.
@@ -1720,7 +1744,7 @@ the number of available sites before limiting, seed as a decimal string,
 case count and timeout. A missing summary indicates an incomplete run.
 Existing files are never overwritten.
 
-The command exits unsuccessfully for survivors, timeouts, an invalid baseline,
+By default the command fails for survivors, timeouts, an invalid baseline,
 build failures or an empty selection. Use `--limit` to reduce the number
 of changes compiled and tested. To investigate a discrepancy or a timeout,
 run `ent mutate --rebuild` with the same options. This compiles the baseline

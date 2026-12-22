@@ -1,0 +1,1 @@
+// RUN: %python %S/Inputs/ci_reports.py %S/../../tools/ent ent-translate clang

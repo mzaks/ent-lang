@@ -3352,6 +3352,25 @@ def mutation_cases(tests, count):
                 yield index, trial
 
 
+def percent(text):
+    from decimal import Decimal
+    if not re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", text) or Decimal(text) > 100:
+        raise argparse.ArgumentTypeError("expected a percentage from 0 to 100")
+    return Decimal(text)
+
+
+def below_minimum(label, minimum, hits, total):
+    if minimum is None:
+        return False
+    if not total:
+        print(f"{label}: no measurable sites for the {minimum}% minimum", file=sys.stderr)
+        return True
+    if hits * 100 < minimum * total:
+        print(f"{label}: {hits}/{total} below the {minimum}% minimum", file=sys.stderr)
+        return True
+    return False
+
+
 def mutate_sources(argv, driver):
     parser = argparse.ArgumentParser(prog="ent mutate",
                                      description="Check which changes your Ent tests detect.")
@@ -3360,6 +3379,8 @@ def mutate_sources(argv, driver):
     parser.add_argument("--list", action="store_true", help="list changes without running tests")
     parser.add_argument("--report", metavar="FILE", help="create a JSON Lines mutation report")
     parser.add_argument("--source", help="only mutate this source file")
+    parser.add_argument("--min-score", type=percent, metavar="PERCENT",
+                        help="minimum percent of selected mutations killed (default 100)")
     parser.add_argument("--limit", type=int, help="maximum number of mutations")
     parser.add_argument("--no-coverage", action="store_true", help="run all applicable cases for each mutation")
     parser.add_argument("--rebuild", action="store_true", help="compile a separate executable per mutation")
@@ -3369,6 +3390,8 @@ def mutate_sources(argv, driver):
     options = parser.parse_args(argv)
     if not 0 <= options.seed < 2**64 or not 1 <= options.cases < 2**63:
         parser.error("expected an unsigned 64-bit seed and positive 63-bit case count")
+    if options.list and options.min_score is not None:
+        parser.error("--min-score cannot be combined with --list")
     if options.timeout < 1 or (options.limit is not None and options.limit < 1):
         parser.error("--timeout and --limit must be positive")
 
@@ -3481,7 +3504,10 @@ def evaluate_mutations(options, driver, report, scratch):
         print("\nReview these mutations", *review, sep="\n")
     print(f"{counts['KILLED']} killed, {counts['SURVIVED']} survived, "
           f"{counts['TIMEOUT']} timed out")
-    return int(bool(counts["SURVIVED"] or counts["TIMEOUT"]))
+    print(f"Mutation score: {counts['KILLED'] * 100 / len(selected):.2f}%")
+    score_failed = (bool(counts["SURVIVED"]) if options.min_score is None else
+                    below_minimum("Mutation score", options.min_score, counts["KILLED"], len(selected)))
+    return int(bool(score_failed or counts["TIMEOUT"]))
 
 
 def editor_coverage_path():
@@ -3532,6 +3558,9 @@ def write_coverage(options, lines, hits, hashes):
         with tempfile.NamedTemporaryFile("w", dir=folder, delete=False) as out:
             json.dump(data, out)
         os.replace(out.name, path)
+    line_failed = below_minimum("Line coverage", options.min_coverage, reached, total)
+    branch_failed = below_minimum("Branch coverage", options.min_branch_coverage, taken, branches)
+    return line_failed or branch_failed
 
 
 def coverage_map(path, sources, lines, hashes):
@@ -3556,11 +3585,32 @@ def coverage_map(path, sources, lines, hashes):
     return sites
 
 
+def write_junit(path, results):
+    import xml.etree.ElementTree as xml
+
+    def clean(value):
+        return re.sub(r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "?", value)
+
+    suite = xml.Element("testsuite", name="Ent", tests=str(len(results)),
+                        failures=str(sum(kind == "failure" for _, _, kind, _ in results)),
+                        errors=str(sum(kind == "error" for _, _, kind, _ in results)))
+    for program, name, kind, message in results:
+        case = xml.SubElement(suite, "testcase", classname=clean(program), name=clean(name))
+        if kind:
+            detail = clean(message)
+            xml.SubElement(case, kind, message=detail.split("\n", 1)[0]).text = detail
+    with open(path, "xb") as out:
+        xml.ElementTree(suite).write(out, encoding="utf-8", xml_declaration=True)
+
+
 def test_sources(argv, driver):
     parser = argparse.ArgumentParser(
         prog="ent test", description="Run native Ent tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--report-junit", metavar="FILE", help="create a JUnit XML test report")
+    parser.add_argument("--min-coverage", type=percent, metavar="PERCENT", help="minimum line coverage")
+    parser.add_argument("--min-branch-coverage", type=percent, metavar="PERCENT", help="minimum branch coverage")
     parser.add_argument("--coverage", action="store_true", help="show executable line coverage")
     parser.add_argument("--coverage-report", metavar="FILE", help="create a JSON line coverage report")
     parser.add_argument("--editor-coverage", action="store_true", help="publish coverage to ent-lsp for this workspace")
@@ -3599,14 +3649,20 @@ def test_sources(argv, driver):
         except OSError as error:
             parser.error(str(error))
         return 0
-    options.coverage = options.coverage or options.editor_coverage or options.coverage_report is not None
-    if options.coverage and options.list:
-        parser.error("--coverage cannot be combined with --list")
-    if options.coverage_report is not None:
-        if not options.coverage_report or os.path.lexists(options.coverage_report):
-            parser.error("coverage report needs a new file")
-        if options.report and os.path.realpath(options.report) == os.path.realpath(options.coverage_report):
-            parser.error("--report and --coverage-report need separate files")
+    options.coverage = (options.coverage or options.editor_coverage or options.coverage_report is not None
+                        or options.min_coverage is not None or options.min_branch_coverage is not None)
+    if options.list and (options.coverage or options.report_junit is not None):
+        parser.error("coverage and JUnit reports cannot be combined with --list")
+    paths = set()
+    for flag, path in (("--coverage-report", options.coverage_report),
+                       ("--report-junit", options.report_junit), ("--report", options.report)):
+        if path is None:
+            continue
+        if not path or os.path.lexists(path):
+            parser.error(f"{flag} needs a new file (File exists: {path})")
+        if os.path.realpath(path) in paths:
+            parser.error("each report needs a separate file")
+        paths.add(os.path.realpath(path))
     if options.replay:
         if options.list or any(n is not None for n in (options.seed, options.cases, options.case)):
             parser.error("--replay cannot be combined with --list, --seed, --cases or --case")
@@ -3642,6 +3698,8 @@ def test_sources(argv, driver):
 
 def run_tests(options, driver, report):
     passed = failed = selected = errors = 0
+    junit = []
+    threshold_failed = False
     executable_lines, hits, hashes = {}, {}, {}
     runtime = os.path.join(ROOT, "tools", "ent_test.c")
     for program in test_files(options.paths):
@@ -3699,6 +3757,9 @@ def run_tests(options, driver, report):
                             print(f"PASS  {program}  {name}", flush=True)
                     if not result["passed"]:
                         show_failure(program, name, lines, result)
+                    if options.report_junit:
+                        junit.append((program, name, "" if result["passed"] else "failure",
+                                      result.get("message", "")))
                     if report:
                         result.update(file=program, name=name, literal=literal)
                         print(json.dumps(result), file=report, flush=True)
@@ -3719,19 +3780,27 @@ def run_tests(options, driver, report):
         except (SystemExit, OSError) as error:
             if not isinstance(error, SystemExit) or isinstance(error.code, str):
                 print(error, file=sys.stderr)
+            if options.report_junit:
+                detail = str(error) if not isinstance(error, SystemExit) or isinstance(error.code, str) else "Compilation failed"
+                junit.append((program, "suite setup", "error", detail))
             print(f"ERROR {program}", file=sys.stderr)
             errors += 1
+    if options.report_junit:
+        try:
+            write_junit(options.report_junit, junit)
+        except OSError as error:
+            sys.exit(f"ent test: {error}")
     if not selected and not errors:
         filtered = options.properties_only or options.filter or options.exact is not None or options.literal is not None
         sys.exit("ent test: no tests matched" if filtered else "ent test: no tests found")
     if options.coverage and not errors:
         try:
-            write_coverage(options, executable_lines, hits, hashes)
+            threshold_failed = write_coverage(options, executable_lines, hits, hashes)
         except OSError as error:
             sys.exit(f"ent test: {error}")
     if not options.list:
         print(f"{passed} passed, {failed} failed" + (f", {errors} file errors" if errors else ""))
-    return int(bool(failed or errors))
+    return int(bool(failed or errors or threshold_failed))
 
 
 def program_parser():
