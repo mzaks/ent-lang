@@ -7,6 +7,8 @@
 // - the outline of a file: its components, uniques, enums, systems, fns,
 //   schedules;
 // - where a name is declared, also in an imported module;
+// - local binding types, references for rename, and expression types;
+// - completion, signature help and source formatting;
 // - on hovering over a name: its declaration with the comment above it,
 //   and for a system what it reads and writes and what it waits for in a
 //   schedule.
@@ -22,6 +24,8 @@
 // declare: enough for the outline, for going to a definition and for
 // showing one.
 
+#include "Format.h"
+#include "Locals.h"
 #include "Ent/Access.h"
 #include "Ent/EntDialect.h"
 #include "Ent/EntOps.h"
@@ -78,16 +82,25 @@ struct Declaration {
   std::vector<std::string> waits;
 };
 
+struct Fix {
+  size_t offset, length;
+  std::string replacement, title;
+};
+
 /// An error, warning or remark of the compiler.
 struct Finding {
   DiagnosticSeverity severity;
   Place place;
   std::string message;
   std::vector<std::pair<Place, std::string>> notes;
+  size_t length = 1;
+  std::string help = {};
+  std::optional<Fix> fix = {};
 };
 
 /// What one run of the front end over a file gave.
 struct Analysis {
+  SourceTypes types;
   bool parsed = false;
   std::vector<Declaration> declarations;
   std::vector<Finding> findings;
@@ -193,6 +206,7 @@ std::string summarize(const llvm::SetVector<Column> &columns, bool writes) {
 /// have a module of a name.
 class ProjectFiles {
 public:
+  bool searchProject = true;
   /// The folders open in the editor.
   std::vector<std::string> folders;
 
@@ -294,7 +308,7 @@ int stepsBetween(StringRef a, StringRef b) {
 class ModuleSearch {
 public:
   ModuleSearch(ProjectFiles &files, StringRef program)
-      : files(files), project(files.projectOf(program)) {}
+      : files(files), project(files.searchProject ? files.projectOf(program) : "") {}
 
   /// A directory that was taken, and the import it was taken for.
   struct Guess {
@@ -474,6 +488,148 @@ void scanProgram(StringRef path, StringRef text, StringRef module,
   }
 }
 
+/// A failed field can be omitted without discarding the other fields or
+/// changing the component's capacity. Remember which follow-on errors this
+/// could cause when a statement uses the omitted field.
+static bool maskField(std::string &copy, size_t start, size_t error,
+                      llvm::StringSet<> &dependent) {
+  StringRef text = copy;
+  Lexer lexer(text.drop_front(start));
+  Token kind = lexer.next(), name = lexer.next(), open = lexer.next();
+  if (!name.is(Token::Identifier))
+    return false;
+  size_t end;
+  if (kind.isKeyword("unique") && open.is(Token::Colon)) {
+    Token type = lexer.next();
+    if (!type.is(Token::Identifier) ||
+        type.spelling.begin() != text.begin() + error)
+      return false;
+    end = type.spelling.end() - text.begin();
+    dependent.insert(("unknown name '" + name.spelling + "'").str());
+  } else {
+    if (!open.is(Token::LBrace))
+      return false;
+    Token field = lexer.next();
+    for (;;) {
+      if (!field.is(Token::Identifier))
+        return false;
+      Token t = lexer.next();
+      while (!t.is(Token::Comma) && !t.is(Token::RBrace)) {
+        if (t.is(Token::Error) || t.is(Token::Eof) || t.is(Token::LBrace))
+          return false;
+        t = lexer.next();
+      }
+      end = (t.is(Token::Comma) ? t.spelling.end() : t.spelling.begin()) -
+            text.begin();
+      if (end > error || (t.is(Token::RBrace) && end == error))
+        break;
+      if (t.is(Token::RBrace))
+        return false;
+      field = lexer.next();
+    }
+    start = field.spelling.begin() - text.begin();
+    if (error < start)
+      return false;
+    dependent.insert((kind.spelling + " '" + name.spelling +
+                      "' has no field '" + field.spelling + "'")
+                         .str());
+  }
+  for (size_t i = start; i < end; ++i)
+    if (copy[i] != '\n' && copy[i] != '\r')
+      copy[i] = ' ';
+  return true;
+}
+
+/// Find a complete statement without consuming the surrounding block. Use
+/// tokens so braces inside comments and string literals cannot end a block.
+/// For errors in a result expression keep the function signature as a
+/// forward declaration. Never guess past an unmatched delimiter.
+static bool maskFailure(std::string &copy, const SourceTypes &types,
+                        size_t error, llvm::StringSet<> &dependent) {
+  bool statement = types.failedStatement != StringRef::npos;
+  size_t start = statement ? types.failedStatement : types.failedDeclaration;
+  if (start >= copy.size() || error < start || error >= copy.size())
+    return false;
+  StringRef text = copy;
+  Lexer lexer(text.drop_front(start));
+  Token first = lexer.next();
+  if (!statement && (first.isKeyword("component") || first.isKeyword("unique")))
+    return maskField(copy, start, error, dependent);
+  bool function = first.isKeyword("fn") || first.isKeyword("proc");
+  if (!statement && !function && !first.isKeyword("system") &&
+      !first.isKeyword("world") && !first.isKeyword("schedule") &&
+      !first.isKeyword("main") && !first.isKeyword("test"))
+    return false;
+
+  SmallVector<Token::Kind> stack;
+  size_t end = start;
+  bool body = false;
+  Token previous;
+  for (Token t = first;; t = lexer.next()) {
+    if (t.is(Token::Error) || t.is(Token::Eof))
+      return false;
+    size_t pos = t.spelling.begin() - text.begin();
+    if (stack.empty()) {
+      if (t.is(Token::RBrace))
+        break;
+      if (t.is(Token::Semicolon)) {
+        end = pos + 1;
+        break;
+      }
+      // A statement can share a line with its successor. Split only
+      // after a complete operand, never in the middle of a continued RHS.
+      if (statement && end > error && t.is(Token::Identifier) &&
+          (previous.is(Token::Identifier) || previous.is(Token::Integer) ||
+           previous.is(Token::Float) || previous.is(Token::String) ||
+           previous.is(Token::Char) || previous.is(Token::RParen) ||
+           previous.is(Token::RBracket)) &&
+          !previous.isKeyword("as") && !t.isKeyword("as") &&
+          !t.isKeyword("min") && !t.isKeyword("max") &&
+          (text.slice(end, pos).contains('\n') || t.isKeyword("let") ||
+           t.isKeyword("var") || t.isKeyword("spawn") ||
+           Lexer(lexer).next().is(Token::Dot) ||
+           Lexer(lexer).next().is(Token::Assign)))
+        break;
+      if (t.is(Token::LBrace) && !statement) {
+        body = true;
+        start = pos + (function ? 0 : 1);
+      }
+    }
+    switch (t.kind) {
+    case Token::LBrace:
+      stack.push_back(Token::RBrace);
+      break;
+    case Token::LParen:
+      stack.push_back(Token::RParen);
+      break;
+    case Token::LBracket:
+      stack.push_back(Token::RBracket);
+      break;
+    case Token::RBrace:
+    case Token::RParen:
+    case Token::RBracket:
+      if (stack.empty() || stack.pop_back_val() != t.kind)
+        return false;
+      break;
+    default:
+      break;
+    }
+    previous = t;
+    end = t.spelling.end() - text.begin();
+    if (stack.empty() && t.is(Token::RBrace)) {
+      if (body && !function)
+        end = pos;
+      break;
+    }
+  }
+  if ((!statement && !body) || error < start || error >= end)
+    return false;
+  for (size_t i = start; i < end; ++i)
+    if (copy[i] != '\n' && copy[i] != '\r')
+      copy[i] = ' ';
+  return true;
+}
+
 /// Run the front end over `text`, the contents of the file `path`.
 Analysis analyze(StringRef path, StringRef text,
                  ArrayRef<std::string> directories, ProjectFiles &files) {
@@ -516,18 +672,73 @@ Analysis analyze(StringRef path, StringRef text,
     return success();
   });
 
-  llvm::SourceMgr sourceMgr;
-  sourceMgr.AddNewSourceBuffer(llvm::MemoryBuffer::getMemBufferCopy(text, path),
-                               llvm::SMLoc());
-  OwningOpRef<ModuleOp> module = importEnt(
-      sourceMgr, &context, directories, /*files=*/nullptr,
-      [&](StringRef name, StringRef importer, StringRef source,
-          ArrayRef<std::string> searched) {
-        return search.find(name, importer, source, searched);
-      },
-      // A module may leave capacities to the programs that import it.
-      /*moduleCapacity=*/1024);
+  auto parse = [&](StringRef source, SourceTypes &types) {
+    llvm::SourceMgr sourceMgr;
+    sourceMgr.AddNewSourceBuffer(
+        llvm::MemoryBuffer::getMemBufferCopy(source, path), llvm::SMLoc());
+    return importEnt(
+        sourceMgr, &context, directories, /*files=*/nullptr,
+        [&](StringRef name, StringRef importer, StringRef contents,
+            ArrayRef<std::string> searched) {
+          return search.find(name, importer, contents, searched);
+        },
+        // A module may leave capacities to the programs that import it.
+        /*moduleCapacity=*/1024, &types);
+  };
+  auto module = parse(text, analysis.types);
   if (!module) {
+    // Rebuild from clean parser state. Only the original program may reach
+    // verification or lowering. Bound work on every editor keystroke.
+    constexpr unsigned maxAttempts = 8;
+    std::string copy = text.str();
+    SourceTypes retry;
+    const SourceTypes *failed = &analysis.types;
+    size_t previous = 0;
+    std::optional<completion::Locals> original;
+    llvm::StringSet<> dependent;
+    for (unsigned attempt = 1; attempt < maxAttempts; ++attempt) {
+      auto fresh = ArrayRef<Finding>(analysis.findings).drop_front(previous);
+      auto error = llvm::find_if(fresh, [](const Finding &f) {
+        return f.severity == DiagnosticSeverity::Error;
+      });
+      if (error == fresh.end() || error->place.file != path)
+        break;
+      size_t offset = 0;
+      for (int line = 0; line < error->place.line; ++line) {
+        auto newline = text.find('\n', offset);
+        if (newline == StringRef::npos)
+          break;
+        offset = newline + 1;
+      }
+      offset += error->place.column;
+      // Ignoring a failed initializer also hides its binding. A use
+      // resolving to that binding in the original file is not a new error.
+      bool cascade = dependent.contains(error->message);
+      if (attempt > 1 &&
+          StringRef(error->message).starts_with("unknown name '")) {
+        if (!original)
+          original.emplace().build(text, analysis.types);
+        if (const auto *local = original->at(offset);
+            local && copy[local->definition] == ' ')
+          cascade = true;
+      }
+      if (cascade)
+        analysis.findings.erase(analysis.findings.begin() +
+                                (error - analysis.findings.data()));
+      if (!maskFailure(copy, *failed, offset, dependent))
+        break;
+      previous = analysis.findings.size();
+      retry = {};
+      retry.diagnosticsOnly = true;
+      (void)parse(copy, retry);
+      failed = &retry;
+      // Preserve the first result for every original source location.
+      analysis.types.bindings.merge(retry.bindings);
+      analysis.types.expressions.merge(retry.expressions);
+      analysis.types.receivers.merge(retry.receivers);
+      analysis.types.unknownFields.merge(retry.unknownFields);
+      analysis.types.requiredFields.merge(retry.requiredFields);
+    }
     llvm::StringSet<> visited;
     SmallString<256> real;
     if (!llvm::sys::fs::real_path(path, real))
@@ -650,9 +861,9 @@ std::optional<Word> wordAt(StringRef line, int column) {
 /// The comment right above a declaration and the declaration itself: up
 /// to its body for what has one, whole for the rest.
 std::pair<std::string, std::string> excerpt(const std::vector<StringRef> &lines,
-                                            const Declaration &declaration) {
-  int line = declaration.place.line;
-  if (line >= int(lines.size()))
+                                            const Declaration &declaration,
+                                            int line) {
+  if (unsigned(line) >= lines.size())
     return {};
   std::string comment;
   int first = line;
@@ -663,10 +874,9 @@ std::pair<std::string, std::string> excerpt(const std::vector<StringRef> &lines,
     text.consume_front(" ");
     comment += text.str() + "\n";
   }
-  bool hasBody = declaration.keyword == "system" ||
-                 declaration.keyword == "fn" ||
-                 declaration.keyword == "schedule" ||
-                 declaration.keyword == "main";
+  bool hasBody =
+      declaration.keyword == "system" || declaration.keyword == "fn" ||
+      declaration.keyword == "schedule" || declaration.keyword == "main";
   std::string code;
   int depth = 0;
   for (int i = line, e = std::min<int>(lines.size(), line + 40); i < e; ++i) {
@@ -694,11 +904,162 @@ std::pair<std::string, std::string> excerpt(const std::vector<StringRef> &lines,
       break;
     }
     code += text.rtrim().str();
-    if (depth <= 0)
+    if (depth <= 0 && !(i + 1 < e && lines[i + 1].ltrim().starts_with("->")))
       break;
     code += "\n";
   }
   return {comment, code};
+}
+
+/// The name of a declaration as the source writes it.
+StringRef written(const Declaration &declaration) {
+  StringRef symbol = declaration.symbol;
+  return symbol.contains('.') ? symbol.rsplit('.').second : symbol;
+}
+
+/// Use the same opening comment, indented examples and adjacent declaration
+/// comments as ent doc. Keep this data local to a request so an edited module
+/// can supply its new description without rebuilding the program.
+struct SourceDocs {
+  std::string storage;
+  std::vector<StringRef> lines;
+  std::vector<std::string> paragraphs, examples;
+  llvm::StringMap<size_t> exampleFor;
+  llvm::StringMap<int> openLines;
+
+  int lineOf(const Declaration &decl) const {
+    auto it = openLines.find(written(decl));
+    return it == openLines.end() ? decl.place.line : it->second;
+  }
+
+  auto entry(const Declaration &decl) const {
+    return excerpt(lines, decl, lineOf(decl));
+  }
+
+  void read(std::vector<StringRef> source) {
+    lines = std::move(source);
+    std::string block;
+    auto finish = [&] {
+      if (block.empty())
+        return;
+      if (StringRef(block).starts_with("  ")) {
+        std::string example;
+        StringRef rest = block;
+        while (!rest.empty()) {
+          auto [line, next] = rest.split('\n');
+          line.consume_front("  ");
+          example += line.str() + "\n";
+          rest = next;
+        }
+        Lexer lexer(example);
+        for (Token t = lexer.next(); !t.is(Token::Eof); t = lexer.next()) {
+          if (!t.is(Token::Identifier))
+            continue;
+          auto name = t.spelling;
+          if (name.contains("::"))
+            name = name.split("::").second;
+          exampleFor.try_emplace(name, examples.size());
+        }
+        examples.push_back(std::move(example));
+      } else {
+        paragraphs.push_back(block);
+      }
+      block.clear();
+    };
+    for (StringRef line : lines) {
+      if (!line.consume_front("//"))
+        break;
+      line.consume_front(" ");
+      if (line.trim().empty())
+        finish();
+      else
+        block += line.rtrim().str() + "\n";
+    }
+    finish();
+  }
+
+  std::string example(StringRef name) const {
+    auto it = exampleFor.find(name);
+    if (examples.empty() || (!name.empty() && it == exampleFor.end()))
+      return {};
+    return "**Example**\n\n```ent\n" + examples[name.empty() ? 0 : it->second] +
+           "```\n";
+  }
+
+  std::string module(StringRef name) const {
+    std::string text = "```ent\nimport " + name.str() + "\n```\n\n";
+    if (!paragraphs.empty())
+      text += paragraphs.front() + "\n";
+    return text + example({});
+  }
+
+  std::string description(const Declaration &decl, StringRef comment) const {
+    StringRef name = written(decl);
+    std::string text;
+    StringRef symbol = decl.symbol;
+    if (symbol.contains('.'))
+      text = ("From the module `" + symbol.rsplit('.').first + "`.\n\n").str();
+    if (!comment.empty()) {
+      text += comment.str() + "\n";
+    } else if (symbol.contains('.')) {
+      for (const auto &paragraph : paragraphs)
+        if (StringRef(paragraph).contains(("`" + name + "`").str())) {
+          text += paragraph + "\n";
+          break;
+        }
+    }
+    if (symbol.contains('.'))
+      text += example(name);
+    return text;
+  }
+
+  std::string field(const Declaration &owner, StringRef name) const {
+    auto [comment, code] = entry(owner);
+    bool cases = owner.keyword == "enum";
+    for (auto member : completion::members(code, cases)) {
+      if (member.name != name)
+        continue;
+      std::string label = (written(owner) + "." + name).str();
+      if (!cases)
+        label += ": " + member.type.str();
+      // Prefer a nearby field comment to the record's general description.
+      int line =
+          lineOf(owner) + StringRef(code)
+                              .take_front(member.name.begin() - code.data())
+                              .count('\n');
+      if (line > lineOf(owner) && lines[line - 1].ltrim().starts_with("//")) {
+        comment = excerpt(lines, owner, line).first;
+      } else {
+        StringRef rest = comment;
+        StringRef summary = rest.split("\n\n").first;
+        while (!rest.empty()) {
+          auto [part, tail] = rest.split("\n\n");
+          if (part.contains(("`" + name + "`").str())) {
+            summary = part;
+            break;
+          }
+          rest = tail;
+        }
+        comment = summary.str();
+        if (!comment.empty() && comment.back() != '\n')
+          comment += "\n";
+      }
+      return "```ent\n" + label + "\n```\n" + description(owner, comment);
+    }
+    return {};
+  }
+
+  std::string symbol(const Declaration &decl) const {
+    auto [comment, code] = entry(decl);
+    std::string text;
+    if (!code.empty())
+      text = "```ent\n" + code + "\n```\n";
+    return text + description(decl, comment);
+  }
+};
+
+static llvm::json::Object markdown(std::string value) {
+  return llvm::json::Object{{"kind", "markdown"}, {"value", std::move(value)}};
 }
 
 //===----------------------------------------------------------------------===//
@@ -709,6 +1070,8 @@ struct Document {
   std::string text;
   int64_t version = 0;
   Analysis latest;
+  completion::Locals locals;
+  std::vector<size_t> starts;
   /// What there is to find. While the file does not parse: what its words
   /// say, with what the systems were last known to read and write.
   std::vector<Declaration> declarations;
@@ -746,6 +1109,38 @@ bool fromJSON(const llvm::json::Value &value, OpenFolders &result,
   return true;
 }
 
+struct FormatParams {
+  lsp::TextDocumentIdentifier textDocument;
+  unsigned width = 2;
+  char fill = ' ';
+};
+
+bool fromJSON(const llvm::json::Value &value, FormatParams &params,
+              llvm::json::Path path) {
+  llvm::json::ObjectMapper mapper(value, path);
+  if (!mapper || !mapper.map("textDocument", params.textDocument))
+    return false;
+  if (auto *options = value.getAsObject()->getObject("options")) {
+    if (!options->getBoolean("insertSpaces").value_or(true)) {
+      params.width = 1;
+      params.fill = '\t';
+    } else {
+      params.width = std::clamp<int64_t>(options->getInteger("tabSize").value_or(2), 1, 16);
+    }
+  }
+  return true;
+}
+
+struct RenameParams : lsp::TextDocumentPositionParams {
+  std::string newName;
+};
+
+bool fromJSON(const llvm::json::Value &value, RenameParams &params, llvm::json::Path path) {
+  llvm::json::ObjectMapper mapper(value, path);
+  return mapper && mapper.map("textDocument", params.textDocument) &&
+         mapper.map("position", params.position) && mapper.map("newName", params.newName);
+}
+
 class Server {
 public:
   Server(std::vector<std::string> directories)
@@ -761,8 +1156,21 @@ public:
   void onOpen(const lsp::DidOpenTextDocumentParams &params);
   void onChange(const lsp::DidChangeTextDocumentParams &params);
   void onClose(const lsp::DidCloseTextDocumentParams &params);
+  void onSignature(const lsp::TextDocumentPositionParams &params,
+                   lsp::Callback<llvm::json::Value> reply);
+  void onCompletion(const lsp::TextDocumentPositionParams &params,
+                    lsp::Callback<llvm::json::Value> reply);
+  void onFormatting(const FormatParams &params,
+                    lsp::Callback<std::vector<lsp::TextEdit>> reply);
   void onSymbols(const lsp::DocumentSymbolParams &params,
                  lsp::Callback<std::vector<lsp::DocumentSymbol>> reply);
+  void onPrepareRename(const lsp::TextDocumentPositionParams &params,
+                       lsp::Callback<llvm::json::Value> reply);
+  void onCodeAction(const lsp::CodeActionParams &params,
+                    lsp::Callback<std::vector<lsp::CodeAction>> reply);
+  void onRename(const RenameParams &params, lsp::Callback<lsp::WorkspaceEdit> reply);
+  std::optional<lsp::Location> fieldDefinition(const Document &doc,
+                                              const lsp::URIForFile &uri, size_t pos);
   void onDefinition(const lsp::TextDocumentPositionParams &params,
                     lsp::Callback<std::vector<lsp::Location>> reply);
   void onHover(const lsp::TextDocumentPositionParams &params,
@@ -772,6 +1180,8 @@ public:
   bool shutdownRequested = false;
 
 private:
+  void readDocs(SourceDocs &docs, StringRef file, StringRef path,
+                const Document &doc);
   void update(const lsp::URIForFile &uri, int64_t version);
   const Declaration *find(const Document &document,
                           const lsp::TextDocumentPositionParams &params,
@@ -801,12 +1211,6 @@ std::optional<lsp::Location> locationOf(const Place &place, int length = 0) {
   return lsp::Location(*uri, rangeAt(place, length));
 }
 
-/// The name of a declaration as the source writes it.
-StringRef written(const Declaration &declaration) {
-  StringRef symbol = declaration.symbol;
-  return symbol.contains('.') ? symbol.rsplit('.').second : symbol;
-}
-
 void Server::onInitialize(const OpenFolders &params,
                           lsp::Callback<llvm::json::Value> reply) {
   files.folders = params.folders;
@@ -817,9 +1221,14 @@ void Server::onInitialize(const OpenFolders &params,
            {"change", int(lsp::TextDocumentSyncKind::Incremental)},
            {"save", true},
        }},
+      {"completionProvider", llvm::json::Object{{"triggerCharacters", llvm::json::Array{":", "."}}}},
+      {"signatureHelpProvider", llvm::json::Object{{"triggerCharacters", llvm::json::Array{"(", ","}}}},
+      {"documentFormattingProvider", true},
       {"documentSymbolProvider", true},
+      {"codeActionProvider", true},
       {"definitionProvider", true},
       {"hoverProvider", true},
+      {"renameProvider", llvm::json::Object{{"prepareProvider", true}}},
   };
   reply(llvm::json::Object{
       {"serverInfo",
@@ -827,10 +1236,152 @@ void Server::onInitialize(const OpenFolders &params,
       {"capabilities", std::move(capabilities)}});
 }
 
-void Server::update(const lsp::URIForFile &uri, int64_t version) {
-  Document &document = documents[uri.file()];
-  document.version = version;
-  document.latest = analyze(uri.file(), document.text, directories, files);
+static lsp::Range sourceRange(const Document &, size_t, size_t);
+
+/// Suggest only a unique nearest spelling. A transposition costs two edits.
+static std::string closest(StringRef word, ArrayRef<StringRef> choices) {
+  unsigned best = word.size() >= 5 ? 2 : 1;
+  StringRef result;
+  bool tied = false;
+  for (StringRef choice : choices) {
+    unsigned distance = word.edit_distance(choice, true, best);
+    if (!distance)
+      return {};
+    if (distance > best)
+      continue;
+    if (!result.empty() && distance == best) {
+      tied |= choice != result;
+      continue;
+    }
+    result = choice;
+    best = distance;
+    tied = false;
+  }
+  return tied ? std::string() : result.str();
+}
+
+/// Only suggest a direct import when one visible module declares this name.
+/// Respect search order for modules that shadow one another.
+static std::string importFor(StringRef path, StringRef word, StringRef kind,
+                             ArrayRef<std::string> directories) {
+  auto dirs = moduleDirectories(path);
+  llvm::append_range(dirs, directories);
+  llvm::StringSet<> seen;
+  seen.insert(llvm::sys::path::stem(path));
+  std::string result;
+  for (const auto &dir : dirs) {
+    std::error_code ec;
+    for (llvm::sys::fs::directory_iterator it(dir, ec), end; !ec && it != end;
+         it.increment(ec)) {
+      auto name = llvm::sys::path::filename(it->path());
+      if (!name.consume_back(".ent") || name.empty() ||
+          llvm::isDigit(name[0]) || !llvm::all_of(name, isNameChar) ||
+          !seen.insert(name).second ||
+          !llvm::sys::fs::is_regular_file(it->path()))
+        continue;
+      auto buffer = llvm::MemoryBuffer::getFile(it->path());
+      if (!buffer || !(*buffer)->getBuffer().contains(word))
+        continue;
+      for (const auto &decl : scanEnt((*buffer)->getBuffer()).declarations) {
+        if (decl.name != word || decl.keyword != kind)
+          continue;
+        if (!result.empty())
+          return {};
+        result = name.str();
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+static void explain(const Document &doc, Finding &finding,
+                    ArrayRef<std::string> directories) {
+  const Place &at = finding.place;
+  if (unsigned(at.line) >= doc.starts.size())
+    return;
+  StringRef text = doc.text;
+  size_t offset = doc.starts[at.line] + at.column;
+  if (offset >= text.size())
+    return;
+  Lexer lexer(text.drop_front(offset));
+  Token token = lexer.next();
+  StringRef word = token.spelling;
+  if (word.empty() || word.begin() != text.begin() + offset ||
+      word.contains('\n'))
+    return;
+  finding.length = word.size();
+  if (finding.severity != DiagnosticSeverity::Error)
+    return;
+  StringRef message = finding.message;
+  const auto &required = doc.latest.types.requiredFields;
+  if (auto it = required.find(offset); it != required.end()) {
+    finding.help = "Supply these fields in the initializer: " + it->second;
+  } else if (message.contains("with no capacity")) {
+    finding.help = "Add 'capacity N' after a required component or "
+                   "'default_capacity N' at the top level. Choose N for the "
+                   "maximum entity count.";
+  } else if (message == "a float cannot be used here") {
+    finding.help = "Use an integer literal or an explicit conversion such as "
+                   "'as i32' for an i32 target.";
+  }
+  if (token.kind != Token::Identifier)
+    return;
+  if (message.contains("is not 'mut': bind it as '")) {
+    const auto *local = doc.locals.at(offset);
+    if (!local || local->name != word)
+      return;
+    Lexer binding(text.drop_front(local->definition));
+    if (binding.next().spelling != word || binding.next().kind != Token::Colon)
+      return;
+    Token type = binding.next();
+    if (type.kind != Token::Identifier || type.spelling == "mut")
+      return;
+    finding.fix = Fix{size_t(type.spelling.begin() - text.begin()), 0, "mut ",
+                      "Make '" + word.str() + "' mutable"};
+    return;
+  }
+
+  SmallVector<StringRef> choices;
+  const auto &fields = doc.latest.types.unknownFields;
+  if (auto it = fields.find(offset); it != fields.end()) {
+    for (const auto &field : it->second.fields)
+      choices.push_back(field.first);
+  } else if (message.starts_with("unknown name '") ||
+             message.starts_with("unknown component '") ||
+             message.starts_with("unknown component or binding '")) {
+    if (lexer.next().spelling == "::")
+      return;
+    bool unique = message.starts_with("unknown name '");
+    auto module =
+        importFor(at.file, word, unique ? "unique" : "component", directories);
+    if (!module.empty()) {
+      auto newline = text.contains("\r\n") ? "\r\n" : "\n";
+      finding.fix = Fix{0, 0, "import " + module + newline,
+                        "Import '" + module + "' for '" + word.str() + "'"};
+      return;
+    }
+    if (unique)
+      return;
+    for (const auto &decl : doc.declarations)
+      if (decl.keyword == "component")
+        choices.push_back(written(decl));
+  }
+  auto name = closest(word, choices);
+  if (!name.empty())
+    finding.fix = Fix{offset, word.size(), name,
+                      "Replace '" + word.str() + "' with '" + name + "'"};
+}
+
+static void analyzeDocument(Document &document, StringRef path,
+                            ArrayRef<std::string> directories,
+                            ProjectFiles &files) {
+  document.latest = analyze(path, document.text, directories, files);
+  document.locals.build(document.text, document.latest.types);
+  document.starts = {0};
+  for (size_t i = 0; i < document.text.size(); ++i)
+    if (document.text[i] == '\n')
+      document.starts.push_back(i + 1);
   std::vector<Declaration> known = std::move(document.declarations);
   document.declarations = std::move(document.latest.declarations);
   if (!document.latest.parsed) {
@@ -844,25 +1395,107 @@ void Server::update(const lsp::URIForFile &uri, int64_t version) {
       }
   }
 
+  for (auto &finding : document.latest.findings)
+    if (finding.place.file == path)
+      explain(document, finding, directories);
+}
+
+static int checkFile(StringRef path, ArrayRef<std::string> directories) {
+  auto input = llvm::MemoryBuffer::getFile(path);
+  if (!input) {
+    llvm::errs() << path << ": " << input.getError().message() << '\n';
+    return 1;
+  }
+  Document doc;
+  doc.text = (*input)->getBuffer().str();
+  ProjectFiles files;
+  files.searchProject = false;
+  analyzeDocument(doc, path, directories, files);
+  bool errors = false;
+  auto &out = llvm::errs();
+  auto printPlace = [&](const Place &at) {
+    out << (at.file.empty() ? path : StringRef(at.file)) << ':' << at.line + 1
+        << ':' << at.column + 1 << ": ";
+  };
+  for (const Finding &finding : doc.latest.findings) {
+    bool error = finding.severity == DiagnosticSeverity::Error;
+    errors |= error;
+    const Place &at = finding.place;
+    printPlace(at);
+    out << (error ? "error: " : "warning: ") << finding.message << '\n';
+    if (at.file == path && unsigned(at.line) < doc.starts.size()) {
+      StringRef line = StringRef(doc.text)
+                           .drop_front(doc.starts[at.line])
+                           .split('\n')
+                           .first.rtrim("\r");
+      out << line << '\n';
+      for (char c : line.take_front(at.column))
+        out << (c == '\t' ? '\t' : ' ');
+      out << '^' << std::string(finding.length - 1, '~') << '\n';
+    }
+    for (const auto &[place, message] : finding.notes) {
+      printPlace(place);
+      out << "note: " << message << '\n';
+    }
+    if (finding.fix)
+      out << "help: " << finding.fix->title << '\n';
+    if (!finding.help.empty())
+      out << "help: " << finding.help << '\n';
+  }
+  return errors ? 1 : 0;
+}
+
+void Server::onCodeAction(const lsp::CodeActionParams &params,
+                          lsp::Callback<std::vector<lsp::CodeAction>> reply) {
+  std::vector<lsp::CodeAction> actions;
+  auto it = documents.find(params.textDocument.uri.file());
+  const auto &only = params.context.only;
+  if (it == documents.end() ||
+      (!only.empty() && !llvm::is_contained(only, "quickfix")))
+    return reply(std::move(actions));
+  const Document &doc = it->second;
+  for (const auto &finding : doc.latest.findings) {
+    if (!finding.fix)
+      continue;
+    const auto &at = finding.place;
+    auto range =
+        sourceRange(doc, doc.starts[at.line] + at.column, finding.length);
+    if (params.range.end < range.start || range.end < params.range.start)
+      continue;
+    const Fix &fix = *finding.fix;
+    auto &action = actions.emplace_back();
+    action.kind = "quickfix";
+    action.title = fix.title;
+    auto &changes = action.edit.emplace().changes;
+    changes[params.textDocument.uri.uri().str()].push_back(
+        {sourceRange(doc, fix.offset, fix.length), fix.replacement});
+  }
+  reply(std::move(actions));
+}
+
+void Server::update(const lsp::URIForFile &uri, int64_t version) {
+  Document &document = documents[uri.file()];
+  document.version = version;
+  analyzeDocument(document, uri.file(), directories, files);
   lsp::PublishDiagnosticsParams params(uri, version);
   for (const Finding &finding : document.latest.findings) {
     lsp::Diagnostic diagnostic;
     diagnostic.source = "ent";
-    diagnostic.severity =
-        finding.severity == DiagnosticSeverity::Error
-            ? lsp::DiagnosticSeverity::Error
-            : finding.severity == DiagnosticSeverity::Warning
-                  ? lsp::DiagnosticSeverity::Warning
-                  : lsp::DiagnosticSeverity::Information;
+    diagnostic.severity = finding.severity == DiagnosticSeverity::Error
+                              ? lsp::DiagnosticSeverity::Error
+                          : finding.severity == DiagnosticSeverity::Warning
+                              ? lsp::DiagnosticSeverity::Warning
+                              : lsp::DiagnosticSeverity::Information;
     diagnostic.message = finding.message;
-    // Up to the end of the line: the compiler names where it starts.
-    diagnostic.range = rangeAt(finding.place);
-    bool here = finding.place.file == uri.file();
-    if (here) {
-      std::vector<StringRef> lines = linesOf(document.text);
-      if (finding.place.line < int(lines.size()))
-        diagnostic.range.end.character = std::max<int>(
-            lines[finding.place.line].size(), finding.place.column + 1);
+    if (finding.fix)
+      diagnostic.message += "\nhelp: " + finding.fix->title;
+    if (!finding.help.empty())
+      diagnostic.message += "\nhelp: " + finding.help;
+    const Place &at = finding.place;
+    if (at.file == uri.file() && unsigned(at.line) < document.starts.size()) {
+      size_t pos =
+          std::min(document.starts[at.line] + at.column, document.text.size());
+      diagnostic.range = sourceRange(document, pos, finding.length);
     } else {
       // Found in a module this file imports: said at the top of this one.
       diagnostic.range = lsp::Range(lsp::Position(0, 0), lsp::Position(0, 1));
@@ -948,16 +1581,35 @@ void Server::onSymbols(const lsp::DocumentSymbolParams &params,
   reply(std::move(symbols));
 }
 
+/// The editor counts UTF-16 code units. The lexer counts bytes.
+static StringRef beforeCursor(StringRef line, int units) {
+  size_t end = 0;
+  while (end < line.size() && units > 0) {
+    unsigned char c = line[end++];
+    units -= c >= 0xf0 ? 2 : 1;
+    while (end < line.size() && (line[end] & 0xc0) == 0x80)
+      ++end;
+  }
+  return line.take_front(end);
+}
+
 /// The declaration the name at a position stands for: this file's own
 /// before an imported module's, a module's if the name says so.
 const Declaration *Server::find(const Document &document,
                                 const lsp::TextDocumentPositionParams &params,
                                 Word &word) {
   std::vector<StringRef> lines = linesOf(document.text);
-  if (params.position.line >= int(lines.size()))
+  if (unsigned(params.position.line) >= lines.size())
     return nullptr;
-  std::optional<Word> at =
-      wordAt(lines[params.position.line], params.position.character);
+  StringRef line = lines[params.position.line];
+  auto column = beforeCursor(line, params.position.character).size();
+  if (column < line.size() && !isNameChar(line[column]) &&
+      document.latest.types.expressions.count(
+          document.starts[params.position.line] + column))
+    return nullptr;
+  std::optional<Word> at = wordAt(line, column);
+  if (at && at->begin > 0 && line[at->begin - 1] == '.')
+    return nullptr;
   if (!at)
     return nullptr;
   word = *at;
@@ -972,10 +1624,115 @@ const Declaration *Server::find(const Document &document,
   return imported;
 }
 
+static int utf16Length(StringRef text) {
+  int units = 0;
+  for (unsigned char c : text)
+    if ((c & 0xc0) != 0x80)
+      units += c >= 0xf0 ? 2 : 1;
+  return units;
+}
+
+/// The compiler records byte offsets, LSP columns count UTF-16 units.
+static lsp::Range sourceRange(const Document &doc, size_t pos, size_t length) {
+  auto it = std::upper_bound(doc.starts.begin(), doc.starts.end(), pos);
+  int row = it - doc.starts.begin() - 1;
+  int column = utf16Length(StringRef(doc.text).slice(doc.starts[row], pos));
+  int units = utf16Length(StringRef(doc.text).substr(pos, length));
+  return lsp::Range({row, column}, {row, column + units});
+}
+
+static std::optional<size_t> nameOffset(const Document &doc,
+                                        lsp::Position pos) {
+  if (unsigned(pos.line) >= doc.starts.size() || pos.character < 0)
+    return {};
+  size_t start = doc.starts[pos.line];
+  StringRef line = StringRef(doc.text).drop_front(start).split('\n').first;
+  size_t column = beforeCursor(line, pos.character).size();
+  if (column < line.size() && !isNameChar(line[column]) &&
+      doc.latest.types.expressions.count(start + column))
+    return {};
+  while (column && isNameChar(line[column - 1]))
+    --column;
+  if (column == line.size() || !isNameChar(line[column]))
+    return {};
+  return start + column;
+}
+
+void Server::onPrepareRename(const lsp::TextDocumentPositionParams &params,
+                             lsp::Callback<llvm::json::Value> reply) {
+  auto found = documents.find(params.textDocument.uri.file());
+  if (found != documents.end()) {
+    const auto &doc = found->second;
+    if (auto pos = nameOffset(doc, params.position))
+      if (auto *local = doc.locals.at(*pos))
+        return reply(lsp::toJSON(sourceRange(doc, *pos, local->name.size())));
+  }
+  reply(llvm::json::Value(nullptr));
+}
+
+void Server::onRename(const RenameParams &params,
+                      lsp::Callback<lsp::WorkspaceEdit> reply) {
+  auto reject = [&](StringRef why) {
+    reply(llvm::make_error<lsp::LSPError>(why.str(),
+                                          lsp::ErrorCode::RequestFailed));
+  };
+  auto found = documents.find(params.textDocument.uri.file());
+  if (found == documents.end())
+    return reject("Open the document before renaming a local.");
+  const auto &doc = found->second;
+  auto offset = nameOffset(doc, params.position);
+  auto *local = offset ? doc.locals.at(*offset) : nullptr;
+  if (!local)
+    return reject("Select a local variable, query binding or parameter.");
+  StringRef name = params.newName;
+  if (name.empty() || llvm::isDigit(name.front()) ||
+      !llvm::all_of(name, isNameChar))
+    return reject("Use an identifier beginning with a letter or underscore.");
+  for (StringRef word :
+       {"let",   "var",  "for",     "in",    "if",       "else",    "true",
+        "false", "as",   "mut",     "spawn", "loop",     "until",   "return",
+        "none",  "with", "without", "break", "continue", "optional"})
+    if (name == word)
+      return reject("This word is reserved in a local expression.");
+  if (doc.locals.conflicts(*local, name))
+    return reject("This name could change which binding a reference uses.");
+
+  lsp::WorkspaceEdit edit;
+  auto &changes = edit.changes[params.textDocument.uri.uri().str()];
+  for (size_t pos : local->uses)
+    changes.push_back({sourceRange(doc, pos, local->name.size()), name.str()});
+  // Check the proposed document without mutating the open revision.
+  if (doc.latest.parsed) {
+    std::string proposed = doc.text;
+    for (size_t pos : llvm::reverse(local->uses))
+      proposed.replace(pos, local->name.size(), name.str());
+    auto check =
+        analyze(params.textDocument.uri.file(), proposed, directories, files);
+    if (!check.parsed)
+      return reject("The renamed program would no longer compile.");
+  }
+  reply(std::move(edit));
+}
+
 void Server::onDefinition(const lsp::TextDocumentPositionParams &params,
                           lsp::Callback<std::vector<lsp::Location>> reply) {
   std::vector<lsp::Location> locations;
   auto found = documents.find(params.textDocument.uri.file());
+  if (found != documents.end()) {
+    const auto &doc = found->second;
+    if (auto pos = nameOffset(doc, params.position)) {
+      if (auto *local = doc.locals.at(*pos)) {
+        locations.emplace_back(
+            params.textDocument.uri,
+            sourceRange(doc, local->definition, local->name.size()));
+        return reply(std::move(locations));
+      }
+      if (auto target = fieldDefinition(doc, params.textDocument.uri, *pos)) {
+        locations.push_back(*target);
+        return reply(std::move(locations));
+      }
+    }
+  }
   Word word;
   if (found != documents.end())
     if (const Declaration *declaration = find(found->second, params, word))
@@ -999,31 +1756,470 @@ std::vector<StringRef> Server::sourceOf(StringRef file, StringRef documentFile,
   return linesOf(storage);
 }
 
+/// Resolve a source spelling, preferring this file to unqualified imports.
+static const Declaration *resolve(const Document &doc, StringRef name) {
+  auto [owner, shortName] = name.split("::");
+  std::string symbol = shortName.empty() ? name.str() : (owner + "." + shortName).str();
+  const Declaration *imported = nullptr;
+  for (const auto &decl : doc.declarations) {
+    if (decl.symbol == symbol)
+      return &decl;
+    if (!imported && written(decl) == name)
+      imported = &decl;
+  }
+  return imported;
+}
+
+/// Resolve the field through its owner. A field spelling alone is not a
+/// top-level symbol and may occur on many unrelated components.
+static const Declaration *fieldOwner(const Document &doc, size_t pos) {
+  StringRef text = doc.text;
+  Lexer lexer(text.drop_front(pos));
+  Token field = lexer.next();
+  if (field.kind != Token::Identifier)
+    return {};
+  StringRef before = text.take_front(pos).rtrim();
+  StringRef name;
+  if (before.consume_back(".")) {
+    before = before.rtrim();
+    // Position(entity).x and Buffer[index].x can contain nested calls.
+    // The open delimiter's frame knows the receiver before the arguments.
+    if (before.ends_with(")") || before.ends_with("]")) {
+      completion::Context cursor(before.drop_back());
+      const auto &frame = cursor.scopes.back();
+      if (frame.head.empty() || (frame.opener != "(" && frame.opener != "["))
+        return {};
+      before = before.take_front(frame.head.end() - before.begin());
+    }
+    size_t start = before.size();
+    while (start && isNameChar(before[start - 1]))
+      --start;
+    if (const auto *local = doc.locals.at(start)) {
+      name = local->type;
+    } else {
+      // A unique or enum may have a module qualifier.
+      if (before.take_front(start).ends_with("::")) {
+        start -= 2;
+        while (start && isNameChar(before[start - 1]))
+          --start;
+      }
+      name = before.drop_front(start);
+    }
+  } else if (lexer.next().kind == Token::Colon) {
+    // A component initializer: spawn { Position { x: ... } }.
+    completion::Context cursor(before);
+    if (cursor.last() != "{" && cursor.last() != ",")
+      return {};
+    name = cursor.scopes.back().head;
+  }
+  if (name.empty())
+    return {};
+  const auto *owner = resolve(doc, name);
+  if (!owner || (owner->keyword != "component" && owner->keyword != "unique" &&
+                 owner->keyword != "enum" && owner->keyword != "buffer"))
+    return {};
+
+  return owner;
+}
+
+std::optional<lsp::Location> Server::fieldDefinition(const Document &doc,
+                                                     const lsp::URIForFile &uri,
+                                                     size_t pos) {
+  const auto *owner = fieldOwner(doc, pos);
+  if (!owner)
+    return {};
+  Token field = Lexer(StringRef(doc.text).drop_front(pos)).next();
+  // Keep the original source slices so even declarations split over many
+  // lines retain exact byte offsets. Use the open buffer where available.
+  std::string storage;
+  auto lines = sourceOf(owner->place.file, uri.file(), doc, storage);
+  auto place = owner->place;
+  if (unsigned(place.line) >= lines.size() ||
+      unsigned(place.column) >= lines[place.line].size())
+    return {};
+  auto first = lines[place.line].begin() + place.column;
+  auto last = lines.back().end();
+  if (!last || first >= last)
+    return {};
+  StringRef record(first, last - first);
+  Lexer header(record);
+  if (header.next().spelling != written(*owner) ||
+      header.next().kind != Token::LBrace)
+    return {};
+  for (auto member : completion::members(record, owner->keyword == "enum")) {
+    if (member.name != field.spelling)
+      continue;
+    auto target = member.name.begin();
+    while (target > lines[place.line].end())
+      ++place.line;
+    place.column = utf16Length(
+        lines[place.line].take_front(target - lines[place.line].begin()));
+    if (place.file == uri.file())
+      return lsp::Location(uri, rangeAt(place, member.name.size()));
+    return locationOf(place, member.name.size());
+  }
+  return {};
+}
+
+void Server::readDocs(SourceDocs &docs, StringRef file, StringRef path,
+                      const Document &doc) {
+  docs.read(sourceOf(file, path, doc, docs.storage));
+  // Imports were compiled from disk. Unsaved edits in another open buffer
+  // may have moved its declarations, including the comments we want.
+  if (file != path)
+    if (auto open = documents.find(file); open != documents.end())
+      for (const auto &decl : open->second.declarations)
+        if (decl.place.file == file)
+          docs.openLines[written(decl)] = decl.place.line;
+}
+
+void Server::onSignature(const lsp::TextDocumentPositionParams &params,
+                         lsp::Callback<llvm::json::Value> reply) {
+  StringRef path = params.textDocument.uri.file();
+  auto found = documents.find(path);
+  if (found == documents.end())
+    return reply(llvm::json::Value(nullptr));
+  const Document &doc = found->second;
+  auto lines = linesOf(doc.text);
+  if (unsigned(params.position.line) >= lines.size())
+    return reply(llvm::json::Value(nullptr));
+  StringRef line = beforeCursor(lines[params.position.line], params.position.character);
+  completion::Context cursor(StringRef(doc.text).take_front(line.end() - doc.text.data()));
+  for (const auto &scope : llvm::reverse(cursor.scopes)) {
+    if (scope.opener != "(")
+      continue;
+    const auto *decl = resolve(doc, scope.head);
+    if (!decl || (decl->kind != lsp::SymbolKind::Function &&
+                  decl->kind != lsp::SymbolKind::Method &&
+                  decl->kind != lsp::SymbolKind::Event))
+      continue;
+    SourceDocs docs;
+    readDocs(docs, decl->place.file, path, doc);
+    auto [comment, code] = docs.entry(*decl);
+    llvm::json::Array parameters;
+    for (auto param : completion::members(code))
+      parameters.emplace_back(llvm::json::Object{
+          {"label", (param.name + ": " + param.type).str()}});
+    llvm::json::Object signature{{"label", code}, {"parameters", std::move(parameters)}};
+    auto description = docs.description(*decl, comment);
+    if (!description.empty())
+      signature["documentation"] = markdown(std::move(description));
+    return reply(llvm::json::Object{
+        {"signatures", llvm::json::Array{std::move(signature)}},
+        {"activeSignature", 0}, {"activeParameter", int(scope.commas)}});
+  }
+  reply(llvm::json::Value(nullptr));
+}
+
+void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
+                          lsp::Callback<llvm::json::Value> reply) {
+  llvm::json::Array items;
+  auto found = documents.find(params.textDocument.uri.file());
+  if (found == documents.end())
+    return reply(std::move(items));
+  auto lines = linesOf(found->second.text);
+  if (unsigned(params.position.line) >= lines.size())
+    return reply(std::move(items));
+  StringRef prefix = beforeCursor(lines[params.position.line], params.position.character);
+  // A comment is skipped by the lexer. An unfinished literal is an error.
+  Lexer lexer(prefix);
+  StringRef rest = prefix;
+  for (Token token = lexer.next(); token.kind != Token::Eof; token = lexer.next()) {
+    if (token.kind == Token::Error)
+      return reply(std::move(items));
+    rest = prefix.drop_front(token.spelling.end() - prefix.begin());
+  }
+  if (rest.contains("//"))
+    return reply(std::move(items));
+
+  StringRef before = prefix;
+  while (!before.empty() && isNameChar(before.back()))
+    before = before.drop_back();
+  StringRef partial = prefix.drop_front(before.size());
+  StringRef module;
+  if (before.consume_back("::")) {
+    module = before;
+    while (!before.empty() && isNameChar(before.back()))
+      before = before.drop_back();
+    module = module.drop_front(before.size());
+  }
+
+  const Document &doc = found->second;
+  StringRef path = params.textDocument.uri.file();
+  llvm::StringMap<SourceDocs> sources;
+  auto docsFor = [&](StringRef file) -> const SourceDocs & {
+    auto [it, added] = sources.try_emplace(file);
+    if (added)
+      readDocs(it->second, file, path, doc);
+    return it->second;
+  };
+  using Kind = lsp::CompletionItemKind;
+  llvm::StringSet<> seen;
+  auto add = [&](StringRef label, StringRef detail, Kind kind,
+                 const Declaration *decl = nullptr, StringRef moduleFile = {}) {
+    if (label.empty() || !label.starts_with_insensitive(partial) ||
+        !seen.insert(label).second)
+      return;
+    llvm::json::Object item{{"label", label.str()}, {"kind", int(kind)},
+                            {"detail", detail.str()}};
+    if (decl) {
+      auto &source = docsFor(decl->place.file);
+      auto description = kind == Kind::Field || kind == Kind::EnumMember
+                             ? source.field(*decl, label)
+                             : source.symbol(*decl);
+      if (!description.empty())
+        item["documentation"] = markdown(std::move(description));
+    } else if (!moduleFile.empty())
+      item["documentation"] = markdown(docsFor(moduleFile).module(label));
+    items.emplace_back(std::move(item));
+  };
+  completion::Context cursor(StringRef(doc.text).take_front(before.end() - doc.text.data()));
+  const auto &scope = cursor.scopes.back();
+  if (cursor.last() == "import") {
+    auto dirs = moduleDirectories(path);
+    llvm::append_range(dirs, directories);
+    for (const auto &dir : dirs) {
+      std::error_code ec;
+      for (llvm::sys::fs::directory_iterator it(dir, ec), end;
+           !ec && it != end; it.increment(ec)) {
+        auto file = llvm::sys::path::filename(it->path());
+        if (file.consume_back(".ent") && file != llvm::sys::path::stem(path) &&
+            llvm::sys::fs::is_regular_file(it->path()))
+          add(file, "module", Kind::Module, nullptr, it->path());
+      }
+    }
+    return reply(std::move(items));
+  }
+
+  bool member = cursor.last() == ".";
+  bool slot = scope.opener == "{" && (cursor.last() == "{" || cursor.last() == ",");
+  StringRef receiverName = member ? cursor.last(1) : scope.head;
+  if (member) {
+    if (auto *local = cursor.lookup(receiverName))
+      receiverName = local->type;
+    const auto &types = doc.latest.types;
+    const SourceTypes::Value *inferred = nullptr;
+    auto receiver = types.receivers.find(cursor.last().begin() - doc.text.data());
+    if (receiver != types.receivers.end())
+      inferred = &receiver->second;
+    if (auto *local = cursor.lookup(cursor.last(1))) {
+      auto entry = types.bindings.find(local->name.begin() - doc.text.data());
+      if (entry != types.bindings.end())
+        inferred = &entry->second;
+    }
+    if (inferred && !inferred->fields.empty()) {
+      auto *owner = resolve(doc, receiverName);
+      for (auto &[field, type] : inferred->fields)
+        add(field, type, Kind::Field, owner);
+      return reply(std::move(items));
+    }
+  }
+  if (member || slot) {
+    const Declaration *type = resolve(doc, receiverName);
+    if (type && (type->keyword == "component" || type->keyword == "unique" ||
+                 type->keyword == "enum" || type->keyword == "buffer")) {
+      auto code = docsFor(type->place.file).entry(*type).second;
+      bool cases = type->keyword == "enum";
+      for (auto field : completion::members(code, cases)) {
+        if (!member && llvm::is_contained(scope.assigned, field.name))
+          continue;
+        add(field.name, cases ? written(*type) : field.type,
+            cases ? Kind::EnumMember : Kind::Field, type);
+      }
+      return reply(std::move(items));
+    }
+    if (member)
+      return reply(std::move(items));
+  }
+
+  bool components = cursor.queryType() || (scope.head == "spawn" && scope.opener == "{");
+  bool schedule = scope.head == "schedule" && scope.opener == "{";
+  if (!components && !schedule && module.empty())
+    for (auto &frame : llvm::reverse(cursor.scopes))
+      for (auto &local : llvm::reverse(frame.names)) {
+        StringRef type = local.type;
+        auto known = doc.latest.types.bindings.find(local.name.begin() - doc.text.data());
+        if (known != doc.latest.types.bindings.end()) {
+          if (known->second.visibleFrom > size_t(before.end() - doc.text.data()))
+            continue;
+          type = known->second.type;
+        }
+        add(local.name, type.empty() ? StringRef("local") : type, Kind::Variable);
+      }
+  for (const Declaration &decl : found->second.declarations) {
+    if (components && decl.keyword != "component" && decl.keyword != "tag")
+      continue;
+    if (scope.head == "spawn" && llvm::is_contained(scope.assigned, written(decl)))
+      continue;
+    if (schedule && decl.keyword != "system" && decl.keyword != "extern system" &&
+        decl.keyword != "schedule")
+      continue;
+    StringRef symbol = decl.symbol;
+    StringRef owner = symbol.contains('.') ? symbol.split('.').first : StringRef();
+    if (!module.empty() && module != owner)
+      continue;
+    if (!components && !schedule && module.empty() && !owner.empty())
+      add(owner, "module", Kind::Module, nullptr, decl.place.file);
+    auto kind = llvm::StringSwitch<Kind>(decl.keyword)
+                    .Cases({"system", "schedule", "fn", "proc", "extern system",
+                            "extern fn", "extern proc"}, Kind::Function)
+                    .Case("enum", Kind::Enum)
+                    .Default(Kind::Struct);
+    add(written(decl), (decl.keyword + " " + symbol).str(), kind, &decl);
+  }
+  if (!components && !schedule && module.empty())
+    for (StringRef word : {"import", "component", "tag", "unique", "enum",
+                           "relation", "archetype", "capacity", "default_capacity",
+                           "system", "schedule", "world", "main", "fn", "extern",
+                           "spawn", "for", "mut", "with", "if", "else", "let",
+                           "loop", "until", "return", "true", "false"})
+      add(word, "keyword", Kind::Keyword);
+  reply(std::move(items));
+}
+
+/// Apply the same formatting as ent fmt with the editor's indentation settings.
+void Server::onFormatting(const FormatParams &params,
+                          lsp::Callback<std::vector<lsp::TextEdit>> reply) {
+  std::vector<lsp::TextEdit> edits;
+  auto found = documents.find(params.textDocument.uri.file());
+  if (found == documents.end())
+    return reply(std::move(edits));
+  const Document &doc = found->second;
+  std::string formatted;
+  if (!ent::format::source(doc.text, formatted, params.width, params.fill) ||
+      formatted == doc.text)
+    return reply(std::move(edits));
+
+  // Keep unchanged lines out of edits, including lines between two fixes.
+  auto old = linesOf(doc.text);
+  auto lines = linesOf(formatted);
+  for (size_t row = 0; row + 1 < lines.size(); ++row) {
+    StringRef before = old[row], after = lines[row];
+    size_t start = 0;
+    while (start < before.size() && start < after.size() &&
+           before[start] == after[start])
+      ++start;
+    before = before.drop_front(start);
+    after = after.drop_front(start);
+    while (!before.empty() && !after.empty() && before.back() == after.back()) {
+      before = before.drop_back();
+      after = after.drop_back();
+    }
+    std::string replacement = after.str();
+    if (row + 1 == old.size()) {
+      // Append the missing final newline in the same edit, even if the
+      // last change on this line was earlier than its last character.
+      before = old[row].drop_front(start);
+      replacement = lines[row].drop_front(start).str();
+      replacement += StringRef(formatted).ends_with("\r\n") ? "\r\n" : "\n";
+    }
+    if (!before.empty() || !replacement.empty())
+      edits.push_back({sourceRange(doc, doc.starts[row] + start, before.size()),
+                       std::move(replacement)});
+  }
+  size_t end = lines.size() - 1;
+  if (end < old.size() && doc.starts[end] != doc.text.size()) {
+    auto last = sourceRange(doc, doc.text.size(), 0).start;
+    edits.push_back({lsp::Range({int(end), 0}, last), ""});
+  }
+  reply(std::move(edits));
+}
+
+/// Expression anchors are the tokens the parser uses for each operation:
+/// an operator, a function name, a literal, or a field after a dot.
+static std::optional<lsp::Hover> expressionHover(const Document &doc,
+                                                 lsp::Position pos) {
+  if (unsigned(pos.line) >= doc.starts.size() || pos.character < 0)
+    return {};
+  size_t start = doc.starts[pos.line];
+  StringRef line = StringRef(doc.text).drop_front(start).split('\n').first;
+  size_t offset = start + beforeCursor(line, pos.character).size();
+  auto &entries = doc.latest.types.expressions;
+  auto it = entries.upper_bound(offset);
+  if (it == entries.begin())
+    return {};
+  auto &[anchor, value] = *--it;
+  Token token = Lexer(StringRef(doc.text).drop_front(anchor)).next();
+  if (token.kind == Token::Eof || offset > anchor + token.spelling.size())
+    return {};
+  // String literals may span interpolations and non-ASCII text.
+  size_t length = token.spelling.size();
+  if (token.kind == Token::String || token.kind == Token::Char) {
+    length = utf16Length(token.spelling);
+  }
+  lsp::Hover hover(sourceRange(doc, anchor, length));
+  hover.contents.value = "```ent\n" + value.type + "\n```";
+  return hover;
+}
+
 void Server::onHover(const lsp::TextDocumentPositionParams &params,
                      lsp::Callback<std::optional<lsp::Hover>> reply) {
   auto found = documents.find(params.textDocument.uri.file());
+  if (found != documents.end()) {
+    const auto &doc = found->second;
+    if (auto pos = nameOffset(doc, params.position)) {
+      if (auto *local = doc.locals.at(*pos)) {
+        lsp::Hover hover(sourceRange(doc, *pos, local->name.size()));
+        std::string type = local->type;
+        auto inferred = doc.latest.types.bindings.find(local->definition);
+        if (inferred != doc.latest.types.bindings.end() &&
+            !inferred->second.fields.empty()) {
+          type += " { ";
+          for (auto &[field, fieldType] : inferred->second.fields)
+            type += field + ": " + fieldType + ", ";
+          type.resize(type.size() - 2);
+          type += " }";
+        }
+        hover.contents.value = "```ent\n" + local->name +
+                               (type.empty() ? "" : ": " + type) + "\n```";
+        return reply(std::move(hover));
+      }
+      StringRef path = params.textDocument.uri.file();
+      Token token = Lexer(StringRef(doc.text).drop_front(*pos)).next();
+      if (const auto *owner = fieldOwner(doc, *pos)) {
+        SourceDocs docs;
+        readDocs(docs, owner->place.file, path, doc);
+        auto description = docs.field(*owner, token.spelling);
+        if (!description.empty()) {
+          lsp::Hover hover(sourceRange(doc, *pos, token.spelling.size()));
+          hover.contents.value = std::move(description);
+          return reply(std::move(hover));
+        }
+      }
+      StringRef line =
+          StringRef(doc.text).slice(doc.starts[params.position.line], *pos);
+      if (line.trim() == "import" || token.spelling.contains("::")) {
+        auto module = token.spelling.split("::").first;
+        for (const auto &decl : doc.declarations) {
+          StringRef symbol = decl.symbol;
+          if (!symbol.contains('.') || symbol.split('.').first != module)
+            continue;
+          SourceDocs docs;
+          readDocs(docs, decl.place.file, path, doc);
+          lsp::Hover hover(sourceRange(doc, *pos, module.size()));
+          hover.contents.value = docs.module(module);
+          return reply(std::move(hover));
+        }
+      }
+    }
+  }
   Word word;
   const Declaration *declaration =
       found == documents.end() ? nullptr : find(found->second, params, word);
-  if (!declaration)
+  if (!declaration) {
+    if (found != documents.end())
+      return reply(expressionHover(found->second, params.position));
     return reply(std::nullopt);
+  }
 
-  std::string storage;
-  std::vector<StringRef> lines =
-      sourceOf(declaration->place.file, params.textDocument.uri.file(),
-               found->second, storage);
-  auto [comment, code] = excerpt(lines, *declaration);
-  lsp::Hover hover(lsp::Range(
-      lsp::Position(params.position.line, word.begin),
-      lsp::Position(params.position.line, word.end)));
+  SourceDocs docs;
+  readDocs(docs, declaration->place.file, params.textDocument.uri.file(),
+           found->second);
+  lsp::Hover hover(sourceRange(
+      found->second, found->second.starts[params.position.line] + word.begin,
+      word.end - word.begin));
   std::string &text = hover.contents.value;
-  if (!code.empty())
-    text += "```ent\n" + code + "\n```\n";
-  StringRef symbol = declaration->symbol;
-  if (symbol.contains('.'))
-    text += ("From the module `" + symbol.rsplit('.').first + "`.\n\n").str();
-  if (!comment.empty())
-    text += comment + "\n";
+  text = docs.symbol(*declaration);
   if (!declaration->access.empty())
     text += "---\n" + declaration->access + "\n";
   for (const std::string &wait : declaration->waits)
@@ -1035,6 +2231,9 @@ void Server::onHover(const lsp::TextDocumentPositionParams &params,
 
 int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
+  llvm::cl::opt<std::string> check("check", llvm::cl::desc("Check one source file"));
+  llvm::cl::opt<bool> formatInput("format-stdin",
+                                 llvm::cl::desc("Format Ent source from stdin"));
   llvm::cl::opt<bool> litTest(
       "lit-test",
       llvm::cl::desc("Read messages separated by lines of '// -----', and "
@@ -1048,6 +2247,17 @@ int main(int argc, char **argv) {
       llvm::cl::init(lsp::Logger::Level::Error));
   llvm::cl::ParseCommandLineOptions(argc, argv, "ent-lang language server\n");
   lsp::Logger::setLogLevel(logLevel);
+
+  if (formatInput) {
+    auto input = llvm::MemoryBuffer::getSTDIN();
+    std::string formatted;
+    if (!input || !ent::format::source((*input)->getBuffer(), formatted)) {
+      llvm::errs() << "cannot safely format source, check tokens and delimiters\n";
+      return 1;
+    }
+    llvm::outs() << formatted;
+    return 0;
+  }
 
   // The devices and the library modules that come with the compiler: next
   // to the build directory (build/bin/ent-lsp, devices/ and lib/), or where
@@ -1069,6 +2279,9 @@ int main(int argc, char **argv) {
       directories.push_back(std::string(path));
   }
 
+  if (check.getNumOccurrences())
+    return checkFile(check, directories);
+
   // A test's files are nowhere on disk.
   if (litTest)
     lsp::URIForFile::registerSupportedScheme("test");
@@ -1086,7 +2299,13 @@ int main(int argc, char **argv) {
   handler.notification("textDocument/didChange", &server, &Server::onChange);
   handler.notification("textDocument/didClose", &server, &Server::onClose);
   handler.method("textDocument/documentSymbol", &server, &Server::onSymbols);
+  handler.method("textDocument/prepareRename", &server, &Server::onPrepareRename);
+  handler.method("textDocument/codeAction", &server, &Server::onCodeAction);
+  handler.method("textDocument/rename", &server, &Server::onRename);
   handler.method("textDocument/definition", &server, &Server::onDefinition);
+  handler.method("textDocument/signatureHelp", &server, &Server::onSignature);
+  handler.method("textDocument/completion", &server, &Server::onCompletion);
+  handler.method("textDocument/formatting", &server, &Server::onFormatting);
   handler.method("textDocument/hover", &server, &Server::onHover);
   server.publish = handler.outgoingNotification<lsp::PublishDiagnosticsParams>(
       "textDocument/publishDiagnostics");

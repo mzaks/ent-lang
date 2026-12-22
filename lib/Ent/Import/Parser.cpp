@@ -198,6 +198,8 @@ struct SpawnEntry {
 
 /// `let a = value`, or `let (a, b) = values` for what a fn gives.
 struct Let {
+  std::vector<llvm::SMLoc> locations;
+  const char *end = nullptr;
   SmallVector<std::string> names;
   ExprPtr value;
   /// Written with parentheses: takes several values apart.
@@ -250,6 +252,7 @@ struct Expr {
   Type castType;
   std::unique_ptr<Branch> thenBranch, elseBranch;
   std::vector<SpawnEntry> entries;
+  llvm::SMLoc fieldLoc;
 };
 
 /// A record declared in the source: a component or a unique.
@@ -450,6 +453,7 @@ public:
   OwningOpRef<ModuleOp> parseModule();
   /// Where what the program is made of is written, if anyone asks.
   ImportedFiles *files = nullptr;
+  SourceTypes *editorTypes = nullptr;
   /// Asked before `directories` are looked through (an editor's guess).
   ModuleFinder finder;
   /// The default_capacity of a source without `main` that says none, or 0.
@@ -774,6 +778,13 @@ private:
   LogicalResult parseLoopBody();
   void setVar(StringRef name, mlir::Value value);
   LogicalResult parseStatement();
+  LogicalResult parseStatementImpl();
+  size_t mainOffset(llvm::SMLoc at) const {
+    auto id = sourceMgr.getMainFileID();
+    if (sourceMgr.FindBufferContainingLoc(at) != id)
+      return StringRef::npos;
+    return at.getPointer() - sourceMgr.getMemoryBuffer(id)->getBufferStart();
+  }
   LogicalResult parseFor();
   LogicalResult parseCountedFor(llvm::SMLoc at);
   LogicalResult parseCellWalk(llvm::SMLoc at, const std::string &name,
@@ -929,6 +940,11 @@ private:
   mlir::Value noughtOf(Location at, Type type);
   LogicalResult finishRows();
   std::string typeWords(Type type);
+  std::string sourceType(Type type);
+  using Fields = ArrayRef<std::pair<std::string, Type>>;
+  void noteType(std::map<size_t, SourceTypes::Value> &entries, llvm::SMLoc at,
+                Type type, Fields fields = {}, const char *end = nullptr);
+  FailureOr<mlir::Value> emitConverted(const Expr &expr, Type expected);
   LogicalResult mismatch(llvm::SMLoc at, Type value, Type target);
   LogicalResult finishRowKinds();
   FailureOr<Type> parseRowType();
@@ -967,6 +983,8 @@ private:
   FailureOr<SmallVector<mlir::Value>> emitCall(const Expr &expr);
   FailureOr<SmallVector<mlir::Value>>
   emitSeveral(const Expr &expr, ArrayRef<Type> expected);
+  FailureOr<SmallVector<mlir::Value>>
+  emitSeveralRaw(const Expr &expr, ArrayRef<Type> expected);
   FailureOr<Let> parseLet(bool statement = false);
   LogicalResult emitLet(const Let &let, bool isVar);
   scf::IfOp giveFromBranches(scf::IfOp branch, ArrayRef<mlir::Value> thenValues,
@@ -1301,7 +1319,8 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
                             .str();
     }
   }
-  if (failed(parseDeclarations()) || hadError)
+  if (failed(parseDeclarations()) || hadError ||
+      (editorTypes && editorTypes->diagnosticsOnly))
     return nullptr;
   if (!foundOf.empty()) {
     emitError(FileLineColLoc::get(context, file, 1, 1))
@@ -1396,6 +1415,7 @@ LogicalResult Parser::parseDeclarations() {
     if (token.is(Token::Eof))
       break;
     LogicalResult result = success();
+    auto declarationAt = token.loc;
     // `transient unique`, `transient buffer`: not part of a saved world.
     transientNext = false;
     if (token.isKeyword("transient") &&
@@ -1564,8 +1584,11 @@ LogicalResult Parser::parseDeclarations() {
                      "schedule, world, main), found '" +
                      token.spelling + "'");
     }
-    if (failed(result))
+    if (failed(result)) {
+      if (editorTypes)
+        editorTypes->failedDeclaration = mainOffset(declarationAt);
       return failure();
+    }
   }
   return success();
 }
@@ -6963,6 +6986,7 @@ LogicalResult Parser::parseSystem(bool isExtern, bool gpu) {
     return failure();
   SmallVector<std::pair<std::string, Type>> params;
   while (!token.is(Token::RParen)) {
+    auto paramAt = token.loc;
     FailureOr<std::string> param = identifier("a parameter name");
     if (failed(param) || failed(expect(Token::Colon, "':'")))
       return failure();
@@ -6972,6 +6996,8 @@ LogicalResult Parser::parseSystem(bool isExtern, bool gpu) {
       return failure();
     if (isExtern && isa<IndexOfType>(*type))
       return error(typeAt, "C is given numbers: an i32 for a row number");
+    if (editorTypes)
+      noteType(editorTypes->bindings, paramAt, *type);
     params.push_back({*param, *type});
     if (!consumeIf(Token::Comma))
       break;
@@ -7050,6 +7076,7 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
   function.isExtern = isExtern;
   SmallVector<std::string> names;
   while (!token.is(Token::RParen)) {
+    auto paramAt = token.loc;
     FailureOr<std::string> param = identifier("a parameter name");
     if (failed(param) || failed(expect(Token::Colon, "':'")))
       return failure();
@@ -7107,6 +7134,8 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
       return error(typeAt, "C is given numbers: an i32 for a row number "
                            "('as i32')");
     }
+    if (editorTypes)
+      noteType(editorTypes->bindings, paramAt, *type);
     names.push_back(*param);
     function.params.push_back(*type);
     if (!consumeIf(Token::Comma))
@@ -7400,12 +7429,15 @@ LogicalResult Parser::parseSchedule() {
     return failure();
   SmallVector<std::pair<std::string, Type>> params;
   while (!token.is(Token::RParen)) {
+    auto paramAt = token.loc;
     FailureOr<std::string> param = identifier("a parameter name");
     if (failed(param) || failed(expect(Token::Colon, "':'")))
       return failure();
     FailureOr<Type> type = parseType();
     if (failed(type))
       return failure();
+    if (editorTypes)
+      noteType(editorTypes->bindings, paramAt, *type);
     params.push_back({*param, *type});
     if (!consumeIf(Token::Comma))
       break;
@@ -7816,6 +7848,7 @@ bool Parser::atRunning() {
 // `for`, and `first` what it had come to before this entity's value (by
 // the entities before it, in the `for`'s order).
 LogicalResult Parser::parseRunning(llvm::SMLoc at) {
+  auto nameAt = token.loc;
   FailureOr<std::string> name = identifier("a name");
   if (failed(name) || failed(expect(Token::Assign, "'='")))
     return failure();
@@ -7868,11 +7901,22 @@ LogicalResult Parser::parseRunning(llvm::SMLoc at) {
   auto running = RunningOp::create(builder, loc(at), type, symbol(unique),
                                    builder.getStringAttr(field),
                                    builder.getStringAttr(rule), v);
+  if (editorTypes)
+    noteType(editorTypes->bindings, nameAt, type, {}, previousEnd);
   bind(*name, Variable::ofValue(running.getBefore()));
   return success();
 }
 
 LogicalResult Parser::parseStatement() {
+  auto start = token.loc;
+  LogicalResult result = parseStatementImpl();
+  if (failed(result) && editorTypes &&
+      editorTypes->failedStatement == StringRef::npos)
+    editorTypes->failedStatement = mainOffset(start);
+  return result;
+}
+
+LogicalResult Parser::parseStatementImpl() {
   llvm::SMLoc at = token.loc;
   if (consumeKeyword("let")) {
     if (atRunning())
@@ -10604,14 +10648,17 @@ static SmallVector<mlir::Value> untilBroken(OpBuilder &builder, scf::ForOp loop,
 // for i in a..b { statements }: i takes a, a + 1, ... b - 1, outside a
 // `for` over entities.
 LogicalResult Parser::parseCountedFor(llvm::SMLoc at) {
+  auto nameAt = token.loc;
   FailureOr<std::string> name = identifier("a name");
   if (failed(name))
     return failure();
   // for number, row in table { }: the row's number (or its case) too.
   std::string numbered;
+  auto numberNameAt = nameAt;
   llvm::SMLoc numberedAt = token.loc;
   if (consumeIf(Token::Comma)) {
     numbered = *name;
+    nameAt = token.loc;
     name = identifier("a name");
     if (failed(name))
       return failure();
@@ -10803,6 +10850,8 @@ LogicalResult Parser::parseCountedFor(llvm::SMLoc at) {
       if (!overRows)
         return error(numberedAt, "a 'for' has a number and a row ('for i, "
                                  "row in table') over the rows of a table");
+      if (editorTypes)
+        noteType(editorTypes->bindings, numberNameAt, counted.getType());
       bind(numbered, Variable::ofValue(counted));
     }
     if (overRows) {
@@ -10824,6 +10873,16 @@ LogicalResult Parser::parseCountedFor(llvm::SMLoc at) {
       }
     } else {
       bind(*name, Variable::ofValue(counted));
+    }
+    if (editorTypes) {
+      auto *bound = lookup(*name);
+      if (bound->kind == Variable::Row) {
+        Fields fields = overWhich ? rowsOf(overWhich.getType())->fields
+                                  : tables[overTable].fields;
+        noteType(editorTypes->bindings, nameAt, {}, fields);
+      } else {
+        noteType(editorTypes->bindings, nameAt, bound->value.getType());
+      }
     }
     SmallVector<VarState> inside = before;
     for (VarState &state : inside) {
@@ -11170,6 +11229,7 @@ LogicalResult Parser::parseLoop(llvm::SMLoc at) {
 
 // var name [: type] = value
 LogicalResult Parser::parseVar() {
+  auto nameAt = token.loc;
   FailureOr<std::string> name = identifier("a name");
   if (failed(name))
     return failure();
@@ -11204,6 +11264,8 @@ LogicalResult Parser::parseVar() {
     return error((*value)->loc, "value has a different type than the var");
   if (isa<StringType>(emitted->getType()) && mayViewAssigned(**value))
     return error((*value)->loc, varKeepsAssigned);
+  if (editorTypes)
+    noteType(editorTypes->bindings, nameAt, emitted->getType(), {}, previousEnd);
   bind(*name, Variable::ofVar(*emitted));
   return success();
 }
@@ -12498,6 +12560,7 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at) {
   SmallVector<std::pair<std::string, mlir::Value>> found;
   mlir::Value all;
   do {
+    auto nameAt = token.loc;
     FailureOr<std::string> name = identifier("a name");
     if (failed(name) || failed(expect(Token::Assign, "'='")))
       return failure();
@@ -12559,6 +12622,8 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at) {
       value = lookupOp.getValue();
       there = lookupOp.getFound();
     }
+    if (editorTypes)
+      noteType(editorTypes->bindings, nameAt, value.getType());
     found.push_back({*name, value});
     all = all ? arith::AndIOp::create(builder, loc(at), all, there).getResult()
               : there;
@@ -12610,6 +12675,52 @@ Parser::parseAssignOp() {
   return error("expected an assignment ('=', '+=', '-=', '*=', '/=', '%=', "
                "'&=', '|=', '^=', '<<=', '>>=', 'min=', 'max='), found '" +
                token.spelling + "'");
+}
+
+// Keep editor type reporting independent of the lifetime of the IR.
+std::string Parser::sourceType(Type type) {
+  if (!type || rowOf(type))
+    return "row";
+  if (rowsOf(type))
+    return "rows";
+  if (auto *call = callableOf(type))
+    return call->proc ? "proc" : "fn";
+  if (auto named = dyn_cast<EnumType>(type))
+    return named.getName().getValue().str();
+  if (auto buffer = dyn_cast<BufferType>(type))
+    return buffer.getName().getValue().str();
+  if (auto index = dyn_cast<IndexOfType>(type))
+    return ("index of " + index.getBuffer().getValue()).str();
+  if (auto text = dyn_cast<TextType>(type))
+    return ("text[" + Twine(text.getCapacity()) + "]").str();
+  if (isa<StringType>(type))
+    return "text";
+  if (isa<EntityType>(type))
+    return "entity";
+  if (type.isInteger(1))
+    return "bool";
+  if (isUnsigned(type))
+    return ("u" + Twine(type.getIntOrFloatBitWidth())).str();
+  std::string name;
+  llvm::raw_string_ostream(name) << type;
+  return name;
+}
+
+void Parser::noteType(std::map<size_t, SourceTypes::Value> &entries,
+                      llvm::SMLoc at, Type type, Fields fields, const char *end) {
+  if (!at.isValid() ||
+      sourceMgr.FindBufferContainingLoc(at) != sourceMgr.getMainFileID())
+    return;
+  auto source = sourceMgr.getMemoryBuffer(sourceMgr.getMainFileID())->getBuffer();
+  if (auto *row = rowOf(type))
+    fields = row->fields;
+  SourceTypes::Value value;
+  value.type = sourceType(type);
+  if (end)
+    value.visibleFrom = end - source.begin();
+  for (const auto &[name, field] : fields)
+    value.fields.emplace_back(name, sourceType(field));
+  entries[at.getPointer() - source.begin()] = std::move(value);
 }
 
 /// Emit `target op value`: a plain store for `=`, or load, combine, store.
@@ -12987,6 +13098,8 @@ LogicalResult Parser::parseNameStatement() {
       return success();
     }
     Type type = recordOf(*variable).fieldType(*field);
+    if (!type && editorTypes)
+      noteType(editorTypes->unknownFields, fieldAt, {}, recordOf(*variable).fields);
     if (!type)
       return error(fieldAt, std::string(edge ? "relation '" : "component '") +
                                 variable->component + "' has no field '" +
@@ -13294,6 +13407,11 @@ FailureOr<ExprPtr> Parser::parseUnary() {
   while (token.is(Token::LBracket) || token.is(Token::Dot)) {
     llvm::SMLoc at = token.loc;
     if (consumeIf(Token::Dot)) {
+      if (editorTypes)
+        if (Type receiver = typeOf(**primary))
+          if (rowOf(receiver))
+            noteType(editorTypes->receivers, at, receiver);
+      auto fieldAt = token.loc;
       FailureOr<std::string> field = identifier("a field");
       if (failed(field))
         return failure();
@@ -13301,6 +13419,7 @@ FailureOr<ExprPtr> Parser::parseUnary() {
       node->kind = Expr::Of;
       node->loc = at;
       node->field = *field;
+      node->fieldLoc = fieldAt;
       node->operands.push_back(std::move(*primary));
       primary = std::move(node);
       continue;
@@ -13322,11 +13441,27 @@ FailureOr<ExprPtr> Parser::parseUnary() {
       node->loc = at;
       node->name = (*primary)->name;
       node->operands.push_back(std::move(*index));
+      auto dot = token.loc;
       if (consumeIf(Token::Dot)) {
+        if (editorTypes) {
+          if (auto held = bufferNamed(node->name))
+            noteType(editorTypes->receivers, dot, {},
+                     buffers.ofSymbol(held->symbol).fields);
+          else if (auto held = componentGiven(node->name))
+            noteType(editorTypes->receivers, dot, {},
+                     components[held->component].fields);
+          else if (named && named->kind == Variable::Window)
+            noteType(editorTypes->receivers, dot, {},
+                     buffers.ofSymbol(named->component).fields);
+          else if (tables.count(node->name))
+            noteType(editorTypes->receivers, dot, {}, tables[node->name].fields);
+        }
+        auto fieldAt = token.loc;
         FailureOr<std::string> field = identifier("a field");
         if (failed(field))
           return failure();
         node->field = *field;
+        node->fieldLoc = fieldAt;
       }
       primary = std::move(node);
       continue;
@@ -13339,12 +13474,17 @@ FailureOr<ExprPtr> Parser::parseUnary() {
     // (value[i].field: a row of the table a value holds; the row's
     // number first, as for a table by its name.)
     if (token.is(Token::Dot)) {
+      if (editorTypes)
+        if (auto *shape = rowsOf(typeOf(*node->operands[0])))
+          noteType(editorTypes->receivers, token.loc, {}, shape->fields);
       advance();
+      auto fieldAt = token.loc;
       FailureOr<std::string> field = identifier("a field");
       if (failed(field))
         return failure();
       node->kind = Expr::Row;
       node->field = *field;
+      node->fieldLoc = fieldAt;
       std::swap(node->operands[0], node->operands[1]);
     }
     primary = std::move(node);
@@ -13433,6 +13573,8 @@ FailureOr<Let> Parser::parseLet(bool statement) {
   if (consumeIf(Token::LParen)) {
     let.several = true;
     do {
+      if (editorTypes)
+        let.locations.push_back(token.loc);
       FailureOr<std::string> name = identifier("a name");
       if (failed(name))
         return failure();
@@ -13441,6 +13583,8 @@ FailureOr<Let> Parser::parseLet(bool statement) {
     if (failed(expect(Token::RParen, "')'")))
       return failure();
   } else {
+    if (editorTypes)
+      let.locations.push_back(token.loc);
     FailureOr<std::string> name = identifier("a name");
     if (failed(name))
       return failure();
@@ -13452,6 +13596,7 @@ FailureOr<Let> Parser::parseLet(bool statement) {
   if (failed(value))
     return failure();
   let.value = std::move(*value);
+  let.end = previousEnd;
   return let;
 }
 
@@ -13465,6 +13610,11 @@ LogicalResult Parser::emitLet(const Let &let, bool isVar) {
     FailureOr<Variable> row = emitRow(*let.value);
     if (failed(row))
       return failure();
+    if (editorTypes) {
+      Fields fields = row->which ? rowsOf(row->which.getType())->fields
+                                 : tables[row->component].fields;
+      noteType(editorTypes->bindings, let.locations.front(), {}, fields, let.end);
+    }
     bind(let.names[0], *row);
     return success();
   }
@@ -13491,6 +13641,9 @@ LogicalResult Parser::emitLet(const Let &let, bool isVar) {
                    "binding holds: that may be given another meanwhile. "
                    "Keep a copy of a capacity ('as text[N]')");
   }
+  if (editorTypes)
+    for (auto [at, value] : llvm::zip(let.locations, values))
+      noteType(editorTypes->bindings, at, value.getType(), {}, let.end);
   for (auto [name, value] : llvm::zip(let.names, values))
     bind(name, isVar ? Variable::ofVar(value) : Variable::ofValue(value));
   return success();
@@ -13888,6 +14041,7 @@ FailureOr<ExprPtr> Parser::parsePrimary() {
     return node;
   }
   if (consumeIf(Token::Dot)) {
+    node->fieldLoc = token.loc;
     FailureOr<std::string> field = identifier("a field");
     if (failed(field))
       return failure();
@@ -14360,6 +14514,24 @@ FailureOr<SmallVector<mlir::Value>> Parser::emitCall(const Expr &expr) {
 /// fn that gives them, or an `if` whose branches do.
 FailureOr<SmallVector<mlir::Value>>
 Parser::emitSeveral(const Expr &expr, ArrayRef<Type> expected) {
+  auto values = emitSeveralRaw(expr, expected);
+  if (editorTypes && succeeded(values) && expr.loc.isValid() &&
+      sourceMgr.FindBufferContainingLoc(expr.loc) == sourceMgr.getMainFileID()) {
+    auto source = sourceMgr.getMemoryBuffer(sourceMgr.getMainFileID())->getBuffer();
+    auto &entry = editorTypes->expressions[expr.loc.getPointer() - source.begin()];
+    entry.type = "(";
+    for (auto [i, value] : llvm::enumerate(*values)) {
+      if (i)
+        entry.type += ", ";
+      entry.type += sourceType(value.getType());
+    }
+    entry.type += ")";
+  }
+  return values;
+}
+
+FailureOr<SmallVector<mlir::Value>>
+Parser::emitSeveralRaw(const Expr &expr, ArrayRef<Type> expected) {
   Location at = loc(expr.loc);
   auto check = [&](ArrayRef<mlir::Value> values,
                    ArrayRef<const Expr *> from) -> LogicalResult {
@@ -14464,6 +14636,17 @@ Parser::emitSeveral(const Expr &expr, ArrayRef<Type> expected) {
 }
 
 FailureOr<mlir::Value> Parser::emit(const Expr &expr, Type expected) {
+  auto value = emitConverted(expr, expected);
+  if (editorTypes && succeeded(value) && *value) {
+    auto at = expr.loc;
+    if (expr.fieldLoc.isValid())
+      at = expr.fieldLoc;
+    noteType(editorTypes->expressions, at, value->getType());
+  }
+  return value;
+}
+
+FailureOr<mlir::Value> Parser::emitConverted(const Expr &expr, Type expected) {
   FailureOr<mlir::Value> value = emitRaw(expr, expected);
   if (failed(value))
     return failure();
@@ -14931,8 +15114,11 @@ FailureOr<mlir::Value> Parser::emitRaw(const Expr &expr, Type expected) {
       if (variable->kind != Variable::Ref)
         return error(expr.loc, "'" + expr.name + "' has no fields");
       Type type = recordOf(*variable).fieldType(expr.field);
+      auto fieldAt = expr.fieldLoc.isValid() ? expr.fieldLoc : expr.loc;
+      if (!type && editorTypes)
+        noteType(editorTypes->unknownFields, fieldAt, {}, recordOf(*variable).fields);
       if (!type)
-        return error(expr.loc, std::string(relations.count(variable->component)
+        return error(fieldAt, std::string(relations.count(variable->component)
                                                ? "relation '"
                                                : "component '") +
                                    variable->component + "' has no field '" +
@@ -16859,6 +17045,19 @@ Parser::emitInitValues(const ComponentInit &init) {
       values.push_back(noughtOf(loc(init.loc), type));
       continue;
     }
+    if (!value && editorTypes && init.loc.isValid() &&
+        sourceMgr.FindBufferContainingLoc(init.loc) == sourceMgr.getMainFileID()) {
+      auto source = sourceMgr.getMemoryBuffer(sourceMgr.getMainFileID())->getBuffer();
+      auto &required = editorTypes->requiredFields[init.loc.getPointer() - source.begin()];
+      for (const auto &[name, ty] : record.fields) {
+        if (llvm::is_contained(record.hidden, name) ||
+            llvm::any_of(init.fields, [&](const auto &given) { return given.first == name; }))
+          continue;
+        if (!required.empty())
+          required += ", ";
+        required += name + ": " + sourceType(ty);
+      }
+    }
     if (!value)
       return error(init.loc, "'" + init.component + "' needs a value for '" +
                                  field + "'");
@@ -17034,11 +17233,12 @@ SmallVector<std::string> mlir::ent::moduleDirectories(StringRef importer) {
 OwningOpRef<ModuleOp>
 mlir::ent::importEnt(llvm::SourceMgr &sourceMgr, MLIRContext *context,
                      ArrayRef<std::string> directories, ImportedFiles *files,
-                     ModuleFinder find, int64_t moduleCapacity) {
+                     ModuleFinder find, int64_t moduleCapacity, SourceTypes *types) {
   context->loadDialect<EntDialect, arith::ArithDialect, math::MathDialect,
                        memref::MemRefDialect, scf::SCFDialect>();
   Parser parser(sourceMgr, context, directories);
   parser.files = files;
+  parser.editorTypes = types;
   parser.finder = std::move(find);
   parser.moduleCapacity = moduleCapacity;
   return parser.parseModule();

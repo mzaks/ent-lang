@@ -5,6 +5,7 @@
 #include "mlir/IR/OwningOpRef.h"
 
 #include <functional>
+#include <map>
 
 namespace llvm {
 class SourceMgr;
@@ -49,6 +50,27 @@ struct SourceScan {
 };
 SourceScan scanEnt(StringRef text);
 
+/// Optional editor data, indexed by byte offset in the main source buffer.
+/// Own the spellings so they outlive the MLIR context, including when a
+/// later parse error prevents construction of a complete module.
+struct SourceTypes {
+  struct Value {
+    std::string type;
+    std::vector<std::pair<std::string, std::string>> fields;
+    size_t visibleFrom = 0; // after a local's initializer
+  };
+  std::map<size_t, Value> bindings, expressions, receivers;
+  /// Fields available at an unresolved member access, keyed by field offset.
+  std::map<size_t, Value> unknownFields;
+  std::map<size_t, std::string> requiredFields;
+
+  /// Main-buffer boundaries recorded while unwinding a failed parse.
+  size_t failedStatement = llvm::StringRef::npos;
+  size_t failedDeclaration = llvm::StringRef::npos;
+  /// A diagnostic retry must never verify or lower its incomplete program.
+  bool diagnosticsOnly = false;
+};
+
 /// Parse ent-lang source (a `.ent` file, the main buffer of `sourceMgr`)
 /// into a module of the `ent` dialect, with locations pointing into the
 /// source. Reports errors through the context's diagnostics and returns
@@ -64,7 +86,8 @@ OwningOpRef<ModuleOp> importEnt(llvm::SourceMgr &sourceMgr,
                                 ArrayRef<std::string> directories = {},
                                 ImportedFiles *files = nullptr,
                                 ModuleFinder find = {},
-                                int64_t moduleCapacity = 0);
+                                int64_t moduleCapacity = 0,
+                                SourceTypes *types = nullptr);
 
 } // namespace mlir::ent
 

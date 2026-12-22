@@ -1,0 +1,13 @@
+component Position { speed: i32, width: f32 }
+system move() {
+  for p: Position {
+    p.speed = 2
+    let x = p.sped // } ignored
+    let y = x + 1
+    let z = p.wdth
+  }
+}
+system second() { for x: Positon { } }
+fn broken() -> i32 { foo }
+fn broken2() -> i32 { bar }
+world { spawn { Position { speed: 1 } } }

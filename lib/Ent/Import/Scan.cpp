@@ -75,7 +75,9 @@ SourceScan mlir::ent::scanEnt(StringRef text) {
     }
     std::string keyword = word.str();
     size_t name = i + 1;
-    if (word == "extern" &&
+    if (word == "transient" && at(name).isKeyword("unique"))
+      keyword = at(name++).spelling.str();
+    else if (word == "extern" &&
         (at(name).isKeyword("fn") || at(name).isKeyword("proc") ||
          at(name).isKeyword("system")))
       keyword += " " + at(name++).spelling.str();

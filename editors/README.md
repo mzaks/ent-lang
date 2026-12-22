@@ -7,6 +7,20 @@ Three things, which the editors share:
   changes and tells the editor
   - the errors and warnings of the importer, the verifier, scheduling and
     lowering, where they are;
+  - quick fixes for missing `mut`, misspelled components and query fields,
+    and missing imports for components and unique resources. Open the
+    editor's code actions on the highlighted name to review and apply a fix.
+    Ambiguous suggestions are skipped. The same hints appear in `ent check`;
+  - completions for imports, keywords, top-level names, parameters, local
+    bindings and query variables, including imported names after `module::`;
+  - fields after a query binding or unique resource (`p.`, `Window.`), enum
+    cases, and remaining fields in a component initializer;
+  - component suggestions for query bindings and spawns, system and
+    schedule names inside schedules, and signature help inside calls;
+  - **Format Document** uses the same spacing rules as `ent fmt` and honors
+    the editor's indentation settings. Choose two spaces for CLI parity.
+    The formatter preserves line breaks within the program and skips
+    edits while delimiters or string literals are incomplete.
   - the outline of a file;
   - where a name is declared, also in an imported module (go to
     definition);
@@ -14,10 +28,39 @@ Three things, which the editors share:
     and for a system what it reads and writes, whether it acts on the
     outside, and what it waits for in a schedule and why.
 
-  It knows what a program declares at its top level (components, uniques,
-  enums, relations, archetypes, systems, fns, schedules), not yet locals,
-  parameters, fields or the cases of an enum. It reports the first error
-  of a file, as the compiler does. While a file does not parse, its words
+  Try completing `import clo` and selecting `clock` to preview a module.
+  With `import window`, complete `window::cir` or hover over `circle` for its
+  declaration, description and an example. Signature help shows the same
+  notes as you enter arguments. Fields show their owner and type, with
+  comments from the field or its declaration when available.
+
+  For your own modules, start the file with a `//` description. Separate
+  example blocks with a bare `//` line and indent their code by two spaces
+  after the usual `// ` prefix. Examples appear on imported declarations
+  whose names occur in the example. Place additional comments immediately
+  above individual declarations or fields.
+
+  Hover over a local to see its inferred type. Hover over an operator
+  to inspect the result type of that expression. The importer records
+  types as it compiles, including contextual conversions, tuple elements
+  and rows returned by functions. For example, after `let point = road[i]`,
+  typing `point.` suggests the fields of the row. When a file is incomplete,
+  types are available up to the point where the compiler stopped. The
+  server also scans open scopes for names while editing.
+
+  Go to Definition works on local variables, parameters and query bindings.
+  In `p.x`, navigating from `p` selects its binding. Navigating from `x`
+  selects the field in its component declaration, including in an imported
+  module. This also works for field names in `spawn` initializers, unique
+  resources and enum cases.
+
+  Rename Symbol edits a local declaration and the references in its scope,
+  including expressions inside interpolated strings. It declines names that
+  could capture another binding. For a file that parses, it also checks the
+  proposed source before returning edits. Rename is local to one document.
+  Fields and top-level declarations are outside its scope.
+
+  The server reports the first error of a file, as the compiler does. While a file does not parse, its words
   alone say what it and the modules it imports declare: the outline, going
   to a definition and the declaration on hovering stay, and what a system
   reads and writes is what it was when the file last parsed. An imported

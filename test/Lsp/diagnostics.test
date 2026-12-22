@@ -1,0 +1,40 @@
+// RUN: %python %S/Inputs/diagnostics.py ent-lsp
+// RUN: %cached-ent check %S/../../examples/hello.ent
+// RUN: echo "component GameScore { points: i32 }" > %t.ent
+// RUN: %cached-ent check %t.ent
+// RUN: echo "world { spawn { Print { line: \"hi\" } } }" > %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s
+// CHECK: :1:17: error: unknown component 'Print'
+// CHECK: ^~~~~
+// CHECK: help: Import 'console' for 'Print'
+
+// A command-line check only searches explicit module directories.
+// RUN: echo "import shapes" > %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MISSING
+// MISSING: cannot find module 'shapes'
+// RUN: %cached-ent check -I %S/Inputs/project/game %t.ent
+// RUN: echo "component Point { x: f32, y: f32, z: i32 }" > %t.ent
+// RUN: echo "world { spawn { Point { x: 1.0 } } }" >> %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=FIELDS
+// FIELDS: help: Supply these fields in the initializer: y: f32, z: i32
+// RUN: echo "component Point { x: f32 }" > %t.ent
+// RUN: echo "world { spawn { Point { x: 1.0 } } } main {}" >> %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=CAPACITY
+// CAPACITY: help: Add 'capacity N' after a required component
+// RUN: echo "component Point { x: f32 }" > %t.ent
+// RUN: echo "system move() { for p: mut Point { p.x = 2.0 } }" >> %t.ent
+// RUN: echo "schedule frame() { move() } main { frame() }" >> %t.ent
+// RUN: %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=WARNING
+// WARNING: warning: matches no archetype
+
+// Recovery retains the original offsets, ignores dependent references and
+// keeps independent errors in later systems, functions, and the world.
+// RUN: not %cached-ent check %S/Inputs/multiple.ent 2>&1 | FileCheck %s --check-prefix=MULTI --implicit-check-not="error:"
+// MULTI: :4:5: error: 'p' is not 'mut'
+// MULTI: :5:15: error: component 'Position' has no field 'sped'
+// MULTI: :7:15: error: component 'Position' has no field 'wdth'
+// MULTI: help: Replace 'wdth' with 'width'
+// MULTI: :10:26: error: unknown component 'Positon'
+// MULTI: :11:22: error: unknown name 'foo'
+// MULTI: :12:23: error: unknown name 'bar'
+// MULTI: :13:17: error: 'Position' needs a value for 'width'

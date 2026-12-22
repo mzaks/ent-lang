@@ -3,6 +3,7 @@
 // RUN: ent-lsp -lit-test < %s | FileCheck %s
 {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"processId": 1, "capabilities": {}}}
 // CHECK:      "definitionProvider": true
+// CHECK-NEXT: "documentFormattingProvider": true
 // CHECK-NEXT: "documentSymbolProvider": true
 // CHECK-NEXT: "hoverProvider": true
 // -----
@@ -63,7 +64,7 @@
 // A module's system: that it acts on the outside, and what it waits for
 // in a schedule and why.
 // CHECK:      "id": 11
-// CHECK:      "value": "```ent\nsystem write()\n```\nFrom the module `console`.\n\n---\n**reads** `console.Print.line`\n\n**writes** nothing\n\nActs on the outside (console.ent:{{[0-9]+}}), so it keeps its place among all other systems.\n\nIn a schedule, @console.write waits for @move: it has effects outside component access ('ent.invoke').\n"
+// CHECK:      "value": "```ent\nsystem write()\n```\nFrom the module `console`.\n\nThe console:{{.*}}**Example**{{.*}}schedule frame(){{.*}}\n---\n**reads** `console.Print.line`\n\n**writes** nothing\n\nActs on the outside (console.ent:{{[0-9]+}}), so it keeps its place among all other systems.\n\nIn a schedule, @console.write waits for @move: it has effects outside component access ('ent.invoke').\n"
 // -----
 {"jsonrpc": "2.0", "id": 4, "method": "textDocument/hover", "params": {"textDocument": {"uri": "test:///game.ent"}, "position": {"line": 12, "character": 31}}}
 // A fn where it is called.
@@ -73,7 +74,7 @@
 {"jsonrpc": "2.0", "id": 5, "method": "textDocument/hover", "params": {"textDocument": {"uri": "test:///game.ent"}, "position": {"line": 17, "character": 11}}}
 // A module's declaration: read from the module's file.
 // CHECK:      "id": 5
-// CHECK:      "value": "```ent\ncomponent Print { line: text } capacity 1024\n```\nFrom the module `console`.\n\nAt most this many lines of one shape between two `write`s.\n\n"
+// CHECK:      "value": "```ent\ncomponent Print { line: text } capacity 1024\n```\nFrom the module `console`.\n\nAt most this many lines of one shape between two `write`s.\n\n**Example**{{.*}}system greet()
 // -----
 {"jsonrpc": "2.0", "id": 6, "method": "textDocument/definition", "params": {"textDocument": {"uri": "test:///game.ent"}, "position": {"line": 23, "character": 3}}}
 // Where a name is declared, also in another file.
@@ -93,18 +94,18 @@
 // CHECK:      "uri": "file:///game.ent"
 // -----
 {"jsonrpc": "2.0", "id": 8, "method": "textDocument/hover", "params": {"textDocument": {"uri": "test:///game.ent"}, "position": {"line": 12, "character": 7}}}
-// A local is not something the server knows yet.
+// A query binding has its component type.
 // CHECK:      "id": 8
 // CHECK-NEXT: "jsonrpc": "2.0",
-// CHECK-NEXT: "result": null
+// CHECK: "value": "```ent\np: Position\n```"
 // -----
 {"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {"textDocument": {"uri": "test:///game.ent", "version": 2}, "contentChanges": [{"text": "import console\n\n// Where something is.\ncomponent Position { x: f32, y: f32 } capacity 8\nunique Score: i32\nenum Way { Left, Right }\n\n// Twice as much.\nfn twice(x: f32) -> f32 { x * 2.0 }\n\n// Moves everything to the right.\nsystem move() {\n  for p: mut Position { p.x = twice(p.x) }\n}\n\nsystem report() {\n  for p: Position { Score += 1.5 }\n  spawn { Print { line: \"moved\" } }\n}\n\nschedule frame() {\n  move()\n  report()\n  write()\n}\n\nworld { spawn { Position { x: 1.0, y: 2.0 } } }\n\nmain { frame() }\n"}]}}
-// An error is reported where it is, to the end of its line.
+// Underline the literal and suggest a conversion.
 // CHECK:      "method": "textDocument/publishDiagnostics"
-// CHECK:          "message": "a float cannot be used here",
+// CHECK:          "message": "a float cannot be used here\nhelp: Use an integer literal
 // CHECK-NEXT:     "range": {
 // CHECK-NEXT:       "end": {
-// CHECK-NEXT:         "character": 34,
+// CHECK-NEXT:         "character": 32,
 // CHECK-NEXT:         "line": 16
 // CHECK:            "start": {
 // CHECK-NEXT:         "character": 29,
@@ -127,7 +128,7 @@
 // CHECK:          "message": "matches no archetype; the query is removed",
 // CHECK-NEXT:     "range": {
 // CHECK-NEXT:       "end": {
-// CHECK-NEXT:         "character": 44,
+// CHECK-NEXT:         "character": 7,
 // CHECK-NEXT:         "line": 17
 // CHECK:          "severity": 2,
 // CHECK:        "version": 3

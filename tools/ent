@@ -3,6 +3,8 @@
 
   ent doctor
   ent new directory [--template hello|bounce]
+  ent fmt [--check | --stdout] [file.ent ...]
+  ent check [program.ent] [-I dir]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
   ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
   ent map   [program.ent] [-I dir] [-o program.map] [--lens A,B] [--no-window]
@@ -2937,11 +2939,66 @@ def new_project(args):
     print(f"cd {shlex.quote(options.directory)} && ent run")
 
 
+def format_sources(argv):
+    parser = argparse.ArgumentParser(
+        prog="ent fmt", description="Format Ent files in place (default: main.ent).")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true",
+                      help="list files needing formatting and exit with status 1")
+    mode.add_argument("--stdout", action="store_true",
+                      help="print one formatted file without writing it")
+    parser.add_argument("files", nargs="*", default=["main.ent"],
+                        help="source files, or - for standard input")
+    args = parser.parse_args(argv)
+    if len(args.files) > 1 and (args.stdout or "-" in args.files):
+        parser.error("--stdout and standard input require a single source")
+    own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
+    formatter = find_tool("ent-lsp", [path for path in own if path])
+    changes = []
+    for name in args.files:
+        path = os.path.realpath(name)
+        try:
+            if name == "-":
+                source = sys.stdin.buffer.read()
+            else:
+                with open(path, "rb") as stream:
+                    source = stream.read()
+            result = subprocess.run([formatter, "--format-stdin"], input=source,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as error:
+            sys.exit(f"ent fmt: {error}")
+        if result.returncode:
+            reason = result.stderr.decode(errors="replace").strip()
+            sys.exit(f"ent fmt: {name}: {reason or 'formatter failed'}")
+        if not args.check and (args.stdout or name == "-"):
+            sys.stdout.buffer.write(result.stdout)
+        elif source != result.stdout:
+            changes.append((name, path, result.stdout))
+
+    if args.check:
+        for name, _, _ in changes:
+            print(name)
+        return int(bool(changes))
+
+    # Format every input successfully before replacing any file.
+    for name, path, content in changes:
+        try:
+            with tempfile.TemporaryDirectory(dir=os.path.dirname(path)) as directory:
+                temp = os.path.join(directory, "formatted.ent")
+                with open(temp, "wb") as stream:
+                    stream.write(content)
+                shutil.copymode(path, temp)
+                os.replace(temp, path)
+        except OSError as error:
+            sys.exit(f"ent fmt: {name}: {error}")
+    return 0
+
+
 def program_parser():
     parser = argparse.ArgumentParser(
         prog="ent", description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build", "run", "map"])
+    parser.add_argument("command", choices=["build", "run", "map", "check", "fmt"])
     parser.add_argument("program", nargs="?", default="main.ent",
                         help="the .ent file with `main` (default: main.ent)")
     parser.add_argument("sources", nargs="*", metavar="more.c",
@@ -3058,6 +3115,19 @@ def main():
         return doctor()
     if sys.argv[1:2] == ["new"]:
         return new_project(sys.argv[2:])
+    if sys.argv[1:2] == ["fmt"]:
+        return format_sources(sys.argv[2:])
+    if sys.argv[1:2] == ["check"]:
+        parser = argparse.ArgumentParser(
+            prog="ent check", description="Check an ent program or module without building it.")
+        parser.add_argument("program", nargs="?", default="main.ent")
+        parser.add_argument("-I", action="append", default=[], metavar="dir",
+                            help="a directory to find imported modules in")
+        args = parser.parse_args(sys.argv[2:])
+        own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
+        checker = find_tool("ent-lsp", [path for path in own if path])
+        return subprocess.run([checker, "--check", os.path.abspath(args.program),
+                               *[arg for path in args.I for arg in ("-I", path)]]).returncode
     parser = program_parser()
     own, rest = sys.argv[1:], []
     if "--" in own:

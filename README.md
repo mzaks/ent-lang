@@ -2,9 +2,8 @@
 
 A research language built on the Entity Component System pattern; the name
 reads as *Ent*-ity plus *lang*, and as German "entlang" ("along"): systems
-run along the entities their queries match. The semantics are developed
-first as an MLIR dialect (`ent`), written by hand and transformed by passes;
-a surface syntax comes later. (Until 2026-10-01 it was called ecs-lang, with
+run along the entities their queries match. Programs are written in `.ent` files and
+compiled through an MLIR dialect (`ent`). (Until 2026-10-01 it was called ecs-lang, with
 an `ecs` dialect and `ecs_` names in generated C; `bench/RESULTS.md` keeps
 the old names for results taken before.)
 
@@ -128,8 +127,39 @@ main {
 ```
 
 ```sh
+tools/ent check examples/hello.ent
 tools/ent run examples/hello.ent       # or: tools/ent build ... -o hello
 ```
+
+`ent check [file.ent] [-I dir]` checks the current `main.ent` by default.
+It runs the language server's compiler checks, including scheduling and
+capacity checks. It exits with status 1 for errors and 0 for warnings alone.
+The checker and editor can report several independent errors at once.
+They try up to eight parses, stopping early when the boundary of a failed
+statement or declaration is unclear. Fix the earliest error and recheck
+to uncover any remaining issues. Files without `main` are checked as modules.
+Use `ent build` to also compile and link native code. Pass `-I` for any
+extra module directories the editor found by searching the workspace.
+
+### Formatting
+
+`ent fmt` formats `main.ent` in place. You can also name individual files.
+
+```sh
+ent fmt --stdout main.ent       # preview the result
+ent fmt main.ent physics.ent    # update both files
+ent fmt --check *.ent           # list files that need formatting for CI
+ent fmt - < main.ent            # read stdin and write stdout
+```
+
+The formatter uses two spaces per level, normalizes spacing and removes
+trailing whitespace. It keeps comments, string contents and line breaks
+within the program. It checks that formatting preserves the token sequence.
+Unmatched delimiters or incomplete literals stop formatting before any
+files are written. `--check` exits with status 1 when changes are needed.
+Use `ent check` separately to catch compiler errors.
+
+### Building and running
 
 `tools/ent` runs the steps below for a program and the modules it imports
 (it fuses the systems of a schedule that can be, on one core as on all;
@@ -483,6 +513,15 @@ window one small function for each call into raylib, and for sound `tone`
 and `sample`.
 
 ## In an editor
+
+For VS Code, [install the VSIX](editors/README.md#vs-code) alongside the
+SDK. Open a saved `.ent` file, press Ctrl+Space for names in scope, type `.` after a
+query binding for its fields, or use **Format Document** to format the file.
+Completion and hover show source documentation in Zed and VS Code.
+Try completing `import clo` to preview the clock module, or hover over
+`tick` after importing it to see a usage example.
+Hover over a local to inspect its inferred type. **Go to Definition** and
+**Rename Symbol** work on local variables, parameters and query bindings.
 
 `build/bin/ent-lsp` is a language server for `.ent` files: it runs the
 compiler's front end as a file changes and gives an editor its errors and

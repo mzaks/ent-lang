@@ -1,0 +1,32 @@
+// RUN: ent-lsp -lit-test < %s | FileCheck %s
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{}}}
+// CHECK: "completionProvider"
+// CHECK: "documentFormattingProvider": true
+// -----
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"test:///starter.ent","languageId":"ent","version":1,"text":"import console\nsystem greet() {\nspawn { Print { line: \"// } {\" } } // }\n}\nschedule frame() { gre }\nmain { frame() }\nconsole::Pr"}}}
+// -----
+{"jsonrpc":"2.0","id":1,"method":"textDocument/completion","params":{"textDocument":{"uri":"test:///starter.ent"},"position":{"line":4,"character":22}}}
+// CHECK: "id": 1
+// CHECK: "label": "greet"
+// -----
+{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"test:///starter.ent"},"position":{"line":6,"character":11}}}
+// CHECK: "id": 2
+// CHECK: "label": "Print"
+// -----
+{"jsonrpc":"2.0","id":3,"method":"textDocument/formatting","params":{"textDocument":{"uri":"test:///starter.ent"},"options":{"tabSize":2,"insertSpaces":true}}}
+// CHECK: "id": 3
+// CHECK: "newText": "  "
+// CHECK: "line": 2
+// CHECK: "newText": "\n"
+// -----
+{"jsonrpc":"2.0","id":4,"method":"textDocument/formatting","params":{"textDocument":{"uri":"test:///starter.ent"},"options":{"tabSize":4,"insertSpaces":false}}}
+// CHECK: "id": 4
+// CHECK: "newText": "\t"
+// -----
+{"jsonrpc":"2.0","id":5,"method":"textDocument/completion","params":{"textDocument":{"uri":"test:///starter.ent"},"position":{"line":2,"character":39}}}
+// CHECK: "id": 5
+// CHECK: "result": []
+// -----
+{"jsonrpc":"2.0","id":6,"method":"shutdown"}
+// -----
+{"jsonrpc":"2.0","method":"exit"}

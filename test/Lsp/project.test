@@ -84,6 +84,13 @@
 // CHECK:          "severity": 1,
 // CHECK:        "version": 2
 // -----
+// Unsaved comments moved the declaration down in the imported buffer.
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file://@DIR@/game/shapes.ent","languageId":"ent","version":1,"text":"// Shapes.\n//\n//   import shapes\n//   system draw() { for c: Circle {} }\n\nimport sizes\n\n// A round shape with a radius.\ncomponent Circle { r: f32 } capacity 8\n"}}}
+// -----
+{"jsonrpc":"2.0","id":9,"method":"textDocument/hover","params":{"textDocument":{"uri":"file://@DIR@/check/round.ent"},"position":{"line":4,"character":15}}}
+// CHECK: "id": 9
+// CHECK: "value": "```ent\ncomponent Circle { r: f32 } capacity 8\n```\nFrom the module `shapes`.\n\nA round shape with a radius.\n\n**Example**\n\n```ent\nimport shapes\nsystem draw()
+// -----
 {"jsonrpc": "2.0", "id": 8, "method": "shutdown"}
 // -----
 {"jsonrpc": "2.0", "method": "exit"}
