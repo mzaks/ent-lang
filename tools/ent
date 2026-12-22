@@ -6,6 +6,7 @@
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
+  ent test [file.ent | directory ...] [--list] [--filter text] [-I dir]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
   ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
   ent map   [program.ent] [-I dir] [-o program.map] [--lens A,B] [--no-window]
@@ -389,16 +390,22 @@ def made_of(arguments, known={}):
             stdout=subprocess.PIPE, text=True)
         if listed.returncode:
             sys.exit(listed.returncode)
-        sources, assets = [], {}
+        sources, assets, tests = [], {}, []
         for line in listed.stdout.splitlines():
             what, _, rest = line.partition("\t")
             if what == "source":
                 sources.append(rest)
+            elif what == "test":
+                tests.append(rest.split("\t", 2))
             elif what == "asset":
                 name, _, where = rest.partition("\t")
                 assets[name] = where
-        known[key] = (sources, assets)
-    return known[key]
+        known[key] = (sources, assets, tests)
+    sources, assets, tests = known[key]
+    if tests and arguments.command != "test":
+        sys.exit(f"ent: '{arguments.program}' contains tests. Run 'ent test {arguments.program}'.")
+    arguments.tests = tests
+    return sources, assets
 
 
 def capacities(arguments):
@@ -1737,6 +1744,10 @@ def build(arguments, output, directory):
                                          os.path.join(ROOT, "lib")]
     program = arguments.program
     stem = os.path.splitext(os.path.basename(program))[0]
+    # Test artifacts live in a private directory. Keep source filenames
+    # with spaces out of MLIR's space-separated pass options.
+    if arguments.command == "test":
+        stem = "ent_tests"
     # With --capacity, the program as it is with `capacity Name N` after
     # it, which holds over what it and its modules said; read from here,
     # its modules found where it is.
@@ -2995,11 +3006,156 @@ def format_sources(argv):
     return 0
 
 
+def test_files(paths):
+    """Expand directories in a stable order, once per file."""
+    seen = set()
+    for path in paths or ["."]:
+        if os.path.isdir(path):
+            files = []
+            for folder, dirs, names in os.walk(path):
+                dirs[:] = [d for d in dirs if not d.startswith(".") and
+                           d not in ("build", "node_modules", "__pycache__")]
+                files.extend(os.path.normpath(os.path.join(folder, name))
+                             for name in names if name.endswith("_test.ent")
+                             and not name.startswith("."))
+            files.sort()
+        elif os.path.isfile(path):
+            files = [path]
+        else:
+            sys.exit(f"ent test: cannot find '{path}'")
+        for file in files:
+            key = os.path.realpath(file)
+            if key not in seen:
+                seen.add(key)
+                yield file
+
+
+def test_case(executable, env, program, lines, index, name):
+    """A missing completion record is a failure even after a clean exit."""
+    result = executable + f".{index}.result"
+    run_env = dict(env, ENT_TEST_CASE=str(index), ENT_TEST_RESULT=result)
+    status = subprocess.run([executable], env=run_env).returncode
+    record = ""
+    if os.path.isfile(result):
+        with open(result) as stream:
+            record = stream.read().strip()
+    record, _, detail = record.partition("\n")
+    if not status and record == "0 1":
+        print(f"PASS  {program}  {name}", flush=True)
+        return {"passed": True}
+    print(f"FAIL  {program}  {name}", flush=True)
+    failure = {"passed": False}
+    if record == "0 0":
+        message = "No assertions were executed."
+    elif re.fullmatch(r"[1-9][0-9]* [1-9][0-9]*", record):
+        line, column = map(int, record.split())
+        failure.update(line=line, column=column)
+        print(f"  {program}:{line}:{column}: assertion failed")
+        if line <= len(lines):
+            print("  " + lines[line - 1].strip())
+        message = detail
+    elif status < 0:
+        message = f"Process terminated by signal {-status}."
+    else:
+        message = f"Process exited with status {status}" + (
+            "." if record else " before completing the test.")
+    for part in message.splitlines():
+        print("  " + part)
+    failure["message"] = message or "Assertion failed"
+    return failure
+
+
+def test_sources(argv, driver):
+    parser = argparse.ArgumentParser(
+        prog="ent test", description="Run native Ent tests in separate processes.")
+    parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
+    parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--report", metavar="FILE",
+                        help="create a JSON Lines file with one record per completed test")
+    parser.add_argument("--locations", action="store_true", help="include source positions in --list")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--filter", default="", metavar="TEXT", help="substring of the test name")
+    selection.add_argument("--exact", metavar="NAME", help="match a complete, case-sensitive test name")
+    selection.add_argument("--literal", action="append", metavar="TITLE", help="match a quoted title as written in Ent source")
+    parser.add_argument("-I", action="append", default=[], metavar="dir")
+    parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
+    parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
+    options = parser.parse_args(argv)
+    if options.locations and not options.list:
+        parser.error("--locations requires --list")
+    if options.report is not None:
+        try:
+            report = open(options.report, "x", encoding="utf-8")
+        except OSError as error:
+            parser.error(str(error))
+        with report:
+            return run_tests(options, driver, report)
+    return run_tests(options, driver, None)
+
+
+def run_tests(options, driver, report):
+    passed = failed = selected = errors = 0
+    runtime = os.path.join(ROOT, "tools", "ent_test.c")
+    for program in test_files(options.paths):
+        args = driver.parse_args(["test", program, runtime, "--no-cache"])
+        args.I = options.I
+        args.parallel = options.parallel
+        args.threads = options.threads
+        try:
+            sources, _ = made_of(args)
+            if not args.tests:
+                sys.exit(f"ent test: no test declarations in {program}")
+            cases = []
+            for index, (position, name, literal) in enumerate(args.tests, 1):
+                if options.exact is not None and options.exact != name:
+                    continue
+                if options.literal is not None and literal not in options.literal:
+                    continue
+                if options.filter.casefold() not in name.casefold():
+                    continue
+                cases.append((index, name))
+                if options.list:
+                    location = f"{program}:{position}" if options.locations else program
+                    print(f"{location}  {name}")
+            selected += len(cases)
+            if options.list:
+                continue
+            if not cases:
+                continue
+            folders = dict.fromkeys(os.path.dirname(path) for path in sources)
+            env = dict(os.environ, ENT_PROGRAM_DIR=os.pathsep.join(folders))
+            with open(program, encoding="utf-8") as source:
+                lines = source.read().splitlines()
+            with tempfile.TemporaryDirectory() as work:
+                executable = os.path.join(work, "suite")
+                build(args, executable, work)
+                for index, name in cases:
+                    result = test_case(executable, env, program, lines, index, name)
+                    if report:
+                        result.update(file=program, name=name, literal=args.tests[index - 1][2])
+                        print(json.dumps(result), file=report, flush=True)
+                    if result["passed"]:
+                        passed += 1
+                    else:
+                        failed += 1
+        except (SystemExit, OSError) as error:
+            if not isinstance(error, SystemExit) or isinstance(error.code, str):
+                print(error, file=sys.stderr)
+            print(f"ERROR {program}", file=sys.stderr)
+            errors += 1
+    if not selected and not errors:
+        filtered = options.filter or options.exact is not None or options.literal is not None
+        sys.exit("ent test: no tests matched" if filtered else "ent test: no tests found")
+    if not options.list:
+        print(f"{passed} passed, {failed} failed" + (f", {errors} file errors" if errors else ""))
+    return int(bool(failed or errors))
+
+
 def program_parser():
     parser = argparse.ArgumentParser(
         prog="ent", description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build", "run", "map", "check", "fmt", "doc"])
+    parser.add_argument("command", choices=["build", "run", "map", "check", "fmt", "doc", "test"])
     parser.add_argument("program", nargs="?", default="main.ent",
                         help="the .ent file with `main` (default: main.ent)")
     parser.add_argument("sources", nargs="*", metavar="more.c",
@@ -3134,6 +3290,10 @@ def main():
         return subprocess.run([checker, "--check", os.path.abspath(args.program),
                                *[arg for path in args.I for arg in ("-I", path)]]).returncode
     parser = program_parser()
+    if sys.argv[1:2] == ["test"]:
+        if INSTALLED:
+            VENDORED.extend(["-I", os.path.dirname(RAYLIB)])
+        return test_sources(sys.argv[2:], parser)
     own, rest = sys.argv[1:], []
     if "--" in own:
         rest = own[own.index("--") + 1:]

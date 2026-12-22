@@ -20,6 +20,12 @@ namespace mlir::ent {
 /// and where it is.
 struct ImportedFiles {
   std::vector<std::string> sources;
+  /// Test names in dispatch order, if the root is a test file.
+  struct Test {
+    std::string name, literal;
+    unsigned line, column;
+  };
+  std::vector<Test> tests;
   std::vector<std::pair<std::string, std::string>> assets;
 };
 

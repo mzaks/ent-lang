@@ -1,0 +1,14 @@
+component Position { x: f32 } capacity 8
+component Velocity { dx: f32 } capacity 8
+
+fn distance(speed: f32, dt: f32) -> f32 { speed * dt }
+
+system move(dt: f32) {
+  for p: mut Position, v: Velocity {
+    p.x += distance(v.dx, dt)
+  }
+}
+
+schedule tick(dt: f32) {
+  move(dt)
+}

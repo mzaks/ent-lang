@@ -2003,9 +2003,9 @@ def Ent_MainOp : Ent_Op<"main", [
 }
 
 def Ent_CallOp : Ent_Op<"call", [
-    ParentOneOf<["MainOp", "LoopOp"]>,
+    ParentOneOf<["MainOp", "LoopOp", "SystemOp"]>,
     DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
-  let summary = "Run a schedule once, from the entry point";
+  let summary = "Run a schedule once, from the entry point or a test";
   let description = [{
     ```mlir
     ent.call @frame(%dt) : f32

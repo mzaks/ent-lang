@@ -1,0 +1,45 @@
+import motion
+
+prefab moving(x: f32, speed: f32) {
+  Position { x: x }, Velocity { dx: speed }
+}
+
+proc make_ball(positions: mut Position, velocities: mut Velocity) -> entity {
+  let ball = spawn { moving(2.0, 6.0) }
+  ball
+}
+
+test "distance scales with time" {
+  assert distance(6.0, 0.5) == 3.0
+  assert distance(-4.0, 0.5) == -2.0
+}
+
+test "a moving ball has a position and velocity" {
+  let ball = make_ball(Position, Velocity)
+  let matches = for e, p: Position, v: Velocity where e == ball {
+    assert p.x == 2.0
+    assert v.dx == 6.0
+  }
+  assert matches == 1
+}
+
+test "each test starts with its own world" {
+  let count = for p: Position {}
+  assert count == 0
+}
+
+test "a ball moves across two half steps" {
+  given {
+    let ball = make_ball(Position, Velocity)
+    let dt = 0.5
+  }
+  when {
+    run move(dt)
+    run tick(dt)
+    let expected = 2.0 + distance(6.0, dt + dt)
+  }
+  then {
+    assert let x = Position(ball).x
+    assert near(x, expected, 0.001)
+  }
+}

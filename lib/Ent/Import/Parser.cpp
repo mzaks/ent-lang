@@ -479,9 +479,8 @@ private:
   /// Reads `text` as if it stood before the current token, then that
   /// token again: the indexes found by the compiler, and the `near` of a
   /// `for` they serve (--inferred).
-  void splice(StringRef text) {
-    auto copy =
-        llvm::MemoryBuffer::getMemBufferCopy(text, "<found by the compiler>");
+  void splice(StringRef text, StringRef origin = "<found by the compiler>") {
+    auto copy = llvm::MemoryBuffer::getMemBufferCopy(text, origin);
     StringRef bytes = copy->getBuffer();
     foundBuffers.insert(
         sourceMgr.AddNewSourceBuffer(std::move(copy), llvm::SMLoc()));
@@ -737,6 +736,17 @@ private:
   std::string typedComponent;
   LogicalResult parseUnique();
   LogicalResult parseArchetype();
+  llvm::StringSet<> testNames;
+  bool inTest = false;
+  bool inScenario = false;
+  bool inThen = false;
+  unsigned testSteps = 0;
+  LogicalResult parseScenario();
+  LogicalResult parseTestRun();
+  LogicalResult parseTest();
+  LogicalResult finishTests();
+  void emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args);
+  LogicalResult parseAssert(llvm::SMLoc at);
   LogicalResult parseSystem(bool isExtern, bool gpu = false);
   LogicalResult parseFunction(bool proc, bool isExtern);
   LogicalResult parseEnum();
@@ -807,7 +817,7 @@ private:
   FailureOr<ExprPtr> parseStatementValue();
   FailureOr<ExprPtr> parseCountedQuery();
   LogicalResult parseIf();
-  LogicalResult parseIfLet(llvm::SMLoc at);
+  LogicalResult parseIfLet(llvm::SMLoc at, bool assertion = false);
   LogicalResult parseNameStatement();
   LogicalResult parseVar();
   bool ifIsStatement();
@@ -917,7 +927,8 @@ private:
   mlir::Value textIndex(Location at, mlir::Value text, mlir::Value index);
   mlir::Value formatUnsigned(Location at, mlir::Value magnitude);
   FailureOr<mlir::Value> formatValue(llvm::SMLoc at, mlir::Value value);
-  FailureOr<mlir::Value> emitBinary(const Expr &expr, Type expected);
+  FailureOr<mlir::Value> emitBinary(const Expr &expr, Type expected,
+                                     SmallVectorImpl<Value> *compared = nullptr);
   FailureOr<mlir::Value> emitIf(const Expr &expr, Type expected);
   FailureOr<mlir::Value> emitSpawn(const Expr &expr);
   FailureOr<mlir::Value> emitInvoke(const Expr &expr);
@@ -1322,6 +1333,8 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
   if (failed(parseDeclarations()) || hadError ||
       (editorTypes && editorTypes->diagnosticsOnly))
     return nullptr;
+  if (!testNames.empty() && failed(finishTests()))
+    return nullptr;
   if (!foundOf.empty()) {
     emitError(FileLineColLoc::get(context, file, 1, 1))
         << "an index found is of '" << foundOf.begin()->getKey()
@@ -1408,7 +1421,7 @@ LogicalResult Parser::parseDeclarations() {
         (token.is(Token::Eof) ||
          llvm::any_of(std::initializer_list<StringRef>{"system", "gpu", "fn",
                                                        "proc", "extern",
-                                                       "schedule", "world",
+                                                       "schedule", "world", "test",
                                                        "main", "prefab"},
                       [&](StringRef word) { return token.isKeyword(word); })))
       splice(std::exchange(current->found, ""));
@@ -1476,7 +1489,13 @@ LogicalResult Parser::parseDeclarations() {
       consumeIf(Token::Semicolon);
       continue;
     }
-    if (consumeKeyword("component"))
+    if (token.isKeyword("test"))
+      result = parseTest();
+    else if (!testNames.empty() && current == root &&
+             (token.isKeyword("main") || token.isKeyword("world")) &&
+             sourceMgr.FindBufferContainingLoc(token.loc) == sourceMgr.getMainFileID())
+      return error("a test file cannot declare 'main' or 'world'");
+    else if (consumeKeyword("component"))
       result = parseComponent(/*tag=*/false);
     else if (consumeKeyword("tag"))
       result = parseComponent(/*tag=*/true);
@@ -6977,6 +6996,295 @@ FailureOr<ArrayAttr> Parser::parseNameList(StringRef what) {
   return builder.getArrayAttr(names);
 }
 
+// Each test gets a system of its own. Only its name and dispatch are
+// synthetic: keep the original buffer for every statement and diagnostic.
+LogicalResult Parser::parseTest() {
+  auto at = token.loc;
+  if (current != root)
+    return error("a test belongs to a test file, which cannot be imported");
+  if (hasMain || !root->worldSchedule.empty())
+    return error("a test file cannot declare 'main' or 'world'");
+  advance();
+  if (!token.is(Token::String))
+    return error("expected a quoted test name");
+  StringRef literal = token.spelling;
+  auto title = parseString();
+  if (failed(title))
+    return failure();
+  StringRef name = (*title)->name;
+  if ((*title)->kind != Expr::String || name.trim().empty() ||
+      llvm::any_of(name, [](unsigned char c) { return c < ' ' || c == 127; }))
+    return error(at, "a test needs a nonempty, single-line literal name");
+  if (!testNames.insert(name).second)
+    return error(at, "duplicate test '" + name + "'");
+  if (files) {
+    auto [line, column] = sourceMgr.getLineAndColumn(at);
+    files->tests.push_back({name.str(), literal.str(), line, column});
+  }
+
+  std::string id = "__test_case_" + std::to_string(testNames.size());
+  OperationState state(loc(at), SystemOp::getOperationName());
+  state.addAttribute("ent.test_name", builder.getStringAttr(name));
+  state.addAttribute(SymbolTable::getSymbolAttrName(), declareSymbol(at, id));
+  auto *block = new Block();
+  state.addRegion()->push_back(block);
+  Operation *system = builder.create(state);
+  OpBuilder::InsertionGuard guard(builder);
+  builder.setInsertionPointToEnd(block);
+  llvm::SaveAndRestore<Operation *> active(systemOp, system);
+  llvm::SaveAndRestore<bool> body(inSystem, true);
+  llvm::SaveAndRestore<bool> test(inTest, true);
+  if (failed(expect(Token::LBrace, "'{'")))
+    return failure();
+  if (token.isKeyword("given") || token.isKeyword("when") ||
+      token.isKeyword("then")) {
+    if (failed(parseScenario()))
+      return failure();
+  } else {
+    ScopeGuard scope(*this);
+    if (failed(parseStatements()))
+      return failure();
+    advance();
+  }
+  SystemOp::ensureTerminator(system->getRegion(0), builder, loc(at));
+  return success();
+}
+
+// A single scope keeps entity handles and calculated expectations alive
+// across phases. Only a top-level when statement can enter a schedule.
+// In particular, a run cannot invalidate the rows of an active query.
+LogicalResult Parser::parseScenario() {
+  ScopeGuard scope(*this);
+  llvm::SaveAndRestore<bool> scenario(inScenario, true);
+  if (consumeKeyword("given") && failed(parseBlock(false)))
+    return failure();
+  if (failed(expectKeyword("when")) || failed(expect(Token::LBrace, "'{'")))
+    return failure();
+  while (!token.is(Token::RBrace)) {
+    if (consumeKeyword("run")) {
+      if (failed(parseTestRun()))
+        return failure();
+    } else if (failed(parseStatement())) {
+      return failure();
+    }
+    consumeIf(Token::Semicolon);
+  }
+  advance();
+  if (failed(expectKeyword("then")))
+    return failure();
+  llvm::SaveAndRestore<bool> checking(inThen, true);
+  Block *block = builder.getInsertionBlock();
+  Operation *last = block->empty() ? nullptr : &block->back();
+  if (failed(parseBlock(false)))
+    return failure();
+
+  // Check nested expressions and query bodies too, including calls whose
+  // result is only used as part of an assertion.
+  auto first = last ? std::next(last->getIterator()) : block->begin();
+  for (Operation &op : llvm::make_range(first, block->end())) {
+    auto result = op.walk([](Operation *nested) {
+      auto call = dyn_cast<InvokeOp>(nested);
+      if ((call && call.getProc() && !nested->hasAttr("ent.assertion")) ||
+          isa<SpawnOp, DespawnOp, ConnectOp, DisconnectOp, AddOp, RemoveOp,
+              SetOp, RunningOp, SetAddOp, AppendOp, ClearOp, BufferSetOp,
+              BufferFillOp, BufferKeepOp, BufferCopyOp, BufferClaimOp,
+              ApplyOp, CombineOp>(nested)) {
+        nested->emitError("'then' is read-only: move world changes and "
+                          "procedure calls to 'given' or 'when'");
+        return WalkResult::interrupt();
+      }
+      return WalkResult::advance();
+    });
+    if (result.wasInterrupted())
+      return failure();
+  }
+  return expect(Token::RBrace, "'}' after 'then'");
+}
+
+LogicalResult Parser::parseTestRun() {
+  auto at = token.loc;
+  auto name = identifier("a system or schedule");
+  if (failed(name))
+    return failure();
+  bool direct = systems.count(*name);
+  if (!direct && !schedules.count(*name))
+    return error(at, "unknown system or schedule '" + *name + "'");
+  auto &params = direct ? systems[*name] : schedules[*name];
+  SmallVector<Value> args;
+  if (consumeIf(Token::LParen)) {
+    while (!token.is(Token::RParen)) {
+      auto arg = parseExpr();
+      if (failed(arg))
+        return failure();
+      auto value = emit(**arg, args.size() < params.size() ? params[args.size()]
+                                                          : Type());
+      if (failed(value))
+        return failure();
+      args.push_back(*value);
+      if (!consumeIf(Token::Comma))
+        break;
+    }
+    if (failed(expect(Token::RParen, "')'")))
+      return failure();
+  }
+  if (args.size() != params.size())
+    return error(at, "'" + *name + "' takes " + Twine(params.size()) +
+                         " values, and is given " + Twine(args.size()));
+  for (auto [arg, type] : llvm::zip(args, params))
+    if (arg.getType() != type)
+      return error(at, "wrong argument type for '" + *name + "'");
+
+  auto target = symbol(*name);
+  if (direct) {
+    // Use normal schedule lowering for system boundaries and conditions.
+    OpBuilder::InsertionGuard guard(builder);
+    builder.setInsertionPoint(systemOp);
+    OperationState state(loc(at), ScheduleOp::getOperationName());
+    state.addAttribute("ent.test_step", builder.getUnitAttr());
+    auto id = "__test_step_" + std::to_string(++testSteps);
+    state.addAttribute(SymbolTable::getSymbolAttrName(), declareSymbol(at, id));
+    auto *block = new Block();
+    state.addRegion()->push_back(block);
+    state.addRegion();
+    for (Type type : params)
+      block->addArgument(type, loc(at));
+    Operation *schedule = builder.create(state);
+    builder.setInsertionPointToEnd(block);
+    RunOp::create(builder, loc(at), target, block->getArguments());
+    ScheduleOp::ensureTerminator(schedule->getRegion(0), builder, loc(at));
+    target = symbol(id);
+  }
+  CallOp::create(builder, loc(at), target, args);
+  return success();
+}
+
+// The ordinary schedule and main lowering give each invocation a fresh
+// world, including the initializers of its imports. Keep the selection
+// outside the test systems so an unselected test never runs.
+LogicalResult Parser::finishTests() {
+  std::string code =
+      "extern proc __test_select() -> i32\n"
+      "extern proc __test_assert(line: i32, column: i32, ok: bool)\n"
+      "extern proc __test_found(line: i32, column: i32, ok: bool)\n"
+      "extern proc __test_integer(line: i32, column: i32, ok: bool, "
+      "actual: i64, expected: i64, kind: i32, comparison: i32)\n"
+      "extern proc __test_float(line: i32, column: i32, ok: bool, "
+      "actual: f64, expected: f64, comparison: i32)\n"
+      "extern proc __test_near(line: i32, column: i32, actual: f64, "
+      "expected: f64, tolerance: f64)\n"
+      "extern proc __test_finish()\n"
+      "unique __test_id: i32\n"
+      "system __test_start() { __test_id = __test_select() }\n"
+      "system __test_end() { __test_finish() }\n"
+      "schedule __test_run() { __test_start()\n";
+  for (size_t i = 1; i <= testNames.size(); ++i) {
+    std::string id = std::to_string(i);
+    systems["__test_case_" + id] = {};
+    code += "__test_case_" + id + "() run_if __test_id == " + id + "\n";
+  }
+  code += "__test_end() }\nmain { __test_run() }\n";
+  splice(code, "<ent test driver>");
+  return parseDeclarations();
+}
+
+void Parser::emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args) {
+  auto [line, column] = sourceMgr.getLineAndColumn(at);
+  SmallVector<Value> values;
+  for (auto n : {line, column})
+    values.push_back(arith::ConstantIntOp::create(builder, loc(at), n, 32));
+  llvm::append_range(values, args);
+  auto check = InvokeOp::create(builder, loc(at), TypeRange{}, symbol(helper),
+                                values, builder.getUnitAttr());
+  check->setAttr("ent.assertion", builder.getUnitAttr());
+}
+
+LogicalResult Parser::parseAssert(llvm::SMLoc at) {
+  if (consumeKeyword("let"))
+    return parseIfLet(at, /*assertion=*/true);
+
+  auto asDouble = [&](Value v) -> Value {
+    if (v.getType().isF64())
+      return v;
+    return arith::ExtFOp::create(builder, loc(at), builder.getF64Type(), v);
+  };
+  if (token.isKeyword("near") && peek().is(Token::LParen) &&
+      !functions.count("near")) {
+    advance();
+    advance();
+    SmallVector<Value> args;
+    for (unsigned i = 0; i < 3; ++i) {
+      if (i && failed(expect(Token::Comma, "','")))
+        return failure();
+      auto expr = parseExpr();
+      if (failed(expr))
+        return failure();
+      Type type = typeOf(**expr);
+      auto value = emit(**expr, type ? type : builder.getF64Type());
+      if (failed(value))
+        return failure();
+      if (!value->getType().isF32() && !value->getType().isF64())
+        return error((*expr)->loc, "'near' requires floating-point values");
+      args.push_back(asDouble(*value));
+    }
+    if (failed(expect(Token::RParen, "')'")))
+      return failure();
+    emitTestCheck(at, "__test_near", args);
+    return success();
+  }
+
+  auto expr = parseExpr();
+  if (failed(expr))
+    return failure();
+  // Capture the original operands before losing signedness. Never evaluate
+  // either side again for diagnostics, even if a procedure produced it.
+  SmallVector<Value> operands;
+  auto value = (*expr)->kind == Expr::Binary
+                   ? emitBinary(**expr, builder.getI1Type(), &operands)
+                   : emit(**expr, builder.getI1Type());
+  if (failed(value))
+    return failure();
+  if (!value->getType().isInteger(1))
+    return error(at, "an assertion requires a bool");
+  if (operands.empty()) {
+    emitTestCheck(at, "__test_assert", *value);
+    return success();
+  }
+  // Stable codes shared with the test runtime, independent of lexer order.
+  int comparison = 0;
+  switch ((*expr)->op) {
+  case Token::Equal: break;
+  case Token::NotEqual: comparison = 1; break;
+  case Token::Less: comparison = 2; break;
+  case Token::LessEqual: comparison = 3; break;
+  case Token::Greater: comparison = 4; break;
+  case Token::GreaterEqual: comparison = 5; break;
+  default: llvm_unreachable("expected a comparison");
+  }
+  Value op = arith::ConstantIntOp::create(builder, loc(at), comparison, 32);
+  Type type = operands.front().getType();
+  if (isa<FloatType>(type)) {
+    emitTestCheck(at, "__test_float",
+                  {*value, asDouble(operands[0]), asDouble(operands[1]), op});
+    return success();
+  }
+  bool boolean = type.isInteger(1);
+  bool zeroExtend = boolean || isUnsigned(type);
+  for (Value &v : operands) {
+    v = bits(loc(at), v);
+    if (!v.getType().isInteger(64)) {
+      if (zeroExtend)
+        v = arith::ExtUIOp::create(builder, loc(at), builder.getI64Type(), v);
+      else
+        v = arith::ExtSIOp::create(builder, loc(at), builder.getI64Type(), v);
+    }
+  }
+  Value kind = arith::ConstantIntOp::create(
+      builder, loc(at), boolean ? 2 : isUnsigned(type) ? 1 : 0, 32);
+  emitTestCheck(at, "__test_integer",
+                {*value, operands[0], operands[1], kind, op});
+  return success();
+}
+
 // [gpu] system name(params) [reads A, B] [writes C] { statements }
 // extern system name(params) [reads A, B] [writes C]
 LogicalResult Parser::parseSystem(bool isExtern, bool gpu) {
@@ -7918,6 +8226,12 @@ LogicalResult Parser::parseStatement() {
 
 LogicalResult Parser::parseStatementImpl() {
   llvm::SMLoc at = token.loc;
+  if (inScenario && token.isKeyword("run"))
+    return error("'run' belongs directly inside 'when'");
+  if (inScenario && !inThen && token.isKeyword("assert"))
+    return error("put assertions in 'then'");
+  if (inTest && consumeKeyword("assert"))
+    return parseAssert(at);
   if (consumeKeyword("let")) {
     if (atRunning())
       return parseRunning(at);
@@ -11483,6 +11797,8 @@ LogicalResult Parser::parseFor() {
         return failure();
       llvm::SMLoc mutAt = token.loc;
       bool mut = consumeKeyword("mut");
+      if (mut && inThen)
+        return error(mutAt, "'then' is read-only");
       if (mut && optional)
         return error(mutAt, "a component the entity may be without is only "
                             "read: to change it, visit the entities that "
@@ -12549,7 +12865,7 @@ LogicalResult Parser::parseIf() {
 }
 
 // if let x = Component(id).field { found } [else { not found }]
-LogicalResult Parser::parseIfLet(llvm::SMLoc at) {
+LogicalResult Parser::parseIfLet(llvm::SMLoc at, bool assertion) {
   if (inFunction)
     return error(at, "a fn only computes; 'if let' reads another entity's "
                      "field, which a system does");
@@ -12593,6 +12909,9 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at) {
                   .getResult();
     } else {
       auto record = components.find(*source);
+      if (record == components.end() && assertion)
+        return error(sourceAt, "'assert let' expects Component(entity).field "
+                               "or a field of an optional binding");
       if (record == components.end())
         return error(sourceAt,
                      "'if let' reads what may not be there: expected "
@@ -12624,6 +12943,11 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at) {
     }
     if (editorTypes)
       noteType(editorTypes->bindings, nameAt, value.getType());
+    if (assertion) {
+      emitTestCheck(at, "__test_found", there);
+      bind(*name, Variable::ofValue(value));
+      return success();
+    }
     found.push_back({*name, value});
     all = all ? arith::AndIOp::create(builder, loc(at), all, there).getResult()
               : there;
@@ -13003,6 +13327,10 @@ LogicalResult Parser::parseNameStatement() {
 
   // A unique: Unique.field op value, or Unique op value (shorthand).
   auto unique = uniques.find(name);
+  // Counted queries use private scratch writes even in a read-only phase.
+  // Reject user assignments here, before lowering either kind of write.
+  if (!variable && unique != uniques.end() && inThen)
+    return error(at, "'then' is read-only");
   if (!variable && unique != uniques.end() && inFunction)
     return error(at, "a fn only computes; it cannot write unique '" + name +
                          "'. Give the value back and let a system write it");
@@ -16014,7 +16342,8 @@ static bool cheapAndSafe(const Expr &expr) {
   }
 }
 
-FailureOr<mlir::Value> Parser::emitBinary(const Expr &expr, Type expected) {
+FailureOr<mlir::Value> Parser::emitBinary(
+    const Expr &expr, Type expected, SmallVectorImpl<Value> *compared) {
   Location at = loc(expr.loc);
   const Expr &lhs = *expr.operands[0], &rhs = *expr.operands[1];
   if (expr.op == Token::AndAnd || expr.op == Token::OrOr) {
@@ -16237,6 +16566,8 @@ FailureOr<mlir::Value> Parser::emitBinary(const Expr &expr, Type expected) {
   }
   if (!comparison)
     return arithmetic(at, expr.op, *a, *b);
+  if (compared && isa<IntegerType, FloatType>(a->getType()))
+    compared->append({*a, *b});
   if (isa<FloatType>(type)) {
     // (As IEEE 754 says: not a number is unequal to everything, itself
     // too, and neither below nor above anything.)

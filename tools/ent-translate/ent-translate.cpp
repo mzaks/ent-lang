@@ -1312,7 +1312,7 @@ int main(int argc, char **argv) {
       });
   // What a program is made of, for what builds it: one line for each
   // source (`source`, a tab, its path) and each file it declares
-  // (`asset`, its name, its path).
+  // (`asset`, its name, its path). Tests are listed in dispatch order.
   TranslateRegistration sources(
       "ent-to-sources",
       "List the sources of an ent-lang program and the files it declares",
@@ -1323,6 +1323,9 @@ int main(int argc, char **argv) {
           return failure();
         for (const std::string &path : files.sources)
           os << "source\t" << path << "\n";
+        for (const auto &test : files.tests)
+          os << "test\t" << test.line << ":" << test.column << "\t"
+             << test.name << "\t" << test.literal << "\n";
         for (auto &[name, path] : files.assets)
           os << "asset\t" << name << "\t" << path << "\n";
         return success();

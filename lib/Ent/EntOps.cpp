@@ -2040,6 +2040,9 @@ LogicalResult LoopOp::verify() {
 }
 
 LogicalResult CallOp::verifySymbolUses(SymbolTableCollection &symbolTable) {
+  if (auto system = (*this)->getParentOfType<SystemOp>();
+      system && !system->hasAttr("ent.test_name"))
+    return emitOpError("only a test can run a schedule from a system");
   auto schedule =
       symbolTable.lookupNearestSymbolFrom<ScheduleOp>(*this, getScheduleAttr());
   if (!schedule)

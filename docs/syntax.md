@@ -1390,6 +1390,124 @@ component is removed or its entity destroyed.
   module that has a `text` says `import text`. A program run with
   `ENT_TEXT_REPORT` set says at its end how many texts fields held.
 
+## Tests
+
+`test` declares a named case in a file run by `ent test`. Its name is a
+nonempty, single-line string literal, unique in that file. Names cannot
+contain interpolations. Define any helpers or import the modules they
+belong to before the tests that use them.
+
+```ent
+component Position { x: f32 } capacity 8
+prefab point(x: f32) { Position { x: x } }
+
+test "a point keeps its initial position" {
+  let point_id = spawn { point(3.0) }
+  let count = for e, p: Position where e == point_id {
+    assert p.x == 3.0
+  }
+  assert count == 1
+}
+```
+
+The body runs as a system. It can declare local bindings, call functions
+and procedures, construct entities, read and change the world and query it.
+Normal capacity rules apply.
+
+### Scenarios
+
+For tests that exercise systems or schedules, use an optional `given`
+block followed by one `when` and one `then`. The blocks share a local
+scope. Bindings inside nested loops or branches keep their usual scope.
+
+```ent
+unique Score: i32
+system add(amount: i32) { Score += amount }
+schedule turn(amount: i32) { add(amount) }
+
+test "points accumulate over two turns" {
+  given {
+    Score = 2
+    let points = 3
+  }
+  when {
+    run add(points)
+    let halfway = Score
+    run turn(points)
+  }
+  then {
+    assert halfway == 5
+    assert Score == 8
+  }
+}
+```
+
+Set up the world in `given`. Use prefabs and procedures to share setup
+between cases. Both `given` and `when` can call functions and procedures.
+Only the top level of `when` accepts `run`. Each call runs the named system
+or schedule once in the same world, in source order. Parentheses are
+optional for zero arguments. Declare or import targets before the test.
+
+Put assertions in `then`. It can query the world, compute local values and
+call functions. World changes, procedure calls and further runs are
+rejected. For a simple test, keep the flat body shown above.
+
+### Assertions and execution
+
+`assert expression` evaluates a boolean expression once. The first false
+assertion stops that case and reports its source location. The runner
+continues with the next case. A case that executes no assertions fails,
+including when a query containing its only assertion visits no entities.
+Check the query count explicitly when the number of matches matters.
+
+For a direct comparison of integers, floats or booleans, put the actual
+value on the left and the expectation on the right. A failed
+`assert score >= 10` reports both values, for example `actual: 7` and
+`expected: >= 10`. The compiler reuses the values from the comparison.
+Compound boolean conditions keep their usual short-circuit behavior and
+report the failing source line.
+
+Use `assert let` to require a field and bind it in the current scope.
+The lookup accepts the same sources as a single `if let`, including a
+field of an optional binding. A missing entity or component fails the
+case at the lookup, even if the expected field value would be zero.
+
+```ent
+component Point { x: f32 } capacity 8
+
+test "a spawned point has the requested coordinate" {
+  let point = spawn { Point { x: 1.25 } }
+  assert let x = Point(point).x
+  assert near(x, 1.25, 0.001)
+}
+```
+
+`assert near(actual, expected, tolerance)` checks that the absolute
+difference is at most the tolerance. It compares floating-point values
+in double precision. The tolerance must be finite and nonnegative.
+NaN and infinite operands fail. A mismatch reports both values, the
+difference and the tolerance. A declared function named `near` takes
+precedence over the built-in assertion.
+
+A test file has no `main` or `world` of its own. Imported world initializers
+run before each test in the usual dependency order. A test file cannot be
+imported. Place shared fixtures in ordinary modules. Each selected file is
+built once, then each selected case runs in a separate process. Files on
+disk and other external resources are still shared.
+
+With no paths, `ent test` looks recursively for `*_test.ent` under the current
+directory. Explicit file paths can have other names. Use `--list` to list
+cases after parsing or `--list --locations` to include each declaration's
+line and column. Select cases with one of `--filter text` (case-insensitive
+substring), `--exact name` (case-sensitive full name) or `--literal title`
+(the quoted Ent source spelling, including escapes, for editor tasks).
+Repeat `--literal` to select several tests in one build. The optional
+`--report FILE` creates a new JSON Lines file with one result per completed
+case, separate from program output. Assertion failures include one-based
+line and column numbers. Use `-I dir` to add an import directory. An empty selection
+returns a failure status. `--parallel` enables parallel compilation of system
+loops within each case. The runner executes cases in sequence.
+
 ## Schedules
 
 ```

@@ -104,6 +104,7 @@ struct Analysis {
   bool parsed = false;
   std::vector<Declaration> declarations;
   std::vector<Finding> findings;
+  std::vector<Declaration> tests;
 };
 
 Place placeOf(Location location) {
@@ -776,6 +777,14 @@ Analysis analyze(StringRef path, StringRef text,
     declaration.keyword = keyword;
     declaration.kind = kind;
     declaration.place = placeOf(op.getLoc());
+    if (declaration.place.file == "<ent test driver>" || op.hasAttr("ent.test_step"))
+      continue;
+    if (auto title = op.getAttrOfType<StringAttr>("ent.test_name")) {
+      declaration.symbol = title.getValue().str();
+      declaration.keyword = "test";
+      analysis.tests.push_back(std::move(declaration));
+      continue;
+    }
     if (auto name = op.getAttrOfType<StringAttr>(
             SymbolTable::getSymbolAttrName()))
       declaration.symbol = name.getValue().str();
@@ -1552,6 +1561,8 @@ void Server::onSymbols(const lsp::DocumentSymbolParams &params,
     if (declaration.place.file == params.textDocument.uri.file() &&
         declaration.symbol != "world_init")
       own.push_back(&declaration);
+  for (const auto &test : document.latest.tests)
+    own.push_back(&test);
   llvm::sort(own, [](const Declaration *a, const Declaration *b) {
     return std::tie(a->place.line, a->place.column) <
            std::tie(b->place.line, b->place.column);
@@ -1560,7 +1571,10 @@ void Server::onSymbols(const lsp::DocumentSymbolParams &params,
     StringRef name = declaration->symbol == "world_setup"
                          ? StringRef("world")
                          : written(*declaration);
-    lsp::Range selection = rangeAt(declaration->place, name.size());
+    if (declaration->keyword == "test")
+      name = declaration->symbol;
+    lsp::Range selection = rangeAt(declaration->place,
+                                   declaration->keyword == "test" ? 4 : name.size());
     symbols.emplace_back(name, declaration->kind, selection, selection);
     symbols.back().detail = declaration->keyword.str();
   }
@@ -2066,6 +2080,16 @@ void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
                     .Case("enum", Kind::Enum)
                     .Default(Kind::Struct);
     add(written(decl), (decl.keyword + " " + symbol).str(), kind, &decl);
+  }
+  if (!components && !schedule && module.empty() && cursor.scopes.size() == 1)
+    add("test", "keyword", Kind::Keyword);
+  if (!components && !schedule && module.empty() &&
+      llvm::any_of(cursor.scopes, [](const auto &frame) { return frame.head == "test"; })) {
+    add("assert", "keyword", Kind::Keyword);
+    if (before.rtrim().ends_with("assert"))
+      add("near", "near(actual, expected, tolerance)", Kind::Function);
+    for (StringRef word : {"given", "when", "then", "run"})
+      add(word, "keyword", Kind::Keyword);
   }
   if (!components && !schedule && module.empty())
     for (StringRef word : {"import", "component", "tag", "unique", "enum",

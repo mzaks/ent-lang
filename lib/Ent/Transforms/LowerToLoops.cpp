@@ -27252,6 +27252,18 @@ static void lowerRun(IRRewriter &rewriter, RunOp run, Value arena,
   rewriter.eraseOp(run);
 }
 
+static void lowerScheduleCalls(IRRewriter &rewriter, Region &body, Value arena) {
+  SmallVector<CallOp> calls;
+  body.walk([&](CallOp call) { calls.push_back(call); });
+  for (CallOp call : calls) {
+    SmallVector<Value> args(call.getArgs());
+    args.push_back(arena);
+    rewriter.setInsertionPoint(call);
+    rewriter.replaceOpWithNewOp<func::CallOp>(call, call.getSchedule(),
+                                              TypeRange{}, args);
+  }
+}
+
 /// Turn the entry point into the program's `main`: a private function
 /// holding the body, where loops become `scf.while` and schedule calls
 /// calls of the lowered schedules, and a C `main` that creates the world
@@ -27317,15 +27329,7 @@ static LogicalResult lowerMain(IRRewriter &rewriter, MainOp main,
     rewriter.eraseOp(loop);
   }
 
-  SmallVector<CallOp> calls;
-  body.walk([&](CallOp call) { calls.push_back(call); });
-  for (CallOp call : calls) {
-    SmallVector<Value> args(call.getArgs());
-    args.push_back(arena);
-    rewriter.setInsertionPoint(call);
-    rewriter.replaceOpWithNewOp<func::CallOp>(call, call.getSchedule(),
-                                              TypeRange{}, args);
-  }
+  lowerScheduleCalls(rewriter, body.getBody(), arena);
   WorldAccess world(rewriter, layout, arena);
   lowerResourceAccesses(rewriter, body, world);
 
@@ -30010,6 +30014,7 @@ struct EntLowerToLoops
       });
       if (!unsorted.empty()) {
         SmallVector<Operation *> before(queries.begin(), queries.end());
+        func.walk([&](CallOp call) { before.push_back(call); });
         func.walk([&](func::ReturnOp op) { before.push_back(op); });
         for (Operation *op : before) {
           rewriter.setInsertionPoint(op);
@@ -30020,6 +30025,7 @@ struct EntLowerToLoops
                        arena);
         }
       }
+      lowerScheduleCalls(rewriter, func.getBody(), arena);
       // A relation sorted lazily, before each query that goes along it.
       sortBeforeReaders(rewriter, queries, *layout, arena);
       // (What each query becomes is marked as its own: lookups are

@@ -164,6 +164,32 @@ to uncover any remaining issues. Files without `main` are checked as modules.
 Use `ent build` to also compile and link native code. Pass `-I` for any
 extra module directories the editor found by searching the workspace.
 
+### Native tests
+
+Put tests in a `*_test.ent` file. Each case runs in a fresh process with
+its own world. A case must execute at least one boolean assertion.
+
+```ent
+fn square(n: i32) -> i32 { n * n }
+
+test "square handles negative input" {
+  assert square(-4) == 16
+}
+```
+
+```sh
+ent test                     # discover tests under the current directory
+ent test --list              # list test names
+ent test --filter negative   # run matching tests
+ent test path/to/file.ent    # run one file
+```
+
+From a checkout, run `tools/ent test examples/testing` to try
+[the motion tests](examples/testing/motion_test.ent). They use a function,
+a prefab, a procedure and a query. The final case uses `given`, `when` and
+`then` to run a system and a schedule. See [test syntax](docs/syntax.md#tests)
+for execution rules and current limitations.
+
 ### Formatting
 
 `ent fmt` formats `main.ent` in place. You can also name individual files.
