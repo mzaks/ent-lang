@@ -1,0 +1,79 @@
+# ent-lang for Linux x86-64
+
+This development build targets glibc 2.28 or newer. Install an up-to-date Python 3.10 or newer, GCC
+with its C and C++ development files, and binutils. Bounce uses X11 or
+XWayland and OpenGL 3.3. The compiler, LLVM tools, standard modules and a
+static copy of raylib are included.
+
+## Install and run
+
+Keep `install.py`, one trusted `*-glibc228.tar.gz` archive and its adjacent
+`.sha256` file together. In that folder run
+
+```sh
+python3 install.py ent-lang-*-linux-x86_64-glibc228.tar.gz
+export PATH="$HOME/.local/bin:$PATH"
+ent doctor
+ent new hello
+cd hello
+ent check
+ent run
+ent new ../balls --template bounce
+cd ../balls
+ent run
+```
+
+The installer verifies the checksum and runs a native compile and run
+before activating a new SDK. It creates `ent` and `ent-lsp` links under
+`~/.local/bin`. Add the export above to your shell profile if needed.
+Use `--prefix DIR` to install elsewhere. Repeating the command with a
+new archive switches both tools and keeps older versions under
+`share/ent-lang/versions`. The checksum detects corruption. Obtain all
+three files from a trusted source.
+
+If you already extracted the archive, skip installation and use
+`export PATH="$PWD/bin:$PATH"` from the extracted directory instead.
+
+## Find a module or function
+
+Run `ent doc` to list modules, `ent doc console` for the console example and
+`ent doc console::Print` for a declaration. Search with `ent doc --search circle`.
+Open the SDK's `api.html` in a browser, or generate a searchable copy in your
+current directory with `ent doc --html reference.html`. It works offline.
+Source links open GitHub.
+
+## Test a function
+
+Save this as `math_test.ent` and run `ent test` in the same directory.
+
+```ent
+fn square(n: i32) -> i32 { n * n }
+
+test "negative numbers have positive squares" {
+  assert square(-4) == 16
+}
+```
+
+Use `ent test --list` to see test names and `ent test --filter negative`
+to run matching cases. Each test starts in its own process. See
+`examples/testing` in the SDK for a prefab, procedure and query example.
+
+## Your first program
+
+Hello prints five frames. In Bounce, hold the left mouse button to pull
+the balls toward the pointer, Space to freeze them, and Escape to quit.
+Change the 120 in the world's spawn loop to 20 and run it again.
+
+Each project is a single `main.ent` file. Use `ent check` as you edit.
+It reports compiler errors and suggestions without building an executable.
+You can see several errors at once. If a broken statement obscures the rest
+of the file, fix the first error and check again.
+Use `ent fmt` to format `main.ent` in place. Preview the result with
+`ent fmt --stdout` or run `ent fmt --check` to check formatting without
+editing the file. Run `ent run` to see your changes.
+Use `ent build -o demo` to keep the executable or `ent map --no-window` to
+write a world map. You can also pass a filename to these commands.
+
+For parallel builds, `--parallel --threads=ent` avoids a runtime dependency
+on the SDK's OpenMP library. Rebuild default OpenMP programs after moving
+the SDK. Cross-compilation, GPU support and profiling need additional tools.

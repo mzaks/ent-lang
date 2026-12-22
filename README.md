@@ -10,6 +10,24 @@ the old names for results taken before.)
 How it came to be, from the first commit to v0.1, is told in the
 [devlog](docs/devlog/README.md).
 
+## Linux SDK preview
+
+With the [installer, SDK archive and checksum](packaging/QUICKSTART.md) in
+one directory, run
+
+```sh
+python3 install.py ent-lang-*-linux-x86_64-glibc228.tar.gz
+export PATH="$HOME/.local/bin:$PATH"
+ent new playground --template bounce
+cd playground
+ent check
+ent run
+```
+
+The archive includes the Ent compiler, language server, LLVM tools, standard
+modules and static raylib. It still uses Python 3 and the host C/C++ toolchain.
+See [building the SDK](packaging/README.md) to create and test an archive.
+
 ## Build
 
 Requires Homebrew LLVM (tested with 22.1.8, which ships MLIR, FileCheck and
