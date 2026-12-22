@@ -78,6 +78,29 @@ build/bin/ent-opt examples/integrate.mlir --ent-print-access -o /dev/null
 build/bin/ent-opt examples/integrate.mlir --ent-schedule=explain=1
 ```
 
+## API reference
+
+Use `ent doc` to explore the devices and libraries bundled with your SDK.
+From a checkout, use `tools/ent doc`. Only Python is needed.
+
+```sh
+ent doc                         # list modules
+ent doc console                 # read the module example and declarations
+ent doc console::Print          # look up a component and its source location
+ent doc --search circle         # search names, signatures and comments
+ent doc --html reference.html   # generate a searchable offline reference
+```
+
+Open `reference.html` in a browser. Press `/` to search or select a module
+and follow a symbol link such as `#window::circle`. The Linux SDK includes
+a generated `api.html`. Links to the source open the main branch on GitHub.
+
+The generator reads the top-level `.ent` files in [devices](devices) and
+[lib](lib). Start declarations in column one. Put module notes and examples
+in the opening `//` comment block. Leave a blank line after it, then use
+`//` comments immediately above each declaration to document individual
+symbols. The reference includes helper declarations as well as entry points.
+
 ## Writing ent-lang
 
 Programs are written in `.ent` files and imported into the dialect below

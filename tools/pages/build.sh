@@ -87,6 +87,7 @@ else
   echo "warehouse: no film (build/warehouse/film/warehouse.mp4), the page's video is empty"
 fi
 cp "$here/index.html" "$out/index.html"
+python3 tools/ent doc --html "$out/api.html"
 mkdir -p "$out/shots"
 cp "$here"/shots/*.webp "$out/shots/"
 # (No Jekyll: GitHub Pages serves the files as they are.)

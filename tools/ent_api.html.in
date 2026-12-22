@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ent API reference</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --rail: #f5f8fa; --ink: #17283e; --muted: #526882;
+  --line: #dce5eb; --accent: #006c71; --soft: #dff3ef;
+  --code: #10233a; --light: #d3f6f1;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#101a28; --rail:#142233; --ink:#e7f0f8; --muted:#a0b6ca;
+    --line:#2b4056; --accent:#65d9ce; --soft:#173c42; --code:#091321 }
+}
+* { box-sizing:border-box }
+[hidden] { display:none !important }
+body { margin:0; color:var(--ink); background:var(--bg); font:16px/1.6 system-ui,sans-serif }
+a { color:var(--accent); text-underline-offset:3px }
+a:hover { text-decoration:underline }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px }
+.bar { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); z-index:2 }
+.bar>div,.layout { display:flex; max-width:1420px; margin:auto }
+.bar>div { align-items:center; gap:24px; padding:0 28px; height:74px }
+.brand { display:flex; align-items:center; gap:12px; font-size:19px; font-weight:700;
+  letter-spacing:-.6px; color:inherit; text-decoration:none; min-width:220px }
+.brand svg { width:38px; height:38px }
+input,button,select { color:inherit; font:inherit; border:1px solid var(--line);
+  padding:9px 14px; border-radius:8px; background:var(--rail) }
+input { width:min(580px,100%); font-size:15px }
+button { cursor:pointer }
+.bar small { margin-left:auto; color:var(--muted); white-space:nowrap }
+nav,aside { position:sticky; top:74px; align-self:flex-start; max-height:calc(100vh - 74px);
+  overflow:auto; flex:0 0 242px; padding:18px 22px 40px }
+nav h2,aside h2,header span,.kind { text-transform:uppercase; font-weight:700;
+  font-size:11px; letter-spacing:1.35px; color:var(--muted) }
+nav h2,aside h2 { margin:16px 9px 10px }
+nav a,aside a { display:flex; align-items:center; justify-content:space-between;
+  text-decoration:none; color:inherit; font-size:14px; padding:5px 10px; border-radius:6px }
+nav small,.source { font-size:12px; color:var(--muted) }
+nav a[aria-current],nav a:hover,aside a:hover { color:var(--accent); background:var(--soft) }
+nav a[aria-current] { font-weight:700 }
+aside a { overflow-wrap:anywhere; color:var(--muted); font:13px/1.4 monospace }
+main { flex:1; min-width:0; padding:30px 38px 80px; border-left:1px solid var(--line) }
+header,article,section { scroll-margin-top:94px }
+h1 { margin:6px 0 16px; font-size:clamp(30px,5vw,46px); line-height:1.15; letter-spacing:-1.6px }
+pre,code { font:14px/1.6 ui-monospace,monospace }
+pre { margin:12px 0; padding:14px 18px; border-radius:8px; background:var(--rail);
+  white-space:pre-wrap; overflow-wrap:anywhere }
+header pre { background:var(--code); color:var(--light) }
+code,.kind { color:var(--accent); background:var(--soft); border-radius:4px; padding:2px 5px }
+p { margin:14px 0; overflow-wrap:anywhere }
+.deps,#status { color:var(--muted); font-size:14px }
+article { padding:24px 0 12px; border-top:1px solid var(--line); margin-top:12px }
+article:target { border-color:var(--accent) }
+article div { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+article a { color:inherit; text-decoration:none }
+article h2 { font-size:21px; letter-spacing:-.4px; margin:0; overflow-wrap:anywhere }
+.source { margin-left:auto }
+#menu { display:none }
+@media(max-width:1050px) { aside,.bar small { display:none } }
+@media(max-width:760px) {
+  .bar>div { flex-wrap:wrap; height:auto; gap:10px; padding:10px 16px }
+  .brand { min-width:0; font-size:17px }
+  .brand svg { width:32px; height:32px }
+  #menu { display:block; margin-left:auto; font-size:14px; padding:6px 10px }
+  .layout { display:block }
+  nav { position:static; max-height:none; display:none; padding-top:0 }
+  nav.open { display:block }
+  input { width:100%; font-size:16px }
+  main { padding:22px 16px; border:0 }
+  header,article,section { scroll-margin-top:134px }
+  .source { margin-left:0 }
+}
+</style>
+<div class="bar"><div>
+<a class="brand" href="#console"><!--LOGO-->Ent API reference</a>
+<button id="menu" aria-controls="modules" aria-expanded="false">Modules</button>
+<input type="search" id="query" aria-label="Search reference" placeholder="Search modules, symbols and descriptions">
+<small>Press / to search</small>
+</div></div>
+<div class="layout">
+<nav id="modules" aria-label="Modules"><!--NAV--></nav>
+<main><div id="status" role="status"></div><!--CONTENT--></main>
+<aside aria-label="On this page"></aside>
+</div>
+<script>
+const query = document.querySelector('#query');
+const nav = document.querySelector('nav');
+const menu = document.querySelector('#menu');
+const aside = document.querySelector('aside');
+const statusLine = document.querySelector('#status');
+const sections = [...document.querySelectorAll('section')];
+const entries = [...document.querySelectorAll('article')];
+const keywords = new Map([...entries, ...document.querySelectorAll('section header')].map(el =>
+  [el, (el.id + ' ' + el.textContent).toLowerCase().replace(/\s+/g,' ')]));
+function toggleMenu(show) {
+  nav.classList.toggle('open', show);
+  menu.setAttribute('aria-expanded', String(show));
+  if (show) window.scrollTo(0,0);
+}
+function display() {
+  toggleMenu(false);
+  const target = document.getElementById(location.hash.slice(1));
+  const active = target?.closest('section') || sections.find(s => s.id === 'console');
+  const term = query.value.trim().toLowerCase();
+  let count = 0;
+  for (const section of sections) {
+    const header = section.querySelector('header');
+    const intro = term && keywords.get(header).includes(term);
+    let matches = 0;
+    for (const entry of section.querySelectorAll('article')) {
+      entry.hidden = !!term && !keywords.get(entry).includes(term);
+      if (!entry.hidden) matches++;
+    }
+    count += matches;
+    section.hidden = term ? !matches && !intro : section !== active;
+    for (const child of header.children)
+      child.hidden = !!term && !intro && child.tagName !== 'H1';
+  }
+  statusLine.textContent = term ? (sections.every(s => s.hidden) ? 'No matches. Try a shorter search.' :
+    count + (count === 1 ? ' declaration' : ' declarations') + ' matched') : '';
+  for (const link of nav.querySelectorAll('a')) {
+    if (!term && link.hash === '#' + active.id) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  aside.replaceChildren();
+  if (!term) {
+    const title = document.createElement('h2');
+    title.textContent = 'On this page';
+    aside.append(title);
+    for (const link of active.querySelectorAll('article h2 a'))
+      aside.append(link.cloneNode(true));
+  }
+  document.title = (term || active.id) + ' · Ent API reference';
+  if (!term && target?.matches('article')) target.scrollIntoView();
+  else window.scrollTo(0,0);
+}
+function navigate() { query.value = ''; display() }
+window.addEventListener('hashchange', navigate);
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link && link.hash === location.hash) navigate();
+});
+menu.addEventListener('click', () => toggleMenu(!nav.classList.contains('open')));
+query.addEventListener('input', display);
+document.addEventListener('keydown', event => {
+  if (event.key === '/' && event.target !== query && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault();
+    query.select();
+  }
+});
+display();
+</script>
+</html>

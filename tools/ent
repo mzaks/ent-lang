@@ -2,6 +2,7 @@
 """Build and run ent-lang programs.
 
   ent doctor
+  ent doc [module | module::name | --search term | --html file]
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
@@ -2998,7 +2999,7 @@ def program_parser():
     parser = argparse.ArgumentParser(
         prog="ent", description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build", "run", "map", "check", "fmt"])
+    parser.add_argument("command", choices=["build", "run", "map", "check", "fmt", "doc"])
     parser.add_argument("program", nargs="?", default="main.ent",
                         help="the .ent file with `main` (default: main.ent)")
     parser.add_argument("sources", nargs="*", metavar="more.c",
@@ -3115,6 +3116,10 @@ def main():
         return doctor()
     if sys.argv[1:2] == ["new"]:
         return new_project(sys.argv[2:])
+    if sys.argv[1:2] == ["doc"]:
+        sys.dont_write_bytecode = True
+        import ent_docs
+        return ent_docs.main(sys.argv[2:])
     if sys.argv[1:2] == ["fmt"]:
         return format_sources(sys.argv[2:])
     if sys.argv[1:2] == ["check"]:

@@ -1,0 +1,15 @@
+// RUN: %cached-ent doc console::Print | FileCheck %s --check-prefix=PRINT
+// PRINT: import console
+// PRINT: component Print { line: text } capacity 1024
+// PRINT: At most this many lines
+// PRINT: devices/console.ent:
+// RUN: %cached-ent doc layout_window::says_padding | FileCheck %s --check-prefix=MULTI
+// MULTI: fn says_padding(
+// MULTI-NEXT: -> text[126]
+// RUN: %cached-ent doc --search WINDOW::CIRCLE | FileCheck %s --check-prefix=SEARCH
+// SEARCH: window::circle {{ *}}extern proc circle(
+// RUN: not %cached-ent doc console::missing 2>&1 | FileCheck %s --check-prefix=MISSING
+// MISSING: Unknown topic
+// RUN: not %cached-ent doc --search nonexistent_ent_function
+// RUN: %cached-ent doc --html %t.html
+// RUN: %python %S/Inputs/api_docs.py %t.html
