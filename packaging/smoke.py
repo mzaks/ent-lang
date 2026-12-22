@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as xml
 
 
 def smoke(archive, work):
@@ -44,13 +45,17 @@ def smoke(archive, work):
     run("ent", "doc", "--html", work / "reference.html")
     if (work / "reference.html").read_bytes() != (sdk / "api.html").read_bytes():
         raise RuntimeError("SDK reference differs from installed sources")
+    junit = work / "junit.xml"
     coverage = work / "coverage.json"
     report = work / "test results.jsonl"
     if "6 passed, 0 failed" not in run("ent", "test", sdk / "examples/testing",
-                                      "--coverage-report", coverage, "--report", report):
+                                      "--coverage-report", coverage, "--report", report,
+                                      "--min-coverage", "100", "--report-junit", junit):
         raise RuntimeError("SDK native tests failed")
     lines = json.loads(coverage.read_text())
-    if not lines["covered"] or lines["covered"] > lines["total"]:
+    if xml.parse(junit).getroot().get("tests") != "6":
+        raise RuntimeError("SDK JUnit report failed")
+    if not lines["branches_total"] or not lines["covered"] or lines["covered"] > lines["total"]:
         raise RuntimeError("SDK coverage report failed")
     results = [json.loads(line) for line in report.read_text().splitlines()]
     if len(results) != 6 or not all(case["passed"] and case["literal"] for case in results):

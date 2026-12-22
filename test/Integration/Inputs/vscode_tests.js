@@ -96,6 +96,15 @@ exports.run = async function () {
   await expectCoverage(1);
   assert.ok(await vscode.workspace.applyEdit(fix));
   await expectCoverage(0);
+  const branch = new vscode.WorkspaceEdit();
+  branch.replace(file.uri, new vscode.Range(0, 0, editor.document.lineCount, 0),
+    'fn sign(n: i32) -> i32 { if n > 0 { 1 } else { 0 } }\ntest "positive" { assert sign(1) == 1 }\n');
+  assert.ok(await vscode.workspace.applyEdit(branch));
+  await vscode.commands.executeCommand('ent.coverageFile');
+  await expectCoverage(1);
+  assert.match(missed()[0].message, /false branch not taken/);
+  await vscode.commands.executeCommand('ent.clearCoverage');
+  await expectCoverage(0);
   await editor.document.save();
   fs.writeFileSync(vscode.workspace.workspaceFolders[0].uri.fsPath + '/passed', 'ok');
 };
