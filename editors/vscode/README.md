@@ -27,6 +27,20 @@ Open the Testing view to discover `*_test.ent` files in a trusted
 workspace. Opening a saved Ent file also discovers tests in it.
 Run a case from the gutter or select **Test: Run Test at Cursor**.
 Use Test Explorer to run a file, a selection or the whole workspace.
+Properties appear alongside tests. To repeat a failure, place the cursor inside
+the property and run **ent-lang: Replay Last Property Failure at Cursor**.
+Replay regenerates the saved case against your current code.
+
+Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
+to see missed lines in the editor and Problems panel. The Ent coverage
+output shows totals. Use **ent-lang: Clear Coverage** to remove the warnings.
+The CLI and language server must use the same SDK and cache directory.
+
+With a test file active, run **ent-lang: Preview Mutations in Test File**
+or **ent-lang: Mutate Test File**. **ent-lang: Mutate Project** runs the
+active workspace folder's suites. The Ent mutations output shows progress.
+Survivors and timeouts appear as warnings in Problems. Editing Ent code
+or running **ent-lang: Clear Mutation Diagnostics** clears the warnings.
 Failed assertions include the Ent message and a link to the source.
 The extension saves edited files before running and compiles each
 selected file once.

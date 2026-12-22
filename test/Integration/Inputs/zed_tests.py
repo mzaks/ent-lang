@@ -25,6 +25,7 @@ def run(task, status=0):
 
 with tempfile.TemporaryDirectory() as work:
     os.chdir(work)
+    os.environ["ENT_CACHE"] = str(Path(work) / "cache")
     Path("tools").mkdir()
     Path("tools/ent").symlink_to(root / "tools/ent")
     suite = Path("a case_test.ent").absolute()
@@ -32,7 +33,7 @@ with tempfile.TemporaryDirectory() as work:
     suite.write_text(f'test {title} {{ assert true }}\n'
                      'test "a" { assert false }\n')
     captures = {"$ZED_FILE": str(suite), "$ZED_CUSTOM_ent_test": title}
-    single, file, listing, project = tasks
+    single, file, listing, project, replay, preview, mutate, mutate_project, coverage, all_coverage, clear = tasks
     assert "ent-test" in single["tags"]
     assert "1 passed, 0 failed" in run(single)
     assert f"{suite}:2:12: assertion failed" in run(file, 1)
@@ -40,3 +41,38 @@ with tempfile.TemporaryDirectory() as work:
     assert "1 passed, 1 failed" in run(project, 1)
     captures["$ZED_CUSTOM_ent_test"] = '"a"'
     assert "0 passed, 1 failed" in run(single, 1)
+
+    suite.write_text("""generator proc choose() -> i32 {
+  let n = any(i32, 0, 100)
+  n
+}
+property "threshold" {
+  given { let n = choose() }
+  when {}
+  then { assert n < 7 }
+}
+test "threshold extra" { assert true }
+""")
+    captures["$ZED_CUSTOM_ent_test"] = '"threshold"'
+    assert "ent-property" in single["tags"] and "ent-property" in replay["tags"]
+    assert "no saved failure" in run(replay, 1)
+    failure = run(single, 1)
+    assert "case: 2" in failure and "actual: 7" in failure and "0 passed, 1 failed" in failure
+    assert run(replay, 1) == failure
+    suite.write_text(suite.read_text().replace("n < 7", "n <= 100"))
+    assert "1 passed, 0 failed" in run(replay)
+
+    suite.write_text('fn qualifies(n: i32) -> bool { n >= 10 }\n'
+                     'test "above" { assert qualifies(11) }\n')
+    assert ">= -> >" in run(preview)
+    output = run(mutate, 1)
+    assert f"{suite}:1:" in output and "SURVIVED  >= -> >" in output, output
+    suite.write_text(suite.read_text() + 'test "at minimum" { assert qualifies(10) }\n')
+    assert "1 killed, 0 survived" in run(mutate_project)
+
+    suite.write_text('fn unused(n: i32) -> i32 { n + 2 }\n' + suite.read_text())
+    for task in (coverage, all_coverage):
+        assert "Coverage: 1/2" in run(task)
+        assert len(list(Path("cache/coverage").glob("*.json"))) == 1
+        run(clear)
+        assert not list(Path("cache/coverage").glob("*.json"))

@@ -155,7 +155,7 @@
         },
         {
           "name": "keyword.other.declaration.ent",
-          "match": "\\b(import|const|component|tag|unique|enum|relation|archetype|system|extern|fn|proc|schedule|world|main|test|default_capacity|capacity|optional|reads|writes)\\b"
+          "match": "\\b(import|const|component|tag|unique|enum|relation|archetype|system|extern|fn|proc|schedule|world|main|test|property|generator|default_capacity|capacity|optional|reads|writes)\\b"
         },
         {
           "name": "keyword.other.ent",
@@ -209,7 +209,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.ent",
-          "match": "\\b(min|max|len|connect)\\b(?=\\s*\\()"
+          "match": "\\b(min|max|len|near|connect)\\b(?=\\s*\\()"
         },
         {
           "match": "(\\.)([a-z_][A-Za-z0-9_]*)(?=\\s*\\()",

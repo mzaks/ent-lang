@@ -122,3 +122,8 @@
 (test_run system: (qualified_name name: (identifier) @function))
 (assertion (call function: (identifier) @function.builtin
   (#eq? @function.builtin "near")))
+
+[ "property" "generator" ] @keyword
+(generator name: (identifier) @function)
+((call function: (identifier) @function.builtin)
+  (#eq? @function.builtin "any"))

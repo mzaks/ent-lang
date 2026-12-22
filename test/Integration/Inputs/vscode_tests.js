@@ -10,7 +10,8 @@ exports.run = async function () {
   assert.equal(controller.items.size, 1);
   let file;
   controller.items.forEach(item => { file = item; });
-  assert.equal(file.children.size, 2);
+  assert.equal(file.children.size, 3);
+  assert.equal(file.children.get('"threshold"').description, 'property');
   assert.equal(file.children.get('"ball moves"').range.end.line, 7);
 
   // Observe the results delivered to the real Test Explorer.
@@ -31,13 +32,22 @@ exports.run = async function () {
     seen.length = 0;
     await vscode.commands.executeCommand(command);
     for (let n = 0; n < 150 && seen.length < expected.length; n++) await delay(100);
+    const property = seen.find(entry => entry[1] === 'threshold');
+    let seed;
+    if (property) {
+      assert.match(property[3], /actual: 7/);
+      seed = property[3].match(/seed: (\d+), case: 2/)[1];
+      property[3] = 'verified';
+    }
     assert.deepEqual(seen, expected);
+    return seed;
   }
   // Give Code time to publish the newly discovered items to the workbench.
   await delay(1500);
   const pass = ['passed', 'ball', undefined, undefined];
   const fail = ['failed', 'ball moves', 5, 'actual: 4\nexpected: 5'];
-  await check('testing.runAll', [pass, fail]);
+  const prop = ['failed', 'threshold', 15, 'verified'];
+  await check('testing.runAll', [pass, fail, prop]);
   const editor = await vscode.window.showTextDocument(file.uri);
   await delay(500);
   for (const [line, expected] of [[1, pass], [5, fail]]) {
@@ -45,5 +55,47 @@ exports.run = async function () {
     await delay(150);
     await check('testing.runAtCursor', [expected]);
   }
+  editor.selection = new vscode.Selection(15, 6, 15, 6);
+  await delay(150);
+  const seed = await check('testing.runAtCursor', [prop]);
+  assert.equal(await check('ent.replayProperty', [prop]), seed);
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(file.uri, new vscode.Range(0, 0, editor.document.lineCount, 0),
+    'fn qualifies(n: i32) -> bool { n >= 10 }\ntest "above" { assert qualifies(11) }\n');
+  assert.ok(await vscode.workspace.applyEdit(edit));
+  await vscode.window.showTextDocument(file.uri);
+  await vscode.commands.executeCommand('ent.previewMutations');
+  await vscode.commands.executeCommand('ent.mutateFile');
+  const warnings = () => vscode.languages.getDiagnostics(file.uri)
+    .filter(item => item.source === 'Ent mutations');
+  for (let n = 0; n < 30 && !warnings().length; n++) await delay(100);
+  assert.equal(warnings().length, 1);
+  assert.equal(editor.document.getText(warnings()[0].range), '>=');
+  assert.match(warnings()[0].message, /Surviving mutation/);
+  const fix = new vscode.WorkspaceEdit();
+  fix.insert(file.uri, new vscode.Position(0, 0), '// edited\n');
+  assert.ok(await vscode.workspace.applyEdit(fix));
+  await delay(250);
+  assert.equal(warnings().length, 0);
+  const extra = new vscode.WorkspaceEdit();
+  extra.insert(file.uri, new vscode.Position(0, 0), 'fn unused(n: i32) -> i32 { n + 1 }\n');
+  assert.ok(await vscode.workspace.applyEdit(extra));
+  await vscode.window.showTextDocument(file.uri);
+  const missed = () => vscode.languages.getDiagnostics(file.uri)
+    .filter(item => item.source === 'Ent coverage');
+  async function expectCoverage(count) {
+    for (let n = 0; n < 60 && missed().length !== count; n++) await delay(100);
+    assert.equal(missed().length, count, JSON.stringify(vscode.languages.getDiagnostics(file.uri)));
+    if (count) assert.equal(missed()[0].range.start.line, 0);
+  }
+  await vscode.commands.executeCommand('ent.coverageFile');
+  await expectCoverage(1);
+  await vscode.commands.executeCommand('ent.clearCoverage');
+  await expectCoverage(0);
+  await vscode.commands.executeCommand('ent.coverageProject');
+  await expectCoverage(1);
+  assert.ok(await vscode.workspace.applyEdit(fix));
+  await expectCoverage(0);
+  await editor.document.save();
   fs.writeFileSync(vscode.workspace.workspaceFolders[0].uri.fsPath + '/passed', 'ok');
 };

@@ -2,7 +2,7 @@
   "name": "ent-lang",
   "displayName": "ent-lang",
   "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
-  "version": "0.3.0",
+  "version": "0.6.0",
   "publisher": "ent-lang",
   "license": "MIT",
   "icon": "icons/ent-lang.png",
@@ -50,7 +50,22 @@
         }
       }
     },
+    "menus": {
+      "editor/context": [
+        { "command": "ent.coverageFile", "when": "editorLangId == ent", "group": "testing" },
+        { "command": "ent.mutateFile", "when": "editorLangId == ent", "group": "testing" },
+        { "command": "ent.replayProperty", "when": "editorLangId == ent", "group": "testing" }
+      ]
+    },
     "commands": [
+      { "command": "ent.replayProperty", "title": "ent-lang: Replay Last Property Failure at Cursor" },
+      { "command": "ent.previewMutations", "title": "ent-lang: Preview Mutations in Test File" },
+      { "command": "ent.mutateFile", "title": "ent-lang: Mutate Test File" },
+      { "command": "ent.mutateProject", "title": "ent-lang: Mutate Project" },
+      { "command": "ent.clearMutations", "title": "ent-lang: Clear Mutation Diagnostics" },
+      { "command": "ent.coverageFile", "title": "ent-lang: Coverage for Test File" },
+      { "command": "ent.coverageProject", "title": "ent-lang: Coverage for Project" },
+      { "command": "ent.clearCoverage", "title": "ent-lang: Clear Coverage" },
       { "command": "ent.restartServer", "title": "ent-lang: Restart the language server" }
     ]
   },

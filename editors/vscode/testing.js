@@ -8,14 +8,14 @@ const { driverPath } = require('./server');
 // Discover incomplete files without building them. Keep the source spelling
 // for --literal so only Ent needs to interpret escape sequences.
 function declarations(text) {
-  const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]|\btest\b|\S/g;
+  const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]|\b(?:test|property)\b|\S/g;
   const cases = [];
-  let depth = 0, start, current;
+  let depth = 0, start, current, property;
   for (const match of text.matchAll(tokens)) {
     const word = match[0];
     if (word.startsWith('//')) continue;
     if (start !== undefined && word.startsWith('"')) {
-      current = { start, literal: word, end: match.index + word.length };
+      current = { start, property, literal: word, end: match.index + word.length };
       cases.push(current);
     }
     if (word === '{') depth++;
@@ -26,47 +26,54 @@ function declarations(text) {
         current = undefined;
       }
     }
-    start = !depth && word === 'test' ? match.index : undefined;
+    property = word === 'property';
+    start = !depth && (word === 'test' || property) ? match.index : undefined;
   }
   return cases;
 }
 
-async function execute(items, run, token) {
-  const uri = items[0].uri;
+async function runDriver(uri, args, token, append) {
   const folder = vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath;
   const config = vscode.workspace.getConfiguration('ent', uri);
   const driver = driverPath(config.get('test.path'), folder ? [folder] : []);
   if (!driver) throw Error('Install the Ent SDK or set ent.test.path to the ent executable.');
+  const child = spawn(driver, args, {
+    cwd: folder || path.dirname(uri.fsPath), detached: process.platform !== 'win32',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const cancel = token.onCancellationRequested(() => {
+    if (!child.pid) return;
+    try {
+      if (process.platform === 'win32') child.kill();
+      else process.kill(-child.pid, 'SIGTERM');
+    } catch { /* The process already exited. */ }
+  });
+  let tail = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', text => {
+      tail = (tail + text).slice(-4096);
+      append(text);
+    });
+  }
+  try {
+    const code = await new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', resolve);
+    });
+    return { code, tail };
+  } finally { cancel.dispose(); }
+}
+
+async function execute(items, run, token, replay) {
+  const uri = items[0].uri;
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ent-vscode-'));
   const report = path.join(tmp, 'results.jsonl');
   try {
-    const args = ['test', uri.fsPath, '--report', report];
+    const args = ['test', uri.fsPath, '--report', report, replay ? '--replay' : '--remember'];
     for (const item of items) args.push('--literal', item.id);
-    const child = spawn(driver, args, {
-      cwd: folder || path.dirname(uri.fsPath), detached: process.platform !== 'win32',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const cancel = token.onCancellationRequested(() => {
-      if (!child.pid) return;
-      try {
-        if (process.platform === 'win32') child.kill();
-        else process.kill(-child.pid, 'SIGTERM');
-      } catch { /* The process already exited. */ }
-    });
-    let tail = '';
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.setEncoding('utf8');
-      stream.on('data', text => {
-        tail = (tail + text).slice(-4096);
-        run.appendOutput(text.replace(/\r?\n/g, '\r\n'));
-      });
-    }
-    try {
-      await new Promise((resolve, reject) => {
-        child.once('error', reject);
-        child.once('close', resolve);
-      });
-    } finally { cancel.dispose(); }
+    const { tail } = await runDriver(uri, args, token,
+      text => run.appendOutput(text.replace(/\r?\n/g, '\r\n')));
     if (token.isCancellationRequested) return;
     const records = new Map();
     const data = await fs.readFile(report, 'utf8').catch(error => {
@@ -84,7 +91,9 @@ async function execute(items, run, token) {
       } else if (result.passed) {
         run.passed(item);
       } else {
-        const message = new vscode.TestMessage(result.message);
+        const hint = result.case && !replay
+          ? '\nRun “ent-lang: Replay Last Property Failure at Cursor” to repeat this case.' : '';
+        const message = new vscode.TestMessage(result.message + hint);
         if (result.line) {
           const line = result.line - 1;
           // Ent columns count UTF-8 bytes. VS Code positions count UTF-16 units.
@@ -100,7 +109,134 @@ async function execute(items, run, token) {
   }
 }
 
+function registerMutations(context) {
+  const diagnostics = vscode.languages.createDiagnosticCollection('ent-mutations');
+  const output = vscode.window.createOutputChannel('Ent mutations');
+  let running = false, revision = 0;
+  function clear() {
+    revision++;
+    diagnostics.clear();
+  }
+
+  async function mutate(mode) {
+    if (running) {
+      output.show(true);
+      return;
+    }
+    const uri = vscode.window.activeTextEditor?.document.uri;
+    if (!uri || uri.scheme !== 'file' || !uri.fsPath.endsWith('.ent'))
+      return vscode.window.showInformationMessage('Open an Ent file first.');
+    const project = vscode.workspace.getWorkspaceFolder(uri);
+    if (!project && mode === 'project')
+      return vscode.window.showInformationMessage('Open an Ent project folder first.');
+    running = true;
+    try {
+      if (!await vscode.workspace.saveAll(false)) return;
+      if (mode !== 'preview') clear();
+      const start = revision;
+      output.clear();
+      output.show(true);
+      await vscode.window.withProgress({
+        location: vscode.ProgressLocation.Notification, title: 'Ent mutation testing', cancellable: true,
+      }, async (_, token) => {
+        const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ent-mutate-'));
+        try {
+          const report = path.join(tmp, 'report.jsonl');
+          const args = ['mutate'];
+          if (mode !== 'project') args.push(uri.fsPath);
+          if (mode === 'preview') args.push('--list');
+          else args.push('--report', report);
+          const { code, tail } = await runDriver(uri, args, token, text => output.append(text));
+          if (token.isCancellationRequested) return;
+          if (mode === 'preview') {
+            if (code !== 0) throw Error(tail || 'Mutation preview failed.');
+            return;
+          }
+          const data = await fs.readFile(report, 'utf8').catch(error => {
+            if (error.code === 'ENOENT') return '';
+            throw error;
+          });
+          const records = data.split('\n').filter(Boolean).map(line => JSON.parse(line));
+          const summary = records.pop();
+          if (summary?.type !== 'summary' || ![0, 1].includes(code))
+            throw Error(tail || 'Incomplete mutation report. Check your Ent SDK.');
+          const groups = new Map();
+          for (const result of records) {
+            if (result.outcome === 'KILLED') continue;
+            const source = vscode.Uri.file(result.file);
+            const doc = await vscode.workspace.openTextDocument(source);
+            const line = result.line - 1;
+            const text = doc.lineAt(line).text;
+            const column = Buffer.from(text).subarray(0, result.column - 1).toString().length;
+            const offset = text.indexOf(result.before, column);
+            const from = offset < 0 ? column : offset;
+            const range = new vscode.Range(line, from, line, from + result.before.length);
+            const label = result.outcome === 'TIMEOUT' ? 'Mutation timed out' : 'Surviving mutation';
+            const warning = new vscode.Diagnostic(range,
+              label + ': ' + result.before + ' → ' + result.after, vscode.DiagnosticSeverity.Warning);
+            warning.source = 'Ent mutations';
+            if (!groups.has(result.file)) groups.set(result.file, [source, []]);
+            groups.get(result.file)[1].push(warning);
+          }
+          if (start === revision && !token.isCancellationRequested)
+            diagnostics.set([...groups.values()]);
+          else output.appendLine('Results discarded because the workspace changed or results were cleared.');
+        } finally { await fs.rm(tmp, { recursive: true, force: true }); }
+      });
+    } catch (error) {
+      vscode.window.showErrorMessage('Ent mutations: ' + error.message.slice(-500));
+    } finally { running = false; }
+  }
+
+  context.subscriptions.push(output, diagnostics,
+    vscode.workspace.onDidChangeTextDocument(event => {
+      if (event.document.languageId === 'ent' && event.contentChanges.length) clear();
+    }),
+    vscode.commands.registerCommand('ent.previewMutations', () => mutate('preview')),
+    vscode.commands.registerCommand('ent.mutateFile', () => mutate('file')),
+    vscode.commands.registerCommand('ent.mutateProject', () => mutate('project')),
+    vscode.commands.registerCommand('ent.clearMutations', clear));
+}
+
+function registerCoverage(context) {
+  const output = vscode.window.createOutputChannel('Ent coverage');
+  let running = false;
+  async function run(mode) {
+    const uri = vscode.window.activeTextEditor?.document.uri;
+    if (!uri || uri.scheme !== 'file' || !vscode.workspace.getWorkspaceFolder(uri))
+      return vscode.window.showInformationMessage('Open a file in an Ent workspace first.');
+    if (running) {
+      output.show(true);
+      return;
+    }
+    running = true;
+    try {
+      if (mode !== 'clear' && !await vscode.workspace.saveAll(false)) return;
+      const args = mode === 'clear' ? ['test', '--clear-coverage']
+        : ['test', '--editor-coverage', '--remember'];
+      if (mode === 'file') args.push(uri.fsPath);
+      output.clear();
+      if (mode !== 'clear') output.show(true);
+      await vscode.window.withProgress({
+        location: vscode.ProgressLocation.Notification, title: 'Ent coverage', cancellable: true,
+      }, async (_, token) => {
+        const { code, tail } = await runDriver(uri, args, token, text => output.append(text));
+        if (code !== 0 && !token.isCancellationRequested)
+          throw Error(tail || 'Coverage run failed.');
+      });
+    } catch (error) {
+      vscode.window.showErrorMessage('Ent coverage: ' + error.message.slice(-500));
+    } finally { running = false; }
+  }
+  context.subscriptions.push(output,
+    vscode.commands.registerCommand('ent.coverageFile', () => run('file')),
+    vscode.commands.registerCommand('ent.coverageProject', () => run('project')),
+    vscode.commands.registerCommand('ent.clearCoverage', () => run('clear')));
+}
+
 function register(context) {
+  registerCoverage(context);
+  registerMutations(context);
   const controller = vscode.tests.createTestController('ent', 'Ent');
   const workspace = vscode.workspace;
   const pattern = '**/*_test.ent';
@@ -123,9 +259,10 @@ function register(context) {
     const file = controller.items.get(id) ||
       controller.createTestItem(id, workspace.asRelativePath(uri), uri);
     const children = new Map();
-    for (const { start, literal, end } of cases) {
+    for (const { start, literal, end, property } of cases) {
       const item = file.children.get(literal) ||
         controller.createTestItem(literal, literal.slice(1, -1), uri);
+      item.description = property ? 'property' : undefined;
       item.range = new vscode.Range(positionAt(start), positionAt(end));
       children.set(literal, item);
     }
@@ -175,36 +312,55 @@ function register(context) {
     workspace.onDidOpenTextDocument(update),
     workspace.onDidChangeTextDocument(event => update(event.document)),
     workspace.onDidChangeWorkspaceFolders(refresh),
+    vscode.commands.registerCommand('ent.replayProperty', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const file = editor && controller.items.get(key(editor.document.uri));
+      let target;
+      file?.children.forEach(item => {
+        if (item.description === 'property' && item.range.contains(editor.selection.active))
+          target = item;
+      });
+      if (!target) {
+        vscode.window.showInformationMessage('Place the cursor inside an Ent property to replay it.');
+        return;
+      }
+      const source = new vscode.CancellationTokenSource();
+      try {
+        await runTests(new vscode.TestRunRequest([target]), source.token, true);
+      } finally { source.dispose(); }
+    }),
     controller.createRunProfile('Run Ent tests', vscode.TestRunProfileKind.Run,
-      async (request, token) => {
-        const run = controller.createTestRun(request);
-        try {
-          if (!await workspace.saveAll(false)) {
-            run.appendOutput('Ent tests cancelled because saving failed.\r\n');
-            return;
-          }
-          const selected = request.include && new Set(request.include);
-          const excluded = new Set(request.exclude);
-          const batches = [];
-          controller.items.forEach(file => {
-            if (excluded.has(file)) return;
-            const items = [];
-            file.children.forEach(item => {
-              if (!excluded.has(item) && (!selected || selected.has(file) || selected.has(item)))
-                items.push(item);
-            });
-            if (items.length) batches.push(items);
-          });
-          for (const items of batches) {
-            if (token.isCancellationRequested) break;
-            for (const item of items) run.started(item);
-            try { await execute(items, run, token); }
-            catch (error) {
-              for (const item of items) run.errored(item, new vscode.TestMessage(error.message));
-            }
-          }
-        } finally { run.end(); }
-      }, true));
+      (request, token) => runTests(request, token, false), true));
+
+  async function runTests(request, token, replay) {
+    const run = controller.createTestRun(request);
+    try {
+      if (!await workspace.saveAll(false)) {
+        run.appendOutput('Ent tests cancelled because saving failed.\r\n');
+        return;
+      }
+      const selected = request.include && new Set(request.include);
+      const excluded = new Set(request.exclude);
+      const batches = [];
+      controller.items.forEach(file => {
+        if (excluded.has(file)) return;
+        const items = [];
+        file.children.forEach(item => {
+          if (!excluded.has(item) && (!selected || selected.has(file) || selected.has(item)))
+            items.push(item);
+        });
+        if (items.length) batches.push(items);
+      });
+      for (const items of batches) {
+        if (token.isCancellationRequested) break;
+        for (const item of items) run.started(item);
+        try { await execute(items, run, token, replay); }
+        catch (error) {
+          for (const item of items) run.errored(item, new vscode.TestMessage(error.message));
+        }
+      }
+    } finally { run.end(); }
+  }
   for (const doc of workspace.textDocuments) update(doc);
   return controller;
 }

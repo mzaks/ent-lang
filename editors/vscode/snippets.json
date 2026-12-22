@@ -1,4 +1,29 @@
 {
+  "Property": {
+    "prefix": "property",
+    "body": [
+      "property \"${1:description}\" {",
+      "\tgiven {",
+      "\t\tlet ${2:n} = any(i32, ${3:0}, ${4:100})",
+      "\t}",
+      "\twhen {",
+      "\t\t${5}",
+      "\t}",
+      "\tthen {",
+      "\t\tassert ${0:$2 >= $3}",
+      "\t}",
+      "}"
+    ]
+  },
+  "Generator procedure": {
+    "prefix": "generator",
+    "body": [
+      "generator proc ${1:points}() -> i32 {",
+      "\tlet value = any(i32, ${2:0}, ${3:100})",
+      "\tvalue",
+      "}"
+    ]
+  },
   "Test": {
     "prefix": "test",
     "body": ["test \"${1:description}\" {", "\tassert ${0:true}", "}"]

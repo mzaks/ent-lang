@@ -2,13 +2,14 @@
   {
     "label": "Ent: test $ZED_CUSTOM_ent_test",
     "tags": [
-      "ent-test"
+      "ent-test",
+      "ent-property"
     ],
     "env": {
       "ENT_SOURCE": "$ZED_FILE",
       "ENT_TITLE": "$ZED_CUSTOM_ent_test"
     },
-    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --remember --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
     "save": "all",
     "reveal": "always",
     "shell": {
@@ -20,7 +21,7 @@
     "env": {
       "ENT_SOURCE": "$ZED_FILE"
     },
-    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test \"$ENT_SOURCE\"",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --remember \"$ENT_SOURCE\"",
     "save": "all",
     "shell": {
       "program": "sh"
@@ -36,8 +37,86 @@
   },
   {
     "label": "Ent: test project",
-    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --remember",
     "save": "all",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: replay last failure of $ZED_CUSTOM_ent_test",
+    "tags": [
+      "ent-property"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_TITLE": "$ZED_CUSTOM_ent_test"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --replay --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: preview mutations in test file $ZED_FILENAME",
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" mutate --list \"$ENT_SOURCE\"",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    },
+    "reveal": "always"
+  },
+  {
+    "label": "Ent: mutate test file $ZED_FILENAME",
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" mutate \"$ENT_SOURCE\"",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    },
+    "reveal": "always"
+  },
+  {
+    "label": "Ent: mutate project",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" mutate",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    },
+    "reveal": "always"
+  },
+  {
+    "label": "Ent: coverage for test file $ZED_FILENAME",
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --editor-coverage --remember \"$ENT_SOURCE\"",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    },
+    "reveal": "always"
+  },
+  {
+    "label": "Ent: coverage for project",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --editor-coverage --remember",
+    "save": "all",
+    "shell": {
+      "program": "sh"
+    },
+    "reveal": "always"
+  },
+  {
+    "label": "Ent: clear coverage",
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --clear-coverage",
+    "save": "none",
     "shell": {
       "program": "sh"
     }

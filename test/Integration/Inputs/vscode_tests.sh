@@ -4,7 +4,7 @@ set -eu
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/project/.vscode"
-unzip -q "${1:-build/dist/ent-lang-0.3.0.vsix}" -d "$d/package"
+unzip -q "${1:-build/dist/ent-lang-0.6.0.vsix}" -d "$d/package"
 python3 - <<'PY' >"$d/project/.vscode/settings.json"
 import json, os
 print(json.dumps({"ent.test.path": os.path.abspath("tools/ent"),
@@ -19,7 +19,17 @@ test "ball moves" {
     assert 4 == 5
   }
 }
+generator proc choose() -> i32 {
+  let n = any(i32, 0, 100)
+  n
+}
+property "threshold" {
+  given { let n = choose() }
+  when {}
+  then { assert n < 7 }
+}
 ENT
+export ENT_CACHE="$d/cache"
 code --wait --new-window --disable-gpu --disable-workspace-trust --disable-extensions \
   --user-data-dir="$d/config" --extensions-dir="$d/ext" \
   --extensionDevelopmentPath="$d/package/extension" \

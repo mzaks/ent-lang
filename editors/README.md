@@ -103,7 +103,7 @@ Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
 From the directory containing the VSIX run
 
 ```sh
-code --install-extension ent-lang-0.3.0.vsix
+code --install-extension ent-lang-0.6.0.vsix
 ```
 
 Alternatively use **Extensions: Install from VSIX** in the command palette.
@@ -124,6 +124,20 @@ Open the Testing view to discover `*_test.ent` files in a trusted
 workspace. Opening a saved Ent file also discovers tests in it.
 Run a case from the gutter or select **Test: Run Test at Cursor**.
 Use Test Explorer to run a file, a selection or the whole workspace.
+Properties appear alongside tests. To repeat a failure, place the cursor inside
+the property and run **ent-lang: Replay Last Property Failure at Cursor**.
+Replay regenerates the saved case against your current code.
+
+Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
+to see missed lines in the editor and Problems panel. The Ent coverage
+output shows totals. Use **ent-lang: Clear Coverage** to remove the warnings.
+The CLI and language server must use the same SDK and cache directory.
+
+With a test file active, run **ent-lang: Preview Mutations in Test File**
+or **ent-lang: Mutate Test File**. **ent-lang: Mutate Project** runs the
+active workspace folder's suites. The Ent mutations output shows progress.
+Survivors and timeouts appear as warnings in Problems. Editing Ent code
+or running **ent-lang: Clear Mutation Diagnostics** clears the warnings.
 Failed assertions include the Ent message and a link to the source.
 The extension saves edited files before running and compiles each
 selected file once.
@@ -167,8 +181,10 @@ The extension starts the server the settings name, else `ent-lsp` from the
 
 ### Running tests in Zed
 
-Open an Ent project and use the outline to find a `test` by title.
+Open an Ent project and use the outline to find a `test` or `property` by title.
 Click the run button beside its declaration to run just that case.
+For a failing property, choose **Ent: replay last failure of …** from its
+run menu to regenerate the same case after editing your code.
 The task passes the quoted source title through the environment and
 matches it exactly, including any escapes. In the task picker, choose
 **Ent: test file** for the active file, **Ent: list tests** for the
@@ -176,6 +192,14 @@ project's test locations or **Ent: test project** for all discovered cases.
 The tasks save edited buffers first and use `sh` and the worktree's
 `./tools/ent` if present, otherwise `ent` on PATH. Open the repository
 root to use the checkout's driver.
+
+Choose **Ent: coverage for test file** or **Ent: coverage for project**
+to mark missed lines in open Ent files. **Ent: clear coverage** removes
+the marks. Restart Zed after updating the SDK so it loads the new server.
+
+For mutation testing, choose **Ent: preview mutations in test file**,
+**Ent: mutate test file** or **Ent: mutate project** in the task picker.
+The final review lists survivors and timeouts with terminal links to source.
 
 The terminal prints `file:line:column` for declarations and failed
 assertions. Use Zed's terminal link action to jump to the source.
