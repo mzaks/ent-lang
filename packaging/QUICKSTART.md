@@ -56,7 +56,14 @@ test "negative numbers have positive squares" {
 
 Use `ent test --list` to see test names and `ent test --filter negative`
 to run matching cases. Each test starts in its own process. See
-`examples/testing` in the SDK for a prefab, procedure and query example.
+`examples/testing` in the SDK for examples using prefabs, procedures, queries
+and generated inputs. In `teams_test.ent`, a generator procedure creates
+players and a property connects them to teams. Run only the properties
+with `ent test --properties-only`. Use `ent test --coverage` to see missed
+lines or `ent test --coverage-report coverage.json` to create a JSON report.
+Use `--cases 500 --seed 42` to choose a trial count and seed.
+The runner tries to reduce a failing example automatically. Use
+`--no-shrink` to run only the original inputs.
 
 ## Your first program
 

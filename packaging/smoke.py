@@ -44,13 +44,34 @@ def smoke(archive, work):
     run("ent", "doc", "--html", work / "reference.html")
     if (work / "reference.html").read_bytes() != (sdk / "api.html").read_bytes():
         raise RuntimeError("SDK reference differs from installed sources")
+    coverage = work / "coverage.json"
     report = work / "test results.jsonl"
-    if "4 passed, 0 failed" not in run("ent", "test", sdk / "examples/testing",
-                                      "--report", report):
+    if "6 passed, 0 failed" not in run("ent", "test", sdk / "examples/testing",
+                                      "--coverage-report", coverage, "--report", report):
         raise RuntimeError("SDK native tests failed")
+    lines = json.loads(coverage.read_text())
+    if not lines["covered"] or lines["covered"] > lines["total"]:
+        raise RuntimeError("SDK coverage report failed")
     results = [json.loads(line) for line in report.read_text().splitlines()]
-    if len(results) != 4 or not all(case["passed"] and case["literal"] for case in results):
+    if len(results) != 6 or not all(case["passed"] and case["literal"] for case in results):
         raise RuntimeError("SDK test report failed")
+    mutations = work / "mutations.jsonl"
+    if "1 killed, 0 survived" not in run("ent", "mutate", "--limit", "1", "--report", mutations,
+                                         sdk / "examples/testing/motion_test.ent"):
+        raise RuntimeError("SDK mutation testing failed")
+    if json.loads(mutations.read_text().splitlines()[-1])["counts"]["KILLED"] != 1:
+        raise RuntimeError("SDK mutation report failed")
+    failing = work / "counterexample.ent"
+    failing.write_text('property "threshold" { given { let n = any(i32, 0, 100) } '
+                       'when {} then { assert n < 7 } }')
+    first = subprocess.run(["ent", "test", "--remember", "--seed", "18446744073709551615", "--case", "2", failing],
+                           cwd=work, env=env, text=True, capture_output=True, timeout=120)
+    if first.returncode != 1 or "n = 7" not in first.stdout or "n = 100" not in first.stdout:
+        raise RuntimeError(f"SDK shrinking failed: {first.stdout} {first.stderr}")
+    replay = subprocess.run(["ent", "test", "--replay", "--exact", "threshold", failing],
+                            cwd=work, env=env, text=True, capture_output=True, timeout=120)
+    if replay.returncode != 1 or replay.stdout != first.stdout:
+        raise RuntimeError(f"SDK replay failed: {replay.stdout} {replay.stderr}")
     run("ent", "new", "starter")
     reject("ent", "new", "starter")
     run("ent", "fmt", "--check", "starter/main.ent")

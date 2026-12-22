@@ -111,6 +111,7 @@ def main():
         for path in [*files.splitlines(), "LICENSE", "THIRD_PARTY_NOTICES", "tools/ent",
                      "tools/ent_test.c", "tools/ent_docs.py", "tools/ent_api.html.in", "docs/ent-lang.svg",
                      "examples/testing/motion.ent", "examples/testing/motion_test.ent",
+                     "examples/testing/reversal_test.ent", "examples/testing/teams_test.ent",
                      "tools/map/ent_map.ent", "examples/hello.ent", "examples/bounce.ent"]:
             copy(ROOT / path, sdk / path)
         subprocess.run(["python3", sdk / "tools/ent", "doc", "--html", sdk / "api.html"],
