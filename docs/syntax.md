@@ -1614,6 +1614,30 @@ default is 256. Each attempt has a two-second timeout. Shrinking repeats
 any external effects of the property, so use `--no-shrink` for tests that
 cannot safely repeat those effects.
 
+### Watch mode
+
+```sh
+ent test --watch
+ent test --watch --filter movements --seed 42 examples/testing
+ent test --watch --editor-coverage
+```
+
+The first run uses the selected files or directories. After that, the
+runner polls for changes and reruns the test files that depend on the
+changed inputs. It tracks imported Ent modules, declared assets, adjacent
+native implementations and their discovered local headers. New test files
+are discovered in watched directories. A new Ent module can change import
+resolution, so adding one reruns the selection. The watcher keeps listening
+after failures and syntax errors. Press Ctrl+C to stop.
+
+Each incremental summary describes the files just run. Selection is by
+file dependency, including code a previous run did not execute. Property
+trials keep the same seed across watch cycles. Requesting coverage reruns
+the entire selection to keep totals and editor diagnostics consistent.
+Create-only reports (`--report`, `--coverage-report`, `--report-junit`)
+and `--list` require a single run. Custom build scripts can read arbitrary
+inputs. Restart the watcher after changing inputs it cannot discover.
+
 ### Line coverage
 
 ```sh

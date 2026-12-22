@@ -6,7 +6,7 @@
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
-  ent test [file.ent | directory ...] [--list] [--filter text] [--coverage] [-I dir]
+  ent test [file.ent | directory ...] [--list] [--filter text] [--coverage] [--watch] [-I dir]
   ent mutate [file.ent | directory ...] [--list] [--source file.ent] [--limit N]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
   ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
@@ -375,11 +375,13 @@ def c_compilers(arguments):
             host_compiler("ENT_CXX", ["c++"], "clang++"))
 
 
-def made_of(arguments, known={}):
+def made_of(arguments):
     """What the program is made of, as the compiler finds it: the files of
     its source and of the modules it imports, the program's first; and the
     files it declares with `asset`, for each name where the file is. (One
     place knows how modules and such files are found: the compiler.)"""
+    # A test watch cycle creates fresh build arguments for each suite.
+    known = vars(arguments).setdefault("_discovery", {})
     mutations = getattr(arguments, "list_mutations", False)
     key = (os.path.abspath(arguments.program), tuple(arguments.I), mutations)
     if key not in known:
@@ -3023,19 +3025,21 @@ def format_sources(argv):
     return 0
 
 
+def source_files(path, suffix):
+    for folder, dirs, names in os.walk(path):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and
+                   d not in ("build", "node_modules", "__pycache__")]
+        for name in names:
+            if name.endswith(suffix) and not name.startswith("."):
+                yield os.path.normpath(os.path.join(folder, name))
+
+
 def test_files(paths):
     """Expand directories in a stable order, once per file."""
     seen = set()
     for path in paths or ["."]:
         if os.path.isdir(path):
-            files = []
-            for folder, dirs, names in os.walk(path):
-                dirs[:] = [d for d in dirs if not d.startswith(".") and
-                           d not in ("build", "node_modules", "__pycache__")]
-                files.extend(os.path.normpath(os.path.join(folder, name))
-                             for name in names if name.endswith("_test.ent")
-                             and not name.startswith("."))
-            files.sort()
+            files = sorted(source_files(path, "_test.ent"))
         elif os.path.isfile(path):
             files = [path]
         else:
@@ -3603,11 +3607,99 @@ def write_junit(path, results):
         xml.ElementTree(suite).write(out, encoding="utf-8", xml_declaration=True)
 
 
+def watch_dependencies(sources, assets):
+    paths = set(sources) | set(assets.values())
+    for source in sources:
+        stem = os.path.splitext(source)[0]
+        for ext in IMPLEMENTATIONS + (".link", ".emit"):
+            path = stem + ext
+            paths.add(path)
+            if ext in (".c", ".cpp") and os.path.isfile(path):
+                paths.update(included_files(path, VENDORED[1::2]))
+    return {os.path.abspath(path) for path in paths}
+
+
+def watch_stamp(path):
+    try:
+        info = os.stat(path)
+        return info.st_mtime_ns, info.st_size, info.st_ino
+    except OSError:
+        return None
+
+
+def watch_tests(options, driver):
+    """Keep prior dependencies after parse errors and rediscover new suites."""
+    import time
+    roots = options.paths or ["."]
+    for path in roots:
+        if not os.path.exists(path):
+            sys.exit(f"ent test: cannot find '{path}'")
+    folders = {os.path.abspath(path if os.path.isdir(path) else os.path.dirname(path) or ".")
+               for path in roots}
+    folders.update(os.path.abspath(path) for path in options.I)
+    dependencies = {}
+    unresolved = set()
+    previous = {}
+    previous_modules = set()
+    programs = []
+    first = True
+    while True:
+        existing = [p for p in roots if os.path.exists(p)]
+        current = list(test_files(existing)) if existing else []
+        removed = set(programs) - set(current)
+        for program in removed:
+            dependencies.pop(program, None)
+            unresolved.discard(program)
+        paths = {os.path.abspath(p) for p in current}
+        for deps in dependencies.values():
+            paths.update(deps)
+        # Changes to unrelated sources only matter when import resolution
+        # failed. Newly added modules may shadow a previously resolved one.
+        modules = {p for folder in folders for p in source_files(folder, ".ent")
+                   if not p.endswith("_test.ent")}
+        added_module = bool(modules - previous_modules)
+        if unresolved:
+            paths.update(modules)
+        snapshot = {p: watch_stamp(p) for p in paths}
+        changed = {p for p in paths if snapshot[p] != previous.get(p)}
+        changed.update(p for p in previous.keys() - paths if previous[p] is not None)
+        pending = [p for p in current if first or p not in programs or added_module or
+                   (changed and p in unresolved) or changed.intersection(dependencies.get(p, ())) or
+                   os.path.abspath(p) in changed]
+        if options.coverage and (pending or removed):
+            pending = current
+        if pending:
+            print(f"Running {len(pending)} of {len(current)} test files", flush=True)
+            selected = argparse.Namespace(**vars(options))
+            selected.paths = pending
+            selected.watch_dependencies = dependencies
+            selected.unresolved = unresolved
+            try:
+                run_tests(selected, driver, None)
+            except SystemExit as error:
+                print(error, file=sys.stderr)
+            # Remember new native dependencies, without swallowing changes
+            # made to known inputs while the compiler or tests were running.
+            for deps in dependencies.values():
+                for path in deps:
+                    if path not in snapshot:
+                        snapshot[path] = watch_stamp(path)
+        if unresolved:
+            for path in modules - snapshot.keys():
+                snapshot[path] = watch_stamp(path)
+        if first or removed or pending:
+            print("Watching for changes (Ctrl+C to stop)", flush=True)
+        previous, programs, first = snapshot, current, False
+        previous_modules = modules
+        time.sleep(0.4)
+
+
 def test_sources(argv, driver):
     parser = argparse.ArgumentParser(
         prog="ent test", description="Run native Ent tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--watch", action="store_true", help="rerun affected suites on changes")
     parser.add_argument("--report-junit", metavar="FILE", help="create a JUnit XML test report")
     parser.add_argument("--min-coverage", type=percent, metavar="PERCENT", help="minimum line coverage")
     parser.add_argument("--min-branch-coverage", type=percent, metavar="PERCENT", help="minimum branch coverage")
@@ -3686,6 +3778,13 @@ def test_sources(argv, driver):
         parser.error("--cases and --case must be positive 63-bit integers")
     if options.locations and not options.list:
         parser.error("--locations requires --list")
+    if options.watch:
+        if options.list or paths:
+            parser.error("--watch cannot be combined with --list or create-only reports")
+        try:
+            return watch_tests(options, driver)
+        except KeyboardInterrupt:
+            return 0
     if options.report is not None:
         try:
             report = open(options.report, "x", encoding="utf-8")
@@ -3708,7 +3807,12 @@ def run_tests(options, driver, report):
         args.parallel = options.parallel
         args.threads = options.threads
         try:
-            sources, _ = made_of(args)
+            if options.watch:
+                options.unresolved.add(program)
+            sources, assets = made_of(args)
+            if options.watch:
+                options.watch_dependencies[program] = watch_dependencies(sources, assets)
+                options.unresolved.discard(program)
             if not args.tests:
                 sys.exit(f"ent test: no test declarations in {program}")
             cases = []

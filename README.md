@@ -198,7 +198,8 @@ test "square handles negative input" {
 ```sh
 ent test                     # discover tests under the current directory
 ent test --list              # list test names
-ent test --coverage          # show missed executable lines
+ent test --coverage          # show missed lines and conditional outcomes
+ent test --watch             # rerun affected suites as files change
 ent test --filter negative   # run matching tests
 ent test path/to/file.ent    # run one file
 ```
@@ -226,6 +227,13 @@ A failing assertion triggers [shrinking](docs/syntax.md#shrinking-counterexample
 The runner prints the reduced inputs and a replay command. Use `--no-shrink`
 to inspect the original failure. See
 [property tests](docs/syntax.md#property-tests) for bounds and replay options.
+
+### Watch mode
+
+Run `ent test --watch` while editing. Each save reruns the affected test
+files. For a live coverage view in Zed or VS Code, run
+`ent test --watch --editor-coverage` from the workspace root.
+See [watch mode](docs/syntax.md#watch-mode) for scope and options.
 
 ### Line coverage
 

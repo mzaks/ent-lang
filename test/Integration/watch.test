@@ -1,0 +1,1 @@
+// RUN: %python %S/Inputs/watch_tests.py %S/../../tools/ent ent-translate clang
