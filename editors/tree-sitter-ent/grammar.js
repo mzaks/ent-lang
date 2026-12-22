@@ -60,6 +60,8 @@ module.exports = grammar({
         $.world,
         $.main,
         $.test,
+        $.property,
+        $.generator,
         $.default_capacity,
         $.capacity_of,
         $.transient_of,
@@ -189,6 +191,11 @@ module.exports = grammar({
 
     test: ($) => seq('test', field('name', $.string),
                      field('body', choice($.block, $.scenario))),
+    property: ($) => seq('property', field('name', $.string),
+                         field('body', $.scenario)),
+    generator: ($) =>
+      seq('generator', 'proc', field('name', $.identifier), $.parameters,
+          optional($.result), field('body', $.block)),
     scenario: ($) =>
       seq('{', optional(seq('given', $.block)), 'when', $.block,
           'then', $.block, '}'),

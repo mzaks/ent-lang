@@ -2187,6 +2187,46 @@
     }
   },
   {
+    "type": "generator",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "parameters",
+          "named": true
+        },
+        {
+          "type": "result",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "if_expression",
     "named": true,
     "fields": {},
@@ -3345,6 +3385,32 @@
     "fields": {}
   },
   {
+    "type": "property",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "scenario",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "qualified_name",
     "named": true,
     "fields": {
@@ -4174,6 +4240,10 @@
           "named": true
         },
         {
+          "type": "generator",
+          "named": true
+        },
+        {
           "type": "import",
           "named": true
         },
@@ -4183,6 +4253,10 @@
         },
         {
           "type": "prefab",
+          "named": true
+        },
+        {
+          "type": "property",
           "named": true
         },
         {
@@ -5710,6 +5784,10 @@
     "named": false
   },
   {
+    "type": "generator",
+    "named": false
+  },
+  {
     "type": "given",
     "named": false
   },
@@ -5815,6 +5893,10 @@
   },
   {
     "type": "proc",
+    "named": false
+  },
+  {
+    "type": "property",
     "named": false
   },
   {

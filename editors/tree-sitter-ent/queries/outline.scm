@@ -16,3 +16,5 @@
 (world "world" @name) @item
 (main "main" @name) @item
 (test "test" @context name: (string) @name) @item
+(property "property" @context name: (string) @name) @item
+(generator "generator" @context "proc" @context name: (identifier) @name) @item
