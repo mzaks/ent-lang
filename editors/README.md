@@ -99,18 +99,55 @@ language server to say.
 
 ## VS Code
 
+Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
+From the directory containing the VSIX run
+
 ```sh
-cd editors/vscode
-npm install
-ln -s "$PWD" ~/.vscode/extensions/ent-lang     # then restart VS Code
+code --install-extension ent-lang-0.3.0.vsix
 ```
 
-The extension starts `build/bin/ent-lsp` of a folder that is open, else
-`ent-lsp` from the `PATH`; `ent.server.path` and `ent.server.arguments` in
-the settings say otherwise. "ent-lang: Restart the language server" is in
-the command palette. A `.ent` file has the language's icon in the file
-tree and on its tab (`icons/ent-light.svg`, `ent-dark.svg`), and the
-extension the big one (`ent-lang.png`, drawn from `ent-lang.svg`).
+Alternatively use **Extensions: Install from VSIX** in the command palette.
+Open a trusted folder with a saved `.ent` file. Try Ctrl+Space, hover over a
+system or choose **Format Document**. Snippets include `component`, `system`,
+`for`, `spawn`, `schedule`, `test` and `scenario`.
+Completion and formatting require a server built with these features. After
+upgrading the SDK, use **ent-lang: Restart the language server**.
+
+The extension checks `ent.server.path`, then `build/bin/ent-lsp` in open
+folders, then PATH, then the default SDK installation under `~/.local`.
+Set `ent.server.arguments` for additional module paths such as
+`["-I", "/path/to/modules"]`.
+
+### Running tests in VS Code
+
+Open the Testing view to discover `*_test.ent` files in a trusted
+workspace. Opening a saved Ent file also discovers tests in it.
+Run a case from the gutter or select **Test: Run Test at Cursor**.
+Use Test Explorer to run a file, a selection or the whole workspace.
+Failed assertions include the Ent message and a link to the source.
+The extension saves edited files before running and compiles each
+selected file once.
+
+Use a matching Ent CLI with `ent test --report`. The extension checks
+`ent.test.path`, then `tools/ent` in the test's workspace folder,
+then PATH and the SDK under `~/.local`.
+
+### Build a VSIX from source
+
+From the repository root with Node.js and npm installed, run
+
+```sh
+mkdir -p build/dist
+cd editors/vscode
+npm ci
+npx --yes @vscode/vsce@3.6.0 package --out ../../build/dist/
+```
+
+To check the packaged extension from the repository root, run
+`sh test/Integration/Inputs/vscode_tests.sh`. This opens a temporary VS Code
+window, runs the fixture in Test Explorer and at the cursor, checks a
+failure's location and closes the window. It needs `code`, `unzip` and the
+local compiler build.
 
 ## Zed
 

@@ -1,0 +1,30 @@
+#!/bin/sh
+# Optional GUI smoke test. Run from the repository root after building the VSIX.
+set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+mkdir -p "$d/project/.vscode"
+unzip -q "${1:-build/dist/ent-lang-0.3.0.vsix}" -d "$d/package"
+python3 - <<'PY' >"$d/project/.vscode/settings.json"
+import json, os
+print(json.dumps({"ent.test.path": os.path.abspath("tools/ent"),
+                  "ent.server.path": os.path.abspath("build/bin/ent-lsp")}))
+PY
+cat >"$d/project/a case_test.ent" <<'ENT'
+// test "ignored" {}
+test "ball" { assert true }
+test "ball moves" {
+  when {}
+  then {
+    assert 4 == 5
+  }
+}
+ENT
+code --wait --new-window --disable-gpu --disable-workspace-trust --disable-extensions \
+  --user-data-dir="$d/config" --extensions-dir="$d/ext" \
+  --extensionDevelopmentPath="$d/package/extension" \
+  --extensionTestsPath="$PWD/test/Integration/Inputs/vscode_tests.js" "$d/project"
+if ! test -f "$d/project/passed"; then
+  tail -30 "$d"/config/logs/*/window1/renderer.log >&2
+  exit 1
+fi

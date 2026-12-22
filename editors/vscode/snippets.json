@@ -1,0 +1,30 @@
+{
+  "Test": {
+    "prefix": "test",
+    "body": ["test \"${1:description}\" {", "\tassert ${0:true}", "}"]
+  },
+  "Scenario": {
+    "prefix": "scenario",
+    "body": ["test \"${1:description}\" {", "\tgiven {", "\t\t$2", "\t}", "\twhen {", "\t\trun ${3:move}($4)", "\t}", "\tthen {", "\t\tassert ${0:true}", "\t}", "}"]
+  },
+  "Component": {
+    "prefix": "component",
+    "body": "component ${1:Position} { ${2:x}: ${3:f32}, ${4:y}: ${5:f32} }"
+  },
+  "System": {
+    "prefix": "system",
+    "body": ["system ${1:move}(${2}) {", "\t$0", "}"]
+  },
+  "Schedule": {
+    "prefix": "schedule",
+    "body": ["schedule ${1:frame}() {", "\t${2:move}()", "}"]
+  },
+  "Query": {
+    "prefix": "for",
+    "body": ["for ${1:p}: mut ${2:Position} {", "\t$0", "}"]
+  },
+  "Spawn": {
+    "prefix": "spawn",
+    "body": "spawn { ${1:Position} { ${2:x: 0.0, y: 0.0} } }"
+  }
+}

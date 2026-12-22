@@ -1,34 +1,43 @@
 // The ent-lang extension: starts the language server, ent-lsp, for the
 // `.ent` files that are open. The colours are the grammar's
 // (syntaxes/ent.tmLanguage.json) and need no server.
-const fs = require('fs');
-const path = require('path');
+const { serverPath } = require('./server');
 const vscode = require('vscode');
 const { LanguageClient } = require('vscode-languageclient/node');
 
 let client;
 
-// The server: the one the settings name, else the one built in a folder
-// that is open (build/bin/ent-lsp), else whatever the PATH has.
-function serverPath() {
-  const configured = vscode.workspace.getConfiguration('ent').get('server.path');
-  if (configured) return configured;
-  for (const folder of vscode.workspace.workspaceFolders || []) {
-    const built = path.join(folder.uri.fsPath, 'build', 'bin', 'ent-lsp');
-    if (fs.existsSync(built)) return built;
-  }
-  return 'ent-lsp';
-}
-
 async function start() {
   const configuration = vscode.workspace.getConfiguration('ent');
-  client = new LanguageClient(
+  const folders = (vscode.workspace.workspaceFolders || [])
+    .filter(folder => folder.uri.scheme === 'file').map(folder => folder.uri.fsPath);
+  const command = serverPath(configuration.get('server.path'), folders);
+  if (!command) {
+    const choice = await vscode.window.showWarningMessage(
+      'Install the ent-lang SDK or set ent.server.path to enable language features.',
+      'Select server', 'Installation guide');
+    if (choice === 'Select server') {
+      const files = await vscode.window.showOpenDialog({ canSelectMany: false });
+      if (files?.length) await configuration.update('server.path', files[0].fsPath,
+        vscode.ConfigurationTarget.Global);
+    } else if (choice === 'Installation guide') {
+      await vscode.env.openExternal(vscode.Uri.parse(
+        'https://github.com/mzaks/ent-lang/blob/main/packaging/QUICKSTART.md'));
+    }
+    return;
+  }
+  const next = new LanguageClient(
     'ent',
     'ent-lang',
-    { command: serverPath(), args: configuration.get('server.arguments') || [] },
+    { command, args: configuration.get('server.arguments') || [] },
     { documentSelector: [{ scheme: 'file', language: 'ent' }] },
   );
-  await client.start();
+  try {
+    await next.start();
+    client = next;
+  } catch (error) {
+    vscode.window.showErrorMessage(`Cannot start ${command}. Run ent doctor or check ent.server.path. ${error.message}`);
+  }
 }
 
 async function stop() {
@@ -37,6 +46,7 @@ async function stop() {
 }
 
 exports.activate = async function (context) {
+  const controller = require('./testing').register(context);
   context.subscriptions.push(
     vscode.commands.registerCommand('ent.restartServer', async () => {
       await stop();
@@ -50,6 +60,7 @@ exports.activate = async function (context) {
     }),
   );
   await start();
+  if (context.extensionMode === vscode.ExtensionMode.Test) return controller;
 };
 
 exports.deactivate = stop;

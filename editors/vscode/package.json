@@ -1,14 +1,16 @@
 {
   "name": "ent-lang",
   "displayName": "ent-lang",
-  "description": "ent-lang: colours, and what the compiler knows of a file (errors, outline, go to definition, what a system reads and writes) from its language server",
-  "version": "0.1.0",
+  "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
+  "version": "0.3.0",
   "publisher": "ent-lang",
   "license": "MIT",
   "icon": "icons/ent-lang.png",
   "repository": { "type": "git", "url": "https://github.com/mzaks/ent-lang" },
   "engines": { "vscode": "^1.82.0" },
-  "categories": ["Programming Languages"],
+  "categories": ["Programming Languages", "Testing Tools"],
+  "activationEvents": ["workspaceContains:**/*_test.ent"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
   "main": "./extension.js",
   "contributes": {
     "languages": [
@@ -20,16 +22,25 @@
         "icon": { "light": "./icons/ent-light.svg", "dark": "./icons/ent-dark.svg" }
       }
     ],
+    "snippets": [{ "language": "ent", "path": "./snippets.json" }],
+    "configurationDefaults": {
+      "[ent]": { "editor.tabSize": 2, "editor.insertSpaces": true }
+    },
     "grammars": [
       { "language": "ent", "scopeName": "source.ent", "path": "./syntaxes/ent.tmLanguage.json" }
     ],
     "configuration": {
       "title": "ent-lang",
       "properties": {
+        "ent.test.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the ent CLI for Test Explorer. Defaults to tools/ent in the workspace, then PATH or the user SDK."
+        },
         "ent.server.path": {
           "type": "string",
           "default": "",
-          "description": "The language server, ent-lsp. Left empty, it is build/bin/ent-lsp of a folder that is open, or else ent-lsp on the PATH."
+          "description": "The language server, ent-lsp. Left empty, it is build/bin/ent-lsp of a folder that is open, then ent-lsp on PATH or in the user SDK under ~/.local."
         },
         "ent.server.arguments": {
           "type": "array",
