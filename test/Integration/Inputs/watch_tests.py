@@ -22,9 +22,15 @@ with tempfile.TemporaryDirectory(prefix="ent watch ") as work:
     module.write_text(source)
     first.write_text('import numbers\ntest "first" { assert value() == 1 }\n')
     other.write_text('test "other" { assert true }\n')
-    with log.open("w") as stream:
-        process = subprocess.Popen([sys.executable, driver, "test", "--watch"],
-                                   stdout=stream, stderr=subprocess.STDOUT)
+    # lit workers may ignore SIGINT. An ignored disposition survives exec,
+    # unlike the default a foreground command receives from a terminal.
+    previous = signal.signal(signal.SIGINT, signal.SIG_DFL)
+    try:
+        with log.open("w") as stream:
+            process = subprocess.Popen([sys.executable, driver, "test", "--watch"],
+                                       stdout=stream, stderr=subprocess.STDOUT)
+    finally:
+        signal.signal(signal.SIGINT, previous)
     offset = 0
 
     def cycle():
@@ -56,5 +62,10 @@ with tempfile.TemporaryDirectory(prefix="ent watch ") as work:
     finally:
         if process.poll() is None:
             process.send_signal(signal.SIGINT)
-        process.wait(timeout=15)
+        try:
+            process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            raise
     assert process.returncode == 0
