@@ -198,6 +198,7 @@ test "square handles negative input" {
 ```sh
 ent test                     # discover tests under the current directory
 ent test --list              # list test names
+ent test --coverage          # show missed executable lines
 ent test --filter negative   # run matching tests
 ent test path/to/file.ent    # run one file
 ```
@@ -207,6 +208,40 @@ From a checkout, run `tools/ent test examples/testing` to try
 a prefab, a procedure and a query. The final case uses `given`, `when` and
 `then` to run a system and a schedule. See [test syntax](docs/syntax.md#tests)
 for execution rules and current limitations.
+
+### Property tests
+
+Use `property` to run a scenario with different inputs. For example,
+[the movement property](examples/testing/reversal_test.ent) generates
+a position, speed and time step, then checks that reversing the movement
+returns the ball to its starting point. The [team scoring property](examples/testing/teams_test.ent)
+uses a `generator proc` to create players with different tags and
+`any(entity, red, blue)` to assign them to teams.
+
+```sh
+tools/ent test --properties-only --seed 42 --cases 100 examples/testing
+```
+
+A failing assertion triggers [shrinking](docs/syntax.md#shrinking-counterexamples).
+The runner prints the reduced inputs and a replay command. Use `--no-shrink`
+to inspect the original failure. See
+[property tests](docs/syntax.md#property-tests) for bounds and replay options.
+
+### Line coverage
+
+Run `tools/ent test --coverage examples/testing` to see which lines the
+selected tests reach. In Zed or VS Code, choose **Coverage for Test File**
+or **Coverage for Project** to highlight missed lines. See
+[line coverage](docs/syntax.md#line-coverage) for JSON reports and scope.
+
+### Mutation testing
+
+Run `tools/ent mutate --list examples/testing` to preview changes, then
+`tools/ent mutate examples/testing` to see which tests detect them.
+The baseline tracks which tests and property trials reach each change.
+Only those cases run again. A surviving change can reveal an untested
+boundary or a missing assertion.
+See [mutation testing](docs/syntax.md#mutation-testing) for options.
 
 ### Formatting
 

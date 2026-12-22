@@ -42,6 +42,18 @@
 using namespace mlir;
 using namespace mlir::ent;
 
+static llvm::cl::opt<std::string> coverageFile(
+    "ent-coverage", llvm::cl::Hidden,
+    llvm::cl::desc("Write source lines and instrument executable statements"));
+
+static llvm::cl::opt<std::string> mutationFile(
+    "ent-mutation-file", llvm::cl::Hidden,
+    llvm::cl::desc("Selected operator changes, one per runtime selector"));
+
+static llvm::cl::opt<std::string> mutationSite(
+    "ent-mutation", llvm::cl::Hidden,
+    llvm::cl::desc("List or replace one source operator for ent mutate"));
+
 static llvm::cl::list<std::string> importDirs(
     "I", llvm::cl::desc("Directory to search for imported ent-lang modules, "
                         "after the importing file's own"),
@@ -299,6 +311,7 @@ struct Function {
   /// The value it gives back, if that is one; else null.
   Type result;
   bool proc = false;
+  bool generator = false;
   /// Implemented in C.
   bool isExtern = false;
   /// For each parameter: the component it is given, or nothing. (Such a
@@ -737,7 +750,23 @@ private:
   LogicalResult parseUnique();
   LogicalResult parseArchetype();
   llvm::StringSet<> testNames;
+  void cover(llvm::SMLoc at);
+  llvm::StringMap<int32_t> coverageLines;
+  bool appliedMutation = false;
+  llvm::StringMap<int32_t> selectors;
+  llvm::StringSet<> emittedSites;
+  using EmitOperator = llvm::function_ref<FailureOr<Value>(Token::Kind)>;
+  FailureOr<Value> mutation(Location at, Token::Kind op, bool assignment,
+                            EmitOperator emitOp);
+  FailureOr<Value> contribution(Location at, Type type, Value value, bool negate);
   bool inTest = false;
+  bool inProperty = false;
+  bool hasGenerator = false;
+  Block *givenBlock = nullptr;
+  StringRef generatorName;
+  std::vector<std::string> generatorSites;
+  bool canGenerate();
+  FailureOr<ExprPtr> parseGenerator(StringRef name);
   bool inScenario = false;
   bool inThen = false;
   unsigned testSteps = 0;
@@ -1288,6 +1317,20 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
   SmallString<256> path;
   if (!llvm::sys::fs::real_path(file, path))
     modulesByPath[path] = root;
+  if (!mutationFile.empty()) {
+    auto manifest = llvm::MemoryBuffer::getFile(mutationFile);
+    if (!manifest) {
+      emitError(module.getLoc()) << "cannot read mutation manifest";
+      return nullptr;
+    }
+    StringRef rest = (*manifest)->getBuffer();
+    int32_t id = 0;
+    while (!rest.empty()) {
+      auto [key, next] = rest.split('\n');
+      selectors[key] = ++id;
+      rest = next;
+    }
+  }
   if (files)
     files->sources.push_back(path.empty() ? file.str() : path.str().str());
   // (The indexes found for it: `index Name of C ..` lines, each read as
@@ -1333,6 +1376,17 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
   if (failed(parseDeclarations()) || hadError ||
       (editorTypes && editorTypes->diagnosticsOnly))
     return nullptr;
+  if (emittedSites.size() != selectors.size() ||
+      (!mutationSite.empty() && mutationSite != "list" && !appliedMutation)) {
+    (void)error("requested mutation site was not found");
+    return nullptr;
+  }
+  if (!generatorSites.empty() && testNames.empty()) {
+    (void)error("a generator proc requires a test file");
+    return nullptr;
+  }
+  if (files)
+    files->generators = std::move(generatorSites);
   if (!testNames.empty() && failed(finishTests()))
     return nullptr;
   if (!foundOf.empty()) {
@@ -1422,7 +1476,7 @@ LogicalResult Parser::parseDeclarations() {
          llvm::any_of(std::initializer_list<StringRef>{"system", "gpu", "fn",
                                                        "proc", "extern",
                                                        "schedule", "world", "test",
-                                                       "main", "prefab"},
+                                                       "main", "prefab", "property", "generator"},
                       [&](StringRef word) { return token.isKeyword(word); })))
       splice(std::exchange(current->found, ""));
     if (token.is(Token::Eof))
@@ -1489,7 +1543,7 @@ LogicalResult Parser::parseDeclarations() {
       consumeIf(Token::Semicolon);
       continue;
     }
-    if (token.isKeyword("test"))
+    if (token.isKeyword("test") || token.isKeyword("property"))
       result = parseTest();
     else if (!testNames.empty() && current == root &&
              (token.isKeyword("main") || token.isKeyword("world")) &&
@@ -1536,7 +1590,17 @@ LogicalResult Parser::parseDeclarations() {
     }
     else if (consumeKeyword("fn"))
       result = parseFunction(/*proc=*/false, /*isExtern=*/false);
-    else if (consumeKeyword("proc"))
+    else if (consumeKeyword("generator")) {
+      if (current != root)
+        return error("a generator proc belongs in the root test file");
+      if (failed(expectKeyword("proc")))
+        return failure();
+      llvm::SaveAndRestore<StringRef> generating(generatorName, token.spelling);
+      llvm::SaveAndRestore<bool> generated(hasGenerator, false);
+      result = parseFunction(/*proc=*/true, /*isExtern=*/false);
+      if (succeeded(result) && !hasGenerator)
+        return error(declarationAt, "a generator proc needs a generated input");
+    } else if (consumeKeyword("proc"))
       result = parseFunction(/*proc=*/true, /*isExtern=*/false);
     else if (consumeKeyword("enum"))
       result = parseEnum();
@@ -2806,6 +2870,8 @@ Callable *Parser::callableThrough(const Expr &call) {
 FailureOr<mlir::Value> Parser::emitFunctionValue(const Expr &expr,
                                                  Callable &callable) {
   Function &function = functions[expr.name];
+  if (function.generator)
+    return error(expr.loc, "a generator proc must be called directly");
   StringRef kind = callable.proc ? "proc" : "fn";
   if (function.proc != callable.proc)
     return error(expr.loc, "'" + expr.name + "' is a " +
@@ -6999,6 +7065,8 @@ FailureOr<ArrayAttr> Parser::parseNameList(StringRef what) {
 // Each test gets a system of its own. Only its name and dispatch are
 // synthetic: keep the original buffer for every statement and diagnostic.
 LogicalResult Parser::parseTest() {
+  llvm::SaveAndRestore<bool> property(inProperty, token.isKeyword("property"));
+  llvm::SaveAndRestore<bool> generated(hasGenerator, false);
   auto at = token.loc;
   if (current != root)
     return error("a test belongs to a test file, which cannot be imported");
@@ -7019,12 +7087,14 @@ LogicalResult Parser::parseTest() {
     return error(at, "duplicate test '" + name + "'");
   if (files) {
     auto [line, column] = sourceMgr.getLineAndColumn(at);
-    files->tests.push_back({name.str(), literal.str(), line, column});
+    files->tests.push_back({name.str(), literal.str(), line, column, inProperty});
   }
 
   std::string id = "__test_case_" + std::to_string(testNames.size());
   OperationState state(loc(at), SystemOp::getOperationName());
   state.addAttribute("ent.test_name", builder.getStringAttr(name));
+  if (inProperty)
+    state.addAttribute("ent.property", builder.getUnitAttr());
   state.addAttribute(SymbolTable::getSymbolAttrName(), declareSymbol(at, id));
   auto *block = new Block();
   state.addRegion()->push_back(block);
@@ -7036,6 +7106,8 @@ LogicalResult Parser::parseTest() {
   llvm::SaveAndRestore<bool> test(inTest, true);
   if (failed(expect(Token::LBrace, "'{'")))
     return failure();
+  if (inProperty && !token.isKeyword("given"))
+    return error("a property starts with 'given' and needs a generated input");
   if (token.isKeyword("given") || token.isKeyword("when") ||
       token.isKeyword("then")) {
     if (failed(parseScenario()))
@@ -7056,8 +7128,14 @@ LogicalResult Parser::parseTest() {
 LogicalResult Parser::parseScenario() {
   ScopeGuard scope(*this);
   llvm::SaveAndRestore<bool> scenario(inScenario, true);
-  if (consumeKeyword("given") && failed(parseBlock(false)))
-    return failure();
+  if (consumeKeyword("given")) {
+    llvm::SaveAndRestore<Block *> setup(
+        givenBlock, inProperty ? builder.getInsertionBlock() : nullptr);
+    if (failed(parseBlock(false)))
+      return failure();
+    if (inProperty && !hasGenerator)
+      return error("a property needs a generated input in 'given'");
+  }
   if (failed(expectKeyword("when")) || failed(expect(Token::LBrace, "'{'")))
     return failure();
   while (!token.is(Token::RBrace)) {
@@ -7158,11 +7236,114 @@ LogicalResult Parser::parseTestRun() {
   return success();
 }
 
+// A counted loop gives one draw per member of a generated population.
+// Keep draws out of parallel queries and conditional branches.
+bool Parser::canGenerate() {
+  if (!givenBlock)
+    return false;
+  Block *block = builder.getInsertionBlock();
+  while (block != givenBlock) {
+    Operation *parent = block->getParentOp();
+    if (!isa_and_nonnull<scf::ForOp>(parent))
+      return false;
+    block = parent->getBlock();
+  }
+  return true;
+}
+
+FailureOr<ExprPtr> Parser::parseGenerator(StringRef name) {
+  auto at = token.loc;
+  if (!canGenerate())
+    return error(at, "'any' needs a top-level let or counted loop in "
+                     "a property's 'given' or a generator proc");
+  advance();
+  if (failed(expect(Token::LParen, "'('")))
+    return failure();
+  auto type = identifier("a generator type");
+  if (failed(type))
+    return failure();
+  Type result;
+  if (*type == "bool")
+    result = builder.getI1Type();
+  else if (*type == "i32" || *type == "entity")
+    result = builder.getI32Type();
+  else if (*type == "i64")
+    result = builder.getI64Type();
+  else if (*type == "f32")
+    result = builder.getF32Type();
+  else if (*type == "f64")
+    result = builder.getF64Type();
+  else
+    return error(at, "'any' supports bool, i32, i64, f32, f64 and entity");
+
+  SmallVector<Value> args, choices;
+  if (*type == "entity") {
+    while (consumeIf(Token::Comma)) {
+      auto choice = parseExpr();
+      if (failed(choice))
+        return failure();
+      auto value = emit(**choice, EntityType::get(context));
+      if (failed(value))
+        return failure();
+      if (!isa<EntityType>(value->getType()))
+        return error((*choice)->loc, "expected an entity choice");
+      choices.push_back(*value);
+    }
+    if (choices.size() < 2)
+      return error(at, "'any(entity, ...)' needs at least two entity choices");
+    args.push_back(arith::ConstantIntOp::create(builder, loc(at), 0, 32));
+    args.push_back(arith::ConstantIntOp::create(builder, loc(at), choices.size() - 1, 32));
+  } else if (!result.isInteger(1)) {
+    for (unsigned i = 0; i < 2; ++i) {
+      if (failed(expect(Token::Comma, "',' before a generator bound")))
+        return failure();
+      auto bound = parseExpr();
+      if (failed(bound))
+        return failure();
+      auto value = emit(**bound, result);
+      if (failed(value))
+        return failure();
+      if (value->getType() != result)
+        return mismatch((*bound)->loc, value->getType(), result);
+      args.push_back(*value);
+    }
+  }
+  if (failed(expect(Token::RParen, "')'")))
+    return failure();
+  auto [line, column] = sourceMgr.getLineAndColumn(at);
+  for (auto n : {line, column})
+    args.push_back(arith::ConstantIntOp::create(builder, loc(at), n, 32));
+  auto helper = choices.empty() ? "__test_any_" + *type : "__test_any_i32";
+  auto call = InvokeOp::create(builder, loc(at), TypeRange{result},
+                               symbol(helper), args, builder.getUnitAttr());
+  generatorSites.push_back((Twine(line) + ":" + Twine(column) + ":" + name +
+                            (choices.empty() ? "" : ".index")).str());
+  hasGenerator = true;
+  auto expr = std::make_unique<Expr>();
+  expr->kind = Expr::Given;
+  expr->loc = at;
+  Value index = call->getResult(0);
+  expr->given = choices.empty() ? index : choices.front();
+  for (size_t i = 1; i < choices.size(); ++i) {
+    auto number = arith::ConstantIntOp::create(builder, loc(at), i, 32);
+    auto matches = arith::CmpIOp::create(builder, loc(at),
+                                         arith::CmpIPredicate::eq, index, number);
+    expr->given = arith::SelectOp::create(builder, loc(at), matches,
+                                          choices[i], expr->given);
+  }
+  return expr;
+}
+
 // The ordinary schedule and main lowering give each invocation a fresh
 // world, including the initializers of its imports. Keep the selection
 // outside the test systems so an unselected test never runs.
 LogicalResult Parser::finishTests() {
   std::string code =
+      "extern proc __test_any_bool(line: i32, column: i32) -> bool\n"
+      "extern proc __test_any_i32(lo: i32, hi: i32, line: i32, column: i32) -> i32\n"
+      "extern proc __test_any_i64(lo: i64, hi: i64, line: i32, column: i32) -> i64\n"
+      "extern proc __test_any_f32(lo: f32, hi: f32, line: i32, column: i32) -> f32\n"
+      "extern proc __test_any_f64(lo: f64, hi: f64, line: i32, column: i32) -> f64\n"
       "extern proc __test_select() -> i32\n"
       "extern proc __test_assert(line: i32, column: i32, ok: bool)\n"
       "extern proc __test_found(line: i32, column: i32, ok: bool)\n"
@@ -7177,12 +7358,24 @@ LogicalResult Parser::finishTests() {
       "system __test_start() { __test_id = __test_select() }\n"
       "system __test_end() { __test_finish() }\n"
       "schedule __test_run() { __test_start()\n";
+  if (!coverageFile.empty()) {
+    std::error_code ec;
+    llvm::raw_fd_ostream lines(coverageFile, ec);
+    if (ec)
+      return error("cannot create coverage map");
+    for (auto &entry : coverageLines)
+      lines << entry.getValue() << "\t" << entry.getKey() << "\n";
+    code.insert(0, "extern fn __test_cover(site: i32) -> i32\n");
+  }
+  if (!selectors.empty())
+    code.insert(0, "extern fn __test_mutation(site: i32) -> i32\n");
   for (size_t i = 1; i <= testNames.size(); ++i) {
     std::string id = std::to_string(i);
     systems["__test_case_" + id] = {};
     code += "__test_case_" + id + "() run_if __test_id == " + id + "\n";
   }
   code += "__test_end() }\nmain { __test_run() }\n";
+  llvm::SaveAndRestore<bool> test(inTest, true);
   splice(code, "<ent test driver>");
   return parseDeclarations();
 }
@@ -7381,6 +7574,7 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
     return failure();
   Function function;
   function.proc = proc;
+  function.generator = !generatorName.empty();
   function.isExtern = isExtern;
   SmallVector<std::string> names;
   while (!token.is(Token::RParen)) {
@@ -7500,6 +7694,8 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
   FunctionOp op;
   bool defines = said != functions.end() && said->second.later && !isExtern &&
                  !later;
+  if (function.generator && (later || defines))
+    return error(at, "declare a generator proc with its body");
   if (defines) {
     Function &before = said->second;
     if (before.proc != proc || before.params != function.params ||
@@ -7587,6 +7783,8 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
   llvm::SaveAndRestore<bool> calls(inSystem, true);
   llvm::SaveAndRestore<bool> computes(inFunction, true);
   llvm::SaveAndRestore<bool> acts(inProc, proc);
+  llvm::SaveAndRestore<Block *> setup(
+      givenBlock, generatorName.empty() ? nullptr : block);
   advance();
   // A proc that gives nothing: statements, to the end.
   if (results.empty()) {
@@ -7636,6 +7834,7 @@ LogicalResult Parser::parseFunction(bool proc, bool isExtern) {
   }
   if (token.is(Token::RBrace))
     return error("a " + kind + "'s body ends with the value it gives");
+  cover(token.loc);
   FailureOr<ExprPtr> body = parseExpr();
   if (failed(body))
     return failure();
@@ -8215,8 +8414,28 @@ LogicalResult Parser::parseRunning(llvm::SMLoc at) {
   return success();
 }
 
+// A hit identifies one source line even when several statements share it.
+// Emit inside the current block so a skipped branch stays uncovered.
+void Parser::cover(llvm::SMLoc at) {
+  if (coverageFile.empty() || !inSystem || inTest || !generatorName.empty())
+    return;
+  auto place = dyn_cast<FileLineColLoc>(loc(at));
+  if (!place)
+    return;
+  std::string key = (place.getFilename().getValue() + "\t" +
+                     Twine(place.getLine())).str();
+  auto entry = coverageLines.try_emplace(key, coverageLines.size() + 1);
+  Value id = arith::ConstantIntOp::create(builder, place,
+                                          entry.first->getValue(), 32);
+  auto hit = InvokeOp::create(builder, place, builder.getI32Type(),
+                              FlatSymbolRefAttr::get(context, "__test_cover"),
+                              ValueRange{id}, UnitAttr());
+  hit->setAttr("ent.coverage", builder.getUnitAttr());
+}
+
 LogicalResult Parser::parseStatement() {
   auto start = token.loc;
+  cover(start);
   LogicalResult result = parseStatementImpl();
   if (failed(result) && editorTypes &&
       editorTypes->failedStatement == StringRef::npos)
@@ -13132,7 +13351,9 @@ LogicalResult Parser::emitAssignment(
   if (rule)
     return store(combine(loc(at), *rule, old, *rhs));
   FailureOr<mlir::Value> result =
-      arithmetic(loc(at), computedBy(op), old, *rhs);
+      mutation(loc(at), computedBy(op), true, [&](Token::Kind kind) {
+        return arithmetic(loc(at), kind, old, *rhs);
+      });
   if (failed(result))
     return failure();
   if (result->getType() != type)
@@ -13224,14 +13445,11 @@ LogicalResult Parser::parseNameStatement() {
     if (failed(entity) || failed(rhs))
       return failure();
     mlir::Value v = *rhs;
-    if (negate) {
-      FailureOr<mlir::Value> negated = arithmetic(
-          loc(at), Token::Minus,
-          noughtOf(loc(at), type),
-          v);
-      if (failed(negated))
+    if (rule == "add" && !op->second) {
+      auto adjusted = contribution(loc(at), type, v, negate);
+      if (failed(adjusted))
         return failure();
-      v = *negated;
+      v = *adjusted;
     }
     ApplyOp::create(builder, loc(at), *entity, symbol(name),
                     builder.getStringAttr(*field), builder.getStringAttr(rule),
@@ -13303,14 +13521,11 @@ LogicalResult Parser::parseNameStatement() {
     if (rhs->getType() != type)
       return mismatch((*value)->loc, rhs->getType(), type);
     mlir::Value v = *rhs;
-    if (negate) {
-      FailureOr<mlir::Value> negated = arithmetic(
-          loc(at), Token::Minus,
-          noughtOf(loc(at), type),
-          v);
-      if (failed(negated))
+    if (rule == "add" && !op->second) {
+      auto adjusted = contribution(loc(at), type, v, negate);
+      if (failed(adjusted))
         return failure();
-      v = *negated;
+      v = *adjusted;
     }
     ApplyOp::create(builder, loc(at), variable->value,
                     symbol(variable->component),
@@ -13381,14 +13596,11 @@ LogicalResult Parser::parseNameStatement() {
       if (rhs->getType() != type)
         return mismatch((*value)->loc, rhs->getType(), type);
       mlir::Value v = *rhs;
-      if (negate) {
-        FailureOr<mlir::Value> negated = arithmetic(
-            loc(at), Token::Minus,
-            noughtOf(loc(at), type),
-            v);
-        if (failed(negated))
+      if (rule == "add" && !op->second) {
+        auto adjusted = contribution(loc(at), type, v, negate);
+        if (failed(adjusted))
           return failure();
-        v = *negated;
+        v = *adjusted;
       }
       AccumulateOp::create(builder, loc(at), symbol(name),
                            builder.getStringAttr(field),
@@ -13467,14 +13679,11 @@ LogicalResult Parser::parseNameStatement() {
       if (rhs->getType() != type)
         return mismatch((*value)->loc, rhs->getType(), type);
       mlir::Value v = *rhs;
-      if (negate) {
-        FailureOr<mlir::Value> negated = arithmetic(
-            loc(at), Token::Minus,
-            noughtOf(loc(at), type),
-            v);
-        if (failed(negated))
+      if (rule == "add" && !op->second) {
+        auto adjusted = contribution(loc(at), type, v, negate);
+        if (failed(adjusted))
           return failure();
-        v = *negated;
+        v = *adjusted;
       }
       if (inEach)
         return error(at, "adding into an ancestor is done after the 'for' that goes through "
@@ -13920,7 +14129,10 @@ FailureOr<Let> Parser::parseLet(bool statement) {
   }
   if (failed(expect(Token::Assign, "'='")))
     return failure();
-  FailureOr<ExprPtr> value = statement ? parseStatementValue() : parseExpr();
+  bool generate = statement && !let.several && token.isKeyword("any") &&
+                  peek().is(Token::LParen) && !functions.count("any");
+  FailureOr<ExprPtr> value = generate ? parseGenerator(let.names.front())
+                                     : statement ? parseStatementValue() : parseExpr();
   if (failed(value))
     return failure();
   let.value = std::move(*value);
@@ -14694,6 +14906,14 @@ FailureOr<mlir::Value> Parser::emitInvoke(const Expr &expr) {
 /// Emit a call of a fn or proc, and give what it gives.
 FailureOr<SmallVector<mlir::Value>> Parser::emitCall(const Expr &expr) {
   Function &function = functions[expr.name];
+  if (function.generator) {
+    if (expr.name == generatorName)
+      return error(expr.loc, "a generator proc cannot call itself");
+    if (!canGenerate())
+      return error(expr.loc, "call a generator proc only in a property's "
+                             "'given' or another generator proc");
+    hasGenerator = true;
+  }
   if (!inSystem)
     return error(expr.loc, "'" + expr.name + "' can only be called in a "
                            "system; conditions and 'main' read uniques a "
@@ -16342,6 +16562,77 @@ static bool cheapAndSafe(const Expr &expr) {
   }
 }
 
+/// Select a source operator while emitting typed MLIR. A source location
+/// can be emitted more than once, so match every copy of the same site.
+FailureOr<Value> Parser::mutation(Location at, Token::Kind op, bool assignment,
+                                  EmitOperator emitOp) {
+  if ((mutationSite.empty() && selectors.empty()) || inTest || !generatorName.empty())
+    return emitOp(op);
+  auto place = dyn_cast<FileLineColLoc>(at);
+  if (!place)
+    return emitOp(op);
+  struct Change {
+    Token::Kind from, to;
+    StringRef before, after;
+  };
+  static const Change changes[] = {
+      {Token::Plus, Token::Minus, "+", "-"},
+      {Token::Minus, Token::Plus, "-", "+"},
+      {Token::Star, Token::Plus, "*", "+"},
+      {Token::Equal, Token::NotEqual, "==", "!="},
+      {Token::NotEqual, Token::Equal, "!=", "=="},
+      {Token::Less, Token::LessEqual, "<", "<="},
+      {Token::LessEqual, Token::Less, "<=", "<"},
+      {Token::Greater, Token::GreaterEqual, ">", ">="},
+      {Token::GreaterEqual, Token::Greater, ">=", ">"}};
+  for (const auto &change : changes) {
+    if (op != change.from)
+      continue;
+    StringRef suffix = assignment ? "=" : "";
+    std::string key = (place.getFilename().getValue() + ":" +
+                       Twine(place.getLine()) + ":" + Twine(place.getColumn()) +
+                       "\t" + change.before + suffix + "\t" + change.after + suffix).str();
+    if (mutationSite == "list")
+      llvm::outs() << "mutation\t" << key << "\n";
+    if (mutationSite == key) {
+      appliedMutation = true;
+      return emitOp(change.to);
+    }
+    int32_t id = selectors.lookup(key);
+    if (!id)
+      break;
+    emittedSites.insert(key);
+    // Both alternatives use the same already-evaluated operands. Only
+    // total, side-effect-free operations belong in the table above.
+    auto original = emitOp(op);
+    if (failed(original))
+      return failure();
+    auto replacement = emitOp(change.to);
+    if (failed(replacement))
+      return failure();
+    Value number = arith::ConstantIntOp::create(builder, at, id, 32);
+    auto active = InvokeOp::create(
+        builder, at, builder.getI32Type(),
+        FlatSymbolRefAttr::get(context, "__test_mutation"), ValueRange{number},
+        UnitAttr());
+    Value chosen = arith::CmpIOp::create(builder, at, arith::CmpIPredicate::eq,
+                                         active->getResult(0), number);
+    return arith::SelectOp::create(builder, at, chosen, *replacement, *original)
+        .getResult();
+  }
+  return emitOp(op);
+}
+
+FailureOr<Value> Parser::contribution(Location at, Type type, Value value,
+                                      bool negate) {
+  return mutation(at, negate ? Token::Minus : Token::Plus, true,
+                  [&](Token::Kind kind) -> FailureOr<Value> {
+    if (kind == Token::Plus)
+      return value;
+    return arithmetic(at, Token::Minus, noughtOf(at, type), value);
+  });
+}
+
 FailureOr<mlir::Value> Parser::emitBinary(
     const Expr &expr, Type expected, SmallVectorImpl<Value> *compared) {
   Location at = loc(expr.loc);
@@ -16549,88 +16840,91 @@ FailureOr<mlir::Value> Parser::emitBinary(
                      ? "one of these has a sign and the other has none: "
                        "say which it is to be, with 'as'"
                      : "operands have different types");
-  if (auto named = dyn_cast<EnumType>(a->getType())) {
-    if (expr.op != Token::Equal && expr.op != Token::NotEqual)
-      return error(expr.loc, "enum values are compared with '==' and '!='; "
-                             "'as i32' gives the number of a case");
-    Type byte = named.getStorageType();
-    return arith::CmpIOp::create(
-               builder, at,
-               expr.op == Token::Equal ? arith::CmpIPredicate::eq
-                                       : arith::CmpIPredicate::ne,
-               UnrealizedConversionCastOp::create(builder, at, byte, *a)
-                   .getResult(0),
-               UnrealizedConversionCastOp::create(builder, at, byte, *b)
-                   .getResult(0))
-        .getResult();
-  }
-  if (!comparison)
-    return arithmetic(at, expr.op, *a, *b);
-  if (compared && isa<IntegerType, FloatType>(a->getType()))
-    compared->append({*a, *b});
-  if (isa<FloatType>(type)) {
-    // (As IEEE 754 says: not a number is unequal to everything, itself
-    // too, and neither below nor above anything.)
-    arith::CmpFPredicate predicate;
-    switch (expr.op) {
+  return mutation(at, expr.op, false,
+                  [&](Token::Kind operation) -> FailureOr<Value> {
+    if (auto named = dyn_cast<EnumType>(a->getType())) {
+      if (operation != Token::Equal && operation != Token::NotEqual)
+        return error(expr.loc, "enum values are compared with '==' and '!='; "
+                               "'as i32' gives the number of a case");
+      Type byte = named.getStorageType();
+      return arith::CmpIOp::create(
+                 builder, at,
+                 operation == Token::Equal ? arith::CmpIPredicate::eq
+                                         : arith::CmpIPredicate::ne,
+                 UnrealizedConversionCastOp::create(builder, at, byte, *a)
+                     .getResult(0),
+                 UnrealizedConversionCastOp::create(builder, at, byte, *b)
+                     .getResult(0))
+          .getResult();
+    }
+    if (!comparison)
+      return arithmetic(at, operation, *a, *b);
+    if (compared && isa<IntegerType, FloatType>(a->getType()))
+      compared->append({*a, *b});
+    if (isa<FloatType>(type)) {
+      // (As IEEE 754 says: not a number is unequal to everything, itself
+      // too, and neither below nor above anything.)
+      arith::CmpFPredicate predicate;
+      switch (operation) {
+      case Token::Equal:
+        predicate = arith::CmpFPredicate::OEQ;
+        break;
+      case Token::NotEqual:
+        predicate = arith::CmpFPredicate::UNE;
+        break;
+      case Token::Less:
+        predicate = arith::CmpFPredicate::OLT;
+        break;
+      case Token::LessEqual:
+        predicate = arith::CmpFPredicate::OLE;
+        break;
+      case Token::Greater:
+        predicate = arith::CmpFPredicate::OGT;
+        break;
+      default:
+        predicate = arith::CmpFPredicate::OGE;
+        break;
+      }
+      return arith::CmpFOp::create(builder, at, predicate, *a, *b).getResult();
+    }
+    bool noSign = isUnsigned(a->getType());
+    arith::CmpIPredicate predicate;
+    switch (operation) {
     case Token::Equal:
-      predicate = arith::CmpFPredicate::OEQ;
+      predicate = arith::CmpIPredicate::eq;
       break;
     case Token::NotEqual:
-      predicate = arith::CmpFPredicate::UNE;
+      predicate = arith::CmpIPredicate::ne;
       break;
     case Token::Less:
-      predicate = arith::CmpFPredicate::OLT;
+      predicate = noSign ? arith::CmpIPredicate::ult : arith::CmpIPredicate::slt;
       break;
     case Token::LessEqual:
-      predicate = arith::CmpFPredicate::OLE;
+      predicate = noSign ? arith::CmpIPredicate::ule : arith::CmpIPredicate::sle;
       break;
     case Token::Greater:
-      predicate = arith::CmpFPredicate::OGT;
+      predicate = noSign ? arith::CmpIPredicate::ugt : arith::CmpIPredicate::sgt;
       break;
     default:
-      predicate = arith::CmpFPredicate::OGE;
+      predicate = noSign ? arith::CmpIPredicate::uge : arith::CmpIPredicate::sge;
       break;
     }
-    return arith::CmpFOp::create(builder, at, predicate, *a, *b).getResult();
-  }
-  bool noSign = isUnsigned(a->getType());
-  arith::CmpIPredicate predicate;
-  switch (expr.op) {
-  case Token::Equal:
-    predicate = arith::CmpIPredicate::eq;
-    break;
-  case Token::NotEqual:
-    predicate = arith::CmpIPredicate::ne;
-    break;
-  case Token::Less:
-    predicate = noSign ? arith::CmpIPredicate::ult : arith::CmpIPredicate::slt;
-    break;
-  case Token::LessEqual:
-    predicate = noSign ? arith::CmpIPredicate::ule : arith::CmpIPredicate::sle;
-    break;
-  case Token::Greater:
-    predicate = noSign ? arith::CmpIPredicate::ugt : arith::CmpIPredicate::sgt;
-    break;
-  default:
-    predicate = noSign ? arith::CmpIPredicate::uge : arith::CmpIPredicate::sge;
-    break;
-  }
-  // Two entities: the same one or not.
-  if (isa<EntityType>(a->getType())) {
-    if (expr.op != Token::Equal && expr.op != Token::NotEqual)
-      return error(expr.loc, "entities are compared with '==' and '!='");
-    mlir::Value same =
-        SameOp::create(builder, at, builder.getI1Type(), *a, *b).getResult();
-    if (expr.op == Token::Equal)
-      return same;
-    return arith::XOrIOp::create(builder, at, same,
-                                 integer(at, builder.getI1Type(), 1))
+    // Two entities: the same one or not.
+    if (isa<EntityType>(a->getType())) {
+      if (operation != Token::Equal && operation != Token::NotEqual)
+        return error(expr.loc, "entities are compared with '==' and '!='");
+      mlir::Value same =
+          SameOp::create(builder, at, builder.getI1Type(), *a, *b).getResult();
+      if (operation == Token::Equal)
+        return same;
+      return arith::XOrIOp::create(builder, at, same,
+                                   integer(at, builder.getI1Type(), 1))
+          .getResult();
+    }
+    return arith::CmpIOp::create(builder, at, predicate, bits(at, *a),
+                                 bits(at, *b))
         .getResult();
-  }
-  return arith::CmpIOp::create(builder, at, predicate, bits(at, *a),
-                               bits(at, *b))
-      .getResult();
+  });
 }
 
 //===----------------------------------------------------------------------===//

@@ -1,0 +1,53 @@
+component Player { points: i32 } capacity 12
+tag Active capacity 12
+component Team { score: i32 } capacity 2
+relation (Player)-[PlaysFor]->(Team) tree capacity 12
+
+system tally() {
+  for (e, p: Player)-[PlaysFor]->(t: mut Team) bottom up PlaysFor {
+    if e.has(Active) { t.score += p.points }
+  }
+}
+
+generator proc player(players: mut Player, active: mut Active, playing: bool) -> entity {
+  let points = any(i32, 1, 100)
+  if playing {
+    spawn { Player { points: points }, Active }
+  } else {
+    spawn { Player { points: points } }
+  }
+}
+
+property "active players score for their assigned team" {
+  given {
+    let count = any(i32, 0, 12)
+    let red = spawn { Team { score: 0 } }
+    let blue = spawn { Team { score: 0 } }
+    var expectedRed = 0
+    var expectedBlue = 0
+    for i in 0..count {
+      let playing = any(bool)
+      let member = player(Player, Active, playing)
+      let team = any(entity, red, blue)
+      if playing {
+        if let value = Player(member).points {
+          if team == red {
+            expectedRed += value
+          } else {
+            expectedBlue += value
+          }
+        }
+      }
+      connect (member)-[PlaysFor]->(team)
+    }
+  }
+  when { run tally() }
+  then {
+    let total = for p: Player {}
+    assert total == count
+    assert let r = Team(red).score
+    assert let b = Team(blue).score
+    assert r == expectedRed
+    assert b == expectedBlue
+  }
+}

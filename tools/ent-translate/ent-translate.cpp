@@ -1323,9 +1323,11 @@ int main(int argc, char **argv) {
           return failure();
         for (const std::string &path : files.sources)
           os << "source\t" << path << "\n";
+        for (const auto &site : files.generators)
+          os << "generator\t" << site << "\n";
         for (const auto &test : files.tests)
-          os << "test\t" << test.line << ":" << test.column << "\t"
-             << test.name << "\t" << test.literal << "\n";
+          os << (test.property ? "property\t" : "test\t") << test.line << ":"
+             << test.column << "\t" << test.name << "\t" << test.literal << "\n";
         for (auto &[name, path] : files.assets)
           os << "asset\t" << name << "\t" << path << "\n";
         return success();

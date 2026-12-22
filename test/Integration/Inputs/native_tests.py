@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -126,7 +127,185 @@ test "within tolerance" { assert near(1.0, 0.9, 0.2) }
         "3 passed, 8 failed",
     ]:
         assert detail in output, output
+    properties = Path("property cases.ent")
+    properties.write_text('''unique Count: i32
+test "plain" { assert true }
+property "world is reset" {
+  given {
+    let n = any(i32, -20, 20)
+    let k = any(i32, n, 20)
+    let big = any(i64, -9000000000000000000, 9000000000000000000)
+    let x = any(f64, -2.0, 5.0)
+    let same = any(i32, n, n)
+  }
+  when { Count += 1 }
+  then {
+    assert Count == 1
+    assert k >= n && k <= 20
+    assert x >= -2.0 && x <= 5.0
+    assert same == n
+  }
+}
+property "counterexample" {
+  given {
+    let n = any(i32, -10, 10)
+    let weight = any(f32, 0.0, 1.0)
+    let flag = any(bool)
+  }
+  when {}
+  then { assert weight == 0.0 || weight == 1.0 }
+}
+property "bounds" {
+  given { let n = any(i32, 10, 5) }
+  when {}
+  then { assert true }
+}
+''')
+    assert "plain" not in run("test", "--properties-only", "--list", str(properties))
+    output = run("test", "--cases", "10", "--seed", "42", str(properties), status=1)
+    assert "world is reset  (10 cases, seed 42)" in output, output
+    assert "seed: 42, case: 4" in output, output
+    assert "invalid generator bounds" in output and "2 passed, 2 failed" in output, output
+    replay = shlex.split(output.split("  replay: ", 1)[1].splitlines()[0])
+    repeated = run(*replay[1:], status=1)
+    assert repeated.split("0 passed,")[0] in output, repeated
+    assert "0 passed, 1 failed" in repeated
+    run("test", "--seed", "42", "--case", "10", "--exact", "counterexample",
+        "--report", "replay.jsonl", str(properties), status=1)
+    failure = json.loads(Path("replay.jsonl").read_text())
+    assert failure["seed"] == 42 and failure["case"] == 10
+    assert dict(failure["inputs"]) == {"n": "-4", "weight": "0.915123641", "flag": "false"}
+    assert dict(failure["shrunk_inputs"]) == {"n": "0", "weight": "1.40129846e-45",
+                                              "flag": "false"}
+    assert 0 < failure["reductions"] <= failure["shrink_attempts"] <= 256
+    assert "--no-shrink" in failure["message"]
+    assert "cannot be negative" in run("test", "--shrink-limit", "-1", status=2)
+
+    # A smaller candidate that fails a different assertion must be discarded.
+    # The dependent input tracks n, even as the earlier draw shrinks.
+    shrinking = Path("shrinking.ent")
+    shrinking.write_text('''property "threshold" {
+  given {
+    let n = any(i32, -100, 100)
+    let m = any(i32, n, n)
+    let b = any(bool)
+  }
+  when {}
+  then {
+    assert n != 0
+    assert m < 7
+  }
+}
+property "negative" {
+  given { let n = any(i64, -9000000000000000000, -3) }
+  when {}
+  then { assert n > -15 }
+}
+property "real" {
+  given {
+    let x = any(f32, 0.0, 100.0)
+    let y = any(f64, -100.0, 100.0)
+  }
+  when {}
+  then { assert x < 3.5 || y < 1.25 }
+}
+''')
+    output = run("test", "--seed", "23", "--case", "2", "--report", "small.jsonl",
+                 str(shrinking), status=1)
+    threshold, passed_case, real = map(json.loads, Path("small.jsonl").read_text().splitlines())
+    assert passed_case["passed"]
+    assert threshold["line"] == 10 and threshold["column"] == 5
+    assert dict(threshold["shrunk_inputs"]) == {"n": "7", "m": "7", "b": "false"}
+    assert "actual: 7\nexpected: < 7" in threshold["message"]
+    assert "actual: 100" in threshold["original_message"]
+    assert dict(real["shrunk_inputs"]) == {"x": "3.5", "y": "1.25"}
+    original = shlex.split(output.split("  original: ", 1)[1].splitlines()[0])
+    unshrunk = run(*original[1:], status=1)
+    assert "actual: 100" in unshrunk and "reduced inputs" not in unshrunk
+    run("test", "--seed", "23", "--case", "1", "--report", "negative.jsonl",
+        "--exact", "negative", str(shrinking), status=1)
+    negative = json.loads(Path("negative.jsonl").read_text())
+    assert dict(negative["shrunk_inputs"]) == {"n": "-15"}
+    run("test", "--seed", "23", "--case", "2", "--report", "limit.jsonl",
+        "--exact", "threshold", "--shrink-limit", "1", str(shrinking), status=1)
+    limited = json.loads(Path("limit.jsonl").read_text())
+    assert limited["shrink_attempts"] == 1 and limited["reductions"] == 0
+    assert limited["inputs"] == limited["shrunk_inputs"]
+    assert "requires --seed" in run("test", "--case", "3", status=2)
+    assert "positive" in run("test", "--cases", "0", status=2)
+    assert "unsigned" in run("test", "--seed", "-1", status=2)
+    graph = Path("population.ent")
+    graph.write_text('''component Node { value: i32 } capacity 12
+tag Enabled capacity 12
+relation (Node)-[Link]->(Node) capacity 12
+
+generator proc value() -> i32 {
+  let weight = any(i32, 1, 100)
+  weight
+}
+
+generator proc add_node(nodes: mut Node, enabled: mut Enabled) -> entity {
+  let n = value()
+  let on = any(bool)
+  if on {
+    spawn { Node { value: n }, Enabled }
+  } else {
+    spawn { Node { value: n } }
+  }
+}
+
+property "generated graph" {
+  given {
+    let count = any(i32, 0, 8)
+    let a = add_node(Node, Enabled)
+    let b = add_node(Node, Enabled)
+    for i in 0..count {
+      let child = add_node(Node, Enabled)
+      let parent = any(entity, a, b)
+      connect (child)-[Link]->(parent)
+    }
+    let marker = any(i32, 19, 20)
+  }
+  when {}
+  then {
+    let total = for p: Node { assert p.value >= 1 }
+    assert marker >= 19
+    assert total < 5
+  }
+}
+property "only generator calls" {
+  given { let a = value() }
+  when {}
+  then { assert a >= 1 }
+}
+''')
+    output = run("test", "--seed", "23", "--cases", "5", "--report", "nodes.jsonl",
+                 str(graph), status=1)
+    reduced, other = map(json.loads, Path("nodes.jsonl").read_text().splitlines())
+    assert other["passed"] and other["cases"] == 5
+    assert reduced["case"] == 2 and "actual: 5" in reduced["message"], output
+    small = dict(reduced["shrunk_inputs"])
+    assert small["count"] == "3" and small["marker"] == "19"
+    assert small["weight[4]"] == "1" and small["on[4]"] == "false"
+    assert small["parent.index[2]"] == "0" and "parent.index[3]" not in small
+    assert dict(reduced["inputs"])["parent.index[7]"] == "1"
+    assert len(small) == 15
+    setup = 'generator proc choose() -> i32 { let n = any(i32, 1, 3) n } '
     for code, reason in [
+        (setup + 'test "a" { let n = choose() }', "call a generator proc only"),
+        (setup + 'system bad() { let n = choose() }', "call a generator proc only"),
+        (setup + 'property "a" { given { let n = choose() } when { let m = choose() } '
+         'then { assert true } }', "call a generator proc only"),
+        ('generator proc none_here() -> i32 { 4 }', "needs a generated input"),
+        ('generator proc bad() -> i32 { bad() }', "cannot call itself"),
+        ('property "a" { given { let e = any(entity, none) } when {} then {} }',
+         "at least two entity choices"),
+        ('property "a" { when {} then {} }', "starts with 'given'"),
+        ('property "a" { given {} when {} then {} }', "generated input"),
+        ('test "a" { let n = any(i32, 1, 2) }', "top-level let"),
+        ('property "a" { given { let n = any(text) } when {} then {} }', "supports bool"),
+        ('property "a" { given { if true { let x = any(bool) } } when {} then {} }',
+         "top-level let"),
         ('test "a" { assert near(true, 1.0, 0.1) }', "floating-point"),
         ('test "a" { assert let v = Unknown(e).x }', "assert let"),
         ('component P { x: i32 } capacity 8 test "a" { when {} then { '

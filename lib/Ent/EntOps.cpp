@@ -1986,6 +1986,12 @@ void InvokeOp::getEffects(
         &effects) {
   // A proc acts on the outside, which no resource here stands for. A fn
   // that is given a buffer reads its rows.
+  // Coverage probes write a private hit map even though their result
+  // is constant. Keep them in their source block through optimization.
+  if ((*this)->hasAttr("ent.coverage")) {
+    effects.emplace_back(MemoryEffects::Write::get());
+    return;
+  }
   if (!getProc()) {
     if (llvm::any_of(getArgs().getTypes(),
                      [](Type type) { return isa<BufferType>(type); }))

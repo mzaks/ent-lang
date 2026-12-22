@@ -1452,6 +1452,270 @@ Put assertions in `then`. It can query the world, compute local values and
 call functions. World changes, procedure calls and further runs are
 rejected. For a simple test, keep the flat body shown above.
 
+### Property tests
+
+A `property` runs the same scenario with generated inputs. It shares
+the file and name rules of `test`. All three phases are required.
+Declare at least one generated input or call a generator procedure in `given`.
+
+```ent
+property "a bounded difference is nonnegative" {
+  given {
+    let low = any(i32, -100, 100)
+    let high = any(i32, low, 100)
+  }
+  when {
+    let difference = high - low
+  }
+  then {
+    assert difference >= 0
+    assert difference <= 200
+  }
+}
+```
+
+Use `any(bool)` or `any(type, lower, upper)` with `i32`, `i64`, `f32`
+or `f64`. Both bounds are inclusive. They must be finite and ordered,
+and may depend on earlier inputs. Equal bounds give a constant.
+A declared function called `any` takes precedence over the generator.
+
+The first trial chooses all lower bounds and false. The second chooses
+all upper bounds and true. The third uses zero for each numeric range
+containing it. Other draws use the seeded random stream for that trial.
+The runner samples combinations, so it may miss some corner cases.
+
+```sh
+ent test --properties-only --cases 500 --seed 42
+ent test --seed 42 --case 17 --exact "a bounded difference is nonnegative"
+```
+
+The default is 100 trials per property, including the boundary trials.
+Each file compiles once. Each trial starts a fresh process with normal
+imported world initialization. Each must execute an assertion.
+A failure stops that property and prints its generated values, seed,
+one-based case number and a replay command. Other properties and tests
+still run. Counts in the summary refer to declarations.
+
+A seed is an unsigned 64-bit integer. The runner picks one for each
+invocation unless supplied. `--case` requires `--seed`, skips ordinary
+tests and runs only that trial of each selected property. Use the same
+source, toolchain and external data for replay. The seed controls the
+generators only. A JSON failure record includes `seed`, `case` and
+`inputs` as ordered pairs of names and displayed values.
+
+### Generating entities and relations
+
+Draw a population size and use a counted loop to build it. Each visit to
+a generator draws a value. A `generator proc` can draw its own inputs and
+use ordinary Ent operations such as `spawn`. Pass the components it changes
+as mutable parameters, just as for a regular procedure.
+
+```ent
+component Player { points: i32 } capacity 12
+tag Active capacity 12
+component Team { score: i32 } capacity 2
+relation (Player)-[PlaysFor]->(Team) tree capacity 12
+
+generator proc player(players: mut Player, active: mut Active) -> entity {
+  let points = any(i32, 1, 100)
+  let playing = any(bool)
+  if playing {
+    spawn { Player { points: points }, Active }
+  } else {
+    spawn { Player { points: points } }
+  }
+}
+
+property "every generated player has a points value" {
+  given {
+    let count = any(i32, 0, 12)
+    let red = spawn { Team { score: 0 } }
+    let blue = spawn { Team { score: 0 } }
+    for i in 0..count {
+      let member = player(Player, Active)
+      let team = any(entity, red, blue)
+      connect (member)-[PlaysFor]->(team)
+    }
+  }
+  when {}
+  then {
+    let total = for p: Player { assert p.points >= 1 }
+    assert total == count
+  }
+}
+```
+
+`any(entity, red, blue)` draws one of the supplied entity handles. Supply
+at least two choices. The expressions are evaluated before selection.
+Use live handles with components suitable for the relation. Reports show
+the zero-based choice as `team.index`, so 0 means red and 1 means blue.
+Repeated draws in a trial are numbered in execution order, starting at
+`points[0]`. Choose bounds that fit all component and relation capacities,
+including entities already created by imported worlds.
+
+Define generator procedures with their bodies in the test file before
+use. They can call earlier generator procedures. Use draws and generator
+calls directly in `given` or a generator procedure, including inside counted
+loops. Keep them outside branches and entity queries. Draw the boolean
+first, then branch to choose a prefab or component combination. Make
+connections in `given`, where normal system operations are available.
+
+See [the team scoring property](../examples/testing/teams_test.ent) for a
+system that follows the generated edges and filters players by tag.
+
+### Shrinking counterexamples
+
+When an assertion fails, the runner tries to simplify the inputs. Each
+attempt runs the compiled property in a fresh process. The runner accepts
+a change only if the same assertion fails at the same line and column.
+It skips shrinking for invalid generator bounds, early exits and cases
+that execute no assertions.
+
+For example, this intentionally failing property has a threshold at 7.
+
+```ent
+property "threshold" {
+  given { let n = any(i32, 0, 100) }
+  when {}
+  then { assert n < 7 }
+}
+```
+
+With `ent test --seed 42 --case 2 --exact threshold`, the upper-bound
+trial generates 100. The runner reduces it to 7, reports the assertion
+with that value and prints both sets of inputs. Use the printed replay
+command to repeat the search or add `--no-shrink` to see the original
+failure. The JSON report preserves `inputs` and `original_message` and
+includes `shrunk_inputs`, `shrink_attempts` and `reductions`.
+
+Zed and VS Code automatically remember the last failure for each property.
+From the terminal, opt in with `--remember` and replay by file and title.
+
+```sh
+ent test --remember example_test.ent
+ent test --replay --exact threshold example_test.ent
+```
+
+The cache stores only the seed and case number, keyed by file path and title.
+Replay uses the current generator and repeats shrinking. Changes to the
+generator can change the inputs. Moving the file or renaming the property
+changes its cache key.
+
+The search tries false for booleans and the legal value closest to zero
+for numbers. It then bisects integer magnitudes or representable floating
+point values. Later inputs are clamped to their recalculated bounds.
+Reducing a population can remove loop iterations. The runner matches
+the remaining draws by their source locations and skips removed draws.
+The search revisits inputs after a successful pass. For interacting inputs
+or discontinuous failures the result may still have a smaller counterexample.
+
+Use `--shrink-limit 50` to cap the number of attempts per failure. The
+default is 256. Each attempt has a two-second timeout. Shrinking repeats
+any external effects of the property, so use `--no-shrink` for tests that
+cannot safely repeat those effects.
+
+### Line coverage
+
+```sh
+ent test --coverage
+ent test --coverage --filter negative
+ent test --coverage-report coverage.json --report tests.jsonl
+```
+
+The runner counts the starting line of each executable statement in
+systems, world initializers, functions and procedures, plus the final
+result expression of each function or procedure. A line counts once if
+any statement there runs. This measures line coverage. It cannot tell
+whether both sides of a condition on the same line ran.
+
+The total includes imported Ent modules reached by the selected suites
+and ordinary helper procedures. It excludes test and property bodies,
+generator procedures, schedules, external code and generated test dispatch.
+Hits are combined across suites and property trials. Shrinking attempts
+do not add coverage. An assertion failure still contributes lines reached
+before it failed. A process that exits before recording its result cannot
+contribute hits.
+
+`--coverage-report` implies `--coverage` and creates a new JSON file.
+It contains `covered` and `total` counts plus a `files` array with absolute
+paths, source hashes and sorted one-based `covered` and `missed` line numbers.
+Use a separate path for the test results written by `--report`.
+
+Run `ent test --editor-coverage` from the workspace root to share results
+with ent-lsp, or use the coverage commands in Zed and VS Code. The server
+shows warnings in open files whose contents still match the saved report.
+Results persist in the Ent cache until replaced or cleared. Run
+`ent test --clear-coverage` from the same directory to remove them.
+
+### Mutation testing
+
+`ent mutate` checks how well your tests detect small changes in behavior.
+For example, consider a function with a minimum score.
+
+```ent
+fn qualifies(n: i32) -> bool { n >= 10 }
+
+test "above the minimum" { assert qualifies(11) }
+```
+
+Changing `>=` to `>` leaves this test passing. Add
+`test "at the minimum" { assert qualifies(10) }` to catch the change.
+
+```sh
+ent mutate --list examples/testing
+ent mutate --source examples/testing/motion.ent examples/testing
+ent mutate --limit 5 --seed 42 --cases 20 examples/testing
+```
+
+The runner discovers suites like `ent test` and compiles each suite once
+in a temporary directory. It runs the baseline with all mutations disabled
+and stops if any test fails. Each subsequent test or property trial runs
+in a fresh process with exactly one mutation enabled. The executable is
+reused only within this command. Your source files stay untouched.
+
+The baseline records which mutation sites each test and each property
+trial reaches. For each change, the runner repeats only those cases, in
+their original order, stopping at the first failure. A shared module's
+sites count once across suites. Property trials retain their seed and
+case number (defaults of 42 and 100 cases). The coverage count shows
+eligible pairs before early stopping. When no case reaches a site, the
+terminal marks it `(uncovered)` and counts it as a survivor.
+
+Coverage assumes repeatable execution. If inputs or control flow depend
+on the clock, external state or other sources of nondeterminism, use
+`ent mutate --no-coverage` to try every applicable case until a failure.
+`--rebuild` also disables coverage filtering. Tests with external effects
+repeat those effects on each run.
+
+The compiler swaps `+` and `-`, changes `*` to `+`, flips equality and
+inequality, and switches strict and inclusive comparison boundaries.
+It also changes supported compound assignments, including ECS accumulations.
+Test bodies, property bodies and generator procedures are excluded.
+Ordinary helper functions are eligible. Use `--source` to focus on one file.
+`--list` shows locations without compiling native executables.
+
+- **KILLED** means a test failed or exited abnormally. The output names
+  the first detecting test, including the case and seed for a property.
+- **SURVIVED** means all applicable tests passed. Check for missing
+  assertions or inputs. Some changes are behaviorally equivalent.
+- **TIMEOUT** means a test or property trial exceeded the time limit.
+  Use `--timeout 10` to raise the default of five seconds per execution.
+
+Use `ent mutate --report results.jsonl` to create a new report file.
+Each completed mutation writes one JSON line with the absolute source path,
+one-based line and UTF-8 byte column, original and replacement operators
+and outcome. Detected mutations and timeouts include the suite, test title
+and property case when applicable. A final `summary` record contains counts,
+the number of available sites before limiting, seed as a decimal string,
+case count and timeout. A missing summary indicates an incomplete run.
+Existing files are never overwritten.
+
+The command exits unsuccessfully for survivors, timeouts, an invalid baseline,
+build failures or an empty selection. Use `--limit` to reduce the number
+of changes compiled and tested. To investigate a discrepancy or a timeout,
+run `ent mutate --rebuild` with the same options. This compiles the baseline
+and each change separately without runtime selection.
+
 ### Assertions and execution
 
 `assert expression` evaluates a boolean expression once. The first false

@@ -24,8 +24,11 @@ struct ImportedFiles {
   struct Test {
     std::string name, literal;
     unsigned line, column;
+    bool property;
   };
   std::vector<Test> tests;
+  /// Source locations and binding names for generator draws in this file.
+  std::vector<std::string> generators;
   std::vector<std::pair<std::string, std::string>> assets;
 };
 

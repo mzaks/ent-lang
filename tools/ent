@@ -6,7 +6,8 @@
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
-  ent test [file.ent | directory ...] [--list] [--filter text] [-I dir]
+  ent test [file.ent | directory ...] [--list] [--filter text] [--coverage] [-I dir]
+  ent mutate [file.ent | directory ...] [--list] [--source file.ent] [--limit N]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
   ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
   ent map   [program.ent] [-I dir] [-o program.map] [--lens A,B] [--no-window]
@@ -216,7 +217,9 @@ import json
 import os
 import re
 import shlex
+import secrets
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -377,7 +380,8 @@ def made_of(arguments, known={}):
     its source and of the modules it imports, the program's first; and the
     files it declares with `asset`, for each name where the file is. (One
     place knows how modules and such files are found: the compiler.)"""
-    key = (os.path.abspath(arguments.program), tuple(arguments.I))
+    mutations = getattr(arguments, "list_mutations", False)
+    key = (os.path.abspath(arguments.program), tuple(arguments.I), mutations)
     if key not in known:
         own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
         translate = find_tool("ent-translate", [path for path in own if path])
@@ -386,22 +390,29 @@ def made_of(arguments, known={}):
                                                 os.path.join(ROOT, "lib")]
                     for flag in ("-I", path)]
         listed = subprocess.run(
-            [translate, "--ent-to-sources", arguments.program] + includes,
+            [translate, "--ent-to-sources", arguments.program] + includes
+            + (["--ent-mutation=list"] if mutations else []),
             stdout=subprocess.PIPE, text=True)
         if listed.returncode:
             sys.exit(listed.returncode)
-        sources, assets, tests = [], {}, []
+        changes = []
+        sources, assets, tests, sites = [], {}, [], {}
         for line in listed.stdout.splitlines():
             what, _, rest = line.partition("\t")
             if what == "source":
                 sources.append(rest)
-            elif what == "test":
-                tests.append(rest.split("\t", 2))
+            elif what == "mutation":
+                changes.append(rest)
+            elif what == "generator":
+                site, binding = rest.rsplit(":", 1)
+                sites[site] = binding
+            elif what in ("property", "test"):
+                tests.append((*rest.split("\t", 2), sites if what == "property" else None))
             elif what == "asset":
                 name, _, where = rest.partition("\t")
                 assets[name] = where
-        known[key] = (sources, assets, tests)
-    sources, assets, tests = known[key]
+        known[key] = (sources, assets, tests, changes)
+    sources, assets, tests, arguments.mutations = known[key]
     if tests and arguments.command != "test":
         sys.exit(f"ent: '{arguments.program}' contains tests. Run 'ent test {arguments.program}'.")
     arguments.tests = tests
@@ -576,7 +587,7 @@ def keep_in_cache(executable, key, stem, limit=64):
         shutil.copy2(executable, partial)
         os.replace(partial, target)
         entries = [os.path.join(root, name) for name in os.listdir(root)
-                   if name != "objects"]
+                   if name not in ("objects", "properties", "coverage")]
         entries = [path for path in entries if os.path.isdir(path)]
         entries.sort(key=os.path.getmtime, reverse=True)
         for path in entries[limit:]:
@@ -1768,6 +1779,12 @@ def build(arguments, output, directory):
     # program's machine code are then of.)
     # (On many threads its indexes are made so.)
     imported = os.path.join(directory, stem + ".imported.mlir")
+    if getattr(arguments, "coverage_map", None):
+        includes.append("--ent-coverage=" + arguments.coverage_map)
+    if getattr(arguments, "mutation_file", None):
+        includes.append("--ent-mutation-file=" + arguments.mutation_file)
+    if getattr(arguments, "mutation", None):
+        includes.append("--ent-mutation=" + arguments.mutation)
     run([translate, "--import-ent", program, "--mlir-print-debuginfo",
          "-o", imported] + (["--parallel"] if arguments.parallel else [])
         + includes)
@@ -3030,39 +3047,493 @@ def test_files(paths):
                 yield file
 
 
-def test_case(executable, env, program, lines, index, name):
+def test_case(executable, env, index, trial=None, candidate=None, timeout=None, coverage_sites=0):
     """A missing completion record is a failure even after a clean exit."""
     result = executable + f".{index}.result"
     run_env = dict(env, ENT_TEST_CASE=str(index), ENT_TEST_RESULT=result)
-    status = subprocess.run([executable], env=run_env).returncode
+    run_env.pop("ENT_TEST_CANDIDATE", None)
+    run_env.pop("ENT_TEST_COVERAGE", None)
+    if coverage_sites:
+        run_env["ENT_TEST_COVERAGE"] = str(coverage_sites)
+    # Reused executables must never inherit a previous completion record.
+    if os.path.exists(result):
+        os.unlink(result)
+    if trial is not None:
+        run_env.update(ENT_TEST_TRIAL=str(trial), ENT_TEST_INPUTS=result + ".inputs")
+        if os.path.exists(result + ".inputs"):
+            os.unlink(result + ".inputs")
+    if candidate is None:
+        status = subprocess.run([executable], env=run_env, timeout=timeout).returncode
+    else:
+        run_env["ENT_TEST_CANDIDATE"] = result + ".candidate"
+        with open(run_env["ENT_TEST_CANDIDATE"], "w", encoding="ascii") as stream:
+            for site, value in candidate:
+                print(site, {"true": "1", "false": "0"}.get(value, value), file=stream)
+        try:
+            status = subprocess.run([executable], env=run_env, timeout=2,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                    stdin=subprocess.DEVNULL).returncode
+        except subprocess.TimeoutExpired:
+            return None
+
     record = ""
     if os.path.isfile(result):
         with open(result) as stream:
             record = stream.read().strip()
     record, _, detail = record.partition("\n")
     if not status and record == "0 1":
-        print(f"PASS  {program}  {name}", flush=True)
+        if coverage_sites:
+            fields = detail.split()
+            if not fields or fields[0] != "coverage":
+                sys.exit("ent mutate: missing baseline coverage record")
+            try:
+                hits = [int(field) for field in fields[1:]]
+            except ValueError:
+                sys.exit("ent mutate: invalid baseline coverage record")
+            return {"passed": True, "hits": hits}
         return {"passed": True}
-    print(f"FAIL  {program}  {name}", flush=True)
     failure = {"passed": False}
     if record == "0 0":
         message = "No assertions were executed."
     elif re.fullmatch(r"[1-9][0-9]* [1-9][0-9]*", record):
         line, column = map(int, record.split())
         failure.update(line=line, column=column)
-        print(f"  {program}:{line}:{column}: assertion failed")
-        if line <= len(lines):
-            print("  " + lines[line - 1].strip())
-        message = detail
+        message = detail or "Assertion failed"
     elif status < 0:
         message = f"Process terminated by signal {-status}."
     else:
         message = f"Process exited with status {status}" + (
             "." if record else " before completing the test.")
-    for part in message.splitlines():
-        print("  " + part)
-    failure["message"] = message or "Assertion failed"
+    failure["message"] = message
     return failure
+
+
+def show_failure(program, name, lines, result):
+    print(f"FAIL  {program}  {name}", flush=True)
+    message = result["message"]
+    if "line" in result:
+        line, column = result["line"], result["column"]
+        reason = "invalid generator bounds" if message.startswith("generator ") else "assertion failed"
+        print(f"  {program}:{line}:{column}: {reason}")
+        if line <= len(lines):
+            print("  " + lines[line - 1].strip())
+    for part in message.splitlines():
+        if part != "Assertion failed":
+            print("  " + part)
+
+
+DEFAULT_SHRINK_LIMIT = 256
+
+
+def read_draws(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="ascii") as stream:
+        return [fields for fields in map(str.split, stream) if len(fields) == 5]
+
+
+def reduction_range(draw):
+    """Search magnitudes from the legal value nearest zero to the current draw."""
+    kind, text, low, high, site = draw
+    if kind == "bool":
+        return 0, int(text == "true"), lambda _: "false"
+    parse = int if kind == "int" else float
+    value = parse(text)
+    sign = -1 if value < 0 else 1
+    target = max(parse(low), min(0, parse(high)))
+    if kind == "int":
+        return abs(target), abs(value), lambda rank: str(sign * rank)
+
+    # Positive IEEE bit patterns have numeric order. Bisecting these ranks
+    # reaches adjacent representable values even across many exponents.
+    real, bits = (">f", ">I") if kind == "f32" else (">d", ">Q")
+
+    def rank(x):
+        return struct.unpack(bits, struct.pack(real, abs(x)))[0]
+
+    def render(n):
+        return repr(sign * struct.unpack(real, struct.pack(bits, n))[0])
+
+    return rank(target), rank(value), render
+
+
+def shrink_property(executable, env, index, trial, original, draws, limit):
+    """Keep only counterexamples that reach the original failing assertion."""
+    path = executable + f".{index}.result.inputs"
+    best = original
+    attempts = accepted = 0
+    while attempts < limit:
+        before = accepted
+        for i in range(len(draws)):
+            if i >= len(draws) or attempts >= limit:
+                break
+            low, high, render = reduction_range(draws[i])
+            # Try zero (or the nearest legal endpoint) before bisecting.
+            probe = low
+            while low < high and attempts < limit:
+                candidate = [(draw[4], draw[1]) for draw in draws]
+                candidate[i] = (draws[i][4], render(probe))
+                attempts += 1
+                result = test_case(executable, env, index, trial, candidate)
+                if (result and result.get("line") == original["line"]
+                        and result.get("column") == original["column"]
+                        and not result["message"].startswith("generator ")):
+                    observed = read_draws(path)
+                    if (i < len(observed) <= len(draws) and observed[:i] == draws[:i]
+                            and observed[i][4] == draws[i][4]):
+                        # Re-read all later draws: their bounds may depend on i.
+                        best, draws = result, observed
+                        high = probe
+                        accepted += 1
+                        probe = (low + high) // 2
+                        continue
+                low = probe + 1
+                probe = (low + high) // 2
+        if accepted == before:
+            break
+    return best, draws, attempts, accepted
+
+
+def label_draws(sites, draws):
+    """Distinguish repeated local names in loops and generator calls."""
+    names = [sites[draw[4]] for draw in draws]
+    counts = {}
+    seen = {}
+    for name in names:
+        counts[name] = counts.get(name, 0) + 1
+    values = []
+    for name, draw in zip(names, draws):
+        label = name
+        if counts[name] > 1:
+            index = seen.get(name, 0)
+            label = f"{name}[{index}]"
+            seen[name] = index + 1
+        values.append((label, draw[1]))
+    return values
+
+
+def run_property(executable, env, program, lines, index, name, sites, options):
+    trials = [options.case] if options.case else range(1, options.cases + 1)
+    path = executable + f".{index}.result.inputs"
+    trial_env = dict(env, ENT_TEST_SEED=str(options.seed))
+    for number in trials:
+        original = test_case(executable, trial_env, index, trial=number)
+        if original["passed"]:
+            continue
+        draws = read_draws(path)
+        values = label_draws(sites, draws)
+        result = original.copy()
+        attempts = accepted = 0
+        if ("line" in original and not original["message"].startswith("generator ")
+                and draws and options.shrink_limit):
+            result, draws, attempts, accepted = shrink_property(
+                executable, trial_env, index, number, original, draws, options.shrink_limit)
+        reduced = label_draws(sites, draws)
+        replay = [sys.argv[0], "test", "--seed", str(options.seed), "--case", str(number),
+                  "--exact=" + name]
+        for folder in options.I:
+            replay.extend(["-I", folder])
+        if options.parallel:
+            replay.extend(["--parallel", "--threads", options.threads])
+        detail = [f"seed: {options.seed}, case: {number}"]
+        if accepted:
+            detail.append(f"reduced inputs ({accepted} reductions in {attempts} attempts):")
+        detail.extend(f"{key} = {value}" for key, value in reduced)
+        suffix = ["--", program]
+        if attempts and attempts == options.shrink_limit:
+            detail.append(f"shrink limit reached after {attempts} attempts")
+        if accepted:
+            detail.append("original inputs: " + ", ".join(f"{k} = {v}" for k, v in values))
+            detail.append("original: " + shlex.join(replay + ["--no-shrink"] + suffix))
+        if options.shrink_limit != DEFAULT_SHRINK_LIMIT:
+            replay.extend(["--shrink-limit", str(options.shrink_limit)])
+        detail.append("replay: " + shlex.join(replay + suffix))
+        result.update(seed=options.seed, case=number, inputs=values,
+                      shrunk_inputs=reduced, shrink_attempts=attempts, reductions=accepted,
+                      original_message=original["message"],
+                      message="\n".join([result["message"], *detail]))
+        return result
+    count = f"case {options.case}" if options.case else f"{len(trials)} cases"
+    print(f"PASS  {program}  {name}  ({count}, seed {options.seed})", flush=True)
+    return {"passed": True, "cases": len(trials), "seed": options.seed}
+
+
+def replay_path(program, name):
+    key = hashlib.sha256(os.fsencode(os.path.realpath(program)) + b"\0" + name.encode()).hexdigest()
+    return os.path.join(cache_directory(), "properties", key + ".json")
+
+
+def remember_failure(program, name, result):
+    path = replay_path(program, name)
+    folder = os.path.dirname(path)
+    temp = None
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", dir=folder, delete=False) as stream:
+            temp = stream.name
+            json.dump({"seed": result["seed"], "case": result["case"]}, stream)
+        os.replace(temp, path)
+    except OSError as error:
+        print(f"ent test: cannot save replay: {error}", file=sys.stderr)
+        if temp:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+
+
+def last_failure(program, name):
+    try:
+        with open(replay_path(program, name), encoding="utf-8") as stream:
+            record = json.load(stream)
+        seed, case = record["seed"], record["case"]
+        if type(seed) is int and 0 <= seed < 2**64 and type(case) is int and 1 <= case < 2**63:
+            return seed, case
+    except FileNotFoundError:
+        sys.exit(f"ent test: no saved failure for '{name}'. Run the property with --remember first.")
+    except (ValueError, KeyError, TypeError):
+        pass
+    sys.exit(f"ent test: invalid saved failure for '{name}'. Run the property with --remember again.")
+
+
+def mutation_suite(args, sources, options, site=None):
+    """Selector zero runs the baseline. Each other ID changes one site."""
+    selector = 0
+    if options.rebuild:
+        args.mutation = site
+        with tempfile.TemporaryDirectory() as work:
+            executable = os.path.join(work, "suite")
+            build(args, executable, work)
+            return check_mutation(args, sources, options, executable, selector)
+    if site is not None:
+        selector = args.selectors[site]
+    return check_mutation(args, sources, options, args.executable, selector)
+
+
+def check_mutation(args, sources, options, executable, selector):
+    folders = dict.fromkeys(os.path.dirname(path) for path in sources)
+    env = dict(os.environ, ENT_PROGRAM_DIR=os.pathsep.join(folders),
+               ENT_TEST_SEED=str(options.seed), ENT_TEST_MUTATION=str(selector))
+    coverage_sites = 0
+    if args.coverage is not None and selector:
+        cases = args.coverage[selector]
+    else:
+        cases = mutation_cases(args.tests, options.cases)
+        if args.coverage is not None:
+            coverage_sites = len(args.selectors)
+    for case in cases:
+        index, trial = case
+        name = args.tests[index - 1][1]
+        test = dict(suite=os.path.abspath(args.program), test=name, case=trial)
+        label = f"{args.program}  {name}"
+        if trial is not None:
+            label += f" (case {trial}, seed {options.seed})"
+        try:
+            result = test_case(executable, env, index, trial, timeout=options.timeout,
+                               coverage_sites=coverage_sites)
+        except subprocess.TimeoutExpired:
+            return "TIMEOUT", label, test
+        if not result["passed"]:
+            return "KILLED", label + "  " + result["message"], dict(test, message=result["message"])
+        if coverage_sites:
+            for hit in result["hits"]:
+                if hit not in args.coverage:
+                    sys.exit("ent mutate: invalid baseline coverage site")
+                args.coverage[hit].append(case)
+    return None
+
+
+def mutation_cases(tests, count):
+    for index, (_, _, _, inputs) in enumerate(tests, 1):
+        if inputs is None:
+            yield index, None
+        else:
+            for trial in range(1, count + 1):
+                yield index, trial
+
+
+def mutate_sources(argv, driver):
+    parser = argparse.ArgumentParser(prog="ent mutate",
+                                     description="Check which changes your Ent tests detect.")
+    parser.add_argument("paths", nargs="*", help="test files or directories")
+    parser.add_argument("-I", action="append", default=[], metavar="dir")
+    parser.add_argument("--list", action="store_true", help="list changes without running tests")
+    parser.add_argument("--report", metavar="FILE", help="create a JSON Lines mutation report")
+    parser.add_argument("--source", help="only mutate this source file")
+    parser.add_argument("--limit", type=int, help="maximum number of mutations")
+    parser.add_argument("--no-coverage", action="store_true", help="run all applicable cases for each mutation")
+    parser.add_argument("--rebuild", action="store_true", help="compile a separate executable per mutation")
+    parser.add_argument("--seed", type=int, default=42, help="property seed (default 42)")
+    parser.add_argument("--cases", type=int, default=100, help="trials per property (default 100)")
+    parser.add_argument("--timeout", type=int, default=5, help="seconds per test or trial (default 5)")
+    options = parser.parse_args(argv)
+    if not 0 <= options.seed < 2**64 or not 1 <= options.cases < 2**63:
+        parser.error("expected an unsigned 64-bit seed and positive 63-bit case count")
+    if options.timeout < 1 or (options.limit is not None and options.limit < 1):
+        parser.error("--timeout and --limit must be positive")
+
+    if options.report is not None:
+        if options.list:
+            parser.error("--report cannot be combined with --list")
+        try:
+            report = open(options.report, "x", encoding="utf-8")
+        except OSError as error:
+            parser.error(str(error))
+        with report:
+            return run_mutations(options, driver, report)
+    return run_mutations(options, driver, None)
+
+
+def run_mutations(options, driver, report):
+    with tempfile.TemporaryDirectory() as scratch:
+        return evaluate_mutations(options, driver, report, scratch)
+
+
+def evaluate_mutations(options, driver, report, scratch):
+    suites, sites = [], {}
+    runtime = os.path.join(ROOT, "tools", "ent_test.c")
+    for program in test_files(options.paths):
+        args = driver.parse_args(["test", program, runtime, "--no-cache"])
+        args.I = options.I
+        args.list_mutations = True
+        args.selectors = {}
+        sources, _ = made_of(args)
+        if not args.tests:
+            sys.exit(f"ent mutate: no tests in {program}")
+        suites.append((args, sources))
+        source_paths = {os.path.realpath(source) for source in sources}
+        for site in dict.fromkeys(args.mutations):
+            location, before, after = site.rsplit("\t", 2)
+            path, line, column = location.rsplit(":", 2)
+            path = os.path.realpath(path)
+            if path not in source_paths or (options.source and path != os.path.realpath(options.source)):
+                continue
+            key = path, int(line), int(column), before, after
+            sites.setdefault(key, []).append((args, sources, site))
+    if not sites:
+        sys.exit("ent mutate: no matching mutation sites")
+    selected = sorted(sites)[:options.limit]
+    guided = not options.no_coverage and not options.rebuild
+    if not options.list:
+        for key in selected:
+            for args, _, site in sites[key]:
+                args.selectors.setdefault(site, len(args.selectors) + 1)
+        for args, sources in suites:
+            args.coverage = None
+            if guided and args.selectors:
+                args.coverage = {selector: [] for selector in args.selectors.values()}
+            if not options.rebuild:
+                work = tempfile.mkdtemp(dir=scratch)
+                args.executable = os.path.join(work, "suite")
+                if args.selectors:
+                    args.mutation_file = os.path.join(work, "sites")
+                    with open(args.mutation_file, "w", encoding="utf-8") as manifest:
+                        for site in args.selectors:
+                            print(site, file=manifest)
+                build(args, args.executable, work)
+            failure = mutation_suite(args, sources, options)
+            if failure:
+                sys.exit(f"ent mutate: baseline failed ({failure[0]}): {failure[1]}")
+        print(f"Baseline passed. Testing {len(selected)} mutations.", flush=True)
+        if guided:
+            eligible = sum(len(cases) for args, _ in suites
+                           for cases in (args.coverage or {}).values())
+            total = sum(len(args.selectors) * sum(1 if inputs is None else options.cases
+                                                  for _, _, _, inputs in args.tests)
+                        for args, _ in suites)
+            print(f"Coverage selected {eligible} of {total} test and mutation pairs.", flush=True)
+    counts = dict(KILLED=0, SURVIVED=0, TIMEOUT=0)
+    review = []
+    for key in selected:
+        path, line, column, before, after = key
+        change = f"{os.path.relpath(path)}:{line}:{column}  {before} -> {after}"
+        if options.list:
+            print(change)
+            continue
+        uncovered = guided and not any(args.coverage[args.selectors[site]]
+                                       for args, _, site in sites[key])
+        outcome, detail, test = "SURVIVED", "", {}
+        if uncovered:
+            change += "  (uncovered)"
+        for args, sources, site in sites[key]:
+            if guided and not args.coverage[args.selectors[site]]:
+                continue
+            failure = mutation_suite(args, sources, options, site)
+            if failure:
+                outcome, detail, test = failure
+                break
+        counts[outcome] += 1
+        if outcome != "KILLED":
+            review.append(f"{path}:{line}:{column}: {outcome}  {before} -> {after}"
+                          + ("  (uncovered)" if uncovered else ""))
+        if report:
+            record = dict(type="mutation", file=path, line=line, column=column,
+                          before=before, after=after, outcome=outcome, **test)
+            print(json.dumps(record), file=report, flush=True)
+        print(f"{outcome}  {change}" + (f"  {detail}" if detail else ""), flush=True)
+    if options.list:
+        return 0
+    if report:
+        summary = dict(type="summary", counts=counts, seed=str(options.seed),
+                       cases=options.cases, timeout=options.timeout, available=len(sites))
+        print(json.dumps(summary), file=report, flush=True)
+    if review:
+        print("\nReview these mutations", *review, sep="\n")
+    print(f"{counts['KILLED']} killed, {counts['SURVIVED']} survived, "
+          f"{counts['TIMEOUT']} timed out")
+    return int(bool(counts["SURVIVED"] or counts["TIMEOUT"]))
+
+
+def editor_coverage_path():
+    root = os.fsencode(os.path.realpath(os.getcwd()))
+    return os.path.join(cache_directory(), "coverage", hashlib.sha256(root).hexdigest() + ".json")
+
+
+def write_coverage(options, lines, hits, hashes):
+    records = []
+    for path in sorted(lines):
+        covered = sorted(lines[path] & hits.get(path, set()))
+        missed = sorted(lines[path] - hits.get(path, set()))
+        name = os.path.relpath(path)
+        print(f"{name}  {len(covered)}/{len(lines[path])} lines")
+        for line in missed:
+            print(f"{path}:{line}:1: uncovered")
+        records.append(dict(file=path, sha256=hashes[path], missed=missed,
+                            covered=covered))
+    total = sum(len(sites) for sites in lines.values())
+    reached = sum(len(item["covered"]) for item in records)
+    percent = f" ({100 * reached / total:.1f}%)" if total else ""
+    print(f"Coverage: {reached}/{total} executable lines{percent}")
+    data = dict(files=records, covered=reached, total=total)
+    if options.coverage_report:
+        with open(options.coverage_report, "x", encoding="utf-8") as out:
+            json.dump(data, out)
+    if options.editor_coverage:
+        path = editor_coverage_path()
+        folder = os.path.dirname(path)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", dir=folder, delete=False) as out:
+            json.dump(data, out)
+        os.replace(out.name, path)
+
+
+def coverage_map(path, sources, lines, hashes):
+    allowed = {os.path.realpath(source) for source in sources}
+    sites = {}
+    with open(path, encoding="utf-8") as stream:
+        for entry in stream:
+            key, rest = entry.rstrip("\n").split("\t", 1)
+            file, number = rest.rsplit("\t", 1)
+            file = os.path.realpath(file)
+            if file not in allowed:
+                sites[int(key)] = None
+                continue
+            if file not in hashes:
+                with open(file, "rb") as source:
+                    hashes[file] = hashlib.sha256(source.read()).hexdigest()
+            lines.setdefault(file, set()).add(int(number))
+            sites[int(key)] = file, int(number)
+    return sites
 
 
 def test_sources(argv, driver):
@@ -3070,8 +3541,25 @@ def test_sources(argv, driver):
         prog="ent test", description="Run native Ent tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--coverage", action="store_true", help="show executable line coverage")
+    parser.add_argument("--coverage-report", metavar="FILE", help="create a JSON line coverage report")
+    parser.add_argument("--editor-coverage", action="store_true", help="publish coverage to ent-lsp for this workspace")
+    parser.add_argument("--clear-coverage", action="store_true", help="clear this workspace's coverage diagnostics")
     parser.add_argument("--report", metavar="FILE",
                         help="create a JSON Lines file with one record per completed test")
+    parser.add_argument("--seed", type=int, help="unsigned 64-bit property seed")
+    replay = parser.add_mutually_exclusive_group()
+    replay.add_argument("--remember", action="store_true", help="save failed property seeds and cases locally")
+    replay.add_argument("--replay", action="store_true", help="rerun the last saved failure of one property")
+    shrink = parser.add_mutually_exclusive_group()
+    shrink.add_argument("--shrink-limit", type=int, default=DEFAULT_SHRINK_LIMIT,
+                        help="maximum reduction attempts per failure (default %(default)s)")
+    shrink.add_argument("--no-shrink", dest="shrink_limit", action="store_const", const=0,
+                        help="report the original counterexample without reducing it")
+    count = parser.add_mutually_exclusive_group()
+    count.add_argument("--cases", type=int, help="trials per property (default 100)")
+    count.add_argument("--case", type=int, help="replay a single one-based trial with --seed")
+    parser.add_argument("--properties-only", action="store_true", help="skip ordinary tests")
     parser.add_argument("--locations", action="store_true", help="include source positions in --list")
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--filter", default="", metavar="TEXT", help="substring of the test name")
@@ -3081,6 +3569,45 @@ def test_sources(argv, driver):
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
     parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
     options = parser.parse_args(argv)
+    if options.clear_coverage:
+        if len(argv) != 1:
+            parser.error("--clear-coverage must be used alone")
+        try:
+            os.unlink(editor_coverage_path())
+        except FileNotFoundError:
+            pass
+        except OSError as error:
+            parser.error(str(error))
+        return 0
+    options.coverage = options.coverage or options.editor_coverage or options.coverage_report is not None
+    if options.coverage and options.list:
+        parser.error("--coverage cannot be combined with --list")
+    if options.coverage_report is not None:
+        if not options.coverage_report or os.path.lexists(options.coverage_report):
+            parser.error("coverage report needs a new file")
+        if options.report and os.path.realpath(options.report) == os.path.realpath(options.coverage_report):
+            parser.error("--report and --coverage-report need separate files")
+    if options.replay:
+        if options.list or any(n is not None for n in (options.seed, options.cases, options.case)):
+            parser.error("--replay cannot be combined with --list, --seed, --cases or --case")
+        if (len(options.paths) != 1 or not os.path.isfile(options.paths[0]) or
+                (options.exact is None and len(options.literal or []) != 1)):
+            parser.error("--replay requires one file and one --exact name or --literal title")
+        options.properties_only = True
+    if options.cases is None:
+        options.cases = 100
+    if options.shrink_limit < 0:
+        parser.error("--shrink-limit cannot be negative")
+    if options.case is not None:
+        if options.seed is None:
+            parser.error("--case requires --seed")
+        options.properties_only = True
+    if options.seed is None:
+        options.seed = secrets.randbits(64)
+    if not 0 <= options.seed < 2**64:
+        parser.error("--seed must be an unsigned 64-bit integer")
+    if not 1 <= options.cases < 2**63 or (options.case is not None and not 1 <= options.case < 2**63):
+        parser.error("--cases and --case must be positive 63-bit integers")
     if options.locations and not options.list:
         parser.error("--locations requires --list")
     if options.report is not None:
@@ -3095,6 +3622,7 @@ def test_sources(argv, driver):
 
 def run_tests(options, driver, report):
     passed = failed = selected = errors = 0
+    executable_lines, hits, hashes = {}, {}, {}
     runtime = os.path.join(ROOT, "tools", "ent_test.c")
     for program in test_files(options.paths):
         args = driver.parse_args(["test", program, runtime, "--no-cache"])
@@ -3106,14 +3634,16 @@ def run_tests(options, driver, report):
             if not args.tests:
                 sys.exit(f"ent test: no test declarations in {program}")
             cases = []
-            for index, (position, name, literal) in enumerate(args.tests, 1):
+            for index, (position, name, literal, inputs) in enumerate(args.tests, 1):
+                if options.properties_only and inputs is None:
+                    continue
                 if options.exact is not None and options.exact != name:
                     continue
                 if options.literal is not None and literal not in options.literal:
                     continue
                 if options.filter.casefold() not in name.casefold():
                     continue
-                cases.append((index, name))
+                cases.append((index, name, literal, inputs))
                 if options.list:
                     location = f"{program}:{position}" if options.locations else program
                     print(f"{location}  {name}")
@@ -3122,30 +3652,63 @@ def run_tests(options, driver, report):
                 continue
             if not cases:
                 continue
+            if options.replay:
+                options.seed, options.case = last_failure(program, cases[0][1])
             folders = dict.fromkeys(os.path.dirname(path) for path in sources)
             env = dict(os.environ, ENT_PROGRAM_DIR=os.pathsep.join(folders))
             with open(program, encoding="utf-8") as source:
                 lines = source.read().splitlines()
             with tempfile.TemporaryDirectory() as work:
                 executable = os.path.join(work, "suite")
+                if options.coverage:
+                    args.coverage_map = os.path.join(work, "lines")
                 build(args, executable, work)
-                for index, name in cases:
-                    result = test_case(executable, env, program, lines, index, name)
+                sites = {}
+                if options.coverage:
+                    sites = coverage_map(args.coverage_map, sources, executable_lines, hashes)
+                    if sites:
+                        env.update(ENT_LINE_COUNT=str(max(sites)), ENT_LINE_HITS=os.path.join(work, "hits"))
+                for index, name, literal, inputs in cases:
+                    if inputs is not None:
+                        result = run_property(executable, env, program, lines, index, name, inputs, options)
+                        if options.remember and not result["passed"]:
+                            remember_failure(program, name, result)
+                    else:
+                        result = test_case(executable, env, index)
+                        if result["passed"]:
+                            print(f"PASS  {program}  {name}", flush=True)
+                    if not result["passed"]:
+                        show_failure(program, name, lines, result)
                     if report:
-                        result.update(file=program, name=name, literal=args.tests[index - 1][2])
+                        result.update(file=program, name=name, literal=literal)
                         print(json.dumps(result), file=report, flush=True)
                     if result["passed"]:
                         passed += 1
                     else:
                         failed += 1
+                if sites:
+                    if not os.path.isfile(env["ENT_LINE_HITS"]):
+                        sys.exit("ent test: no coverage recorded before the test process exited")
+                    with open(env["ENT_LINE_HITS"], encoding="ascii") as stream:
+                        for entry in stream:
+                            for key in entry.split():
+                                site = sites.get(int(key))
+                                if site:
+                                    path, line = site
+                                    hits.setdefault(path, set()).add(line)
         except (SystemExit, OSError) as error:
             if not isinstance(error, SystemExit) or isinstance(error.code, str):
                 print(error, file=sys.stderr)
             print(f"ERROR {program}", file=sys.stderr)
             errors += 1
     if not selected and not errors:
-        filtered = options.filter or options.exact is not None or options.literal is not None
+        filtered = options.properties_only or options.filter or options.exact is not None or options.literal is not None
         sys.exit("ent test: no tests matched" if filtered else "ent test: no tests found")
+    if options.coverage and not errors:
+        try:
+            write_coverage(options, executable_lines, hits, hashes)
+        except OSError as error:
+            sys.exit(f"ent test: {error}")
     if not options.list:
         print(f"{passed} passed, {failed} failed" + (f", {errors} file errors" if errors else ""))
     return int(bool(failed or errors))
@@ -3290,9 +3853,11 @@ def main():
         return subprocess.run([checker, "--check", os.path.abspath(args.program),
                                *[arg for path in args.I for arg in ("-I", path)]]).returncode
     parser = program_parser()
-    if sys.argv[1:2] == ["test"]:
+    if sys.argv[1:2] in (["test"], ["mutate"]):
         if INSTALLED:
             VENDORED.extend(["-I", os.path.dirname(RAYLIB)])
+        if sys.argv[1] == "mutate":
+            return mutate_sources(sys.argv[2:], parser)
         return test_sources(sys.argv[2:], parser)
     own, rest = sys.argv[1:], []
     if "--" in own:
