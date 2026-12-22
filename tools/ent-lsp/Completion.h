@@ -39,7 +39,7 @@ struct Context {
       Text word = at(i);
       if (word == "}" || word == ";" || word == "else" || word == "loop")
         break;
-      if (word == "test" && at(i + 1).starts_with("\"")) {
+      if ((word == "test" || word == "property") && at(i + 1).starts_with("\"")) {
         block.head = word;
         break;
       }

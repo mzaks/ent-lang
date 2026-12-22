@@ -1,13 +1,15 @@
 // RUN: ent-lsp -lit-test < %s | FileCheck %s
 {"jsonrpc":"2.0","id":0,"method":"initialize","params":{"capabilities":{}}}
 // -----
-{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"test:///score_test.ent","languageId":"ent","version":1,"text":"test \"a.b\" {\n  assert true\n}\n"}}}
+{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"test:///score_test.ent","languageId":"ent","version":1,"text":"test \"a.b\" {\n  assert true\n}\nproperty \"bounds\" { given { let n = any(i32, 0, 5) } when {} then { assert n >= 0 } }\n"}}}
 // CHECK: "diagnostics": []
 // -----
 {"jsonrpc":"2.0","id":1,"method":"textDocument/documentSymbol","params":{"textDocument":{"uri":"test:///score_test.ent"}}}
 // CHECK: "id": 1
 // CHECK: "detail": "test"
 // CHECK: "name": "a.b"
+// CHECK: "detail": "property"
+// CHECK: "name": "bounds"
 // -----
 {"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"test:///score_test.ent"},"position":{"line":1,"character":2}}}
 // CHECK: "id": 2
@@ -23,6 +25,10 @@
 // CHECK: "id": 4
 // CHECK: "detail": "near(actual, expected, tolerance)"
 // CHECK: "label": "near"
+// -----
+{"jsonrpc":"2.0","id":5,"method":"textDocument/completion","params":{"textDocument":{"uri":"test:///score_test.ent"},"position":{"line":3,"character":36}}}
+// CHECK: "id": 5
+// CHECK: "label": "any"
 // -----
 {"jsonrpc":"2.0","id":3,"method":"shutdown"}
 // -----

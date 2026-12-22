@@ -51,7 +51,11 @@
 #include "llvm/Support/Program.h"
 #include "llvm/Support/SourceMgr.h"
 
+#include "llvm/Support/SHA256.h"
+
 #include <chrono>
+#include <condition_variable>
+#include <thread>
 
 using namespace mlir;
 using namespace mlir::ent;
@@ -781,7 +785,7 @@ Analysis analyze(StringRef path, StringRef text,
       continue;
     if (auto title = op.getAttrOfType<StringAttr>("ent.test_name")) {
       declaration.symbol = title.getValue().str();
-      declaration.keyword = "test";
+      declaration.keyword = op.hasAttr("ent.property") ? "property" : "test";
       analysis.tests.push_back(std::move(declaration));
       continue;
     }
@@ -1150,6 +1154,161 @@ bool fromJSON(const llvm::json::Value &value, RenameParams &params, llvm::json::
          mapper.map("position", params.position) && mapper.map("newName", params.newName);
 }
 
+static int utf16Length(StringRef text);
+
+static std::string coverageHash(StringRef text) {
+  return llvm::toHex(llvm::SHA256::hash(llvm::arrayRefFromStringRef(text)), true);
+}
+
+// Editor tasks run in a separate process. Watch only their atomically
+// replaced reports, keeping analysis and the server's documents on the
+// request thread. Diagnostics always include the last compiler findings.
+class Coverage {
+  struct Snapshot {
+    lsp::PublishDiagnosticsParams diagnostics;
+    std::string path, hash;
+    std::vector<lsp::Range> ranges;
+  };
+  struct Report {
+    llvm::sys::TimePoint<> modified{};
+    llvm::StringMap<std::pair<std::string, std::vector<int>>> files;
+  };
+  std::map<std::string, Report> reports;
+  std::map<std::string, Snapshot> snapshots;
+  std::mutex mutex;
+  std::condition_variable wake;
+  bool stopping = false;
+  std::thread worker;
+
+  static bool refresh(StringRef path, Report &report) {
+    llvm::sys::fs::file_status status;
+    auto modified = llvm::sys::fs::status(path, status)
+                        ? llvm::sys::TimePoint<>()
+                        : status.getLastModificationTime();
+    if (modified == report.modified)
+      return false;
+    report.modified = modified;
+    report.files.clear();
+    auto data = llvm::MemoryBuffer::getFile(path);
+    if (!data)
+      return true;
+    auto json = llvm::json::parse((*data)->getBuffer());
+    if (!json) {
+      llvm::consumeError(json.takeError());
+      return true;
+    }
+    auto *root = json->getAsObject();
+    auto *files = root ? root->getArray("files") : nullptr;
+    if (!files)
+      return true;
+    for (auto &value : *files) {
+      auto *file = value.getAsObject();
+      if (!file || !file->getString("file") || !file->getString("sha256") ||
+          !file->getArray("missed"))
+        continue;
+      auto &entry = report.files[*file->getString("file")];
+      entry.first = file->getString("sha256")->str();
+      for (auto &line : *file->getArray("missed"))
+        if (auto n = line.getAsInteger(); n && *n > 0 && *n <= INT_MAX)
+          entry.second.push_back(*n - 1);
+    }
+    return true;
+  }
+
+  void send(const Snapshot &snapshot) {
+    auto params = snapshot.diagnostics;
+    for (const auto &report : reports) {
+      auto &files = report.second.files;
+      auto it = files.find(snapshot.path);
+      if (it == files.end() || it->second.first != snapshot.hash)
+        continue;
+      for (unsigned row : it->second.second) {
+        if (row >= snapshot.ranges.size())
+          continue;
+        auto &diagnostic = params.diagnostics.emplace_back();
+        diagnostic.source = "Ent coverage";
+        diagnostic.message = "Line not reached by the selected tests";
+        diagnostic.severity = lsp::DiagnosticSeverity::Warning;
+        diagnostic.range = snapshot.ranges[row];
+      }
+      break;
+    }
+    publish(params);
+  }
+
+public:
+  lsp::OutgoingNotification<lsp::PublishDiagnosticsParams> publish;
+  void start(ArrayRef<std::string> folders) {
+    if (folders.empty() || worker.joinable())
+      return;
+    llvm::SmallString<256> base;
+    if (auto *custom = std::getenv("ENT_CACHE"); custom && *custom)
+      base = custom;
+    else {
+      if (auto *xdg = std::getenv("XDG_CACHE_HOME"); xdg && *xdg)
+        base = xdg;
+      else {
+        if (!llvm::sys::path::home_directory(base))
+          return;
+        llvm::sys::path::append(base, ".cache");
+      }
+      llvm::sys::path::append(base, "ent");
+    }
+    for (auto &folder : folders) {
+      llvm::SmallString<256> real, path(base);
+      if (llvm::sys::fs::real_path(folder, real))
+        continue;
+      llvm::sys::path::append(path, "coverage", coverageHash(real) + ".json");
+      refresh(path, reports[path.str().str()]);
+    }
+    if (!reports.empty())
+      worker = std::thread([this] {
+        std::unique_lock<std::mutex> lock(mutex);
+        while (!wake.wait_for(lock, std::chrono::milliseconds(500),
+                              [this] { return stopping; })) {
+          bool changed = false;
+          for (auto &report : reports)
+            changed |= refresh(report.first, report.second);
+          if (changed)
+            for (auto &entry : snapshots)
+              send(entry.second);
+        }
+      });
+  }
+  void update(lsp::PublishDiagnosticsParams params, const Document &doc) {
+    if (reports.empty())
+      return publish(params);
+    auto file = params.uri.file().str();
+    llvm::SmallString<256> real;
+    llvm::sys::fs::real_path(file, real);
+    Snapshot snapshot{std::move(params), real.str().str(), coverageHash(doc.text), {}};
+    for (size_t start : doc.starts) {
+      StringRef line = StringRef(doc.text).substr(start).split('\n').first.rtrim();
+      int row = snapshot.ranges.size();
+      int column = line.size() - line.ltrim(" \t").size();
+      snapshot.ranges.emplace_back(lsp::Position(row, column),
+                                   lsp::Position(row, utf16Length(line)));
+    }
+    std::lock_guard<std::mutex> lock(mutex);
+    send(snapshots.insert_or_assign(file, std::move(snapshot)).first->second);
+  }
+  void close(const lsp::URIForFile &uri) {
+    std::lock_guard<std::mutex> lock(mutex);
+    snapshots.erase(uri.file().str());
+    publish(lsp::PublishDiagnosticsParams(uri, 0));
+  }
+  void stop() {
+    {
+      std::lock_guard<std::mutex> lock(mutex);
+      stopping = true;
+    }
+    wake.notify_all();
+    if (worker.joinable())
+      worker.join();
+  }
+  ~Coverage() { stop(); }
+};
+
 class Server {
 public:
   Server(std::vector<std::string> directories)
@@ -1159,6 +1318,7 @@ public:
                     lsp::Callback<llvm::json::Value> reply);
   void onInitialized(const lsp::InitializedParams &) {}
   void onShutdown(const lsp::NoParams &, lsp::Callback<std::nullptr_t> reply) {
+    coverage.stop();
     shutdownRequested = true;
     reply(nullptr);
   }
@@ -1185,7 +1345,7 @@ public:
   void onHover(const lsp::TextDocumentPositionParams &params,
                lsp::Callback<std::optional<lsp::Hover>> reply);
 
-  lsp::OutgoingNotification<lsp::PublishDiagnosticsParams> publish;
+  Coverage coverage;
   bool shutdownRequested = false;
 
 private:
@@ -1223,6 +1383,7 @@ std::optional<lsp::Location> locationOf(const Place &place, int length = 0) {
 void Server::onInitialize(const OpenFolders &params,
                           lsp::Callback<llvm::json::Value> reply) {
   files.folders = params.folders;
+  coverage.start(params.folders);
   llvm::json::Object capabilities{
       {"textDocumentSync",
        llvm::json::Object{
@@ -1524,7 +1685,7 @@ void Server::update(const lsp::URIForFile &uri, int64_t version) {
     }
     params.diagnostics.push_back(std::move(diagnostic));
   }
-  publish(params);
+  coverage.update(std::move(params), document);
 }
 
 void Server::onOpen(const lsp::DidOpenTextDocumentParams &params) {
@@ -1543,7 +1704,7 @@ void Server::onChange(const lsp::DidChangeTextDocumentParams &params) {
 
 void Server::onClose(const lsp::DidCloseTextDocumentParams &params) {
   documents.erase(params.textDocument.uri.file());
-  publish(lsp::PublishDiagnosticsParams(params.textDocument.uri, 0));
+  coverage.close(params.textDocument.uri);
 }
 
 void Server::onSymbols(const lsp::DocumentSymbolParams &params,
@@ -1571,10 +1732,11 @@ void Server::onSymbols(const lsp::DocumentSymbolParams &params,
     StringRef name = declaration->symbol == "world_setup"
                          ? StringRef("world")
                          : written(*declaration);
-    if (declaration->keyword == "test")
+    if (declaration->keyword == "test" || declaration->keyword == "property")
       name = declaration->symbol;
     lsp::Range selection = rangeAt(declaration->place,
-                                   declaration->keyword == "test" ? 4 : name.size());
+                                   declaration->keyword == "test" ? 4 :
+                                   declaration->keyword == "property" ? 8 : name.size());
     symbols.emplace_back(name, declaration->kind, selection, selection);
     symbols.back().detail = declaration->keyword.str();
   }
@@ -2081,10 +2243,21 @@ void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
                     .Default(Kind::Struct);
     add(written(decl), (decl.keyword + " " + symbol).str(), kind, &decl);
   }
-  if (!components && !schedule && module.empty() && cursor.scopes.size() == 1)
+  if (!components && !schedule && module.empty() && cursor.scopes.size() == 1) {
     add("test", "keyword", Kind::Keyword);
+    add("property", "keyword", Kind::Keyword);
+    add("generator", "keyword", Kind::Keyword);
+  }
   if (!components && !schedule && module.empty() &&
-      llvm::any_of(cursor.scopes, [](const auto &frame) { return frame.head == "test"; })) {
+      llvm::any_of(cursor.scopes, [](const auto &frame) {
+        return frame.head == "test" || frame.head == "property";
+      })) {
+    if (llvm::any_of(cursor.scopes, [](const auto &frame) {
+          return frame.head == "given";
+        }) && llvm::any_of(cursor.scopes, [](const auto &frame) {
+          return frame.head == "property";
+        }))
+      add("any", "any(type, min, max)", Kind::Function);
     add("assert", "keyword", Kind::Keyword);
     if (before.rtrim().ends_with("assert"))
       add("near", "near(actual, expected, tolerance)", Kind::Function);
@@ -2314,8 +2487,8 @@ int main(int argc, char **argv) {
                                litTest ? lsp::JSONStreamStyle::Delimited
                                        : lsp::JSONStreamStyle::Standard,
                                /*PrettyOutput=*/litTest);
-  Server server(std::move(directories));
   lsp::MessageHandler handler(transport);
+  Server server(std::move(directories));
   handler.method("initialize", &server, &Server::onInitialize);
   handler.notification("initialized", &server, &Server::onInitialized);
   handler.method("shutdown", &server, &Server::onShutdown);
@@ -2331,7 +2504,7 @@ int main(int argc, char **argv) {
   handler.method("textDocument/completion", &server, &Server::onCompletion);
   handler.method("textDocument/formatting", &server, &Server::onFormatting);
   handler.method("textDocument/hover", &server, &Server::onHover);
-  server.publish = handler.outgoingNotification<lsp::PublishDiagnosticsParams>(
+  server.coverage.publish = handler.outgoingNotification<lsp::PublishDiagnosticsParams>(
       "textDocument/publishDiagnostics");
 
   if (llvm::Error error = transport.run(handler)) {
