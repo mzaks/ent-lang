@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Build and run ent-lang programs.
 
-  ent build program.ent [-o program] [-I dir] [more.c ...]
-  ent run   program.ent [-I dir] [more.c ...] [-- arguments]
-  ent map   program.ent [-I dir] [-o program.map] [--lens A,B] [--no-window]
+  ent doctor
+  ent new directory [--template hello|bounce]
+  ent build [program.ent] [-o program] [-I dir] [more.c ...]
+  ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
+  ent map   [program.ent] [-I dir] [-o program.map] [--lens A,B] [--no-window]
             [--trace]  (with --trace: how it ran, of its trace)
 
 A program is a .ent file with `main` and the modules it imports. Modules
@@ -215,7 +217,13 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+# Installed SDKs keep the private Ent and LLVM tools together. Only the
+# driver and language server have links in the public bin directory.
+SDK = os.path.join(ROOT, "toolchain")
+INSTALLED = os.path.isfile(os.path.join(SDK, "bin", "ent-opt"))
+ENT_TOOLS = os.path.join(SDK if INSTALLED else os.path.join(ROOT, "build"), "bin")
+RAYLIB = os.path.join(SDK, "raylib", "libraylib.a")
 
 # What implements a module's extern declarations, next to its .ent file.
 IMPLEMENTATIONS = (".c", ".cpp", ".o", ".a", ".build")
@@ -235,7 +243,7 @@ def find_tool(name, directories):
 
 def llvm_directories():
     prefixes = [os.environ.get("LLVM_PREFIX"),
-                os.path.join(ROOT, "build/toolchain/.pixi/envs/default"),
+                SDK if INSTALLED else os.path.join(ROOT, "build/toolchain/.pixi/envs/default"),
                 "/opt/homebrew/opt/llvm"]
     return [os.path.join(prefix, "bin") for prefix in prefixes if prefix]
 
@@ -367,7 +375,7 @@ def made_of(arguments, known={}):
     place knows how modules and such files are found: the compiler.)"""
     key = (os.path.abspath(arguments.program), tuple(arguments.I))
     if key not in known:
-        own = [os.environ.get("ENT_BIN"), os.path.join(ROOT, "build/bin")]
+        own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
         translate = find_tool("ent-translate", [path for path in own if path])
         includes = [flag
                     for path in arguments.I + [os.path.join(ROOT, "devices"),
@@ -446,8 +454,10 @@ def cache_key(arguments):
         status = os.stat(path)
         note(os.path.realpath(path), status.st_size, status.st_mtime_ns)
 
-    own = [os.environ.get("ENT_BIN"), os.path.join(ROOT, "build/bin")]
+    own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
     own = [path for path in own if path]
+    if INSTALLED:
+        note_tool(RAYLIB)
     for tool in ("ent-translate", "ent-opt"):
         note_tool(find_tool(tool, own))
     for tool in ("clang",):
@@ -1714,7 +1724,7 @@ def check_externs(clang, cc, cxx, sources, crates, emits, fns, directory,
 
 
 def build(arguments, output, directory):
-    own = [os.environ.get("ENT_BIN"), os.path.join(ROOT, "build/bin")]
+    own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
     own = [path for path in own if path]
     translate = find_tool("ent-translate", own)
     optimise = find_tool("ent-opt", own)
@@ -1927,7 +1937,14 @@ def build(arguments, output, directory):
                 said = os.path.expandvars(said.replace(
                     "$ENT_RAYLIB_WEB", raylib_web()).replace(
                     "$ENT_MODULE", os.path.dirname(os.path.abspath(path))))
-            link = shlex.split(said, comments=True) + link
+            libraries = shlex.split(said, comments=True)
+            if (INSTALLED and not arguments.web and not arguments.windows
+                    and "-lraylib" in libraries):
+                # GLFW loads X11 dynamically, but raylib's clipboard calls
+                # Xlib directly. Link against the runtime soname.
+                index = libraries.index("-lraylib")
+                libraries[index:index + 1] = [RAYLIB, "-l:libX11.so.6", "-ldl", "-lpthread", "-lrt"]
+            link = libraries + link
     # (A page with a window has a font in it: there are none of the
     # machine's on the web.)
     if arguments.web and any(
@@ -2815,7 +2832,7 @@ def world_map(arguments, path):
     it; and how its world's memory is laid out, --ent-memory-map) written
     to `path`, and opened in tools/map/ent_map.ent: a window
     with the lifecycle as a MatrixWave."""
-    own = [os.environ.get("ENT_BIN"), os.path.join(ROOT, "build/bin")]
+    own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
     own = [path for path in own if path]
     translate = find_tool("ent-translate", own)
     optimise = find_tool("ent-opt", own)
@@ -2826,8 +2843,10 @@ def world_map(arguments, path):
         imported = os.path.join(directory, stem + ".mlir")
         run([translate, "--import-ent", arguments.program,
              "--mlir-print-debuginfo", "-o", imported] + includes)
-        options = ["out=" + os.path.abspath(path),
-                   "library=" + ",".join(os.path.realpath(f) for f in library)]
+        # MLIR parses pass options again, splitting unquoted spaces.
+        destination = 'out="' + os.path.abspath(path) + '"'
+        folders = ",".join(os.path.realpath(f) for f in library)
+        options = [destination, 'library="' + folders + '"']
         if arguments.lens:
             options.append("lens=" + arguments.lens)
         run([optimise, imported, "--ent-world-map=" + " ".join(options),
@@ -2836,8 +2855,8 @@ def world_map(arguments, path):
         # it out, with the indexes it makes; and which runs of each
         # schedule the lowering fuses, and why the others are not.)
         run([optimise, imported, "--ent-indexes=remarks=0",
-             "--ent-memory-map=out=" + os.path.abspath(path),
-             "--ent-fusion-map=out=" + os.path.abspath(path),
+             "--ent-memory-map=" + destination,
+             "--ent-fusion-map=" + destination,
              "--mlir-print-op-on-diagnostic=false", "-o", os.devnull])
         # (And the program's source, coloured, for the map to show.)
         sources_into_map(path)
@@ -2863,12 +2882,68 @@ def world_map(arguments, path):
                            os.path.abspath(path)]).returncode
 
 
-def main():
+def version():
+    if INSTALLED:
+        with open(os.path.join(ROOT, "VERSION")) as source:
+            return source.read().strip()
+    return "source checkout"
+
+
+def doctor():
+    """Check the real compile and run path without reading the user's project."""
+    print("ent-lang", version())
+    print("Root:", ROOT)
+    missing = []
+    for name in ("ent-translate", "ent-opt", "ent-lsp", "clang", "llvm-nm", "llvm-objcopy"):
+        directories = ([os.environ.get("ENT_BIN"), ENT_TOOLS]
+                       if name.startswith("ent-") else llvm_directories())
+        try:
+            path = find_tool(name, [d for d in directories if d])
+            print(name, path)
+        except SystemExit as error:
+            missing.append(str(error))
+    for variable, default in (("ENT_CC", "cc"), ("ENT_CXX", "c++")):
+        name = os.environ.get(variable) or default
+        path = shutil.which(name)
+        if path:
+            print(default, path)
+        else:
+            missing.append(f"Install a native development toolchain or set {variable} ({name} missing)")
+    if INSTALLED and not os.path.isfile(RAYLIB):
+        missing.append("Missing SDK raylib archive. Reinstall the SDK.")
+    if missing:
+        sys.exit("\n".join(missing))
+    with tempfile.TemporaryDirectory() as work:
+        result = subprocess.run([sys.executable, os.path.realpath(__file__),
+                                 "run", "--no-cache", os.path.join(ROOT, "examples", "hello.ent")],
+                                cwd=work, stdout=subprocess.PIPE, text=True)
+        if result.returncode or "hello from frame 5" not in result.stdout:
+            sys.exit("ent: native build failed. Check the compiler diagnostics above.")
+    print("Native compile and run passed.")
+
+
+def new_project(args):
+    parser = argparse.ArgumentParser(prog="ent new")
+    parser.add_argument("directory")
+    parser.add_argument("--template", choices=["hello", "bounce"], default="hello")
+    options = parser.parse_args(args)
+    source = os.path.join(ROOT, "examples", options.template + ".ent")
+    try:
+        os.mkdir(options.directory)
+        shutil.copyfile(source, os.path.join(options.directory, "main.ent"))
+    except OSError as error:
+        sys.exit(f"ent new: {error}")
+    print(f"Created {options.directory}/main.ent")
+    print(f"cd {shlex.quote(options.directory)} && ent run")
+
+
+def program_parser():
     parser = argparse.ArgumentParser(
         prog="ent", description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["build", "run", "map"])
-    parser.add_argument("program", help="the .ent file with `main`")
+    parser.add_argument("program", nargs="?", default="main.ent",
+                        help="the .ent file with `main` (default: main.ent)")
     parser.add_argument("sources", nargs="*", metavar="more.c",
                         help="files (.c, .cpp, .o, .a) with the program's "
                         "own extern fns, procs and systems")
@@ -2972,11 +3047,25 @@ def main():
     parser.add_argument("--no-cache", action="store_true",
                         help="build anew, whether or not the program was "
                         "built before, and do not keep what is built")
+    return parser
+
+
+def main():
+    if sys.argv[1:] in (["version"], ["--version"]):
+        print("ent-lang", version())
+        return
+    if sys.argv[1:] == ["doctor"]:
+        return doctor()
+    if sys.argv[1:2] == ["new"]:
+        return new_project(sys.argv[2:])
+    parser = program_parser()
     own, rest = sys.argv[1:], []
     if "--" in own:
         rest = own[own.index("--") + 1:]
         own = own[:own.index("--")]
     arguments = parser.parse_args(own)
+    if INSTALLED and not arguments.web and not arguments.windows:
+        VENDORED.extend(["-I", os.path.dirname(RAYLIB)])
     if arguments.instrument and arguments.profile:
         parser.error("--instrument and --profile are for two builds")
     if arguments.touch_keys and not arguments.web:
