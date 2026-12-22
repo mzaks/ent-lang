@@ -96,7 +96,7 @@ ent.main {
 // -----
 
 ent.schedule @f() {
-  // expected-error @+1 {{'ent.call' op expects parent op to be one of 'ent.main, ent.loop'}}
+  // expected-error @+1 {{'ent.call' op expects parent op to be one of 'ent.main, ent.loop, ent.system'}}
   ent.call @f()
 }
 
