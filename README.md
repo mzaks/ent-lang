@@ -341,7 +341,9 @@ the `for`s of `gpu system`s on the machine's NVIDIA GPU (see
 A program that was built is kept (in `$ENT_CACHE`, else `~/.cache/ent`)
 and not built again while its files, its modules', what implements them,
 the compiler and the flags are the same: running it again starts at once.
-`--no-cache` builds anew and keeps nothing.
+`--no-cache` builds anew and keeps nothing. The suites of `ent test` are
+kept the same way: their tests run every time, but are built again only
+after a change (`--debug`, `--step` and `--coverage` always build).
 
 A program can be optimised by what it does when it runs (profile-guided):
 built with `--instrument` it counts where it goes, every time it runs,

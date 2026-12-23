@@ -208,8 +208,9 @@ made of has changed: its files and its modules', what implements them, the
 compiler and the flags. The built programs are kept in $ENT_CACHE, else in
 $XDG_CACHE_HOME/ent or ~/.cache/ent, the 64 that were last used; and in its
 objects/ what the C of modules was compiled to (the 512 used last), so a
-change of the program alone does not compile that again. --no-cache builds
-anew and keeps nothing.
+change of the program alone does not compile that again. The suites of
+`ent test` are kept in its tests/, the 256 used last. --no-cache builds anew
+and keeps nothing.
 """
 
 import argparse
@@ -528,7 +529,11 @@ def cache_key(arguments):
     note("parallel", arguments.parallel, os.environ.get("ENT_CFLAGS", ""),
          os.environ.get("ENT_PIECES", ""), os.environ.get("ENT_SPLIT", ""),
          os.environ.get("ENT_PARALLEL_MIN", ""), os.cpu_count(),
-         os.environ.get("ENT_ATOMIC_SENDS", ""))
+         os.environ.get("ENT_ATOMIC_SENDS", ""),
+         os.environ.get("ENT_LOOP_CHECKS", ""), os.environ.get("ENT_TBAA", ""))
+    if arguments.command == "test":
+        # (What a failure says has the paths as they were given.)
+        note("test", arguments.program, *arguments.I)
 
     # (The C that keeps what a `for` sends from a loop.)
     note_file(os.path.join(ROOT, "devices", "sends.c"))
@@ -573,16 +578,16 @@ def cache_key(arguments):
     return digest.hexdigest()[:32]
 
 
-def cached(key, stem):
+def cached(key, stem, folder=""):
     """Where the program with this key is kept, and whether it is there."""
-    path = os.path.join(cache_directory(), key, stem)
+    path = os.path.join(cache_directory(), folder, key, stem)
     return path, os.path.isfile(path) and os.access(path, os.X_OK)
 
 
-def keep_in_cache(executable, key, stem, limit=64):
-    """Put a built program in the cache, and drop the ones that were used
-    longest ago beyond `limit`."""
-    root = cache_directory()
+def keep_in_cache(executable, key, stem, limit=64, folder=""):
+    """Put a built program in the cache (in `folder` of it), and drop the
+    ones that were used longest ago beyond `limit`."""
+    root = os.path.join(cache_directory(), folder)
     try:
         os.makedirs(os.path.join(root, key), exist_ok=True)
         target = os.path.join(root, key, stem)
@@ -591,7 +596,7 @@ def keep_in_cache(executable, key, stem, limit=64):
         shutil.copy2(executable, partial)
         os.replace(partial, target)
         entries = [os.path.join(root, name) for name in os.listdir(root)
-                   if name not in ("objects", "properties", "coverage")]
+                   if name not in ("objects", "properties", "coverage", "tests")]
         entries = [path for path in entries if os.path.isdir(path)]
         entries.sort(key=os.path.getmtime, reverse=True)
         for path in entries[limit:]:
@@ -600,6 +605,30 @@ def keep_in_cache(executable, key, stem, limit=64):
     except OSError:
         # (A cache that cannot be written is no reason not to run.)
         return executable
+
+
+def build_suite(arguments, executable, directory):
+    """Build a file's tests, or take what was built of just the same: in a
+    folder of the cache's own, so that a project's many suites do not put
+    out its programs. (Not where the build writes more than the program.)"""
+    key = None
+    if not (arguments.no_cache or arguments.debug or arguments.step
+            or getattr(arguments, "coverage_map", None)):
+        key = cache_key(arguments)
+    if key:
+        kept, there = cached(key, "suite", "tests")
+        if there:
+            try:
+                # (A copy: each test is a process of its own, and another
+                # `ent` may drop what is kept between two of them.)
+                shutil.copy2(kept, executable)
+                os.utime(os.path.dirname(kept))
+                return
+            except OSError:
+                pass
+    build(arguments, executable, directory)
+    if key:
+        keep_in_cache(executable, key, "suite", limit=256, folder="tests")
 
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"', re.MULTILINE)
@@ -3480,7 +3509,7 @@ def evaluate_mutations(options, driver, report, scratch):
     suites, sites = [], {}
     runtime = os.path.join(ROOT, "tools", "ent_test.c")
     for program in test_files(options.paths):
-        args = driver.parse_args(["test", program, runtime, "--no-cache"])
+        args = driver.parse_args(["test", program, runtime])
         args.I = options.I
         args.list_mutations = True
         args.selectors = {}
@@ -3793,6 +3822,8 @@ def test_sources(argv, driver):
     selection.add_argument("--exact", metavar="NAME", help="match a complete, case-sensitive test name")
     selection.add_argument("--literal", action="append", metavar="TITLE", help="match a quoted title as written in Ent source")
     parser.add_argument("-I", action="append", default=[], metavar="dir")
+    parser.add_argument("--no-cache", action="store_true",
+                        help="build anew, and keep nothing of it")
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
     parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
     options = parser.parse_args(argv)
@@ -3871,7 +3902,8 @@ def run_tests(options, driver, report):
     executable_lines, hits, hashes = {}, {}, {}
     runtime = os.path.join(ROOT, "tools", "ent_test.c")
     for program in test_files(options.paths):
-        args = driver.parse_args(["test", program, runtime, "--no-cache"])
+        args = driver.parse_args(["test", program, runtime]
+                                 + ["--no-cache"] * options.no_cache)
         args.I = options.I
         args.parallel = options.parallel
         args.debug = options.debug
@@ -3918,7 +3950,7 @@ def run_tests(options, driver, report):
                     args.step_files = os.path.join(work, "debug-sources")
                 if options.coverage:
                     args.coverage_map = os.path.join(work, "lines")
-                build(args, executable, work)
+                build_suite(args, executable, work)
                 sites = {}
                 if options.coverage:
                     sites = coverage_map(args.coverage_map, sources, executable_lines, hashes)

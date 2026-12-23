@@ -1,1 +1,1 @@
-// RUN: %python %S/Inputs/watch_tests.py %S/../../tools/ent ent-translate clang
+// RUN: env ENT_CACHE=%t.cache %python %S/Inputs/watch_tests.py %S/../../tools/ent ent-translate clang

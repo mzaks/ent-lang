@@ -1,0 +1,3 @@
+// A suite that was built is run as it is while nothing it is made of has
+// changed, and never after a change.
+// RUN: %python %S/Inputs/suite_cache.py %S/../../tools/ent
