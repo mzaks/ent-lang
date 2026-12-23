@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-enum debug_mode { DEBUG_WORLD, DEBUG_UNIQUES, DEBUG_LIST, DEBUG_ENTITY };
+enum debug_mode { DEBUG_WORLD, DEBUG_UNIQUES, DEBUG_LIST, DEBUG_ENTITY, DEBUG_ROWS };
 struct debug_query {
   enum debug_mode mode;
   char filter[256];
@@ -28,13 +28,35 @@ static bool debug_begin(struct debug_query *q, uint64_t id) {
     return false;
   }
   ++q->shown;
+  if (q->mode == DEBUG_ROWS)
+    fputs("row\t", debug_channel);
   fprintf(debug_output(), "#%" PRIu64, id);
   return true;
 }
 
-static void debug_count(struct debug_query *q, const char *components, int64_t n) {
-  fprintf(debug_output(), "  [%" PRId64 "] %s\n", n, components);
+static void debug_count(struct debug_query *q, int32_t index,
+                        const char *components, int64_t n) {
+  if (debug_channel)
+    fprintf(debug_channel, "archetype\t%d\t%" PRId64 "\t%s\n", index, n, components);
+  else
+    fprintf(stderr, "  [%" PRId64 "] %s\n", n, components);
   q->count += n;
+}
+
+// Names are identifiers and debug_text escapes control characters. Keep
+// field boundaries independent of the human-readable terminal syntax.
+static void debug_component(const char *name) {
+  if (debug_channel)
+    fprintf(debug_channel, "\tcomponent\t%s", name);
+  else
+    fprintf(stderr, "  %s", name);
+}
+
+static void debug_field(const char *name, const char *type) {
+  if (debug_channel)
+    fprintf(debug_channel, "\tfield\t%s\t%s\t", name, type);
+  else
+    fprintf(stderr, " %s=", name);
 }
 
 static void debug_text(const char *bytes, size_t length, size_t capacity) {

@@ -547,6 +547,26 @@ static void inspectValue(raw_ostream &os, Type type, StringRef expr) {
   os << " }\n";
 }
 
+static std::string inspectorType(Type type) {
+  if (type.isInteger(1))
+    return "bool";
+  if (isa<EntityType>(type))
+    return "entity";
+  if (auto text = dyn_cast<TextType>(type))
+    return ("text[" + Twine(text.getCapacity()) + "]").str();
+  if (isa<StringType>(type))
+    return "text";
+  if (auto named = dyn_cast<EnumType>(type))
+    return named.getName().getValue().str();
+  if (auto index = dyn_cast<IndexOfType>(type))
+    return ("index of " + index.getBuffer().getValue()).str();
+  if (auto integer = dyn_cast<IntegerType>(type); integer && integer.isUnsigned())
+    return ("u" + Twine(integer.getWidth())).str();
+  std::string name;
+  llvm::raw_string_ostream(name) << type;
+  return name;
+}
+
 static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
   os << "\n#ifdef ENT_TEST_DEBUG\n"
         "static void debug_visit(ent_world *w, struct debug_query *q) {\n";
@@ -573,13 +593,13 @@ static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
     auto op = arch.op;
     std::string base = "ent_" + toIdentifier(op.getSymName()) + "_";
     os << "  { int64_t n = " << base << "count(w);\n"
-       << "    if (q->mode == DEBUG_WORLD) debug_count(q, \"";
+       << "    if (q->mode == DEBUG_WORLD) debug_count(q, " << arch.index << ", \"";
     llvm::interleaveComma(op.getComponents(), os, [&](Attribute held) {
       os << cast<FlatSymbolRefAttr>(held).getValue();
     });
     os << "\", n);\n"
-          "    else for (int64_t row = q->mode == DEBUG_ENTITY ? q->row : 0; row < n; ++row) {\n"
-          "      if (q->mode == DEBUG_ENTITY && q->archetype != " << arch.index << ") break;\n"
+          "    else for (int64_t row = q->row; row < n; ++row) {\n"
+          "      if ((q->mode == DEBUG_ENTITY || q->mode == DEBUG_ROWS) && q->archetype != " << arch.index << ") break;\n"
           "      ent_entity id = ";
     if (layout.entities.hasIds())
       os << base << "id(w)[row];\n";
@@ -605,12 +625,13 @@ static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
       auto name = component.getValue();
       os << "      if (" << present(component) << " && (!q->only || !strcmp(q->only, \""
          << name << "\"))) {\n"
-         << "        fputs(\"  " << name << "\", debug_output());\n";
+         << "        debug_component(\"" << name << "\");\n";
       for (const auto &col : arch.columns) {
         if (col.isStamp() || col.isPresence() || col.component.getValue() != name)
           continue;
         StringRef key = col.field.getValue();
-        os << "        fputs(\" " << key << "=\", debug_output());\n";
+        os << "        debug_field(\"" << key << "\", \""
+           << inspectorType(col.type) << "\");\n";
         inspectValue(os, col.type, base + toIdentifier(name) + "_" +
                                        toIdentifier(key) + "(w)[row]");
       }

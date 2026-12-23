@@ -55,6 +55,8 @@ test "negative numbers have positive squares" {
 ```
 
 For native editor debugging, the Zed and VS Code extensions launch `ent dap`.
+Expand entities in Locals or World to see components and individual fields.
+Edit a gutter breakpoint to add a condition such as `clock.Time.frame == 3`.
 To step through a program, use `ent run --debug` in a project containing
 `main.ent`. Type `s` to enter systems, `n` for the next schedule checkpoint,
 `world` to inspect state, `c` to resume or `q` to stop the program.

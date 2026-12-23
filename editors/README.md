@@ -110,9 +110,21 @@ debugger, which still accepts commands such as `entities` and `print`.
 2. Click the gutter at line 8, on `p.x += distance(v.dx, dt)`.
 3. In Zed, run **debugger: start** and select **Ent: Motion Test**.
    In VS Code, select **Ent: Motion Test** in Run and Debug and press F5.
-4. Inspect `current` under Locals. The position is 2. Add `dt` to Watch,
-   select the calling test frame to inspect its bindings, then continue.
-   The same statement runs again with position 5.
+4. In Locals, expand `current` → `motion.Position` → `x` to see 2. Expand
+   `p` to inspect its fields directly. Add `p.x` and `v.dx` to Watch.
+5. Select the calling test frame and evaluate `Position(ball).x`. Continue
+   to the next hit to see the position change to 5.
+
+Under **World**, expand an archetype to see its live entities. Expand an
+entity by ID to see the components it currently has, then expand a component
+to see typed fields. Tags appear as leaves. Large archetypes are grouped by
+row range, with up to 20 entities in a page. An entity ID is independent
+of its row. Pages are fetched as you open them and refreshed at each stop.
+
+Expand an entity-valued field to follow its target. For example, if
+`Aim(link).target` points to an entity with a `Life` component, add
+`Life(Aim(link).target).hp` to Watch. A `none` field has no children.
+A reference to a destroyed entity expands to **No longer live**.
 
 To debug a program, open a file containing `main` and choose **Ent: Active File**.
 For example, set a breakpoint on the print statement in `examples/hello.ent`
@@ -121,6 +133,31 @@ Use Step Into to enter a system or procedure, Step Over to stay in the
 current frame, or Step Out to return to the caller. Pure functions and
 schedules have no separate frames. Pause takes effect at an instrumented
 location, so it can wait for an external call to return.
+
+### Conditional breakpoints
+
+In Zed or VS Code, edit a gutter breakpoint and enter a condition. For
+**Ent: Motion Test**, set `p.x > 3` on line 8 of `examples/testing/motion.ent`.
+The first visit has `x = 2` and runs without interruption. The second stops
+before the update, with `x = 5`.
+
+| Condition | When the debugger stops |
+| --- | --- |
+| `p.x > 3 && v.dx > 0` | A ball beyond 3 is moving right. |
+| `current == #0` | The query visits entity 0. |
+| `clock.Time.frame == 3` | The statement runs on frame 3. |
+| `a.target != none && Life(a.target).hp <= 0` | A target is present and has no health left. |
+
+Conditions read fields, local bindings and world values in the current
+frame. Use numbers, booleans, entity IDs, `none`, comparisons, parentheses,
+`!`, `&&` and `||`. Boolean operators short-circuit. A false condition
+doesn't suppress manual stepping or a failed assertion. Invalid syntax
+leaves the breakpoint unverified. If a value cannot be read, execution
+pauses and the debug console explains the error.
+
+The adapter checks conditions at each visit. Very frequent breakpoints
+can slow a loop. Conditions are available in the native editor debugger.
+The terminal `break` command sets unconditional line breakpoints.
 
 ### Launch configuration
 
@@ -164,9 +201,10 @@ quotes. A property also accepts numeric `seed` and `case`. A failed check
 stops automatically. Continue to let the test runner report the failure.
 
 The debugger launches serial native programs and tests. Watch accepts
-binding names and world values. Interactive program input, attaching to
-a running process, conditional breakpoints and expression evaluation
-are unsupported. Program output appears in the debug console.
+binding names, world values, field access such as `p.x`, and component
+reads such as `Position(ball).x`. Qualify ambiguous names with their module.
+Interactive program input, attaching to a running process, hit counts,
+logpoints and arbitrary expression evaluation are unsupported. Program output appears in the debug console.
 
 ## VS Code
 

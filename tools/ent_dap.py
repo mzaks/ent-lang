@@ -2,10 +2,13 @@
 
 import codecs
 import json
+import operator
 import os
 from pathlib import Path
-from queue import Queue
+from queue import Empty, Queue
+import re
 import signal
+import struct
 import subprocess
 import sys
 import threading
@@ -52,9 +55,10 @@ def output(stream, category, queue):
                 return
 
 
-def native(fd, queue):
+def native(fd, queue, replies):
     """Read complete snapshots before exposing a stop to the editor."""
     sites = {}
+    rows = []
     frames, world = [], []
     with os.fdopen(fd, encoding="utf-8", errors="replace") as stream:
         for record in stream:
@@ -66,7 +70,7 @@ def native(fd, queue):
                 queue.put(("ready", sites))
                 sites = {}
             elif tag == "stop":
-                reason, _, description = data.partition("\t")
+                site, reason, description = data.split("\t", 2)
                 frames, world = [], []
             elif tag == "frame":
                 line, column, name, file = data.split("\t", 3)
@@ -74,27 +78,282 @@ def native(fd, queue):
                                    column=int(column), bindings=[]))
             elif tag == "local":
                 name, kind, value = data.split("\t", 2)
-                frames[-1]["bindings"].append(dict(name=name, type=kind, value=value,
-                                                   evaluateName=name, variablesReference=0))
+                frames[-1]["bindings"].append((name, kind, value))
+            elif tag == "archetype":
+                index, count, name = data.split("\t", 2)
+                world.append((name, int(index), int(count)))
+            elif tag == "row":
+                rows.append(data)
+            elif tag == "rows-end":
+                replies.put(rows)
+                rows = []
             elif tag == "end":
-                queue.put(("stop", (reason, description, frames, world)))
+                queue.put(("stop", (int(site), reason, description, frames, world)))
             elif tag != "world":
-                name, sep, value = tag.strip().partition(" = ")
-                if not sep:
-                    count, _, name = name.partition("] ")
-                    value = count.lstrip("[") + " entities"
-                world.append(dict(name=name, value=value, variablesReference=0))
+                name, _, value = tag.strip().partition(" = ")
+                world.append((name, None, value))
+
+
+class Variables:
+    """References belong to one suspension. Fetch pages and entity IDs on demand."""
+
+    def __init__(self, fetch):
+        self.fetch = fetch
+        self.serial = 0
+        self.refs = {}
+
+    def reference(self, children):
+        self.serial += 1
+        self.refs[self.serial] = children
+        return self.serial
+
+    def variable(self, name, value, kind, children=None, expression=None):
+        if children is None and kind == "entity" and re.fullmatch(r"#[0-9]+", value):
+            children = ("entity", value[1:], expression)
+        ref = self.reference(children) if children else 0
+        item = dict(name=name, value=value, type=kind, variablesReference=ref)
+        if expression:
+            item["evaluateName"] = expression
+        return item
+
+    def entity(self, record, name=None, kind="entity"):
+        # Native fields are tab-delimited, with control characters escaped.
+        identifier, *parts = record.split("\tcomponent\t")
+        components = []
+        summaries = [identifier]
+        for part in parts:
+            component, *entries = part.split("\tfield\t")
+            fields, summary = [], []
+            prefix = name
+            if name and kind == "entity":
+                prefix = f"{component}({name})"
+            for entry in entries:
+                key, field_type, value = entry.split("\t", 2)
+                fields.append(self.variable(key, value, field_type,
+                                            expression=f"{prefix}.{key}" if prefix else None))
+                summary.append(f"{key}={value}")
+            detail = " ".join(summary)
+            summaries.append((component + " " + detail).rstrip())
+            if kind != "entity":
+                return self.variable(name, "  ".join(summaries), kind, fields, name)
+            components.append(self.variable(component, detail or "tag", component, fields))
+        return self.variable(name or identifier, "  ".join(summaries), kind, components, name)
+
+    def local(self, name, kind, value):
+        if "\tcomponent\t" in value:
+            return self.entity(value, name, kind)
+        return self.variable(name, value, kind, expression=name)
+
+    def children(self, ref):
+        if not ref:
+            return []
+        items = self.refs[ref]
+        if isinstance(items, tuple):
+            if items[0] == "entity":
+                records = self.fetch("entity " + items[1])
+                if records:
+                    entity = self.entity(records[0], items[2])
+                    items = self.refs.pop(entity["variablesReference"], [])
+                else:
+                    items = [self.variable("Status", "No longer live", "entity")]
+            else:
+                _, arch, start, count = items
+                if count <= 20:
+                    items = [self.entity(row) for row in self.fetch(f"rows {arch} {start}")]
+                else:
+                    # Bound both the fan-out and the number of rows per request.
+                    size = 20
+                    while size * 20 < count:
+                        size *= 20
+                    items = []
+                    for first in range(start, start + count, size):
+                        n = min(size, start + count - first)
+                        items.append(self.variable(f"[{first}..{first+n-1}]", f"{n} rows",
+                                                   "range", ("rows", arch, first, n)))
+            self.refs[ref] = items
+        return items
+
+    def lookup(self, bindings, expression, depth=0):
+        if depth > 16:
+            raise ValueError("Too many nested component reads")
+        direct = next((v for v in bindings if v["name"] == expression), None)
+        if direct:
+            return direct
+        # Resolve Ent component reads such as Position(ball).x and p.x
+        # without calling user functions or evaluating arbitrary code.
+        match = re.fullmatch(r"([\w.]+)\((.+)\)(?:\.(\w+))?", expression)
+        if match:
+            component, target, field = match.groups()
+            item = self.lookup(bindings, target.strip(), depth + 1)
+            if item["type"] != "entity":
+                raise ValueError("Component reads require an entity")
+            path = [component] + ([field] if field else [])
+        else:
+            name, *path = expression.split(".")
+            item = next((v for v in bindings if v["name"] == name), None)
+        for key in path:
+            if not item:
+                break
+            children = self.children(item["variablesReference"])
+            matches = [v for v in children if v["name"] == key]
+            if not matches:
+                matches = [v for v in children if v["name"].endswith("." + key)]
+            if len(matches) > 1:
+                raise ValueError("Use the module-qualified component name")
+            item = matches[0] if matches else None
+        if not item:
+            raise ValueError("No matching binding, component or field")
+        return item
+
+
+# Conditions are read-only. Parse once when a client updates its breakpoints.
+# A component read is a lookup in the paused snapshot, never a function call.
+class Condition:
+    token = re.compile(r"[A-Za-z_]\w*|#\d+|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|"
+                       r"&&|\|\||==|!=|<=|>=|[!.()<>]")
+    compare = {"==": operator.eq, "!=": operator.ne, "<": operator.lt,
+               "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+
+    def __init__(self, text):
+        if len(text) > 1024:
+            raise ValueError("Condition exceeds 1024 characters")
+        self.tokens = []
+        self.pos = 0
+        while text:
+            match = self.token.match(text)
+            if not match:
+                raise ValueError(f"Unexpected input: {text[:20]}")
+            self.tokens.append(match[0])
+            text = text[match.end():].lstrip()
+        if len(self.tokens) > 128:
+            raise ValueError("Condition exceeds 128 tokens")
+        self.root = self.parse()
+        if self.peek():
+            raise ValueError(f"Unexpected token {self.peek()}")
+
+    def peek(self):
+        return self.tokens[self.pos] if self.pos < len(self.tokens) else ""
+
+    def take(self, expected=None):
+        value = self.peek()
+        if not value or (expected and value != expected):
+            raise ValueError(f"Expected {expected or 'a value'}")
+        self.pos += 1
+        return value
+
+    def path(self):
+        name = self.take()
+        if not name.isidentifier():
+            raise ValueError("Expected a binding or field name")
+        while self.peek() == ".":
+            self.take()
+            field = self.take()
+            if not field.isidentifier():
+                raise ValueError("Expected a field name")
+            name += "." + field
+        if self.peek() == "(":
+            self.take()
+            name += "(" + self.path() + ")"
+            self.take(")")
+            if self.peek() == ".":
+                self.take()
+                field = self.take()
+                if not field.isidentifier():
+                    raise ValueError("Expected a field name")
+                name += "." + field
+        return name
+
+    def parse(self, minimum=1):
+        token = self.peek()
+        if token == "(":
+            self.take()
+            node = self.parse()
+            self.take(")")
+        elif token == "!":
+            self.take()
+            node = ("!", self.parse(4))
+        elif token.isidentifier() and token not in ("true", "false", "none"):
+            node = ("read", self.path())
+        else:
+            node = ("literal", self.scalar(self.take()))
+        while True:
+            op = self.peek()
+            level = 3 if op in self.compare else {"&&": 2, "||": 1}.get(op, 0)
+            if level < minimum:
+                return node
+            self.take()
+            node = (op, node, self.parse(level + 1))
+
+    @staticmethod
+    def scalar(text):
+        if text in ("true", "false"):
+            return text == "true"
+        if text == "none" or re.fullmatch(r"#\d+", text):
+            return text
+        if re.fullmatch(r"-?\d+", text):
+            return int(text)
+        try:
+            return float(text)
+        except ValueError:
+            raise ValueError("Expected a number, boolean or entity") from None
+
+    @staticmethod
+    def boolean(value):
+        if type(value) is not bool:
+            raise ValueError("Expected a boolean condition")
+        return value
+
+    def matches(self, tree, bindings):
+        # Ent rounds a numeric literal to the type of the other operand.
+        # Keep the original value of large integers until a conversion is needed.
+        def operand(node, other):
+            if node[0] != "literal" or type(node[1]) not in (int, float) or other[0] != "read":
+                return evaluate(node)
+            if tree.lookup(bindings, other[1])["type"] != "f32":
+                return node[1]
+            try:
+                return struct.unpack("f", struct.pack("f", float(node[1])))[0]
+            except OverflowError:
+                raise ValueError("Numeric literal is outside the f32 range") from None
+
+        def evaluate(node):
+            op = node[0]
+            if op == "literal":
+                return node[1]
+            if op == "read":
+                v = tree.lookup(bindings, node[1])
+                value = v["value"]
+                if v["type"] == "entity":
+                    value = value.split(" ", 1)[0]
+                return self.scalar(value)
+            if op == "!":
+                return not self.boolean(evaluate(node[1]))
+            if op == "&&":
+                return self.boolean(evaluate(node[1])) and self.boolean(evaluate(node[2]))
+            if op == "||":
+                return self.boolean(evaluate(node[1])) or self.boolean(evaluate(node[2]))
+            left = operand(node[1], node[2])
+            right = operand(node[2], node[1])
+            if type(left) in (str, bool) or type(right) in (str, bool):
+                if type(left) != type(right) or op not in ("==", "!="):
+                    raise ValueError("Booleans and entities require equality comparisons of like types")
+            return self.compare[op](left, right)
+
+        return self.boolean(evaluate(self.root))
 
 
 class Adapter:
     def __init__(self, driver):
         self.driver = driver
         self.queue = Queue()
+        self.replies = Queue()
+        self.tree = Variables(self.fetch)
         self.seq = 0
         self.process = self.commands = None
         self.config = self.sites = None
         self.configured = self.finished = False
         self.breakpoints = {}
+        self.active = {}
         self.next_id = 1
         self.frames, self.world = [], []
         self.line_offset = self.column_offset = 0
@@ -146,7 +405,7 @@ class Adapter:
         self.commands = os.fdopen(write, "w", encoding="ascii", buffering=1)
         threads = [background(output, self.process.stdout, "stdout", self.queue),
                    background(output, self.process.stderr, "stderr", self.queue),
-                   background(native, events, self.queue)]
+                   background(native, events, self.queue, self.replies)]
 
         def wait():
             code = self.process.wait()
@@ -159,10 +418,33 @@ class Adapter:
     def control(self, command):
         self.commands.write(command + "\n")
 
+    def fetch(self, command):
+        self.control(command)
+        try:
+            return self.replies.get(timeout=5)
+        except Empty:
+            raise ValueError("No response from the paused program") from None
+
+    def snapshot(self, frames, world):
+        self.tree.refs.clear()
+        self.frames = frames
+        for frame in frames:
+            frame["bindings"] = [self.tree.local(*item) for item in frame["bindings"]]
+            frame["ref"] = self.tree.reference(frame["bindings"])
+        self.world = []
+        for name, arch, value in world:
+            if arch is None:
+                item = self.tree.variable(name, value, "world", expression=name)
+            else:
+                page = ("rows", arch, 0, value) if value else None
+                item = self.tree.variable(name, f"{value} entities", "archetype", page)
+            self.world.append(item)
+        self.world_ref = self.tree.reference(self.world)
+
     def verify(self, file, point):
         location = file, point["line"] + self.line_offset
         valid = self.sites is not None and location in self.sites
-        result = dict(point, verified=valid)
+        result = dict(id=point["id"], line=point["line"], verified=valid)
         if not valid:
             result["message"] = ("Waiting for compilation" if self.sites is None
                                  else "No executable statement at this line")
@@ -171,20 +453,46 @@ class Adapter:
     def sync(self, notify=False):
         if self.sites is None:
             return
+        self.active.clear()
         self.control("reset")
         for file, points in self.breakpoints.items():
             for point in points:
                 bp = self.verify(file, point)
                 if bp["verified"]:
-                    self.control(f'enable {self.sites[file, bp["line"] + self.line_offset]}')
+                    index = self.sites[file, bp["line"] + self.line_offset]
+                    self.active.setdefault(index, []).append(point)
+                    self.control(f"enable {index}")
                 if notify:
                     self.event("breakpoint", reason="changed", breakpoint=bp)
+
+    def stopped(self, site, reason, description, frames, world):
+        self.snapshot(frames, world)
+        hits = []
+        for point in self.active.get(site, []):
+            condition = point["condition"]
+            try:
+                if condition and not condition.matches(self.tree, frames[0]["bindings"] + self.world):
+                    continue
+            except ValueError as exc:
+                description = f"Breakpoint {point['id']} condition: {exc}"
+                self.event("output", category="stderr", output=description + "\n")
+            hits.append(point["id"])
+        if hits:
+            reason = "breakpoint"
+        if not reason:
+            self.frames, self.world = [], []
+            self.tree.refs.clear()
+            self.control("skip")
+            return
+        self.event("stopped", reason=reason, description=description, hitBreakpointIds=hits,
+                   threadId=1, allThreadsStopped=True)
 
     def request(self, command, args):
         if command == "initialize":
             self.line_offset = int(not args.get("linesStartAt1", True))
             self.column_offset = int(not args.get("columnsStartAt1", True))
             return dict(supportsConfigurationDoneRequest=True, supportsTerminateRequest=True,
+                        supportsConditionalBreakpoints=True,
                         supportsEvaluateForHovers=True, supportsBreakpointLocationsRequest=True,
                         supportsLoadedSourcesRequest=True, exceptionBreakpointFilters=[])
         if command == "launch":
@@ -200,9 +508,15 @@ class Adapter:
             for item in args.get("breakpoints", []):
                 point = dict(id=self.next_id, line=item["line"])
                 self.next_id += 1
-                if any(item.get(k) for k in ("condition", "hitCondition", "logMessage")):
-                    result.append(dict(point, verified=False, message="Only line breakpoints are supported"))
+                try:
+                    if item.get("hitCondition") or item.get("logMessage"):
+                        raise ValueError("Hit counts and logpoints are unsupported")
+                    text = (item.get("condition") or "").strip()
+                    condition = Condition(text) if text else None
+                except ValueError as exc:
+                    result.append(dict(point, verified=False, message=str(exc)))
                 else:
+                    point["condition"] = condition
                     points.append(point)
                     result.append(self.verify(file, point))
             self.breakpoints[file] = points
@@ -231,26 +545,28 @@ class Adapter:
             if not 1 <= index <= len(self.frames):
                 raise ValueError("Unknown frame")
             return dict(scopes=[dict(name="Locals", presentationHint="locals",
-                                     variablesReference=index, expensive=False),
-                                dict(name="World", variablesReference=len(self.frames)+1, expensive=False)])
+                                     variablesReference=self.frames[index-1]["ref"], expensive=False),
+                                dict(name="World", variablesReference=self.world_ref, expensive=False)])
         elif command == "variables":
             ref = args["variablesReference"]
-            if 1 <= ref <= len(self.frames):
-                return dict(variables=self.frames[ref-1]["bindings"])
-            if self.frames and ref == len(self.frames)+1:
-                return dict(variables=self.world)
-            raise ValueError("Unknown scope")
+            if ref not in self.tree.refs:
+                raise ValueError("Unknown or expired variable reference")
+            values = self.tree.children(ref)
+            start = args.get("start", 0)
+            count = args.get("count") or len(values)
+            return dict(variables=values[start:start+count])
         elif command == "evaluate":
             index = args.get("frameId", 1)
-            if 1 <= index <= len(self.frames):
-                for v in self.frames[index-1]["bindings"] + self.world:
-                    if v["name"] == args["expression"].strip():
-                        return dict(result=v["value"], type=v.get("type", ""), variablesReference=0)
-            raise ValueError("Use a visible binding or world value name")
+            if not 1 <= index <= len(self.frames):
+                raise ValueError("Unknown frame")
+            bindings = self.frames[index-1]["bindings"] + self.world
+            v = self.tree.lookup(bindings, args["expression"].strip())
+            return dict(result=v["value"], type=v["type"], variablesReference=v["variablesReference"])
         elif command in ("continue", "stepIn", "stepOut", "next"):
             if not self.frames:
                 raise ValueError("The program is not stopped")
             self.frames, self.world = [], []
+            self.tree.refs.clear()
             self.control(command)
             return dict(allThreadsContinued=True) if command == "continue" else {}
         elif command == "pause":
@@ -294,9 +610,7 @@ class Adapter:
                 self.sync(True)
                 self.control("entry" if self.config.get("stopOnEntry") else "continue")
             elif kind == "stop":
-                reason, description, self.frames, self.world = data
-                self.event("stopped", reason=reason, description=description,
-                           threadId=1, allThreadsStopped=True)
+                self.stopped(*data)
             elif kind == "request":
                 command = data["command"]
                 reply = dict(type="response", command=command, request_seq=data["seq"])

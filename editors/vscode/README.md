@@ -42,8 +42,17 @@ This `.vscode/launch.json` configuration debugs a file with `main`.
 
 Add `"stopOnEntry": true` to pause immediately. In a test file, add
 `"test": "the exact test title"`. The debugger supports serial native runs
-and simple names in Watch. Use the terminal actions below for interactive
+and field reads such as `p.x` and `Position(ball).x` in Watch.
+Expand an entity under Locals or World to see components and typed fields.
+Expand entity-valued fields to follow references. World groups entities
+by archetype and loads large groups in pages. Use the terminal actions below for interactive
 program input or text commands.
+
+To stop only for selected entities or frames, edit a gutter breakpoint and
+enter a condition such as `p.x > 3 && v.dx > 0`, `current == #0` or
+`clock.Time.frame == 3`. Conditions support field reads, numeric comparisons
+and short-circuit boolean logic. A missing value pauses execution with an
+explanation in the Debug Console.
 
 ### Running a program in VS Code
 

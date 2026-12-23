@@ -75,7 +75,8 @@ exports.run = async function () {
 
   // Drive the actual editor debugger, including breakpoint relocation after
   // compilation and a watch expression at the suspended statement.
-  const bp = new vscode.SourceBreakpoint(new vscode.Location(hello, new vscode.Position(14, 0)));
+  const bp = new vscode.SourceBreakpoint(new vscode.Location(hello, new vscode.Position(14, 0)),
+    true, 'clock.Time.frame == 3');
   vscode.debug.addBreakpoints([bp]);
   let stopEvent, exited;
   const tracker = vscode.debug.registerDebugAdapterTrackerFactory('ent', {
@@ -100,6 +101,23 @@ exports.run = async function () {
     context: 'watch', expression: 'late', frameId: trace.stackFrames[0].id
   });
   assert.equal(watch.type, 'bool');
+  const threadId = stopEvent.threadId;
+  stopEvent = undefined;
+  await native.customRequest('next', { threadId });
+  for (let n = 0; n < 100 && !stopEvent; ++n) await delay(100);
+  assert.equal(stopEvent?.reason, 'step');
+  const after = await native.customRequest('stackTrace', { threadId });
+  const scopes = await native.customRequest('scopes', { frameId: after.stackFrames[0].id });
+  let node = scopes.scopes.find(scope => scope.name === 'World');
+  for (const name of ['console.Print', null, 'console.Print', 'line']) {
+    assert.ok(node.variablesReference);
+    const children = await native.customRequest('variables', { variablesReference: node.variablesReference });
+    // The print entity is destroyed and recreated every frame.
+    node = children.variables.find(child => name === null ? child.type === 'entity' : child.name === name);
+    assert.ok(node, JSON.stringify(children));
+  }
+  assert.equal(node.value, '"hello from frame 3"');
+  assert.equal(node.type, 'text');
   vscode.debug.removeBreakpoints([bp]);
   await native.customRequest('setBreakpoints', { source: { path: hello.fsPath }, breakpoints: [] });
   await native.customRequest('continue', { threadId: stopEvent.threadId });

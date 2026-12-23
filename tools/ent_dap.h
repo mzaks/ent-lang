@@ -69,7 +69,27 @@ static void dap_read(bool stopped) {
     if (!fgets(cmd, sizeof(cmd), dap_commands))
       _exit(0);
     cmd[strcspn(cmd, "\n")] = 0;
-    if (!strcmp(cmd, "reset"))
+    // Resolve only the requested page or entity while the world is paused.
+    int32_t archetype;
+    int64_t row;
+    uint64_t id;
+    if (stopped && sscanf(cmd, "rows %" SCNd32 " %" SCNd64, &archetype, &row) == 2 && row >= 0) {
+      struct debug_query query = {.mode = DEBUG_ROWS, .archetype = archetype, .row = row};
+      debug_visit(ent_test_world(), &query);
+      fputs("rows-end\n", debug_channel);
+      fflush(debug_channel);
+    } else if (stopped && sscanf(cmd, "entity %" SCNu64, &id) == 1) {
+      ent_world *world = ent_test_world();
+      if (id < ENT_NO_ENTITY && ent_entity_alive(world, (ent_entity)id)) {
+        struct debug_query query = {.mode = DEBUG_ENTITY, .id = id,
+            .archetype = ent_entity_archetype(world, (ent_entity)id),
+            .row = ent_entity_row(world, (ent_entity)id)};
+        fputs("row\t", debug_channel);
+        debug_visit(world, &query);
+      }
+      fputs("rows-end\n", debug_channel);
+      fflush(debug_channel);
+    } else if (!strcmp(cmd, "reset"))
       debug_clear();
     else if (!strncmp(cmd, "enable ", 7)) {
       unsigned index = debug_positive(cmd + 7);
@@ -80,6 +100,9 @@ static void dap_read(bool stopped) {
     } else if (!strcmp(cmd, "pause"))
       dap_reason = "pause";
     else if (stopped) {
+      // A filtered breakpoint must preserve an in-progress step over/out.
+      if (!strcmp(cmd, "skip"))
+        return;
       dap_reason = !strcmp(cmd, "entry") ? "entry" : NULL;
       dap_limit = !strcmp(cmd, "stepIn") ? INT32_MAX :
                   !strcmp(cmd, "next") ? dap_depth :
@@ -118,15 +141,17 @@ static void dap_checkpoint(const char *file, int32_t line, int32_t column,
   dap_top->column = column;
   if (!(++dap_ticks % 128))
     dap_read(false);
-  const char *reason = !event ? "exception" :
-      site && site->number ? "breakpoint" : dap_reason;
-  if (!reason && dap_depth > dap_limit)
+  unsigned index = site ? site->number : 0;
+  const char *reason = !event ? "exception" : dap_reason;
+  if (!reason && dap_depth <= dap_limit)
+    reason = "step";
+  if (!reason && !index)
     return;
   ent_world *world = ent_test_world();
   if (!world)
     return;
   fflush(stdout);
-  fprintf(debug_channel, "stop\t%s\t%s\n", reason ? reason : "step",
+  fprintf(debug_channel, "stop\t%u\t%s\t%s\n", index, reason ? reason : "",
           event ? event : "Failed check");
   ent_entity current = debug_current;
   for (struct dap_frame *f = dap_top; f; f = f->caller) {

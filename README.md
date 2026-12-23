@@ -232,7 +232,10 @@ to inspect the original failure. See
 
 Use the [native debugger in Zed or VS Code](editors/README.md#native-debugging-in-zed-and-vs-code)
 for gutter breakpoints, call stacks and Watch. Try **Ent: Motion Test**
-with a breakpoint on line 8 of `examples/testing/motion.ent`.
+with a breakpoint on line 8 of `examples/testing/motion.ent`. Expand
+`current` → `motion.Position` → `x` in Locals or add `p.x` to Watch.
+Set the [breakpoint condition](editors/README.md#conditional-breakpoints)
+to `p.x > 3` to stop only on the second update.
 
 Run a saved file containing `main` with the native debugger.
 
