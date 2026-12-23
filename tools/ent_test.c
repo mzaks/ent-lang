@@ -64,6 +64,8 @@ int32_t ent___test_select(void) {
 #ifdef ENT_TEST_DEBUG
   // Leave commands for later isolated test processes in the input pipe.
   setvbuf(stdin, NULL, _IONBF, 0);
+  const char *step = getenv("ENT_DEBUG_STEP");
+  debug_into = step && !strcmp(step, "into");
 #endif
   const char *id = getenv("ENT_TEST_CASE");
   if (!id)

@@ -36,7 +36,8 @@ to inspect a failed check in the integrated terminal. **ent-lang: Step
 Through Test at Cursor** pauses before and after each `run` and at
 assertions. **ent-lang: Debug Last Property Failure at Cursor** replays
 the saved trial. Type `world`, `entities` or `help` in the terminal.
-Use `n` to advance, `c` to resume or `q` to dismiss further prompts.
+Use `s` to enter systems and procedures, `n` for the next test checkpoint,
+`c` to resume or `q` to dismiss further prompts.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
 to see missed lines in the editor and Problems panel. The Ent coverage

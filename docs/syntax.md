@@ -1628,6 +1628,12 @@ Enter `n` and then `entity 0` to see `x=5` after the system runs. Enter
 `n` twice and inspect `entity 0` again to see `x=8` after the schedule.
 Enter `c` to finish the case.
 
+To see the update itself, start again and type `s` twice at the first
+prompt. The debugger stops before `p.x += distance(v.dx, dt)` in
+`motion.ent`. Use `entity 0` to inspect the ball, then `n` to finish
+the run. Use `--step-into` instead of `--step` to start inside setup
+procedures such as `make_ball`.
+
 | Command | Effect |
 | --- | --- |
 | `help` | List commands. |
@@ -1638,13 +1644,14 @@ Enter `c` to finish the case.
 | `more` | Show the next page. |
 | `entity ID` | Inspect a live entity by number, such as `0` or `#0`. |
 | `inputs` | Show generated values, bounds and source locations. |
-| `next` or `n` | Advance one stop in step mode. |
+| `step` or `s` | Stop at the next system or procedure statement or test checkpoint. |
+| `next` or `n` | Skip remaining statements until the next test checkpoint. |
 | `continue` or `c` | Resume the current case until failure or completion. |
 | `quit` or `q` | Finish this file without further prompts. |
 
-Both modes require serial execution. The inspector shows world state at
-test checkpoints. Each system or schedule runs as a unit. Local variables
-and breakpoints inside systems are unavailable. Continuing or quitting
+Debugging requires serial execution. In step mode, `s` follows systems
+called by schedules and stops again on repeated loop iterations. Pure
+functions run as a unit. Local variables and breakpoints are unavailable. Continuing or quitting
 preserves the test result and exit status.
 
 For a property, use `--step --seed 42 --case 2` to focus on one generated

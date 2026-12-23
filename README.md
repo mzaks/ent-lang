@@ -240,7 +240,13 @@ tools/ent test --step --filter "two half steps" examples/testing/motion_test.ent
 At the first prompt, enter `entities Position` to see the ball at `x=2`.
 Enter `n` and then `entity 0` to see `x=5` after the system runs. Enter
 `n` twice and inspect `entity 0` again to see `x=8` after the schedule.
-Enter `c` to finish the case. See the [debugger commands](docs/syntax.md#debugging-tests).
+Enter `c` to finish the case.
+
+To see the update itself, start again and type `s` twice at the first
+prompt. The debugger stops before `p.x += distance(v.dx, dt)` in
+`motion.ent`. Use `entity 0` to inspect the ball, then `n` to finish
+the run. Use `--step-into` instead of `--step` to start inside setup
+procedures such as `make_ball`. See the [debugger commands](docs/syntax.md#debugging-tests).
 
 ### Watch mode
 

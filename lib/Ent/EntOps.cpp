@@ -1988,6 +1988,11 @@ void InvokeOp::getEffects(
   // that is given a buffer reads its rows.
   // Coverage probes write a private hit map even though their result
   // is constant. Keep them in their source block through optimization.
+  if ((*this)->hasAttr("ent.debug_step")) {
+    effects.emplace_back(MemoryEffects::Read::get());
+    effects.emplace_back(MemoryEffects::Write::get());
+    return;
+  }
   if ((*this)->hasAttr("ent.coverage")) {
     effects.emplace_back(MemoryEffects::Write::get());
     return;

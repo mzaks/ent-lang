@@ -52,8 +52,7 @@ static void debug_text(const char *bytes, size_t length, size_t capacity) {
 #include "ent_world.h"
 extern void *ent_test_world(void);
 
-static void debug_where(int32_t line, int32_t column) {
-  const char *file = getenv("ENT_DEBUG_FILE");
+static void debug_where(const char *file, int32_t line, int32_t column) {
   fprintf(stderr, "%s:%d:%d  %s\n", file, line, column, getenv("ENT_DEBUG_NAME"));
   if (getenv("ENT_TEST_TRIAL"))
     fprintf(stderr, "  seed %s, case %s\n", getenv("ENT_TEST_SEED"), getenv("ENT_TEST_TRIAL"));
@@ -71,7 +70,8 @@ static void debug_where(int32_t line, int32_t column) {
 }
 
 static bool debug_running;
-static void debug_pause(int32_t line, int32_t column, const char *event) {
+static bool debug_into;
+static void debug_stop(const char *file, int32_t line, int32_t column, const char *event) {
   bool failed = !event;
   if (!getenv("ENT_DEBUG_FILE") || getenv("ENT_TEST_CANDIDATE") ||
       (!failed && (debug_running || !getenv("ENT_DEBUG_STEP"))))
@@ -87,7 +87,7 @@ static void debug_pause(int32_t line, int32_t column, const char *event) {
     return;
   fflush(stdout);
   fprintf(stderr, "\n%s  ", failed ? "Failed check" : event);
-  debug_where(line, column);
+  debug_where(file, line, column);
   if (failed) {
     FILE *result = fopen(getenv("ENT_TEST_RESULT"), "r");
     if (result) {
@@ -125,10 +125,16 @@ static void debug_pause(int32_t line, int32_t column, const char *event) {
       debug_running = true;
       return;
     }
-    if (!strcmp(command, "next") || !strcmp(command, "n"))
+    if (!strcmp(command, "step") || !strcmp(command, "s")) {
+      debug_into = true;
       return;
+    }
+    if (!strcmp(command, "next") || !strcmp(command, "n")) {
+      debug_into = false;
+      return;
+    }
     if (!strcmp(command, "where")) {
-      debug_where(line, column);
+      debug_where(file, line, column);
       continue;
     }
     if (!strcmp(command, "inputs")) {
@@ -184,7 +190,8 @@ static void debug_pause(int32_t line, int32_t column, const char *event) {
             "entity ID             inspect one live entity\n"
             "inputs                generated property values and bounds\n"
             "where                 show the current source location\n"
-            "next (n)              advance to the next stop in step mode\n"
+            "step (s)              enter systems and procedures in step mode\n"
+            "next (n)              advance to the next test checkpoint\n"
             "continue (c)          resume this case until failure or completion\n"
             "quit (q)              finish this test file without more prompts\n", stderr);
       continue;
@@ -197,6 +204,30 @@ static void debug_pause(int32_t line, int32_t column, const char *event) {
     if (query.more)
       fputs("Type more for the next page.\n", stderr);
   }
+}
+
+static void debug_pause(int32_t line, int32_t column, const char *event) {
+  debug_stop(getenv("ENT_DEBUG_FILE"), line, column, event);
+}
+
+ENT_SAME_RESULT int32_t ent___test_statement(int32_t line, int32_t column, int32_t source) {
+  if (!debug_into || debug_running || source < 1)
+    return 0;
+  const char *map = getenv("ENT_DEBUG_SOURCES");
+  FILE *files = map ? fopen(map, "r") : NULL;
+  if (!files)
+    return 0;
+  char file[4096];
+  for (int32_t i = 0; i < source; ++i) {
+    if (!fgets(file, sizeof(file), files)) {
+      fclose(files);
+      return 0;
+    }
+  }
+  fclose(files);
+  file[strcspn(file, "\n")] = 0;
+  debug_stop(file, line, column, "Statement");
+  return 0;
 }
 
 void ent___test_before_run(int32_t line, int32_t column) {

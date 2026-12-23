@@ -1783,7 +1783,7 @@ def build(arguments, output, directory):
     # (On many threads its indexes are made so.)
     imported = os.path.join(directory, stem + ".imported.mlir")
     if getattr(arguments, "step", False):
-        includes.append("--ent-step-tests")
+        includes.append("--ent-step-tests=" + arguments.step_files)
     if getattr(arguments, "coverage_map", None):
         includes.append("--ent-coverage=" + arguments.coverage_map)
     if getattr(arguments, "mutation_file", None):
@@ -3708,6 +3708,7 @@ def test_sources(argv, driver):
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
     parser.add_argument("--debug", action="store_true", help="inspect the live world at failed checks")
+    parser.add_argument("--step-into", action="store_true", help="step through system and procedure statements from setup onward")
     parser.add_argument("--step", action="store_true", help="pause before and after each run and at assertions")
     parser.add_argument("--watch", action="store_true", help="rerun affected suites on changes")
     parser.add_argument("--report-junit", metavar="FILE", help="create a JUnit XML test report")
@@ -3741,6 +3742,7 @@ def test_sources(argv, driver):
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
     parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
     options = parser.parse_args(argv)
+    options.step = options.step or options.step_into
     options.debug = options.debug or options.step
     if options.debug and (options.list or options.parallel):
         parser.error("--debug and --step require a serial test run")
@@ -3857,6 +3859,9 @@ def run_tests(options, driver, report):
                 lines = source.read().splitlines()
             with tempfile.TemporaryDirectory() as work:
                 executable = os.path.join(work, "suite")
+                if options.step:
+                    args.step_files = os.path.join(work, "debug-sources")
+                    env["ENT_DEBUG_SOURCES"] = args.step_files
                 if options.coverage:
                     args.coverage_map = os.path.join(work, "lines")
                 build(args, executable, work)
@@ -3870,7 +3875,7 @@ def run_tests(options, driver, report):
                         env.update(ENT_DEBUG_FILE=os.path.abspath(program), ENT_DEBUG_NAME=name,
                                    ENT_DEBUG_QUIET=os.path.join(work, "debug-quiet"))
                         if options.step:
-                            env["ENT_DEBUG_STEP"] = "1"
+                            env["ENT_DEBUG_STEP"] = "into" if options.step_into else "1"
                         else:
                             env.pop("ENT_DEBUG_STEP", None)
                     if inputs is not None:

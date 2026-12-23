@@ -203,7 +203,8 @@ root to use the checkout's driver.
 The run menu also offers **Ent: debug**, **Ent: step through** and, for
 properties, **Ent: debug last failure of**. Enter commands in the task
 terminal. Try `entities Position` and `n` in the last motion test to see
-how a system changes the ball's position. Use `help` to list commands.
+how a system changes the ball's position. Use `s` to enter the system.
+Use `help` to list commands.
 
 Choose **Ent: coverage for test file** or **Ent: coverage for project**
 to mark missed lines in open Ent files. **Ent: clear coverage** removes

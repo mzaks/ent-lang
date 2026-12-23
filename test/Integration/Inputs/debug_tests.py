@@ -31,6 +31,35 @@ with tempfile.TemporaryDirectory(prefix="ent debug ") as work:
     positions = [steps.index(f"motion.Position x={x}") for x in (2, 5, 8)]
     assert positions == sorted(positions) and "for_count" not in steps, steps
 
+    into = run("--step-into", *motion, commands="s\nn\ns\ns\nwhere\nn\ns\ns\ns\nc\n")
+    assert "let ball = spawn" in into and "motion_test.ent:9:3" in into, into
+    assert into.count("motion.ent:8:5") == 3 and "distance(v.dx, dt)" in into, into
+
+    state = Path("state_test.ent")
+    state.write_text("""component Player { points: i32 } capacity 4
+system gain() {
+  for p: mut Player {
+    p.points += 2
+    p.points += 3
+  }
+}
+test "gain" {
+  given {
+    let e = spawn { Player { points: 1 } }
+  }
+  when { run gain() }
+  then {
+    assert let points = Player(e).points
+    assert points == 6
+  }
+}
+""")
+    trace = run("--step", "--coverage", state,
+                commands="s\ns\nentity 0\ns\nentity 0\nn\nentity 0\nc\n")
+    assert trace.count("Statement  ") == 3, trace
+    for value in (1, 3, 6):
+        assert f"Player points={value}" in trace, trace
+
     suite = Path("players_test.ent")
     suite.write_text("""component Player { points: i32, ready: bool } capacity 32
 tag Active capacity 32
