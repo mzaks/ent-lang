@@ -120,11 +120,15 @@ server after rebuilding it. Both editors use standard language server commands.
 
 The index scans Ent files in workspace folders using the module search
 exclusions above. Semantic requests analyze the defining file and direct
-importers on demand. The first request for a widely imported module can
-take longer. Incomplete files may have partial results. A reusable module
-can show field accesses even before an importing program supplies an
-archetype. Schedule dependencies reflect the compiler's reported waits,
-which depend on the program being scheduled.
+importers on background threads and keep the results. An edit
+re-analyzes the edited file and the files that import it. Hovering over
+a declaration from a widely imported module answers at once and says how
+many files are still being read. Hover again for the full list.
+References and rename wait until every file they need is ready.
+Incomplete files may have partial results. A reusable module can show
+field accesses even before an importing program supplies an archetype.
+Schedule dependencies reflect the compiler's reported waits, which
+depend on the program being scheduled.
 
 ## Native debugging in Zed and VS Code
 

@@ -55,7 +55,12 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <deque>
+#include <mutex>
 #include <thread>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <set>
 
 using namespace mlir;
@@ -247,8 +252,10 @@ public:
     return result;
   }
 
-  /// The directories of `project` with a file `name`.ent.
-  ArrayRef<std::string> directoriesOf(StringRef project, StringRef name) {
+  /// The directories of `project` with a file `name`.ent. (A copy: the
+  /// workspace's threads ask as well, and the listing is read again.)
+  std::vector<std::string> directoriesOf(StringRef project, StringRef name) {
+    std::lock_guard<std::mutex> lock(listingsMutex);
     Listing &listing = listings[project];
     auto now = std::chrono::steady_clock::now();
     if (!listing.read || now - listing.at > std::chrono::seconds(5)) {
@@ -300,6 +307,7 @@ private:
       llvm::sort(entry.second);
   }
 
+  std::mutex listingsMutex;
   llvm::StringMap<Listing> listings;
 };
 
@@ -649,14 +657,18 @@ static bool maskFailure(std::string &copy, const SourceTypes &types,
   return true;
 }
 
-/// Run the front end over `text`, the contents of the file `path`.
+/// Run the front end over `text`, the contents of the file `path`. With an
+/// `overlay`, for the workspace's index: what is declared and used, without
+/// what only lowering finds. The index's threads do this side by side, which
+/// LowerToLoops could not (it keeps what it is at in statics).
 using Overlay = std::map<std::string, StringRef>;
 Analysis analyze(StringRef path, StringRef text,
                  ArrayRef<std::string> directories, ProjectFiles &files,
                  const Overlay *overlay = nullptr, bool preview = false) {
   Analysis analysis;
   ModuleSearch search(files, path);
-  MLIRContext context;
+  MLIRContext context(overlay ? MLIRContext::Threading::DISABLED
+                              : MLIRContext::Threading::ENABLED);
   // Remarks are answers to what the server asked (who waits for whom);
   // the rest is for the reader.
   llvm::StringMap<std::vector<std::string>> waits;
@@ -800,7 +812,8 @@ Analysis analyze(StringRef path, StringRef text,
     OwningOpRef<ModuleOp> copy(cast<ModuleOp>(module->getOperation()->clone()));
     PassManager passes(&context);
     passes.addPass(createEntSchedule(EntScheduleOptions{/*explain=*/true}));
-    passes.addPass(createEntLowerToLoops());
+    if (!overlay)
+      passes.addPass(createEntLowerToLoops());
     (void)passes.run(*copy);
   }
 
@@ -1460,6 +1473,9 @@ public:
                     lsp::Callback<std::vector<lsp::Location>> reply);
   void onHover(const lsp::TextDocumentPositionParams &params,
                lsp::Callback<std::optional<lsp::Hover>> reply);
+
+  /// Hover answers with all there is, however long it takes (for tests).
+  void waitForIndex() { workspace.patient = true; }
 
   Coverage coverage;
   bool shutdownRequested = false;
@@ -2509,7 +2525,12 @@ void Server::onHover(const lsp::TextDocumentPositionParams &params,
       StringRef path = params.textDocument.uri.file();
       Token token = Lexer(StringRef(doc.text).drop_front(*pos)).next();
       if (auto target = workspace.select(params.textDocument.uri, *pos)) {
-        auto summary = workspace.usage(*target);
+        size_t left = 0, all = 0;
+        auto summary = workspace.usage(*target, nullptr, &left, &all);
+        if (left)
+          summary += "\n*Still reading " + std::to_string(left) + " of " +
+                     std::to_string(all) +
+                     " files that may use this. Hover again for the rest.*\n";
         if (!summary.empty()) {
           lsp::Hover hover(sourceRange(doc, *pos, target->name().size()));
           SourceDocs docs;
@@ -2648,6 +2669,8 @@ int main(int argc, char **argv) {
                                /*PrettyOutput=*/litTest);
   lsp::MessageHandler handler(transport);
   Server server(std::move(directories));
+  if (litTest)
+    server.waitForIndex();
   handler.method("initialize", &server, &Server::onInitialize);
   handler.notification("initialized", &server, &Server::onInitialized);
   handler.method("shutdown", &server, &Server::onShutdown);

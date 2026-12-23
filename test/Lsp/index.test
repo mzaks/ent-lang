@@ -1,0 +1,1 @@
+// RUN: %python %S/Inputs/index.py ent-lsp
