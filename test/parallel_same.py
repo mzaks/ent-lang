@@ -9,13 +9,17 @@ what each prints and how it ends compared byte for byte.
 A program that is not built on one thread (one that needs C of its own,
 or is not a whole program) is left out, as is one that opens a window (it
 does not end by itself); one that is built on one thread but not for many
-fails, as does one whose two runs differ. Builds and runs go side by side,
+fails, as does one whose two runs differ. Each run is in an empty folder of
+its own: what a program writes is not left next to its source, and not there
+for the other run to read. (The files it reads it finds by where its source
+was; the folders there are linked, for one that lists them.) Builds and runs go side by side,
 a core each.
 """
 import concurrent.futures
 import os
 import subprocess
 import sys
+import tempfile
 
 
 def main():
@@ -25,14 +29,19 @@ def main():
     os.makedirs(work, exist_ok=True)
 
     def run(program, exe):
-        try:
-            done = subprocess.run(
-                [exe], cwd=os.path.dirname(program), stdin=subprocess.DEVNULL,
-                capture_output=True, timeout=120,
-                env=dict(os.environ, OMP_NUM_THREADS="8"))
+        source = os.path.dirname(os.path.abspath(program))
+        with tempfile.TemporaryDirectory(dir=work) as folder:
+            for entry in os.scandir(source):
+                if entry.is_dir():
+                    os.symlink(entry.path, os.path.join(folder, entry.name))
+            try:
+                done = subprocess.run(
+                    [os.path.abspath(exe)], cwd=folder,
+                    stdin=subprocess.DEVNULL, capture_output=True, timeout=120,
+                    env=dict(os.environ, OMP_NUM_THREADS="8"))
+            except subprocess.TimeoutExpired:
+                return b"timed out"
             return done.stdout + done.stderr + b"\nrc=%d" % done.returncode
-        except subprocess.TimeoutExpired:
-            return b"timed out"
 
     def compare(program):
         with open(program, errors="replace") as source:
