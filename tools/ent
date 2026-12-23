@@ -1758,10 +1758,11 @@ def build(arguments, output, directory):
                                          os.path.join(ROOT, "lib")]
     program = arguments.program
     stem = os.path.splitext(os.path.basename(program))[0]
-    # Test artifacts live in a private directory. Keep source filenames
-    # with spaces out of MLIR's space-separated pass options.
+    # Keep whitespace in source names out of MLIR's pass options.
     if arguments.command == "test":
         stem = "ent_tests"
+    elif arguments.command in ("run", "build") and any(c.isspace() for c in stem):
+        stem = "ent_program"
     # With --capacity, the program as it is with `capacity Name N` after
     # it, which holds over what it and its modules said; read from here,
     # its modules found where it is.
