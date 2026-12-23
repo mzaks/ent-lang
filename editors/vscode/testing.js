@@ -327,15 +327,19 @@ function register(context) {
     return terminalTask(target.uri, { type: 'ent-debug', mode }, 'Inspect ' + target.label, args);
   }
 
-  async function runProgram(uri = vscode.window.activeTextEditor?.document.uri) {
+  async function runProgram(debug, uri = vscode.window.activeTextEditor?.document.uri, cursor) {
     if (!uri || uri.scheme !== 'file' || !uri.fsPath.endsWith('.ent'))
       return vscode.window.showInformationMessage('Open an Ent program with a main block.');
     const doc = await workspace.openTextDocument(uri);
     if (declarations(doc.getText()).main === undefined)
       return vscode.window.showInformationMessage('Run the Ent file that declares main.');
     if (!await workspace.saveAll(false)) return;
-    return terminalTask(uri, { type: 'ent-run', file: uri.fsPath },
-      'Run ' + path.basename(uri.fsPath), ['run', uri.fsPath]);
+    const type = debug ? 'ent-debug-program' : 'ent-run';
+    const line = cursor ? cursor.selection.active.line + 1 : undefined;
+    const flags = line ? ['--break', String(line)] : debug ? ['--debug'] : [];
+    const args = ['run', ...flags, uri.fsPath];
+    return terminalTask(uri, { type, file: uri.fsPath, line },
+      (debug ? 'Debug ' : 'Run ') + path.basename(uri.fsPath), args);
   }
 
   async function terminalTask(uri, definition, label, args) {
@@ -354,14 +358,22 @@ function register(context) {
   controller.refreshHandler = refresh;
   controller.resolveHandler = item => item ? undefined : refresh();
   context.subscriptions.push(controller, watched,
-    vscode.commands.registerCommand('ent.runProgram', runProgram),
+    vscode.commands.registerCommand('ent.runProgram', uri => runProgram(false, uri)),
+    vscode.commands.registerCommand('ent.debugProgram', uri => runProgram(true, uri)),
+    vscode.commands.registerCommand('ent.debugToCursor', () => {
+      const editor = vscode.window.activeTextEditor;
+      return runProgram(true, editor?.document.uri, editor);
+    }),
     vscode.languages.registerCodeLensProvider({ language: 'ent', scheme: 'file' }, {
       provideCodeLenses(doc) {
         const { main } = declarations(doc.getText());
         if (main === undefined) return [];
         const start = doc.positionAt(main);
-        return [new vscode.CodeLens(new vscode.Range(start, start.translate(0, 4)),
-          { title: 'Run Program', command: 'ent.runProgram', arguments: [doc.uri] })];
+        const range = new vscode.Range(start, start.translate(0, 4));
+        return [
+          new vscode.CodeLens(range, { title: 'Run Program', command: 'ent.runProgram', arguments: [doc.uri] }),
+          new vscode.CodeLens(range, { title: 'Debug Program', command: 'ent.debugProgram', arguments: [doc.uri] })
+        ];
       }
     }),
     watched.onDidCreate(load), watched.onDidChange(load),

@@ -1,0 +1,55 @@
+{
+  "type": "object",
+  "required": [
+    "program"
+  ],
+  "properties": {
+    "program": {
+      "type": "string",
+      "description": "Ent source file containing main or the selected test."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Working directory for the program."
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Arguments passed to the program."
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Additional module directories."
+    },
+    "stopOnEntry": {
+      "type": "boolean",
+      "default": false
+    },
+    "test": {
+      "type": "string",
+      "description": "Exact title of a test or property to debug."
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "case": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "request": {
+      "const": "launch"
+    }
+  }
+}

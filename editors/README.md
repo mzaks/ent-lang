@@ -97,13 +97,84 @@ Three things, which the editors share:
 Both grammars take more than the compiler does; what is wrong is for the
 language server to say.
 
+## Native debugging in Zed and VS Code
+
+Both editors launch `ent dap` over standard input and output. Use the
+editor's debugger for gutter breakpoints, the call stack, Locals, World
+and Watch. The existing **Debug Program** action opens the terminal
+debugger, which still accepts commands such as `entities` and `print`.
+
+### Try the motion test
+
+1. Open this repository as a workspace and open `examples/testing/motion.ent`.
+2. Click the gutter at line 8, on `p.x += distance(v.dx, dt)`.
+3. In Zed, run **debugger: start** and select **Ent: Motion Test**.
+   In VS Code, select **Ent: Motion Test** in Run and Debug and press F5.
+4. Inspect `current` under Locals. The position is 2. Add `dt` to Watch,
+   select the calling test frame to inspect its bindings, then continue.
+   The same statement runs again with position 5.
+
+To debug a program, open a file containing `main` and choose **Ent: Active File**.
+For example, set a breakpoint on the print statement in `examples/hello.ent`
+and watch `clock.Time.frame`. Breakpoints are verified after compilation.
+Use Step Into to enter a system or procedure, Step Over to stay in the
+current frame, or Step Out to return to the caller. Pure functions and
+schedules have no separate frames. Pause takes effect at an instrumented
+location, so it can wait for an external call to return.
+
+### Launch configuration
+
+The workspace includes [.zed/debug.json](../.zed/debug.json) and
+[.vscode/launch.json](../.vscode/launch.json). Copy the relevant entry into
+your own project. For Zed, use the following array in `.zed/debug.json`.
+
+```json
+[
+  {
+    "label": "Ent: Active File",
+    "adapter": "Ent",
+    "request": "launch",
+    "program": "$ZED_FILE",
+    "stopOnEntry": true
+  }
+]
+```
+
+For VS Code, use the following object in `.vscode/launch.json`.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Ent: Active File",
+      "type": "ent",
+      "request": "launch",
+      "program": "${file}",
+      "stopOnEntry": true
+    }
+  ]
+}
+```
+
+Use `cwd`, `args`, `env` and `include` for the working directory, program
+arguments, environment and module search paths. To debug a test, set
+`program` to its source file and `test` to the exact title without Ent
+quotes. A property also accepts numeric `seed` and `case`. A failed check
+stops automatically. Continue to let the test runner report the failure.
+
+The debugger launches serial native programs and tests. Watch accepts
+binding names and world values. Interactive program input, attaching to
+a running process, conditional breakpoints and expression evaluation
+are unsupported. Program output appears in the debug console.
+
 ## VS Code
 
 Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
 From the directory containing the VSIX run
 
 ```sh
-code --install-extension ent-lang-0.8.0.vsix
+code --install-extension ent-lang-0.11.0.vsix
 ```
 
 Alternatively use **Extensions: Install from VSIX** in the command palette.
@@ -126,6 +197,16 @@ toolbar, or choose **ent-lang: Run Program** from the Command Palette.
 VS Code saves edits and runs `ent run` on that file in the integrated
 terminal. The command uses the same CLI setting as tests (`ent.test.path`).
 
+Choose **Debug Program** above `main` or **ent-lang: Debug Program** in the
+Command Palette. In the terminal, type `s` to enter a system, `n` to reach
+the next schedule checkpoint, `locals` to inspect bindings, `c` to resume
+or `q` to stop the program.
+
+To start at a particular line in the file containing `main`, put the cursor
+on a statement and choose **ent-lang: Debug Program to Cursor**. At a
+debugger prompt, type `break 14` or `break clock.ent:33`, then `c` to
+continue. Use `breakpoints` to list stops and `delete 1` to remove one.
+
 ### Running tests in VS Code
 
 Open the Testing view to discover `*_test.ent` files in a trusted
@@ -141,7 +222,10 @@ to inspect a failed check in the integrated terminal. **ent-lang: Step
 Through Test at Cursor** pauses before and after each `run` and at
 assertions. **ent-lang: Debug Last Property Failure at Cursor** replays
 the saved trial. Type `world`, `entities` or `help` in the terminal.
-Use `n` to advance, `c` to resume or `q` to dismiss further prompts.
+Use `s` to enter systems and procedures, `n` for the next test checkpoint,
+`c` to resume or `q` to dismiss further prompts. Type `locals` to see visible
+bindings, `print dt` to inspect one value, or `current` to inspect the entity
+being processed.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
 to see missed lines in the editor and Problems panel. The Ent coverage
@@ -201,6 +285,16 @@ run button beside `main` or choose **Ent: run program** in the task picker.
 Zed saves edits and runs `ent run` on the active file in the terminal.
 The task uses `./tools/ent` in a checkout or `ent` on your PATH.
 
+Choose **Ent: debug program** from the run menu beside `main` or the task
+picker. In the terminal, type `s` to enter a system, `n` to reach the next
+schedule checkpoint, `locals` to inspect bindings, `c` to resume or `q` to
+stop the program.
+
+To start at a particular line in the file containing `main`, put the cursor
+on a statement and choose **Ent: debug program to cursor** in the task
+picker. At the debugger prompt, use `break 14` or `break clock.ent:33`,
+then `c` to continue. Type `breakpoints` to list stops.
+
 ### Running tests in Zed
 
 Open an Ent project and use the outline to find a `test` or `property` by title.
@@ -219,7 +313,8 @@ The run menu also offers **Ent: debug**, **Ent: step through** and, for
 properties, **Ent: debug last failure of**. Enter commands in the task
 terminal. Try `entities Position` and `n` in the last motion test to see
 how a system changes the ball's position. Use `s` to enter the system.
-Use `help` to list commands.
+Type `locals` for visible bindings, `print dt` for one value, or `current`
+for the entity being processed. Use `help` to list commands.
 
 Choose **Ent: coverage for test file** or **Ent: coverage for project**
 to mark missed lines in open Ent files. **Ent: clear coverage** removes

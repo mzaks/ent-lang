@@ -185,5 +185,33 @@
     "shell": {
       "program": "sh"
     }
+  },
+  {
+    "label": "Ent: debug program $ZED_FILENAME",
+    "tags": [
+      "ent-main"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" run --debug \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: debug program to cursor $ZED_FILENAME:$ZED_ROW",
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_LINE": "$ZED_ROW"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" run --break \"$ENT_LINE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
   }
 ]

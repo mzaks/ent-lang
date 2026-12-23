@@ -2,6 +2,7 @@
 set -eu
 command -v tree-sitter >/dev/null 2>&1 || exit 0
 cd "$1"
+tree-sitter query queries/runnables.scm ../../examples/hello.ent | grep -q ' - run,.*main'
 file=../../examples/testing/motion_test.ent
 tree-sitter parse -q "$file"
 captures=$(tree-sitter query queries/runnables.scm "$file")

@@ -54,8 +54,8 @@ def smoke(archive, work):
         raise RuntimeError("SDK native tests failed")
     step = run("ent", "test", "--step", "--filter", "two half steps",
                sdk / "examples/testing/motion_test.ent",
-               input="entities Position\nn\nentity 0\nc\n", stderr=subprocess.STDOUT)
-    if "motion.Position x=2" not in step or "motion.Position x=5" not in step:
+               input="s\ns\nprint dt\ncurrent\nn\nentity 0\nc\n", stderr=subprocess.STDOUT)
+    if not all(value in step for value in ("dt  f32  0.5", "motion.Position x=2", "motion.Position x=5")):
         raise RuntimeError(f"SDK test debugger failed\n{step}")
     lines = json.loads(coverage.read_text())
     if xml.parse(junit).getroot().get("tests") != "6":
@@ -102,6 +102,13 @@ def smoke(archive, work):
         if [s for s in lines if s.startswith("hello")] != [
                 f"hello from frame {i}" for i in range(1, 6)]:
             raise RuntimeError(lines)
+    debug = run("ent", "run", "--break", "14", "hello.ent", input="locals\nn\nworld\nq\n",
+                stderr=subprocess.STDOUT)
+    if ("clock.Time.frame = 1" not in debug or "hello from frame 1" not in debug or "hello from frame 2" in debug
+            or "Hit breakpoint 1" not in debug or "late  bool" not in debug):
+        raise RuntimeError(f"SDK program debugger failed\n{debug}")
+    dap = Path(__file__).resolve().parents[1] / "test/Integration/Inputs/dap_tests.py"
+    run("python3", dap, prefix / "bin/ent")
     run("ent", "map", "--no-window", "hello.ent")
     run("ent", "build", "--no-cache", "balls/main.ent", "-o", "bounce")
     deps = subprocess.check_output(["ldd", work / "bounce"], text=True)

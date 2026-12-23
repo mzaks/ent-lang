@@ -2,17 +2,42 @@
   "name": "ent-lang",
   "displayName": "ent-lang",
   "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
-  "version": "0.8.0",
+  "version": "0.11.0",
   "publisher": "ent-lang",
   "license": "MIT",
   "icon": "icons/ent-lang.png",
   "repository": { "type": "git", "url": "https://github.com/mzaks/ent-lang" },
   "engines": { "vscode": "^1.82.0" },
-  "categories": ["Programming Languages", "Testing Tools"],
-  "activationEvents": ["workspaceContains:**/*_test.ent"],
+  "categories": ["Programming Languages", "Testing Tools", "Debuggers"],
+  "activationEvents": ["onDebugResolve:ent", "workspaceContains:**/*_test.ent"],
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
   "main": "./extension.js",
   "contributes": {
+    "breakpoints": [{ "language": "ent" }],
+    "debuggers": [
+      {
+        "type": "ent",
+        "label": "Ent",
+        "languages": ["ent"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {"type": "string", "description": "Ent source file containing main or the selected test."},
+              "cwd": {"type": "string", "description": "Working directory for the program."},
+              "args": {"type": "array", "items": {"type": "string"}, "description": "Arguments passed to the program."},
+              "env": {"type": "object", "additionalProperties": {"type": "string"}},
+              "include": {"type": "array", "items": {"type": "string"}, "description": "Additional module directories."},
+              "stopOnEntry": {"type": "boolean", "default": false},
+              "test": {"type": "string", "description": "Exact title of a test or property to debug."},
+              "seed": {"type": "integer", "minimum": 0},
+              "case": {"type": "integer", "minimum": 1}
+            }
+          }
+        },
+        "initialConfigurations": [{"type": "ent", "name": "Ent: Active File", "request": "launch", "program": "${file}"}]
+      }
+    ],
     "languages": [
       {
         "id": "ent",
@@ -52,9 +77,11 @@
     },
     "menus": {
       "editor/title": [
-        { "command": "ent.runProgram", "when": "editorLangId == ent && resourceScheme == file", "group": "navigation" }
+        { "command": "ent.debugProgram", "when": "editorLangId == ent && resourceScheme == file", "group": "navigation@2" },
+        { "command": "ent.runProgram", "when": "editorLangId == ent && resourceScheme == file", "group": "navigation@1" }
       ],
       "editor/context": [
+        { "command": "ent.debugToCursor", "when": "editorLangId == ent && resourceScheme == file", "group": "navigation" },
         { "command": "ent.coverageFile", "when": "editorLangId == ent", "group": "testing" },
         { "command": "ent.debugTest", "when": "editorLangId == ent", "group": "testing" },
         { "command": "ent.stepTest", "when": "editorLangId == ent", "group": "testing" },
@@ -63,6 +90,8 @@
       ]
     },
     "commands": [
+      { "command": "ent.debugToCursor", "title": "ent-lang: Debug Program to Cursor" },
+      { "command": "ent.debugProgram", "title": "ent-lang: Debug Program", "icon": "$(debug-alt)" },
       { "command": "ent.runProgram", "title": "ent-lang: Run Program", "icon": "$(play)" },
       { "command": "ent.replayProperty", "title": "ent-lang: Replay Last Property Failure at Cursor" },
       { "command": "ent.previewMutations", "title": "ent-lang: Preview Mutations in Test File" },

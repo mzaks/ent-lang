@@ -33,6 +33,80 @@ exports.run = async function () {
   assert.equal(result, 0);
   assert.equal(program.document.isDirty, false);
 
+  const debug = lenses.filter(lens => lens.command?.command === 'ent.debugProgram');
+  assert.equal(debug.length, 1);
+  assert.ok(debug[0].range.isEqual(runs[0].range));
+  let debugExit;
+  const stopped = vscode.tasks.onDidEndTaskProcess(event => {
+    if (event.execution.task.definition.type === 'ent-debug-program') debugExit = event.exitCode;
+  });
+  const inspect = debug[0].command;
+  await vscode.commands.executeCommand(inspect.command, ...inspect.arguments);
+  for (let n = 0; n < 100 && !vscode.window.activeTerminal?.name.includes('Debug hello'); n++)
+    await delay(100);
+  const session = vscode.window.activeTerminal;
+  assert.ok(session?.name.includes('Debug hello'));
+  session.sendText('break 15');
+  session.sendText('continue');
+  session.sendText('world');
+  session.sendText('s');
+  session.sendText('locals');
+  session.sendText('q');
+  for (let n = 0; n < 300 && debugExit === undefined; n++) await delay(100);
+  stopped.dispose();
+  assert.equal(debugExit, 0);
+
+  const cursorEditor = await vscode.window.showTextDocument(hello);
+  cursorEditor.selection = new vscode.Selection(14, 2, 14, 2);
+  let cursorExit;
+  const cursorListener = vscode.tasks.onDidEndTaskProcess(event => {
+    const task = event.execution.task;
+    if (task.definition.type === 'ent-debug-program' && task.definition.line === 15)
+      cursorExit = event.exitCode;
+  });
+  await vscode.commands.executeCommand('ent.debugToCursor');
+  for (let n = 0; n < 100 && !vscode.window.activeTerminal?.name.includes('Debug hello'); n++)
+    await delay(100);
+  await delay(500);
+  vscode.window.activeTerminal.sendText('q');
+  for (let n = 0; n < 300 && cursorExit === undefined; n++) await delay(100);
+  cursorListener.dispose();
+  assert.equal(cursorExit, 0);
+
+  // Drive the actual editor debugger, including breakpoint relocation after
+  // compilation and a watch expression at the suspended statement.
+  const bp = new vscode.SourceBreakpoint(new vscode.Location(hello, new vscode.Position(14, 0)));
+  vscode.debug.addBreakpoints([bp]);
+  let stopEvent, exited;
+  const tracker = vscode.debug.registerDebugAdapterTrackerFactory('ent', {
+    createDebugAdapterTracker() {
+      return { onDidSendMessage(message) {
+        if (message.event === 'stopped') stopEvent = message.body;
+        if (message.event === 'exited') exited = message.body.exitCode;
+      } };
+    }
+  });
+  const launched = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+    type: 'ent', name: 'Ent DAP', request: 'launch', program: hello.fsPath
+  });
+  assert.ok(launched);
+  for (let n = 0; n < 300 && !stopEvent && exited === undefined; ++n) await delay(100);
+  assert.equal(stopEvent?.reason, 'breakpoint');
+  const native = vscode.debug.activeDebugSession;
+  const trace = await native.customRequest('stackTrace', { threadId: stopEvent.threadId });
+  assert.equal(trace.stackFrames[0].name, 'greet');
+  assert.equal(trace.stackFrames[0].line, 15);
+  const watch = await native.customRequest('evaluate', {
+    context: 'watch', expression: 'late', frameId: trace.stackFrames[0].id
+  });
+  assert.equal(watch.type, 'bool');
+  vscode.debug.removeBreakpoints([bp]);
+  await native.customRequest('setBreakpoints', { source: { path: hello.fsPath }, breakpoints: [] });
+  await native.customRequest('continue', { threadId: stopEvent.threadId });
+  for (let n = 0; n < 100 && exited === undefined; ++n) await delay(100);
+  tracker.dispose();
+  assert.equal(exited, 0);
+
   // Observe the results delivered to the real Test Explorer.
   const seen = [];
   const original = controller.createTestRun.bind(controller);
@@ -90,6 +164,8 @@ exports.run = async function () {
   assert.ok(terminal);
   await delay(500);
   terminal.sendText('world');
+  terminal.sendText('locals');
+  terminal.sendText('current');
   terminal.sendText('continue');
   for (let n = 0; n < 200 && exit === undefined; n++) await delay(100);
   ended.dispose();

@@ -34,12 +34,20 @@ with tempfile.TemporaryDirectory() as work:
                      'test "a" { assert false }\n')
     captures = {"$ZED_FILE": str(suite), "$ZED_CUSTOM_ent_test": title}
     (single, file, listing, project, replay, preview, mutate, mutate_project,
-     coverage, all_coverage, clear, debug, step, debug_replay, program) = tasks
+     coverage, all_coverage, clear, debug, step, debug_replay, program, debug_program, to_cursor) = tasks
     assert program["tags"] == ["ent-main"]
     hello = Path("hello $(echo world).ent").absolute()
     shutil.copyfile(root / "examples/hello.ent", hello)
     captures["$ZED_FILE"] = str(hello)
     assert run(program).count("hello from frame") == 5
+    assert debug_program["tags"] == ["ent-main"]
+    paused = run(debug_program, commands="world\nn\nworld\nq\n")
+    assert "Before schedule" in paused and "After schedule" in paused, paused
+    assert "clock.Time.frame = 1" in paused and paused.count("hello from frame") == 1, paused
+    captures["$ZED_ROW"] = "14"
+    stopped = run(to_cursor, commands="locals\nq\n")
+    assert "Hit breakpoint 1" in stopped and "late  bool" in stopped, stopped
+    assert "Before schedule" not in stopped and "hello from frame 1" not in stopped, stopped
     captures["$ZED_FILE"] = str(suite)
     assert "ent-test" in single["tags"]
     assert "1 passed, 0 failed" in run(single)
@@ -68,7 +76,8 @@ test "threshold extra" { assert true }
     failure = run(single, 1)
     assert "case: 2" in failure and "actual: 7" in failure and "0 passed, 1 failed" in failure
     assert run(replay, 1) == failure
-    paused = run(debug_replay, 1, "inputs\nc\n")
+    paused = run(debug_replay, 1, "inputs\nprint n\nc\n")
+    assert "n  i32  100" in paused, paused
     assert paused.count("Failed check") == 1 and "int 100 0 100" in paused, paused
     suite.write_text(suite.read_text().replace("n < 7", "n <= 100"))
     assert "1 passed, 0 failed" in run(replay)

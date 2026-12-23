@@ -1,7 +1,7 @@
 // The ent-lang extension: starts the language server, ent-lsp, for the
 // `.ent` files that are open. The colours are the grammar's
 // (syntaxes/ent.tmLanguage.json) and need no server.
-const { serverPath } = require('./server');
+const { serverPath, driverPath } = require('./server');
 const vscode = require('vscode');
 const { LanguageClient } = require('vscode-languageclient/node');
 
@@ -48,6 +48,24 @@ async function stop() {
 exports.activate = async function (context) {
   const controller = require('./testing').register(context);
   context.subscriptions.push(
+    vscode.debug.registerDebugConfigurationProvider('ent', {
+      async resolveDebugConfiguration(folder, config) {
+        const document = vscode.window.activeTextEditor?.document;
+        if (!config.type && document?.languageId === 'ent')
+          config = { type: 'ent', request: 'launch', name: 'Ent', program: document.uri.fsPath };
+        if (!config.program || !await vscode.workspace.saveAll(false)) return undefined;
+        return config;
+      }
+    }),
+    vscode.debug.registerDebugAdapterDescriptorFactory('ent', {
+      createDebugAdapterDescriptor(session) {
+        const root = session.workspaceFolder?.uri;
+        const config = vscode.workspace.getConfiguration('ent', root);
+        const driver = driverPath(config.get('test.path'), root ? [root.fsPath] : []);
+        if (!driver) throw Error('Install the Ent SDK or set ent.test.path.');
+        return new vscode.DebugAdapterExecutable(driver, ['dap'], { cwd: root?.fsPath });
+      }
+    }),
     vscode.commands.registerCommand('ent.restartServer', async () => {
       await stop();
       await start();

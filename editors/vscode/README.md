@@ -21,6 +21,30 @@ Hover over a local variable or expression operator to inspect its type.
 Go to Definition works on local bindings and across modules. Rename Symbol
 updates local variables, parameters and query bindings in the current file.
 
+### Native debugging
+
+Set a gutter breakpoint in an Ent program and press F5. Choose **Ent** if
+prompted. Use the Call Stack, Variables and Watch panels to inspect the
+current statement, the caller, local bindings and world values. Breakpoints
+are verified when compilation finishes. The adapter runs `ent dap` using
+the same CLI setting as Test Explorer.
+
+This `.vscode/launch.json` configuration debugs a file with `main`.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "type": "ent", "request": "launch", "name": "Ent", "program": "${file}" }
+  ]
+}
+```
+
+Add `"stopOnEntry": true` to pause immediately. In a test file, add
+`"test": "the exact test title"`. The debugger supports serial native runs
+and simple names in Watch. Use the terminal actions below for interactive
+program input or text commands.
+
 ### Running a program in VS Code
 
 Open a saved Ent file containing `main`, such as `examples/hello.ent`.
@@ -28,6 +52,16 @@ Click **Run Program** above `main`, use the play button in the editor
 toolbar, or choose **ent-lang: Run Program** from the Command Palette.
 VS Code saves edits and runs `ent run` on that file in the integrated
 terminal. The command uses the same CLI setting as tests (`ent.test.path`).
+
+Choose **Debug Program** above `main` or **ent-lang: Debug Program** in the
+Command Palette. In the terminal, type `s` to enter a system, `n` to reach
+the next schedule checkpoint, `locals` to inspect bindings, `c` to resume
+or `q` to stop the program.
+
+To start at a particular line in the file containing `main`, put the cursor
+on a statement and choose **ent-lang: Debug Program to Cursor**. At a
+debugger prompt, type `break 14` or `break clock.ent:33`, then `c` to
+continue. Use `breakpoints` to list stops and `delete 1` to remove one.
 
 ### Running tests in VS Code
 
@@ -45,7 +79,9 @@ Through Test at Cursor** pauses before and after each `run` and at
 assertions. **ent-lang: Debug Last Property Failure at Cursor** replays
 the saved trial. Type `world`, `entities` or `help` in the terminal.
 Use `s` to enter systems and procedures, `n` for the next test checkpoint,
-`c` to resume or `q` to dismiss further prompts.
+`c` to resume or `q` to dismiss further prompts. Type `locals` to see visible
+bindings, `print dt` to inspect one value, or `current` to inspect the entity
+being processed.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
 to see missed lines in the editor and Problems panel. The Ent coverage

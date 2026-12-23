@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "ent",
+      "name": "Ent: Active File",
+      "request": "launch",
+      "program": "${file}"
+    },
+    {
+      "type": "ent",
+      "name": "Ent: Motion Test",
+      "request": "launch",
+      "program": "${workspaceFolder}/examples/testing/motion_test.ent",
+      "test": "a ball moves across two half steps"
+    }
+  ]
+}

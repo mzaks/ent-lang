@@ -1,0 +1,15 @@
+[
+  {
+    "adapter": "Ent",
+    "label": "Ent: Active File",
+    "request": "launch",
+    "program": "$ZED_FILE"
+  },
+  {
+    "adapter": "Ent",
+    "label": "Ent: Motion Test",
+    "request": "launch",
+    "program": "$ZED_WORKTREE_ROOT/examples/testing/motion_test.ent",
+    "test": "a ball moves across two half steps"
+  }
+]
