@@ -40,7 +40,7 @@
 // -----
 {"jsonrpc": "2.0", "id": 3, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent"}, "position": {"line": 13, "character": 20}}}
 // CHECK:      "id": 3
-// CHECK:      "value": "```ent\nsystem grow()\n```\nDoes what it can.\n\n"
+// CHECK:      "value": "```ent\nsystem grow()\n```\nDoes what it can.\n\n\n**Scheduled by** `frame`\n"
 // -----
 {"jsonrpc": "2.0", "id": 4, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://@DIR@/check/lost.ent"}, "position": {"line": 5, "character": 15}}}
 // And what the modules that are there declare.

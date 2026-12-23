@@ -54,17 +54,18 @@ Three things, which the editors share:
   module. This also works for field names in `spawn` initializers, unique
   resources and enum cases.
 
-  Rename Symbol edits a local declaration and the references in its scope,
-  including expressions inside interpolated strings. It declines names that
-  could capture another binding. For a file that parses, it also checks the
-  proposed source before returning edits. Rename is local to one document.
-  Fields and top-level declarations are outside its scope.
+  **Find All References** follows a local binding within its scope or
+  a declaration across workspace modules. **Rename Symbol** previews
+  changes to local variables, parameters, query bindings, workspace
+  declarations and fields. It preserves module qualifiers and checks
+  proposed edits together against the compiler front end. Resolve errors
+  in affected files first. External declarations are excluded from rename.
 
   The server reports the first error of a file, as the compiler does. While a file does not parse, its words
   alone say what it and the modules it imports declare: the outline, going
   to a definition and the declaration on hovering stay, and what a system
-  reads and writes is what it was when the file last parsed. An imported
-  module is read as it is on disk.
+  reads and writes is what it was when the file last parsed. Ordinary diagnostics read imported modules from disk. Workspace
+  navigation and rename use open revisions of existing module files.
 
   Modules are looked for next to the importing file, in the directories
   given with `-I`, in `devices/` and in `lib/` (next to `build/`, or where
@@ -96,6 +97,34 @@ Three things, which the editors share:
 
 Both grammars take more than the compiler does; what is wrong is for the
 language server to say.
+
+## Workspace and ECS navigation
+
+Open the project folder in Zed or VS Code and restart the Ent language
+server after rebuilding it. Both editors use standard language server commands.
+
+1. Open **Go to Symbol in Workspace** (Zed's project symbols) and search
+   for `Position.x`. Choose the field in `examples/testing/motion.ent`.
+2. Hover over `x` to see which systems read and write it. Hover over
+   `Position` to see query membership, exclusions, additions, removals
+   and direct prefab uses where applicable.
+3. Use **Go to Implementation** on that field to reach the `move` system
+   and the `moving` prefab. **Find All References** shows individual
+   source occurrences, including field initializers and test assertions.
+4. On a system, hover for schedule membership and compiler-reported
+   dependencies in both directions. **Go to Implementation** lists the
+   corresponding schedules and systems. **Go to Definition** still opens
+   the declaration.
+5. Preview **Rename Symbol** on `x`. The field changes in the module
+   and its importing tests. The prefab parameter also named `x` stays put.
+
+The index scans Ent files in workspace folders using the module search
+exclusions above. Semantic requests analyze the defining file and direct
+importers on demand. The first request for a widely imported module can
+take longer. Incomplete files may have partial results. A reusable module
+can show field accesses even before an importing program supplies an
+archetype. Schedule dependencies reflect the compiler's reported waits,
+which depend on the program being scheduled.
 
 ## Native debugging in Zed and VS Code
 

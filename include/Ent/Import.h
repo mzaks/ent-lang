@@ -6,6 +6,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 
 namespace llvm {
 class SourceMgr;
@@ -63,6 +64,8 @@ SourceScan scanEnt(StringRef text);
 /// Own the spellings so they outlive the MLIR context, including when a
 /// later parse error prevents construction of a complete module.
 struct SourceTypes {
+  /// In-memory module revisions for editor analysis and rename previews.
+  std::function<std::optional<StringRef>(StringRef)> overlay;
   struct Value {
     std::string type;
     std::vector<std::pair<std::string, std::string>> fields;

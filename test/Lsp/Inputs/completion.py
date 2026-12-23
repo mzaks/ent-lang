@@ -101,7 +101,7 @@ rename_query = local("for |p:", "rename", newName="point")
 rename_shadow = local("p.x += |x }", "rename", newName="inner")
 reject = [local("let |x = a", "rename", newName=name)
           for name in ("dt", "if", "a", "3bad", "x.y")]
-no_field = local("p.|x +=", "prepareRename")
+prepare_field = local("p.|x +=", "prepareRename")
 no_comment = local("// |x", "prepareRename")
 no_literal = local("{x} |x", "prepareRename")
 field = local("p.|x +=")
@@ -203,7 +203,8 @@ def start(value):
 for number, expected in [(decl, (6, 8)), (shadowed, (7, 18)), (param, (3, 12)), (binding, (5, 6))]:
     assert start(results[number][0]["range"]) == expected, results[number]
 assert start(results[prepare]) == (9, 13)
-assert results[no_field] is results[no_comment] is results[no_literal] is None
+assert start(results[prepare_field]) == (7, 32)
+assert results[no_comment] is results[no_literal] is None
 assert sorted(errors) == reject, errors
 
 
@@ -258,4 +259,4 @@ assert "system greet()" in documentation(api_spawn, "Print")
 assert "-> text[126]" in documentation(api_multiline, "says_padding")
 assert "Move one step." in documentation(local_doc, "step")
 assert "Distance from the left." in documentation(member_doc, "x")
-assert documentation(member_doc, "x") == results[member_hover]["contents"]["value"]
+assert results[member_hover]["contents"]["value"].startswith(documentation(member_doc, "x"))

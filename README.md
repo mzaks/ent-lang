@@ -693,6 +693,11 @@ Try completing `import clo` to preview the clock module, or hover over
 `tick` after importing it to see a usage example.
 Hover over a local to inspect its inferred type. **Go to Definition** and
 **Rename Symbol** work on local variables, parameters and query bindings.
+Use [workspace navigation](editors/README.md#workspace-and-ecs-navigation)
+to find references or rename declarations and fields across modules.
+Hover over a component field for readers and writers. **Go to Implementation**
+jumps to related systems and prefabs, or from a system to its schedules
+and dependencies.
 
 `build/bin/ent-lsp` is a language server for `.ent` files: it runs the
 compiler's front end as a file changes and gives an editor its errors and

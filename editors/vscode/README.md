@@ -19,7 +19,10 @@ editor's indentation settings. Choose two spaces to match the CLI. It
 preserves line breaks within the program and the text of string literals. Hover over a system to see access and scheduling details.
 Hover over a local variable or expression operator to inspect its type.
 Go to Definition works on local bindings and across modules. Rename Symbol
-updates local variables, parameters and query bindings in the current file.
+and Find All References work across workspace declarations and fields.
+Search for `Position.x` in workspace symbols. Hover for readers and writers,
+then use Go to Implementation to navigate to systems or prefabs. On a system
+the same command lists schedules and related systems.
 
 ### Native debugging
 

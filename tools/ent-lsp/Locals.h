@@ -16,6 +16,43 @@ struct Local {
   std::vector<size_t> uses;
 };
 
+/// Visit identifiers inside interpolations with the same rules as locals.
+template <typename Visitor>
+void walkTokens(llvm::StringRef source, Visitor visit) {
+  Lexer lexer(source);
+  Token previous, next = lexer.next();
+  while (next.kind != Token::Eof) {
+    Token token = next;
+    next = lexer.next();
+    visit(token, previous, next);
+    // Follow the importer's interpolation rules. Escaped braces and
+    // ordinary text are never references.
+    if (token.kind == Token::String) {
+      auto rest = token.spelling.drop_front().drop_back();
+      while (!rest.empty()) {
+        if (rest.consume_front("\\")) {
+          if (!rest.empty())
+            rest = rest.drop_front();
+        } else if (rest.consume_front("{")) {
+          auto [expr, tail] = rest.split('}');
+          Lexer inner(expr);
+          Token prior, item = inner.next();
+          while (item.kind != Token::Eof) {
+            Token following = inner.next();
+            visit(item, prior, following);
+            prior = item;
+            item = following;
+          }
+          rest = tail;
+        } else {
+          rest = rest.drop_front();
+        }
+      }
+    }
+    previous = token;
+  }
+}
+
 class Locals {
   std::map<size_t, Local> definitions;
   std::map<size_t, size_t> targets;
@@ -66,46 +103,19 @@ public:
         targets[pos] = best->definition;
       }
     };
-    auto walk = [&](llvm::StringRef source, bool strings) {
-      Lexer lexer(source);
-      Token previous, next = lexer.next();
-      while (next.kind != Token::Eof) {
-        Token token = next;
-        next = lexer.next();
-        visit(token, previous, next);
-        // Follow the importer's interpolation rules. Escaped braces and
-        // ordinary text are never references.
-        if (strings && token.kind == Token::String) {
-          auto rest = token.spelling.drop_front().drop_back();
-          while (!rest.empty()) {
-            if (rest.consume_front("\\")) {
-              if (!rest.empty())
-                rest = rest.drop_front();
-            } else if (rest.consume_front("{")) {
-              auto [expr, tail] = rest.split('}');
-              Lexer inner(expr);
-              Token prior, item = inner.next();
-              while (item.kind != Token::Eof) {
-                Token following = inner.next();
-                visit(item, prior, following);
-                prior = item;
-                item = following;
-              }
-              rest = tail;
-            } else {
-              rest = rest.drop_front();
-            }
-          }
-        }
-        previous = token;
-      }
-    };
-    walk(text, true);
+    walkTokens(text, visit);
   }
 
   const Local *at(size_t offset) const {
     auto it = targets.find(offset);
     return it == targets.end() ? nullptr : &definitions.at(it->second);
+  }
+
+  bool hasName(llvm::StringRef name) const {
+    for (auto &[id, local] : definitions)
+      if (local.name == name)
+        return true;
+    return false;
   }
 
   bool conflicts(const Local &local, llvm::StringRef name) const {

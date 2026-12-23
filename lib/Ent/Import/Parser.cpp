@@ -1941,7 +1941,13 @@ LogicalResult Parser::parseImport() {
       return error(at, "another module named '" + *name +
                            "' is part of the program already");
 
-  auto buffer = llvm::MemoryBuffer::getFile(path);
+  auto readModule = [&]() -> llvm::ErrorOr<std::unique_ptr<llvm::MemoryBuffer>> {
+    if (editorTypes && editorTypes->overlay)
+      if (auto text = editorTypes->overlay(path))
+        return llvm::MemoryBuffer::getMemBufferCopy(*text, path);
+    return llvm::MemoryBuffer::getFile(path);
+  };
+  auto buffer = readModule();
   if (!buffer)
     return error(at, "cannot read '" + path + "'");
   StringRef text = (*buffer)->getBuffer();

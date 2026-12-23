@@ -14,6 +14,24 @@ exports.run = async function () {
   assert.equal(file.children.get('"threshold"').description, 'property');
   assert.equal(file.children.get('"ball moves"').range.end.line, 7);
 
+  const motion = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'motion.ent');
+  await vscode.window.showTextDocument(motion);
+  const field = new vscode.Position(0, 21);
+  const execute = vscode.commands.executeCommand;
+  let symbols;
+  for (let n = 0; n < 100; ++n) {
+    symbols = await execute('vscode.executeWorkspaceSymbolProvider', 'Position.x');
+    if (symbols.some(s => s.name === 'Position.x')) break;
+    await delay(100);
+  }
+  assert.ok(symbols.some(s => s.name === 'Position.x'));
+  const refs = await execute('vscode.executeReferenceProvider', motion, field);
+  assert.ok(refs.some(r => r.uri.path.endsWith('/client.ent')));
+  const systems = await execute('vscode.executeImplementationProvider', motion, field);
+  assert.ok(systems.some(r => r.uri.path.endsWith('/client.ent')));
+  const rename = await execute('vscode.executeDocumentRenameProvider', motion, field, 'distanceX');
+  assert.equal(rename.size, 2);
+
   const hello = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'hello world.ent');
   const program = await vscode.window.showTextDocument(hello);
   await program.edit(edit => edit.insert(new vscode.Position(0, 0), '// main {}\n'));

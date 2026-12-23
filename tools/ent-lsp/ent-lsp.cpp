@@ -56,6 +56,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <thread>
+#include <set>
 
 using namespace mlir;
 using namespace mlir::ent;
@@ -84,6 +85,7 @@ struct Declaration {
   /// For a system: what it reads and writes, and what it waits for.
   std::string access;
   std::vector<std::string> waits;
+  std::set<std::pair<std::string, std::string>> reads, writes, membership;
 };
 
 struct Fix {
@@ -105,6 +107,7 @@ struct Finding {
 /// What one run of the front end over a file gave.
 struct Analysis {
   SourceTypes types;
+  std::vector<std::string> modules;
   bool parsed = false;
   std::vector<Declaration> declarations;
   std::vector<Finding> findings;
@@ -234,6 +237,16 @@ public:
     return open;
   }
 
+  std::vector<std::string> sources(StringRef project) {
+    Listing listing;
+    list(project, listing);
+    std::vector<std::string> result;
+    for (auto &entry : listing.directories)
+      for (auto &dir : entry.second)
+        result.push_back(dir + "/" + entry.getKey().str() + ".ent");
+    return result;
+  }
+
   /// The directories of `project` with a file `name`.ent.
   ArrayRef<std::string> directoriesOf(StringRef project, StringRef name) {
     Listing &listing = listings[project];
@@ -278,7 +291,7 @@ private:
         if (name.starts_with(".") || name == "build" || name == "dist" ||
             name == "node_modules" || name == "target")
           entry.no_push();
-      } else if (name.consume_back(".ent")) {
+      } else if (entry->type() == llvm::sys::fs::file_type::regular_file && name.consume_back(".ent")) {
         listing.directories[name].push_back(
             llvm::sys::path::parent_path(path).str());
       }
@@ -449,6 +462,7 @@ void scanProgram(StringRef path, StringRef text, StringRef module,
             .Case("extern system",
                   {"extern system", lsp::SymbolKind::Function})
             .Case("fn", {"fn", lsp::SymbolKind::Method})
+            .Case("prefab", {"prefab", lsp::SymbolKind::Class})
             .Case("proc", {"fn", lsp::SymbolKind::Method})
             .Case("extern fn", {"extern fn", lsp::SymbolKind::Method})
             .Case("extern proc", {"extern proc", lsp::SymbolKind::Method})
@@ -636,8 +650,10 @@ static bool maskFailure(std::string &copy, const SourceTypes &types,
 }
 
 /// Run the front end over `text`, the contents of the file `path`.
+using Overlay = std::map<std::string, StringRef>;
 Analysis analyze(StringRef path, StringRef text,
-                 ArrayRef<std::string> directories, ProjectFiles &files) {
+                 ArrayRef<std::string> directories, ProjectFiles &files,
+                 const Overlay *overlay = nullptr, bool preview = false) {
   Analysis analysis;
   ModuleSearch search(files, path);
   MLIRContext context;
@@ -678,19 +694,36 @@ Analysis analyze(StringRef path, StringRef text,
   });
 
   auto parse = [&](StringRef source, SourceTypes &types) {
+    if (overlay)
+      types.overlay = [overlay](StringRef file) -> std::optional<StringRef> {
+        auto it = overlay->find(file.str());
+        if (it != overlay->end())
+          return it->second;
+        return {};
+      };
     llvm::SourceMgr sourceMgr;
     sourceMgr.AddNewSourceBuffer(
         llvm::MemoryBuffer::getMemBufferCopy(source, path), llvm::SMLoc());
-    return importEnt(
-        sourceMgr, &context, directories, /*files=*/nullptr,
+    ImportedFiles inputs;
+    auto result = importEnt(
+        sourceMgr, &context, directories,
+        overlay && !preview && !types.diagnosticsOnly ? &inputs : nullptr,
         [&](StringRef name, StringRef importer, StringRef contents,
             ArrayRef<std::string> searched) {
           return search.find(name, importer, contents, searched);
         },
         // A module may leave capacities to the programs that import it.
         /*moduleCapacity=*/1024, &types);
+    if (!inputs.sources.empty())
+      analysis.modules = std::move(inputs.sources);
+    types.overlay = {};
+    return result;
   };
   auto module = parse(text, analysis.types);
+  if (preview) {
+    analysis.parsed = bool(module);
+    return analysis;
+  }
   if (!module) {
     // Rebuild from clean parser state. Only the original program may reach
     // verification or lowering. Bound work on every editor keystroke.
@@ -799,6 +832,47 @@ Analysis analyze(StringRef path, StringRef text,
       continue;
     if (inferred && isa<SystemOp, ExternOp>(op)) {
       SystemAccess access = computeAccess(&op, archetypes);
+      auto collect = [](const auto &columns, auto &result) {
+        for (auto [archetype, component, field] : columns)
+          if (!component.getValue().empty())
+            result.emplace(component.getValue().str(), field.getValue().str());
+      };
+      collect(access.reads, declaration.reads);
+      collect(access.writes, declaration.writes);
+      // A standalone module may have no concrete archetypes. Preserve
+      // typed source accesses independently of the scheduler's columns.
+      op.walk([&](Operation *nested) {
+        auto record = [&](auto field, auto &columns) {
+          if (auto ref = dyn_cast<RefType>(field.getRef().getType()))
+            columns.emplace(ref.getComponent().getValue().str(),
+                            field.getFieldAttr().getValue().str());
+        };
+        if (auto get = dyn_cast<GetOp>(nested))
+          record(get, declaration.reads);
+        if (auto set = dyn_cast<SetOp>(nested))
+          record(set, declaration.writes);
+        auto membership = [&](FlatSymbolRefAttr component, StringRef role) {
+          declaration.membership.emplace(component.getValue().str(),role.str());
+        };
+        if (auto query = dyn_cast<QueryOp>(nested)) {
+          for (auto component : query.getRequired())
+            membership(component, "Queries");
+          for (auto component : query.getWithout())
+            membership(component, "Without");
+          for (auto &group : query.getAnyGroups())
+            for (auto component : group)
+              membership(component, "Any of");
+        }
+        if (auto each = dyn_cast<EachOp>(nested)) {
+          for (auto component : each.getRequired())
+            membership(component, "Queries");
+          for (auto component : each.getExcluded())
+            membership(component, "Without");
+        }
+        if (isa<AddOp,RemoveOp>(nested))
+          membership(cast<FlatSymbolRefAttr>(nested->getAttr("component")),
+                     isa<AddOp>(nested) ? "Added by" : "Removed by");
+      });
       if (access.opaqueOp == &op) {
         declaration.access = "Declares no access, so it conflicts with every "
                              "other system.";
@@ -1327,6 +1401,27 @@ public:
   ~Coverage() { stop(); }
 };
 
+struct ReferenceParams : lsp::TextDocumentPositionParams {
+  bool includeDeclaration = false;
+};
+bool fromJSON(const llvm::json::Value &value, ReferenceParams &params,
+              llvm::json::Path path) {
+  llvm::json::ObjectMapper mapper(value, path);
+  if (!mapper || !mapper.map("textDocument", params.textDocument) ||
+      !mapper.map("position", params.position))
+    return false;
+  if (auto *ctx = value.getAsObject()->getObject("context"))
+    params.includeDeclaration = ctx->getBoolean("includeDeclaration").value_or(false);
+  return true;
+}
+struct SymbolQuery { std::string query; };
+bool fromJSON(const llvm::json::Value &value, SymbolQuery &params,
+              llvm::json::Path path) {
+  llvm::json::ObjectMapper mapper(value, path);
+  return mapper && mapper.map("query", params.query);
+}
+#include "Workspace.h"
+
 class Server {
 public:
   Server(std::vector<std::string> directories)
@@ -1351,6 +1446,9 @@ public:
                     lsp::Callback<std::vector<lsp::TextEdit>> reply);
   void onSymbols(const lsp::DocumentSymbolParams &params,
                  lsp::Callback<std::vector<lsp::DocumentSymbol>> reply);
+  void onImplementation(const lsp::TextDocumentPositionParams &, lsp::Callback<std::vector<lsp::Location>>);
+  void onReferences(const ReferenceParams &, lsp::Callback<std::vector<lsp::Location>>);
+  void onWorkspaceSymbols(const SymbolQuery &, lsp::Callback<llvm::json::Value>);
   void onPrepareRename(const lsp::TextDocumentPositionParams &params,
                        lsp::Callback<llvm::json::Value> reply);
   void onCodeAction(const lsp::CodeActionParams &params,
@@ -1380,6 +1478,7 @@ private:
   std::vector<std::string> directories;
   ProjectFiles files;
   llvm::StringMap<Document> documents;
+  Workspace workspace{files, documents, directories};
 };
 
 lsp::Range rangeAt(const Place &place, int length = 0) {
@@ -1415,6 +1514,9 @@ void Server::onInitialize(const OpenFolders &params,
       {"documentSymbolProvider", true},
       {"codeActionProvider", true},
       {"definitionProvider", true},
+      {"referencesProvider", true},
+      {"implementationProvider", true},
+      {"workspaceSymbolProvider", true},
       {"hoverProvider", true},
       {"renameProvider", llvm::json::Object{{"prepareProvider", true}}},
   };
@@ -1852,14 +1954,20 @@ static std::optional<size_t> nameOffset(const Document &doc,
   return start + column;
 }
 
+#include "Workspace.inc"
+
 void Server::onPrepareRename(const lsp::TextDocumentPositionParams &params,
                              lsp::Callback<llvm::json::Value> reply) {
   auto found = documents.find(params.textDocument.uri.file());
   if (found != documents.end()) {
     const auto &doc = found->second;
-    if (auto pos = nameOffset(doc, params.position))
+    if (auto pos = nameOffset(doc, params.position)) {
       if (auto *local = doc.locals.at(*pos))
         return reply(lsp::toJSON(sourceRange(doc, *pos, local->name.size())));
+      if (auto target = workspace.select(params.textDocument.uri, *pos))
+        if (workspace.editable(*target))
+          return reply(lsp::toJSON(sourceRange(doc, *pos, target->name().size())));
+    }
   }
   reply(llvm::json::Value(nullptr));
 }
@@ -1872,12 +1980,11 @@ void Server::onRename(const RenameParams &params,
   };
   auto found = documents.find(params.textDocument.uri.file());
   if (found == documents.end())
-    return reject("Open the document before renaming a local.");
+    return reject("Open the document before renaming a symbol.");
   const auto &doc = found->second;
   auto offset = nameOffset(doc, params.position);
   auto *local = offset ? doc.locals.at(*offset) : nullptr;
-  if (!local)
-    return reject("Select a local variable, query binding or parameter.");
+
   StringRef name = params.newName;
   if (name.empty() || llvm::isDigit(name.front()) ||
       !llvm::all_of(name, isNameChar))
@@ -1888,6 +1995,16 @@ void Server::onRename(const RenameParams &params,
         "none",  "with", "without", "break", "continue", "optional"})
     if (name == word)
       return reject("This word is reserved in a local expression.");
+  if (!local) {
+    if (offset)
+      if (auto target = workspace.select(params.textDocument.uri, *offset)) {
+        lsp::WorkspaceEdit edit;
+        if (auto reason = workspace.rename(*target, name, edit); !reason.empty())
+          return reject(reason);
+        return reply(std::move(edit));
+      }
+    return reject("Select a local, declaration or field.");
+  }
   if (doc.locals.conflicts(*local, name))
     return reject("This name could change which binding a reference uses.");
 
@@ -2391,6 +2508,30 @@ void Server::onHover(const lsp::TextDocumentPositionParams &params,
       }
       StringRef path = params.textDocument.uri.file();
       Token token = Lexer(StringRef(doc.text).drop_front(*pos)).next();
+      if (auto target = workspace.select(params.textDocument.uri, *pos)) {
+        auto summary = workspace.usage(*target);
+        if (!summary.empty()) {
+          lsp::Hover hover(sourceRange(doc, *pos, target->name().size()));
+          SourceDocs docs;
+          readDocs(docs, target->file, path, doc);
+          for (const auto &decl : doc.declarations) {
+            if (decl.place.file != target->file || written(decl) != target->owner)
+              continue;
+            if (!target->member.empty())
+              hover.contents.value = docs.field(decl, target->member);
+            else {
+              hover.contents.value = docs.symbol(decl);
+              if (!decl.access.empty())
+                hover.contents.value += "---\n" + decl.access + "\n";
+              for (auto &wait : decl.waits)
+                hover.contents.value += "\nIn a schedule, " + wait + ".\n";
+            }
+            break;
+          }
+          hover.contents.value += summary;
+          return reply(std::move(hover));
+        }
+      }
       if (const auto *owner = fieldOwner(doc, *pos)) {
         SourceDocs docs;
         readDocs(docs, owner->place.file, path, doc);
@@ -2514,6 +2655,9 @@ int main(int argc, char **argv) {
   handler.notification("textDocument/didChange", &server, &Server::onChange);
   handler.notification("textDocument/didClose", &server, &Server::onClose);
   handler.method("textDocument/documentSymbol", &server, &Server::onSymbols);
+  handler.method("textDocument/implementation", &server, &Server::onImplementation);
+  handler.method("textDocument/references", &server, &Server::onReferences);
+  handler.method("workspace/symbol", &server, &Server::onWorkspaceSymbols);
   handler.method("textDocument/prepareRename", &server, &Server::onPrepareRename);
   handler.method("textDocument/codeAction", &server, &Server::onCodeAction);
   handler.method("textDocument/rename", &server, &Server::onRename);

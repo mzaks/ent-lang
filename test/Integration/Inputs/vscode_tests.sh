@@ -29,6 +29,11 @@ property "threshold" {
   then { assert n < 7 }
 }
 ENT
+cp examples/testing/motion.ent "$d/project/motion.ent"
+cat >"$d/project/client.ent" <<'ENT'
+import motion
+system inspect() { for p: Position { let value = p.x } }
+ENT
 cp examples/hello.ent "$d/project/hello world.ent"
 export ENT_CACHE="$d/cache"
 code --wait --new-window --disable-gpu --disable-workspace-trust --disable-extensions \

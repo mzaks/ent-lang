@@ -45,7 +45,7 @@ struct Context {
       }
       bool query = word == "for";
       bool function = word == "system" || word == "fn" || word == "schedule" ||
-                      word == "proc";
+                      word == "proc" || word == "prefab";
       if (!query && !function && word != "if")
         continue;
       block.head = word;

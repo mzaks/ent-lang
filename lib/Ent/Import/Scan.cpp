@@ -86,7 +86,7 @@ SourceScan mlir::ent::scanEnt(StringRef text) {
     else if (!llvm::StringSwitch<bool>(word)
                   .Cases({"component", "tag", "unique", "buffer", "set"}, true)
                   .Cases({"index", "relation", "archetype", "enum"}, true)
-                  .Cases({"system", "fn", "proc", "schedule", "import"}, true)
+                  .Cases({"system", "fn", "proc", "schedule", "import", "prefab"}, true)
                   .Default(false))
       continue;
     // relation (Source)-[Name]->(Target)
