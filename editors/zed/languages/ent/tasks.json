@@ -170,5 +170,20 @@
     "shell": {
       "program": "sh"
     }
+  },
+  {
+    "label": "Ent: run program $ZED_FILENAME",
+    "tags": [
+      "ent-main"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" run \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
   }
 ]

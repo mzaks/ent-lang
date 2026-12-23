@@ -14,6 +14,25 @@ exports.run = async function () {
   assert.equal(file.children.get('"threshold"').description, 'property');
   assert.equal(file.children.get('"ball moves"').range.end.line, 7);
 
+  const hello = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'hello world.ent');
+  const program = await vscode.window.showTextDocument(hello);
+  await program.edit(edit => edit.insert(new vscode.Position(0, 0), '// main {}\n'));
+  const lenses = await vscode.commands.executeCommand('vscode.executeCodeLensProvider', hello, 10);
+  const runs = lenses.filter(lens => lens.command?.command === 'ent.runProgram');
+  assert.equal(runs.length, 1);
+  assert.equal(program.document.getText(runs[0].range), 'main');
+  assert.ok(runs[0].range.start.line > 0);
+  let result;
+  const listener = vscode.tasks.onDidEndTaskProcess(event => {
+    if (event.execution.task.definition.type === 'ent-run') result = event.exitCode;
+  });
+  const action = runs[0].command;
+  await vscode.commands.executeCommand(action.command, ...action.arguments);
+  for (let n = 0; n < 300 && result === undefined; n++) await delay(100);
+  listener.dispose();
+  assert.equal(result, 0);
+  assert.equal(program.document.isDirty, false);
+
   // Observe the results delivered to the real Test Explorer.
   const seen = [];
   const original = controller.createTestRun.bind(controller);
@@ -66,7 +85,7 @@ exports.run = async function () {
     if (event.execution.task.definition.type === 'ent-debug') exit = event.exitCode;
   });
   await vscode.commands.executeCommand('ent.stepTest');
-  for (let n = 0; n < 60 && !vscode.window.activeTerminal; n++) await delay(100);
+  for (let n = 0; n < 60 && !vscode.window.activeTerminal?.name.includes('Inspect'); n++) await delay(100);
   const terminal = vscode.window.activeTerminal;
   assert.ok(terminal);
   await delay(500);

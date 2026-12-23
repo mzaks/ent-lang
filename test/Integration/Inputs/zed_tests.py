@@ -34,7 +34,13 @@ with tempfile.TemporaryDirectory() as work:
                      'test "a" { assert false }\n')
     captures = {"$ZED_FILE": str(suite), "$ZED_CUSTOM_ent_test": title}
     (single, file, listing, project, replay, preview, mutate, mutate_project,
-     coverage, all_coverage, clear, debug, step, debug_replay) = tasks
+     coverage, all_coverage, clear, debug, step, debug_replay, program) = tasks
+    assert program["tags"] == ["ent-main"]
+    hello = Path("hello $(echo world).ent").absolute()
+    shutil.copyfile(root / "examples/hello.ent", hello)
+    captures["$ZED_FILE"] = str(hello)
+    assert run(program).count("hello from frame") == 5
+    captures["$ZED_FILE"] = str(suite)
     assert "ent-test" in single["tags"]
     assert "1 passed, 0 failed" in run(single)
     assert "Passed check" in run(step, commands="where\nc\n")

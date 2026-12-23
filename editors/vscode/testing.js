@@ -8,9 +8,9 @@ const { driverPath } = require('./server');
 // Discover incomplete files without building them. Keep the source spelling
 // for --literal so only Ent needs to interpret escape sequences.
 function declarations(text) {
-  const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]|\b(?:test|property)\b|\S/g;
+  const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]|\b(?:test|property|main)\b|\S/g;
   const cases = [];
-  let depth = 0, start, current, property;
+  let depth = 0, start, current, property, pendingMain, main;
   for (const match of text.matchAll(tokens)) {
     const word = match[0];
     if (word.startsWith('//')) continue;
@@ -18,6 +18,8 @@ function declarations(text) {
       current = { start, property, literal: word, end: match.index + word.length };
       cases.push(current);
     }
+    if (pendingMain !== undefined && word === '{') main = pendingMain;
+    pendingMain = !depth && word === 'main' ? match.index : undefined;
     if (word === '{') depth++;
     if (word === '}') {
       depth = Math.max(0, depth - 1);
@@ -29,7 +31,7 @@ function declarations(text) {
     property = word === 'property';
     start = !depth && (word === 'test' || property) ? match.index : undefined;
   }
-  return cases;
+  return { cases, main };
 }
 
 async function runDriver(uri, args, token, append) {
@@ -251,7 +253,7 @@ function register(context) {
 
   function discover(uri, text, positionAt) {
     const id = key(uri);
-    const cases = declarations(text);
+    const { cases } = declarations(text);
     if (!cases.length) {
       controller.items.delete(id);
       return;
@@ -320,16 +322,30 @@ function register(context) {
     if (!target || (mode === 'replay' && target.description !== 'property'))
       return vscode.window.showInformationMessage(mode === 'replay'
         ? 'Place the cursor inside an Ent property.' : 'Place the cursor inside an Ent test or property.');
-    const folder = workspace.getWorkspaceFolder(target.uri);
-    const cwd = folder?.uri.fsPath || path.dirname(target.uri.fsPath);
-    const config = workspace.getConfiguration('ent', target.uri);
-    const driver = driverPath(config.get('test.path'), folder ? [cwd] : []);
-    if (!driver) return vscode.window.showErrorMessage('Install the Ent SDK or set ent.test.path.');
-    // ProcessExecution keeps quoted test literals out of the shell.
     const args = ['test', mode === 'step' ? '--step' : '--debug',
       mode === 'replay' ? '--replay' : '--remember', '--literal', target.id, target.uri.fsPath];
-    const task = new vscode.Task({ type: 'ent-debug', mode }, folder || vscode.TaskScope.Workspace,
-      'Inspect ' + target.label, 'Ent', new vscode.ProcessExecution(driver, args, { cwd }));
+    return terminalTask(target.uri, { type: 'ent-debug', mode }, 'Inspect ' + target.label, args);
+  }
+
+  async function runProgram(uri = vscode.window.activeTextEditor?.document.uri) {
+    if (!uri || uri.scheme !== 'file' || !uri.fsPath.endsWith('.ent'))
+      return vscode.window.showInformationMessage('Open an Ent program with a main block.');
+    const doc = await workspace.openTextDocument(uri);
+    if (declarations(doc.getText()).main === undefined)
+      return vscode.window.showInformationMessage('Run the Ent file that declares main.');
+    if (!await workspace.saveAll(false)) return;
+    return terminalTask(uri, { type: 'ent-run', file: uri.fsPath },
+      'Run ' + path.basename(uri.fsPath), ['run', uri.fsPath]);
+  }
+
+  async function terminalTask(uri, definition, label, args) {
+    const folder = workspace.getWorkspaceFolder(uri);
+    const cwd = folder?.uri.fsPath || path.dirname(uri.fsPath);
+    const config = workspace.getConfiguration('ent', uri);
+    const driver = driverPath(config.get('test.path'), folder ? [cwd] : []);
+    if (!driver) return vscode.window.showErrorMessage('Install the Ent SDK or set ent.test.path.');
+    const task = new vscode.Task(definition, folder || vscode.TaskScope.Workspace,
+      label, 'Ent', new vscode.ProcessExecution(driver, args, { cwd }));
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true,
       panel: vscode.TaskPanelKind.Dedicated, clear: true };
     await vscode.tasks.executeTask(task);
@@ -338,6 +354,16 @@ function register(context) {
   controller.refreshHandler = refresh;
   controller.resolveHandler = item => item ? undefined : refresh();
   context.subscriptions.push(controller, watched,
+    vscode.commands.registerCommand('ent.runProgram', runProgram),
+    vscode.languages.registerCodeLensProvider({ language: 'ent', scheme: 'file' }, {
+      provideCodeLenses(doc) {
+        const { main } = declarations(doc.getText());
+        if (main === undefined) return [];
+        const start = doc.positionAt(main);
+        return [new vscode.CodeLens(new vscode.Range(start, start.translate(0, 4)),
+          { title: 'Run Program', command: 'ent.runProgram', arguments: [doc.uri] })];
+      }
+    }),
     watched.onDidCreate(load), watched.onDidChange(load),
     watched.onDidDelete(uri => controller.items.delete(key(uri))),
     workspace.onDidOpenTextDocument(update),

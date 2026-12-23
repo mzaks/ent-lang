@@ -4,7 +4,7 @@ set -eu
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 mkdir -p "$d/project/.vscode"
-unzip -q "${1:-build/dist/ent-lang-0.7.0.vsix}" -d "$d/package"
+unzip -q "${1:-build/dist/ent-lang-0.8.0.vsix}" -d "$d/package"
 python3 - <<'PY' >"$d/project/.vscode/settings.json"
 import json, os
 print(json.dumps({"ent.test.path": os.path.abspath("tools/ent"),
@@ -29,6 +29,7 @@ property "threshold" {
   then { assert n < 7 }
 }
 ENT
+cp examples/hello.ent "$d/project/hello world.ent"
 export ENT_CACHE="$d/cache"
 code --wait --new-window --disable-gpu --disable-workspace-trust --disable-extensions \
   --user-data-dir="$d/config" --extensions-dir="$d/ext" \

@@ -21,6 +21,14 @@ Hover over a local variable or expression operator to inspect its type.
 Go to Definition works on local bindings and across modules. Rename Symbol
 updates local variables, parameters and query bindings in the current file.
 
+### Running a program in VS Code
+
+Open a saved Ent file containing `main`, such as `examples/hello.ent`.
+Click **Run Program** above `main`, use the play button in the editor
+toolbar, or choose **ent-lang: Run Program** from the Command Palette.
+VS Code saves edits and runs `ent run` on that file in the integrated
+terminal. The command uses the same CLI setting as tests (`ent.test.path`).
+
 ### Running tests in VS Code
 
 Open the Testing view to discover `*_test.ent` files in a trusted

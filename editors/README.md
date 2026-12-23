@@ -103,7 +103,7 @@ Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
 From the directory containing the VSIX run
 
 ```sh
-code --install-extension ent-lang-0.7.0.vsix
+code --install-extension ent-lang-0.8.0.vsix
 ```
 
 Alternatively use **Extensions: Install from VSIX** in the command palette.
@@ -117,6 +117,14 @@ The extension checks `ent.server.path`, then `build/bin/ent-lsp` in open
 folders, then PATH, then the default SDK installation under `~/.local`.
 Set `ent.server.arguments` for additional module paths such as
 `["-I", "/path/to/modules"]`.
+
+### Running a program in VS Code
+
+Open a saved Ent file containing `main`, such as `examples/hello.ent`.
+Click **Run Program** above `main`, use the play button in the editor
+toolbar, or choose **ent-lang: Run Program** from the Command Palette.
+VS Code saves edits and runs `ent run` on that file in the integrated
+terminal. The command uses the same CLI setting as tests (`ent.test.path`).
 
 ### Running tests in VS Code
 
@@ -185,6 +193,13 @@ The extension starts the server the settings name, else `ent-lsp` from the
 ```json
 { "lsp": { "ent-lsp": { "binary": { "path": "/path/to/build/bin/ent-lsp" } } } }
 ```
+
+### Running a program in Zed
+
+Open a file containing `main`, such as `examples/hello.ent`. Click the
+run button beside `main` or choose **Ent: run program** in the task picker.
+Zed saves edits and runs `ent run` on the active file in the terminal.
+The task uses `./tools/ent` in a checkout or `ent` on your PATH.
 
 ### Running tests in Zed
 

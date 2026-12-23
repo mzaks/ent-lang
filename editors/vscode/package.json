@@ -2,7 +2,7 @@
   "name": "ent-lang",
   "displayName": "ent-lang",
   "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "ent-lang",
   "license": "MIT",
   "icon": "icons/ent-lang.png",
@@ -35,7 +35,7 @@
         "ent.test.path": {
           "type": "string",
           "default": "",
-          "description": "Path to the ent CLI for Test Explorer. Defaults to tools/ent in the workspace, then PATH or the user SDK."
+          "description": "Path to the ent CLI for running programs and tests. Defaults to tools/ent in the workspace, then PATH or the user SDK."
         },
         "ent.server.path": {
           "type": "string",
@@ -51,6 +51,9 @@
       }
     },
     "menus": {
+      "editor/title": [
+        { "command": "ent.runProgram", "when": "editorLangId == ent && resourceScheme == file", "group": "navigation" }
+      ],
       "editor/context": [
         { "command": "ent.coverageFile", "when": "editorLangId == ent", "group": "testing" },
         { "command": "ent.debugTest", "when": "editorLangId == ent", "group": "testing" },
@@ -60,6 +63,7 @@
       ]
     },
     "commands": [
+      { "command": "ent.runProgram", "title": "ent-lang: Run Program", "icon": "$(play)" },
       { "command": "ent.replayProperty", "title": "ent-lang: Replay Last Property Failure at Cursor" },
       { "command": "ent.previewMutations", "title": "ent-lang: Preview Mutations in Test File" },
       { "command": "ent.mutateFile", "title": "ent-lang: Mutate Test File" },
