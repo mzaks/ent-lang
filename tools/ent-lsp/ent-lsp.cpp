@@ -57,6 +57,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 #ifdef __GLIBC__
@@ -286,6 +287,14 @@ private:
     listing.directories.clear();
     // Not what is hidden, built or fetched; and not without end.
     unsigned left = 200000;
+    // (Nor a repository in this one: a project of its own, as `projectOf`
+    // has it, and it may be a copy of this one that a tool checked out.)
+    auto isRepository = [](StringRef folder) {
+      SmallString<256> git(folder);
+      llvm::sys::path::append(git, ".git");
+      return llvm::sys::fs::exists(git);
+    };
+    bool repository = isRepository(project);
     std::error_code problem;
     for (llvm::sys::fs::recursive_directory_iterator
              entry(project, problem, /*follow_symlinks=*/false),
@@ -297,7 +306,8 @@ private:
       StringRef name = llvm::sys::path::filename(path);
       if (entry->type() == llvm::sys::fs::file_type::directory_file) {
         if (name.starts_with(".") || name == "build" || name == "dist" ||
-            name == "node_modules" || name == "target")
+            name == "node_modules" || name == "target" ||
+            (repository && isRepository(path)))
           entry.no_push();
       } else if (entry->type() == llvm::sys::fs::file_type::regular_file && name.consume_back(".ent")) {
         listing.directories[name].push_back(
@@ -1526,6 +1536,23 @@ public:
   void onHover(const lsp::TextDocumentPositionParams &params,
                lsp::Callback<std::optional<lsp::Hover>> reply);
 
+  /// For a handler that found something not there yet (Workspace::ready):
+  /// it is called again when it is, and the messages after it are read
+  /// meanwhile. `state` is held.
+  template <auto Method, typename Param, typename Result>
+  void again(const Param &params, lsp::Callback<Result> reply) {
+    later.push_back(
+        {params.textDocument.uri.file().str(), std::move(workspace.ready),
+         [this, params, reply = std::move(reply)](bool there) mutable {
+           if (there)
+             return (this->*Method)(params, std::move(reply));
+           reply(llvm::make_error<lsp::LSPError>(
+               "the document was changed", lsp::ErrorCode::ContentModified));
+         }});
+    if (!resumer.joinable())
+      resumer = std::thread([this] { resume(); });
+  }
+
   /// Hover answers with all there is, however long it takes (for tests).
   void waitForIndex() { workspace.patient = true; }
 
@@ -1567,6 +1594,17 @@ private:
     std::vector<Waiting> waiting;
   };
   static void giveUp(Edit &edit, bool all);
+  /// Requests that wait for the index, of any of the documents.
+  struct Later {
+    std::string file;
+    std::function<bool()> ready;
+    llvm::unique_function<void(bool)> run;
+  };
+  std::vector<Later> later;
+  std::thread resumer;
+  void resume();
+  /// The document of these was changed or closed; of all, if none is given.
+  void giveUpLater(StringRef file = {});
   std::mutex state;
   std::condition_variable edited, settled;
   llvm::StringMap<Edit> edits;
@@ -1958,6 +1996,36 @@ void Server::giveUp(Edit &edit, bool all) {
       edit.waiting.push_back(std::move(one));
 }
 
+void Server::giveUpLater(StringRef file) {
+  std::vector<Later> kept;
+  for (Later &one : std::exchange(later, {}))
+    if (file.empty() || one.file == file)
+      one.run(false);
+    else
+      kept.push_back(std::move(one));
+  later = std::move(kept);
+  if (later.empty())
+    workspace.dropChecks();
+}
+
+void Server::resume() {
+  uint64_t seen = 0;
+  while (workspace.more(seen)) {
+    std::lock_guard<std::mutex> lock(state);
+    if (stopping)
+      return;
+    workspace.collect();
+    // (One that is called may wait again, for something else.)
+    for (Later &one : std::exchange(later, {}))
+      if (one.ready())
+        one.run(true);
+      else
+        later.push_back(std::move(one));
+    if (later.empty())
+      workspace.dropChecks();
+  }
+}
+
 void Server::update(const lsp::URIForFile &uri, int64_t version,
                     StringRef before) {
   Document &document = documents[uri.file()];
@@ -1974,6 +2042,7 @@ void Server::update(const lsp::URIForFile &uri, int64_t version,
     *edit.outdated = true;
   edit.outdated = std::make_shared<std::atomic<bool>>(false);
   giveUp(edit, /*all=*/false);
+  giveUpLater(uri.file());
   if (!llvm::is_contained(queue, uri.file()))
     queue.push_back(uri.file().str());
   if (!analyzer.joinable())
@@ -2026,7 +2095,11 @@ void Server::stop() {
         *edit.second.outdated = true;
       giveUp(edit.second, /*all=*/true);
     }
+    giveUpLater();
   }
+  workspace.quit();
+  if (resumer.joinable())
+    resumer.join();
   edited.notify_all();
   if (analyzer.joinable())
     analyzer.join();
@@ -2098,6 +2171,7 @@ void Server::onClose(const lsp::DidCloseTextDocumentParams &params) {
     giveUp(edit->second, /*all=*/true);
     edits.erase(edit);
   }
+  giveUpLater(params.textDocument.uri.file());
   documents.erase(params.textDocument.uri.file());
   coverage.close(params.textDocument.uri);
 }
@@ -2239,7 +2313,9 @@ void Server::onPrepareRename(const lsp::TextDocumentPositionParams &params,
     if (auto pos = nameOffset(doc, params.position)) {
       if (auto *local = doc.locals.at(*pos))
         return reply(lsp::toJSON(sourceRange(doc, *pos, local->name.size())));
-      if (auto target = workspace.select(params.textDocument.uri, *pos))
+      if (!workspace.prepare(params.textDocument.uri))
+        return again<&Server::onPrepareRename>(params, std::move(reply));
+      if (auto target = workspace.select(*pos))
         if (workspace.editable(*target))
           return reply(lsp::toJSON(sourceRange(doc, *pos, target->name().size())));
     }
@@ -2271,13 +2347,19 @@ void Server::onRename(const RenameParams &params,
     if (name == word)
       return reject("This word is reserved in a local expression.");
   if (!local) {
-    if (offset)
-      if (auto target = workspace.select(params.textDocument.uri, *offset)) {
+    if (offset) {
+      if (!workspace.prepare(params.textDocument.uri))
+        return again<&Server::onRename>(params, std::move(reply));
+      if (auto target = workspace.select(*offset)) {
         lsp::WorkspaceEdit edit;
-        if (auto reason = workspace.rename(*target, name, edit); !reason.empty())
-          return reject(reason);
+        auto reason = workspace.rename(*target, name, edit);
+        if (!reason)
+          return again<&Server::onRename>(params, std::move(reply));
+        if (!reason->empty())
+          return reject(*reason);
         return reply(std::move(edit));
       }
+    }
     return reject("Select a local, declaration or field.");
   }
   if (doc.locals.conflicts(*local, name))
@@ -2292,8 +2374,10 @@ void Server::onRename(const RenameParams &params,
     std::string proposed = doc.text;
     for (size_t pos : llvm::reverse(local->uses))
       proposed.replace(pos, local->name.size(), name.str());
+    // (Only whether it is read: lowering is for one thread, `analyzer`.)
     auto check =
-        analyze(params.textDocument.uri.file(), proposed, directories, files);
+        analyze(params.textDocument.uri.file(), proposed, directories, files,
+                /*overlay=*/nullptr, /*preview=*/true);
     if (!check.parsed)
       return reject("The renamed program would no longer compile.");
   }
@@ -2783,7 +2867,9 @@ void Server::onHover(const lsp::TextDocumentPositionParams &params,
       }
       StringRef path = params.textDocument.uri.file();
       Token token = Lexer(StringRef(doc.text).drop_front(*pos)).next();
-      if (auto target = workspace.select(params.textDocument.uri, *pos)) {
+      if (!workspace.prepare(params.textDocument.uri))
+        return again<&Server::onHover>(params, std::move(reply));
+      if (auto target = workspace.select(*pos)) {
         size_t left = 0, all = 0;
         auto summary = workspace.usage(*target, nullptr, &left, &all);
         if (left)

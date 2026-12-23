@@ -19,6 +19,14 @@ struct Entry {
 /// what it found waits to be taken.
 class Indexer {
 public:
+  /// Whether the files a rename changes, and those that import them, would
+  /// still be read without errors.
+  struct Check {
+    std::string key;
+    std::atomic<size_t> left{0};
+    /// The first of those that would not, by their paths.
+    std::string broken;
+  };
   struct Files {
     std::map<std::string, std::string> texts;
     Overlay overlay;
@@ -27,6 +35,9 @@ public:
     std::string path, text;
     uint64_t revision;
     std::shared_ptr<const Files> files;
+    /// Of a check; not needed any more once that is gone.
+    bool checks = false;
+    std::weak_ptr<Check> check = {};
   };
   struct Result {
     std::string path;
@@ -45,6 +56,11 @@ public:
   /// there is one.
   std::vector<Result>
   take(std::optional<std::chrono::steady_clock::time_point> end);
+  /// Waits until more is done than when it was last `seen`; false where
+  /// nothing more comes.
+  bool more(uint64_t &seen);
+  /// Let the threads end after what they are at.
+  void quit();
 
 private:
   void work();
@@ -56,6 +72,7 @@ private:
   std::vector<Result> results;
   std::vector<std::thread> threads;
   unsigned running = 0;
+  uint64_t finished = 0;
   bool stopping = false;
 };
 
@@ -89,8 +106,9 @@ class Workspace {
   /// goes on in the background.
   void index(const std::set<std::string> &paths,
              std::optional<std::chrono::milliseconds> budget = {});
-  Source &semantic(const std::string &path);
-  std::set<std::string> dependents(const Target &target) const;
+  std::vector<std::shared_ptr<Indexer::Check>> checks;
+  void add(std::vector<Indexer::Job> jobs,
+           const std::set<std::string> &paths = {});
   lsp::URIForFile uri(const std::string &path) const;
   using Uses = std::map<std::string, std::vector<size_t>>;
   /// Of the files that are analyzed.
@@ -101,13 +119,35 @@ public:
             const std::vector<std::string> &directories)
       : files(files), documents(documents), directories(directories),
         indexer(files, directories) {}
+  /// Wait for what is not there yet, rather than say so (for tests).
   bool patient = false;
-  std::optional<Target> select(const lsp::URIForFile &, size_t);
+
+  // What needs more than is known has it done in the background and says
+  // that it is not there yet (false, or nothing). `ready` then tells when
+  // to ask again from the start: files may have changed in between.
+  std::function<bool()> ready;
+  /// Look at the files as they are now, and at `file` with the compiler:
+  /// before `select`.
+  bool prepare(const lsp::URIForFile &file);
+  bool have(const std::set<std::string> &paths);
+  /// Why not, or an empty text and the edit.
+  std::optional<std::string> rename(const Target &, StringRef,
+                                    lsp::WorkspaceEdit &);
+
+  std::optional<Target> select(size_t);
   bool editable(const Target &) const;
-  std::string rename(const Target &, StringRef, lsp::WorkspaceEdit &);
+  /// The files that may use a target, and those that may name it.
+  std::set<std::string> dependents(const Target &target) const;
+  std::set<std::string> mentions(const Target &target) const;
   std::vector<lsp::Location> references(const Target &, bool include);
   llvm::json::Array symbols(StringRef query);
   std::string usage(const Target &,
                     std::vector<lsp::Location> *jumps = nullptr,
                     size_t *left = nullptr, size_t *all = nullptr);
+  /// Take what was done in the background.
+  void collect();
+  /// Nobody waits for a rename any more.
+  void dropChecks() { checks.clear(); }
+  bool more(uint64_t &seen) { return indexer.more(seen); }
+  void quit() { indexer.quit(); }
 };

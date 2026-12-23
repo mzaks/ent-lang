@@ -29,12 +29,24 @@ void Workspace::Source::scan(StringRef path) {
   }
 }
 
-Indexer::~Indexer() {
+void Indexer::quit() {
   {
     std::lock_guard<std::mutex> lock(mutex);
     stopping = true;
   }
   waiting.notify_all();
+  done.notify_all();
+}
+
+bool Indexer::more(uint64_t &seen) {
+  std::unique_lock<std::mutex> lock(mutex);
+  done.wait(lock, [&] { return stopping || finished != seen; });
+  seen = finished;
+  return !stopping;
+}
+
+Indexer::~Indexer() {
+  quit();
   for (auto &thread : threads)
     thread.join();
 }
@@ -66,6 +78,28 @@ void Indexer::work() {
     jobs.pop_front();
     ++running;
     lock.unlock();
+    if (job.checks) {
+      auto check = job.check.lock();
+      bool broken = false;
+      if (check) {
+        lock.lock();
+        // (Only the first that is broken is told.)
+        bool needed = check->broken.empty() || job.path < check->broken;
+        lock.unlock();
+        broken = needed && !analyze(job.path, job.text, directories, files,
+                                    &job.files->overlay, /*preview=*/true)
+                                .parsed;
+      }
+      lock.lock();
+      if (broken && (check->broken.empty() || job.path < check->broken))
+        check->broken = job.path;
+      if (check)
+        --check->left;
+      --running;
+      ++finished;
+      done.notify_all();
+      continue;
+    }
     Result result{job.path, job.revision, {}, {}};
     result.analysis =
         analyze(job.path, job.text, directories, files, &job.files->overlay);
@@ -73,6 +107,7 @@ void Indexer::work() {
     lock.lock();
     results.push_back(std::move(result));
     --running;
+    ++finished;
     done.notify_all();
 #ifdef __GLIBC__
     // Each thread's heap keeps what a file took; hundreds of files leave
@@ -235,10 +270,58 @@ void Workspace::accept(Indexer::Result result) {
   source.queued = false;
 }
 
-void Workspace::index(const std::set<std::string> &paths,
-                      std::optional<std::chrono::milliseconds> budget) {
+void Workspace::collect() {
   for (auto &result : indexer.take({}))
     accept(std::move(result));
+}
+
+void Workspace::add(std::vector<Indexer::Job> jobs,
+                    const std::set<std::string> &paths) {
+  indexer.add(
+      std::move(jobs),
+      [&](const Indexer::Job &job) {
+        if (job.checks)
+          return !job.check.expired();
+        auto it = sources.find(job.path);
+        return it != sources.end() && it->second.revision == job.revision;
+      },
+      [&](const Indexer::Job &job) {
+        return job.checks || paths.count(job.path) != 0;
+      });
+}
+
+bool Workspace::have(const std::set<std::string> &paths) {
+  if (patient) {
+    index(paths);
+    return true;
+  }
+  index(paths, std::chrono::milliseconds(0));
+  if (llvm::all_of(paths, [&](const std::string &path) {
+        auto it = sources.find(path);
+        return it == sources.end() || it->second.analyzed;
+      }))
+    return true;
+  // (One that is not analyzed and not on its way was changed: asking again
+  // has it done.)
+  ready = [this, paths] {
+    return llvm::all_of(paths, [&](const std::string &path) {
+      auto it = sources.find(path);
+      return it == sources.end() || !it->second.queued;
+    });
+  };
+  return false;
+}
+
+bool Workspace::prepare(const lsp::URIForFile &file) {
+  current = file;
+  active = file.file().str();
+  refresh();
+  return have({active});
+}
+
+void Workspace::index(const std::set<std::string> &paths,
+                      std::optional<std::chrono::milliseconds> budget) {
+  collect();
   std::vector<Indexer::Job> jobs;
   std::shared_ptr<Indexer::Files> open;
   bool ready = true;
@@ -261,13 +344,7 @@ void Workspace::index(const std::set<std::string> &paths,
   }
   if (ready)
     return;
-  indexer.add(
-      std::move(jobs),
-      [&](const Indexer::Job &job) {
-        auto it = sources.find(job.path);
-        return it != sources.end() && it->second.revision == job.revision;
-      },
-      [&](const Indexer::Job &job) { return paths.count(job.path) != 0; });
+  add(std::move(jobs), paths);
   auto now = std::chrono::steady_clock::now();
   auto end = now + budget.value_or(std::chrono::hours(24));
   while (now < end && llvm::any_of(paths, [&](const std::string &path) {
@@ -278,13 +355,6 @@ void Workspace::index(const std::set<std::string> &paths,
       accept(std::move(result));
     now = std::chrono::steady_clock::now();
   }
-}
-
-Workspace::Source &Workspace::semantic(const std::string &path) {
-  auto &source = sources.at(path);
-  if (!source.analyzed)
-    index({path});
-  return source;
 }
 
 std::optional<Target> Workspace::Source::identify(StringRef path, Token token,
@@ -325,12 +395,8 @@ std::optional<Target> Workspace::Source::identify(StringRef path, Token token,
   return result;
 }
 
-std::optional<Target> Workspace::select(const lsp::URIForFile &file,
-                                        size_t pos) {
-  current = file;
-  active = file.file().str();
-  refresh();
-  auto &source = semantic(active);
+std::optional<Target> Workspace::select(size_t pos) {
+  auto &source = sources.at(active);
   std::optional<Target> result;
   completion::walkTokens(
       source.doc.text, [&](Token token, Token prev, Token next) {
@@ -403,9 +469,7 @@ Workspace::Uses Workspace::occurrences(const Target &target, bool include) {
   return uses;
 }
 
-std::vector<lsp::Location> Workspace::references(const Target &target,
-                                                 bool include) {
-  std::vector<lsp::Location> result;
+std::set<std::string> Workspace::mentions(const Target &target) const {
   // A file without the name has no use of it.
   auto paths = dependents(target);
   for (auto it = paths.begin(); it != paths.end();) {
@@ -416,7 +480,12 @@ std::vector<lsp::Location> Workspace::references(const Target &target,
     else
       ++it;
   }
-  index(paths);
+  return paths;
+}
+
+std::vector<lsp::Location> Workspace::references(const Target &target,
+                                                 bool include) {
+  std::vector<lsp::Location> result;
   for (auto &[path, positions] : occurrences(target, include))
     for (auto pos : positions)
       result.emplace_back(uri(path), sourceRange(sources.at(path).doc, pos,
@@ -424,14 +493,16 @@ std::vector<lsp::Location> Workspace::references(const Target &target,
   return result;
 }
 
-std::string Workspace::rename(const Target &target, StringRef name,
-                              lsp::WorkspaceEdit &edit) {
+std::optional<std::string> Workspace::rename(const Target &target,
+                                             StringRef name,
+                                             lsp::WorkspaceEdit &edit) {
   if (!editable(target))
     return "Select a declaration inside the workspace.";
-  index(dependents(target));
+  auto paths = dependents(target);
+  if (!have(paths))
+    return std::nullopt;
   auto uses = occurrences(target, true);
   std::map<std::string, std::string> proposed;
-  Overlay preview = overlay;
   if (!uses.count(target.file))
     return "Cannot resolve the declaration.";
   for (auto &[path, positions] : uses) {
@@ -460,22 +531,60 @@ std::string Workspace::rename(const Target &target, StringRef name,
           {sourceRange(doc, pos, target.name().size()), name.str()});
     for (auto pos : llvm::reverse(positions))
       text.replace(pos, target.name().size(), name.str());
-    preview[path] = text;
   }
   // Check importers even if they had no matching use. A new export can
   // make an unrelated unqualified reference ambiguous in another file.
-  for (auto &path : dependents(target)) {
-    auto &doc = semantic(path).doc;
-    if (!proposed.count(path) &&
-        !llvm::is_contained(doc.latest.modules, target.file))
+  std::vector<Indexer::Job> jobs;
+  auto preview = std::make_shared<Indexer::Files>();
+  std::string key =
+      target.file + '\n' + target.owner + '\n' + target.member + '\n' + name.str();
+  for (auto &path : paths) {
+    auto found = sources.find(path);
+    if (found == sources.end())
       continue;
-    if (!doc.latest.parsed)
+    auto &source = found->second;
+    key += '\n' + path + ' ' + std::to_string(source.revision);
+    bool changes = proposed.count(path);
+    if (!changes &&
+        !llvm::is_contained(source.doc.latest.modules, target.file))
+      continue;
+    if (!source.doc.latest.parsed)
       return "Fix errors in " + path + " before renaming.";
-    StringRef text = proposed.count(path) ? proposed.at(path) : doc.text;
-    if (!analyze(path, text, directories, files, &preview, true).parsed)
-      return "The rename would break " + path + ".";
+    jobs.push_back({path, changes ? proposed.at(path) : source.doc.text,
+                    source.revision, preview, /*checks=*/true, {}});
   }
-  return {};
+  auto known = llvm::find_if(
+      checks, [&](const auto &check) { return check->key == key; });
+  std::shared_ptr<Indexer::Check> check;
+  if (known != checks.end()) {
+    check = *known;
+  } else {
+    for (auto &[path, text] : overlay)
+      preview->texts[path] = text.str();
+    for (auto &[path, text] : proposed)
+      preview->texts[path] = text;
+    for (auto &[path, text] : preview->texts)
+      preview->overlay[path] = text;
+    check = std::make_shared<Indexer::Check>();
+    check->key = key;
+    check->left = jobs.size();
+    for (auto &job : jobs)
+      job.check = check;
+    checks.push_back(check);
+    add(std::move(jobs));
+  }
+  uint64_t seen = 0;
+  while (patient && check->left && indexer.more(seen))
+    ;
+  if (check->left) {
+    ready = [check] { return check->left == 0; };
+    edit = {};
+    return std::nullopt;
+  }
+  llvm::erase(checks, check);
+  if (!check->broken.empty())
+    return "The rename would break " + check->broken + ".";
+  return std::string();
 }
 
 void Server::onReferences(const ReferenceParams &params,
@@ -490,8 +599,15 @@ void Server::onReferences(const ReferenceParams &params,
         for (auto use : local->uses)
           if (params.includeDeclaration || use != local->definition)
             result.emplace_back(uri, sourceRange(doc, use, local->name.size()));
-      } else if (auto target = workspace.select(uri, *pos))
-        result = workspace.references(*target, params.includeDeclaration);
+      } else {
+        if (!workspace.prepare(uri))
+          return again<&Server::onReferences>(params, std::move(reply));
+        if (auto target = workspace.select(*pos)) {
+          if (!workspace.have(workspace.mentions(*target)))
+            return again<&Server::onReferences>(params, std::move(reply));
+          result = workspace.references(*target, params.includeDeclaration);
+        }
+      }
     }
   }
   reply(std::move(result));
@@ -683,8 +799,14 @@ void Server::onImplementation(const lsp::TextDocumentPositionParams &params,
   auto &uri = params.textDocument.uri;
   auto it = documents.find(uri.file());
   if (it != documents.end())
-    if (auto pos = nameOffset(it->second, params.position))
-      if (auto target = workspace.select(uri, *pos))
+    if (auto pos = nameOffset(it->second, params.position)) {
+      if (!workspace.prepare(uri))
+        return again<&Server::onImplementation>(params, std::move(reply));
+      if (auto target = workspace.select(*pos)) {
+        if (!workspace.have(workspace.dependents(*target)))
+          return again<&Server::onImplementation>(params, std::move(reply));
         workspace.usage(*target, &result);
+      }
+    }
   reply(std::move(result));
 }

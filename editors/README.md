@@ -124,7 +124,9 @@ importers on background threads and keep the results. An edit
 re-analyzes the edited file and the files that import it. Hovering over
 a declaration from a widely imported module answers at once and says how
 many files are still being read. Hover again for the full list.
-References and rename wait until every file they need is ready.
+References and rename answer when every file they need is ready; the
+editor can be used meanwhile. A repository inside the project's own is
+not part of it.
 Incomplete files may have partial results. A reusable module can show
 field accesses even before an importing program supplies an archetype.
 Schedule dependencies reflect the compiler's reported waits, which

@@ -57,7 +57,9 @@ struct Context {
           if (at(type) == "mut")
             ++type;
           block.names.push_back({at(j), at(type)});
-        } else if (query && at(j + 1) == "in") {
+        } else if (query && at(j + 1) == "in" && at(j + 2) != "turn" &&
+                   at(j - 1) != ":" && at(j - 1) != "mut") {
+          // (Not what is gone over: `s: Shared in turn`, `Rows in turn`.)
           block.names.push_back({at(j), "index"});
         } else if (query && j == i + 1 &&
                    (at(j + 1) == "," || at(j + 1) == "with" ||
