@@ -109,7 +109,8 @@ def main():
         graphics(work, sdk)
         files = output("git", "-C", ROOT, "ls-files", "devices", "lib/*.ent")
         for path in [*files.splitlines(), "LICENSE", "THIRD_PARTY_NOTICES", "tools/ent",
-                     "tools/ent_test.c", "tools/ent_debug.h", "tools/ent_docs.py", "tools/ent_api.html.in", "docs/ent-lang.svg",
+                     "tools/ent_test.c", "tools/ent_debug.c", "tools/ent_debug.h",
+                     "tools/ent_dap.py", "tools/ent_dap.h", "tools/ent_docs.py", "tools/ent_api.html.in", "docs/ent-lang.svg",
                      "examples/testing/motion.ent", "examples/testing/motion_test.ent",
                      "examples/testing/reversal_test.ent", "examples/testing/teams_test.ent",
                      "tools/map/ent_map.ent", "examples/hello.ent", "examples/bounce.ent"]:

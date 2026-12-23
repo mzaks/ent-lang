@@ -54,6 +54,14 @@ test "negative numbers have positive squares" {
 }
 ```
 
+For native editor debugging, the Zed and VS Code extensions launch `ent dap`.
+To step through a program, use `ent run --debug` in a project containing
+`main.ent`. Type `s` to enter systems, `n` for the next schedule checkpoint,
+`world` to inspect state, `c` to resume or `q` to stop the program.
+
+Set a breakpoint with `break FILE:LINE` and continue with `c`. You can also
+start at a line with `ent run --break FILE:LINE` or `ent test --break FILE:LINE`.
+
 Use `ent test --debug` to pause on failure or `ent test --step` to pause at each
 run and assertion. Type `help` at the prompt to see the inspection commands.
 

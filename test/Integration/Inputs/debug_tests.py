@@ -11,8 +11,8 @@ os.environ["ENT_BIN"] = str(Path(shutil.which(sys.argv[2])).parent)
 os.environ["LLVM_PREFIX"] = str(Path(shutil.which(sys.argv[3])).parents[1])
 
 
-def run(*args, commands="", status=0):
-    result = subprocess.run([sys.executable, driver, "test", *args],
+def run(*args, commands="", status=0, command="test"):
+    result = subprocess.run([sys.executable, driver, command, *args],
                             input=commands, text=True, timeout=90,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     assert result.returncode == status, result.stdout
@@ -34,6 +34,35 @@ with tempfile.TemporaryDirectory(prefix="ent debug ") as work:
     into = run("--step-into", *motion, commands="s\nn\ns\ns\nwhere\nn\ns\ns\ns\nc\n")
     assert "let ball = spawn" in into and "motion_test.ent:9:3" in into, into
     assert into.count("motion.ent:8:5") == 3 and "distance(v.dx, dt)" in into, into
+
+    bindings = run("--step-into", *motion,
+                   commands="s\nprint ball\nn\nlocals\ncurrent\ns\ns\nlocals\ncurrent\nprint p\nprint missing\nn\nprint p\nc\n")
+    for detail in ("ball  entity  #0", "dt  f32  0.5", "No current entity.",
+                   "p  #0  motion.Position x=2",
+                   "v  #0  motion.Velocity dx=6"):
+        assert detail in bindings, bindings
+    assert bindings.count("No such local binding.") == 2, bindings
+
+    hits = run("--break", "motion.ent:8", *motion,
+               commands="current\nc\nprint p\ndelete 1\nbreakpoints\nc\n")
+    assert hits.count("Hit breakpoint 1") == 2 and "Before run" not in hits, hits
+    assert "motion.Position x=2" in hits and "motion.Position x=5" in hits, hits
+    assert "No breakpoints." in hits and "1 passed" in hits, hits
+
+    args = Path("args_test.ent")
+    args.write_text("""import text
+proc example(msg: text, increment: i32) -> i32 {
+  let total = increment + 1
+  total
+}
+test "params" {
+  let value = example("hello", 3)
+  assert value == 4
+}
+""")
+    scope = run("--step-into", args, commands="locals\ns\nlocals\nn\nlocals\nc\n")
+    assert scope.count('msg  text  "hello"') == scope.count("increment  i32  3") == 2, scope
+    assert scope.count("total  i32  4") == scope.count("value  i32  4") == 1, scope
 
     state = Path("state_test.ent")
     state.write_text("""component Player { points: i32 } capacity 4
@@ -60,6 +89,27 @@ test "gain" {
     for value in (1, 3, 6):
         assert f"Player points={value}" in trace, trace
 
+    query = Path("query_test.ent")
+    query.write_text("""component Player { points: i32 } capacity 4
+test "query" {
+  let a = spawn { Player { points: 2 } }
+  let b = spawn { Player { points: 3 } }
+  let title = "hello"
+  var score = -6
+  score += 1
+  for e, p: Player {
+    let win = p.points == 2
+    assert win
+  }
+}
+""")
+    failure = run("--debug", query, commands="locals\ncurrent\nprint\nc\n", status=1)
+    for detail in ("a  entity  #0", "b  entity  #1", "e  entity  #1",
+                   "score  i32  -5", 'title  text[5]  "hello"', "win  bool  false",
+                   "Usage: print NAME", "0 passed, 1 failed"):
+        assert detail in failure, failure
+    assert failure.count("#1  Player points=3") == 2, failure
+
     suite = Path("players_test.ent")
     suite.write_text("""component Player { points: i32, ready: bool } capacity 32
 tag Active capacity 32
@@ -82,3 +132,60 @@ test "another failure" {
     assert failed.count("Failed check") == 1, failed
     normal = run(suite, status=1)
     assert "ent> " not in normal and "0 passed, 2 failed" in normal, normal
+
+
+    program = Path("loop example.ent")
+    program.write_text("""component Player { points: i32 } capacity 4
+system start() {
+  let e = spawn { Player { points: 2 } }
+}
+proc more(n: i32) -> i32 {
+  n + 4
+}
+system add_points() {
+  for p: mut Player {
+    let extra = more(p.points)
+    p.points += extra
+  }
+}
+schedule setup() { start() }
+schedule frame() { add_points() }
+main {
+  setup()
+  loop { frame() }
+}
+""")
+    loop = run("--debug", program, command="run",
+               commands="n\nentity 0\nn\ns\ns\ncurrent\ns\nlocals\ns\nlocals\nn\nentity 0\nlocals\nn\nq\n")
+    assert loop.count("Before schedule") == 3 and loop.count("After schedule") == 2, loop
+    for detail in ("loop example.ent:18:10", "Player points=2", "n  i32  2",
+                   "extra  i32  6", "Player points=8", "No visible locals."):
+        assert detail in loop, loop
+    assert "serial native" in run("--debug", "--parallel", program, command="run", status=2)
+    cursor = run("--break", "17", "--break", "loop example.ent:10", program, command="run",
+                 commands="breakpoints\nc\nb 10\ndelete 2\ns\nlocals\nn\nentity 0\nq\n")
+    assert cursor.count("Hit breakpoint 1") == cursor.count("Hit breakpoint 2") == 1, cursor
+    assert "Breakpoint 3" not in cursor and "n  i32  2" in cursor, cursor
+    assert "Player points=8" in cursor and "After schedule" in cursor, cursor
+    interactive = run("--debug", program, command="run",
+                      commands="b\nb -1\nb 1\nb missing.ent:8\nb loop example.ent:10\nc\n"
+                               "current\nclear\ndelete 1\nbreakpoints\nn\nq\n")
+    assert interactive.count("Usage: break") == 2, interactive
+    assert interactive.count("No executable location") == 2, interactive
+    for detail in ("Hit breakpoint 1", "Player points=2", "No such breakpoint.", "No breakpoints."):
+        assert detail in interactive, interactive
+    program.write_text("system idle() {}\n")
+    assert "requires a program with a 'main' block" in run("--debug", program, command="run", status=1)
+
+    hello = driver.parent.parent / "examples/hello.ent"
+    invalid = run("--break", "12", hello, status=2, command="run")
+    assert "No executable location" in invalid and "hello from frame" not in invalid, invalid
+    again = run("--break", "28", hello, command="run", commands="c\nclear\nc\n")
+    assert again.count("Hit breakpoint 1") == 2 and again.count("hello from frame") == 5, again
+    assert again.index("hello from frame 1") < again.rindex("Hit breakpoint 1"), again
+    for args, commands, stops in [((), "", 0), (("--debug",), "s\nwhere\nc\n", 1), ((), "", 0)]:
+        output = run(*args, hello, command="run", commands=commands)
+        assert output.count("hello from frame") == 5, output
+        assert output.count("Before schedule") == stops, output
+        if stops:
+            assert "clock.ent:" in output and "After schedule" not in output, output

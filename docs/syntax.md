@@ -1614,6 +1614,59 @@ default is 256. Each attempt has a two-second timeout. Shrinking repeats
 any external effects of the property, so use `--no-shrink` for tests that
 cannot safely repeat those effects.
 
+### Debugging programs
+
+Run a saved file containing `main` with the native debugger.
+
+```sh
+tools/ent run --debug examples/hello.ent
+```
+
+At the first `Before schedule` prompt, type `world` to see
+`clock.Time.frame = 0`. Type `s` to enter the clock system, then `n` to
+finish the schedule. Type `world` again to see frame 1. Use `c` to run
+the remaining frames or `q` to stop the program immediately.
+
+The debugger pauses before and after each schedule call in `main`,
+including each iteration of a loop. The initial world is ready at the
+first stop. Use `s` to follow statements inside systems and procedures
+or `n` to advance to the next schedule checkpoint. Use `where`, `locals`,
+`print NAME`, `current` and the world inspection commands in the table
+below. Schedule checkpoints clear the previous system's local bindings.
+
+This mode runs a serial native executable. Arguments after `--` go to
+the program as usual. The debugger reads commands from standard input
+while paused. Continuing runs to the next breakpoint or program exit.
+End of input clears breakpoints and resumes execution. In a program, `q` exits immediately,
+even inside an unbounded loop. In a test, `q` lets the suite finish.
+
+### Source breakpoints
+
+Use `--break` to run directly to a line in a program or a selected test.
+Line numbers start at 1. Repeat the flag to set multiple breakpoints.
+
+```sh
+tools/ent run --break 14 examples/hello.ent
+tools/ent test --break motion.ent:8 --filter "two half steps" examples/testing/motion_test.ent
+```
+
+At the motion breakpoint, type `current` to see the ball at `x=2`.
+Enter `c` and inspect it again at `x=5`. Type `delete 1` and then `c`
+to finish the test. A breakpoint stops before a statement each time it
+executes, including on repeated loop iterations. A schedule or test
+`run` breakpoint stops on entry. Assertions stop at the check.
+
+At a prompt in `ent run --debug` or `ent test --step`, type `break 14`
+to set a breakpoint in the file currently displayed. On the command line
+a bare line number refers to the input file. For an imported file use
+`break clock.ent:33`, a longer path if the filename is ambiguous, or
+an absolute path. At the prompt, enter paths containing spaces without
+quotes. Blank lines, comments and pure function bodies have no stops.
+
+Breakpoints set at the prompt last for the current process. Each test
+case or property trial starts a fresh process with its command-line
+breakpoints. For properties use `--seed` and `--case` to focus on one trial.
+
 ### Debugging tests
 
 Run `ent test --debug` to pause on a failed check. Use `--step` to pause
@@ -1630,29 +1683,58 @@ Enter `c` to finish the case.
 
 To see the update itself, start again and type `s` twice at the first
 prompt. The debugger stops before `p.x += distance(v.dx, dt)` in
-`motion.ent`. Use `entity 0` to inspect the ball, then `n` to finish
-the run. Use `--step-into` instead of `--step` to start inside setup
+`motion.ent`. Type `locals` to see `dt`, `p` and `v`. Use `print p` for the
+position or `current` for the whole ball, then `n` to finish the run.
+Use `--step-into` instead of `--step` to start inside setup
 procedures such as `make_ball`.
 
 | Command | Effect |
 | --- | --- |
 | `help` | List commands. |
+| `break [FILE:]LINE` or `b` | Set a breakpoint. |
+| `breakpoints` | List numbered breakpoints. |
+| `delete NUMBER` | Remove a breakpoint. |
+| `clear` | Remove all breakpoints. |
 | `where` | Show the current source location and line. |
 | `world` | Show unique values and live entity counts by archetype. |
 | `uniques` | Show only unique values. |
 | `entities [Component]` | List up to 20 live entities, optionally filtered by component or tag. |
 | `more` | Show the next page. |
 | `entity ID` | Inspect a live entity by number, such as `0` or `#0`. |
+| `locals` | List the visible bindings at this stop. |
+| `print NAME` | Inspect one binding, such as `print dt` or `print p`. |
+| `current` | Show the entity visited by this query, even if the loop omits its name. |
 | `inputs` | Show generated values, bounds and source locations. |
 | `step` or `s` | Stop at the next system or procedure statement or test checkpoint. |
-| `next` or `n` | Skip remaining statements until the next test checkpoint. |
-| `continue` or `c` | Resume the current case until failure or completion. |
+| `next` or `n` | Advance to the next checkpoint or breakpoint. |
+| `continue` or `c` | Resume until a breakpoint, failure or completion. |
 | `quit` or `q` | Finish this file without further prompts. |
 
 Debugging requires serial execution. In step mode, `s` follows systems
 called by schedules and stops again on repeated loop iterations. Pure
-functions run as a unit. Local variables and breakpoints are unavailable. Continuing or quitting
-preserves the test result and exit status.
+functions run as a unit. Continuing or quitting preserves the test result
+and exit status.
+
+A statement stop shows values **before** the statement runs. After a
+`let`, step again to see the new binding. At an assertion, `locals`
+shows the scope of the check, including on failure with `--debug`.
+For example, at the position update in the motion test you can inspect
+the same entity through either query binding.
+
+```text
+ent> locals
+dt  f32  0.5
+p  #0  motion.Position x=2
+v  #0  motion.Velocity dx=6
+ent> current
+#0  motion.Position x=2  motion.Velocity dx=6
+```
+
+`print` accepts a single name. It does not evaluate expressions.
+The inspector shows numbers, booleans, text previews (up to 256 bytes),
+entity IDs and direct query components. Enums and indexes show their
+numeric values. Other bindings such as buffer views show their type and
+`<unavailable>`.
 
 For a property, use `--step --seed 42 --case 2` to focus on one generated
 case, or combine `--debug` with `--replay` to inspect a remembered failure.

@@ -228,6 +228,33 @@ The runner prints the reduced inputs and a replay command. Use `--no-shrink`
 to inspect the original failure. See
 [property tests](docs/syntax.md#property-tests) for bounds and replay options.
 
+### Debugging programs
+
+Use the [native debugger in Zed or VS Code](editors/README.md#native-debugging-in-zed-and-vs-code)
+for gutter breakpoints, call stacks and Watch. Try **Ent: Motion Test**
+with a breakpoint on line 8 of `examples/testing/motion.ent`.
+
+Run a saved file containing `main` with the native debugger.
+
+```sh
+tools/ent run --debug examples/hello.ent
+```
+
+At the first `Before schedule` prompt, type `world` to see
+`clock.Time.frame = 0`. Type `s` to enter the clock system, then `n` to
+finish the schedule. Type `world` again to see frame 1. Use `c` to run
+the remaining frames or `q` to stop the program immediately.
+
+In Zed, choose **Ent: debug program** beside `main`. In VS Code, choose
+**Debug Program** above `main`. Both use the integrated terminal and the
+[same inspection commands](docs/syntax.md#debugging-programs).
+
+To stop at the first print statement, run
+`tools/ent run --break 14 examples/hello.ent` or choose **Debug Program to
+Cursor** on that line in your editor. Type `locals` to inspect `late` and
+`c` to stop there again on the next frame. See [source breakpoints](docs/syntax.md#source-breakpoints)
+for imported files and tests.
+
 ### Debugging tests
 
 Run `ent test --debug` to pause on a failed check. Use `--step` to pause
@@ -244,8 +271,9 @@ Enter `c` to finish the case.
 
 To see the update itself, start again and type `s` twice at the first
 prompt. The debugger stops before `p.x += distance(v.dx, dt)` in
-`motion.ent`. Use `entity 0` to inspect the ball, then `n` to finish
-the run. Use `--step-into` instead of `--step` to start inside setup
+`motion.ent`. Type `locals` to see `dt`, `p` and `v`. Use `print p` for the
+position or `current` for the whole ball, then `n` to finish the run.
+Use `--step-into` instead of `--step` to start inside setup
 procedures such as `make_ball`. See the [debugger commands](docs/syntax.md#debugging-tests).
 
 ### Watch mode

@@ -530,20 +530,20 @@ static llvm::cl::opt<bool> testInspector(
 static void inspectValue(raw_ostream &os, Type type, StringRef expr) {
   os << "    { " << getCType(type) << " v = " << expr << "; ";
   if (type.isInteger(1))
-    os << "fputs(v ? \"true\" : \"false\", stderr);";
+    os << "fputs(v ? \"true\" : \"false\", debug_output());";
   else if (isa<EntityType>(type))
-    os << "if (v == ENT_NO_ENTITY) fputs(\"none\", stderr); "
-          "else fprintf(stderr, \"#%llu\", (unsigned long long)v);";
+    os << "if (v == ENT_NO_ENTITY) fputs(\"none\", debug_output()); "
+          "else fprintf(debug_output(), \"#%llu\", (unsigned long long)v);";
   else if (auto text = dyn_cast<TextType>(type))
     os << "debug_text(v.bytes, v.length, " << text.getCapacity() << ");";
   else if (isa<StringType>(type))
     os << "debug_text(v ? v->bytes : \"\", v ? v->length : 0, 256);";
   else if (isa<FloatType>(type))
-    os << "fprintf(stderr, \"%.17g\", (double)v);";
+    os << "fprintf(debug_output(), \"%.17g\", (double)v);";
   else if (getCType(type).starts_with("uint"))
-    os << "fprintf(stderr, \"%llu\", (unsigned long long)v);";
+    os << "fprintf(debug_output(), \"%llu\", (unsigned long long)v);";
   else
-    os << "fprintf(stderr, \"%lld\", (long long)v);";
+    os << "fprintf(debug_output(), \"%lld\", (long long)v);";
   os << " }\n";
 }
 
@@ -562,10 +562,10 @@ static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
       os << "    fputs(\"  " << name;
       if (key != "value")
         os << "." << key;
-      os << " = \", stderr);\n";
+      os << " = \", debug_output());\n";
       inspectValue(os, field.type, "*ent_" + toIdentifier(name) + "_" +
                                       toIdentifier(key) + "(w)");
-      os << "    fputc('\\n', stderr);\n";
+      os << "    fputc('\\n', debug_output());\n";
     }
   }
   os << "    if (q->mode == DEBUG_UNIQUES) return;\n  }\n";
@@ -603,19 +603,20 @@ static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
     for (Attribute attr : op.getComponents()) {
       auto component = cast<FlatSymbolRefAttr>(attr);
       auto name = component.getValue();
-      os << "      if (" << present(component) << ") {\n"
-         << "        fputs(\"  " << name << "\", stderr);\n";
+      os << "      if (" << present(component) << " && (!q->only || !strcmp(q->only, \""
+         << name << "\"))) {\n"
+         << "        fputs(\"  " << name << "\", debug_output());\n";
       for (const auto &col : arch.columns) {
         if (col.isStamp() || col.isPresence() || col.component.getValue() != name)
           continue;
         StringRef key = col.field.getValue();
-        os << "        fputs(\" " << key << "=\", stderr);\n";
+        os << "        fputs(\" " << key << "=\", debug_output());\n";
         inspectValue(os, col.type, base + toIdentifier(name) + "_" +
                                        toIdentifier(key) + "(w)[row]");
       }
       os << "      }\n";
     }
-    os << "      fputc('\\n', stderr);\n"
+    os << "      fputc('\\n', debug_output());\n"
           "      if (q->mode == DEBUG_ENTITY) return;\n"
           "    }\n  }\n";
   }
@@ -1397,8 +1398,22 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
 
   if (failed(emitFunctions(module, os, claim)))
     return failure();
-  if (testInspector)
+  if (testInspector) {
     emitInspector(*layout, os);
+    os << "#ifdef ENT_TEST_DEBUG\n";
+    // Fixed-capacity texts have distinct C types. Copy a bounded preview
+    // while the argument is still live, before returning to the program.
+    for (FunctionOp fn : module.getOps<FunctionOp>()) {
+      if (!fn.getSymName().starts_with("__test_text_") || fn.isDefined() ||
+          fn.getParams().size() != 2)
+        continue;
+      auto type = dyn_cast<TextType>(cast<TypeAttr>(fn.getParams()[1]).getValue());
+      if (type && fn.getSymName() == "__test_text_" + std::to_string(type.getCapacity()))
+        os << "ENT_SAME_RESULT int32_t " << fn.getCName() << "(int32_t id, const "
+           << getCType(type) << " *v) { return debug_save_text(id, v->bytes, v->length); }\n";
+    }
+    os << "#endif\n";
+  }
   emitLanguageClose(os);
 
   os << "\n#endif // ENT_GENERATED_WORLD_H\n";

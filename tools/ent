@@ -2,15 +2,16 @@
 """Build and run ent-lang programs.
 
   ent doctor
+  ent dap
   ent doc [module | module::name | --search term | --html file]
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
   ent test [file.ent | directory ...] [--list] [--filter text] [--coverage] [--watch] [-I dir]
-           [--debug | --step]
+           [--debug | --step | --break [FILE:]LINE]
   ent mutate [file.ent | directory ...] [--list] [--source file.ent] [--limit N]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
-  ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
+  ent run   [--debug] [--break [FILE:]LINE] [program.ent] [-I dir] [more.c ...] [-- arguments]
   ent map   [program.ent] [-I dir] [-o program.map] [--lens A,B] [--no-window]
             [--trace]  (with --trace: how it ran, of its trace)
 
@@ -1747,6 +1748,24 @@ def check_externs(clang, cc, cxx, sources, crates, emits, fns, directory,
                              "with a .emit of the build\n")
 
 
+def debugger_sites(arguments, directory):
+    """Embed the compiler's sorted locations so stepping needs no map file I/O."""
+    with open(os.path.join(directory, "ent_sites.inc"), "w", encoding="utf-8") as header:
+        print("static struct debug_site debug_sites[] = { {0},", file=header)
+        if arguments.step:
+            with open(arguments.step_files, encoding="utf-8") as entries:
+                for entry in entries:
+                    source, line, file = entry.rstrip("\n").split("\t", 2)
+                    path = arguments.program if int(source) == 1 else file
+                    print(f"{{{int(source)}, {int(line)}, {json.dumps(os.path.abspath(path))}, 0}},",
+                          file=header)
+        print("};", file=header)
+        print("static const char *const debug_initial[] = {", file=header)
+        for location in arguments.breakpoints:
+            print(json.dumps(location) + ",", file=header)
+        print("NULL};", file=header)
+
+
 def build(arguments, output, directory):
     own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
     own = [path for path in own if path]
@@ -1783,6 +1802,13 @@ def build(arguments, output, directory):
     # program's machine code are then of.)
     # (On many threads its indexes are made so.)
     imported = os.path.join(directory, stem + ".imported.mlir")
+    if getattr(arguments, "debug", False):
+        binding_map = os.path.join(directory, "debug-bindings")
+        includes.append("--ent-debug-locals=" + binding_map)
+    adapter = getattr(arguments, "step", False) and "ENT_DAP_READ" in os.environ
+    if adapter:
+        frame_map = os.path.join(directory, "debug-frames")
+        includes.append("--ent-debug-frames=" + frame_map)
     if getattr(arguments, "step", False):
         includes.append("--ent-step-tests=" + arguments.step_files)
     if getattr(arguments, "coverage_map", None):
@@ -1811,6 +1837,21 @@ def build(arguments, output, directory):
             run([translate, "--import-ent", program, "--inferred=" + found,
                  "--mlir-print-debuginfo", "-o", imported]
                 + (["--parallel"] if arguments.parallel else []) + includes)
+    if getattr(arguments, "debug", False):
+        debugger_sites(arguments, directory)
+        if adapter:
+            with open(frame_map, encoding="utf-8") as frames, open(
+                    os.path.join(directory, "ent_frames.inc"), "w", encoding="utf-8") as header:
+                print("static const char *const dap_names[] = { NULL,", file=header)
+                for name in frames:
+                    print(json.dumps(name.strip()) + ",", file=header)
+                print("};", file=header)
+        # The runtime indexes these descriptors by compiler-assigned ID.
+        with open(binding_map, encoding="utf-8") as entries, open(
+                os.path.join(directory, "ent_bindings.inc"), "w", encoding="utf-8") as header:
+            for entry in entries:
+                fields = entry.rstrip("\n").split("\t")
+                print("{" + ", ".join(map(json.dumps, fields)) + "},", file=header)
     # (Each index made again before what reads it, where what it is made
     # of changed: before the systems are staged and lowered; where built
     # for a GPU, an index may be made there: EntIndexes.) Before the
@@ -2045,8 +2086,11 @@ def build(arguments, output, directory):
                        "-I", directory, *VENDORED, *cuda, *web,
                        *mpi, "-c", path, "-o", built]
             if debug and path in (os.path.join(ROOT, "devices", "memory.c"),
-                                  os.path.join(ROOT, "tools", "ent_test.c")):
+                                  os.path.join(ROOT, "tools", "ent_test.c"),
+                                  os.path.join(ROOT, "tools", "ent_debug.c")):
                 command.insert(1, "-DENT_TEST_DEBUG")
+                if adapter:
+                    command.insert(1, "-DENT_DAP")
             compiled_object(command, path, built,
                             [arg for flag, arg in zip(command, command[1:])
                              if flag == "-I"], host, directory,
@@ -3060,6 +3104,12 @@ def test_files(paths):
                 yield file
 
 
+def debug_fds(env):
+    if "ENT_DAP_READ" in env:
+        return int(env["ENT_DAP_READ"]), int(env["ENT_DAP_WRITE"])
+    return ()
+
+
 def test_case(executable, env, index, trial=None, candidate=None, timeout=None, coverage_sites=0):
     """A missing completion record is a failure even after a clean exit."""
     result = executable + f".{index}.result"
@@ -3076,7 +3126,8 @@ def test_case(executable, env, index, trial=None, candidate=None, timeout=None, 
         if os.path.exists(result + ".inputs"):
             os.unlink(result + ".inputs")
     if candidate is None:
-        status = subprocess.run([executable], env=run_env, timeout=timeout).returncode
+        status = subprocess.run([executable], env=run_env, timeout=timeout,
+                                pass_fds=debug_fds(run_env)).returncode
     else:
         run_env["ENT_TEST_CANDIDATE"] = result + ".candidate"
         with open(run_env["ENT_TEST_CANDIDATE"], "w", encoding="ascii") as stream:
@@ -3708,6 +3759,8 @@ def test_sources(argv, driver):
         prog="ent test", description="Run native Ent tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--break", dest="breakpoints", action="append", default=[],
+                        metavar="[FILE:]LINE", help="run to a source breakpoint (repeatable)")
     parser.add_argument("--debug", action="store_true", help="inspect the live world at failed checks")
     parser.add_argument("--step-into", action="store_true", help="step through system and procedure statements from setup onward")
     parser.add_argument("--step", action="store_true", help="pause before and after each run and at assertions")
@@ -3743,7 +3796,7 @@ def test_sources(argv, driver):
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
     parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
     options = parser.parse_args(argv)
-    options.step = options.step or options.step_into
+    options.step = options.step or options.step_into or bool(options.breakpoints)
     options.debug = options.debug or options.step
     if options.debug and (options.list or options.parallel):
         parser.error("--debug and --step require a serial test run")
@@ -3823,6 +3876,7 @@ def run_tests(options, driver, report):
         args.parallel = options.parallel
         args.debug = options.debug
         args.step = options.step
+        args.breakpoints = options.breakpoints
         args.threads = options.threads
         try:
             if options.watch:
@@ -3862,7 +3916,6 @@ def run_tests(options, driver, report):
                 executable = os.path.join(work, "suite")
                 if options.step:
                     args.step_files = os.path.join(work, "debug-sources")
-                    env["ENT_DEBUG_SOURCES"] = args.step_files
                 if options.coverage:
                     args.coverage_map = os.path.join(work, "lines")
                 build(args, executable, work)
@@ -3942,6 +3995,10 @@ def program_parser():
     parser.add_argument("command", choices=["build", "run", "map", "check", "fmt", "doc", "test"])
     parser.add_argument("program", nargs="?", default="main.ent",
                         help="the .ent file with `main` (default: main.ent)")
+    parser.add_argument("--break", dest="breakpoints", action="append", default=[],
+                        metavar="[FILE:]LINE", help="run to a source breakpoint (repeatable)")
+    parser.add_argument("--debug", action="store_true",
+                        help="step through schedules and statements (ent run)")
     parser.add_argument("sources", nargs="*", metavar="more.c",
                         help="files (.c, .cpp, .o, .a) with the program's "
                         "own extern fns, procs and systems")
@@ -4049,6 +4106,9 @@ def program_parser():
 
 
 def main():
+    if sys.argv[1:] == ["dap"]:
+        from ent_dap import serve
+        return serve(os.path.realpath(__file__))
     if sys.argv[1:] in (["version"], ["--version"]):
         print("ent-lang", version())
         return
@@ -4085,6 +4145,15 @@ def main():
         rest = own[own.index("--") + 1:]
         own = own[:own.index("--")]
     arguments = parser.parse_args(own)
+    arguments.debug = arguments.debug or bool(arguments.breakpoints)
+    if arguments.debug:
+        if arguments.command != "run":
+            parser.error("--debug is available for run and test")
+        if (arguments.parallel or arguments.gpu or arguments.ranks or arguments.web
+                or arguments.windows or arguments.shared):
+            parser.error("run --debug requires a serial native executable")
+        arguments.step = True
+        arguments.sources.append(os.path.join(ROOT, "tools", "ent_debug.c"))
     if INSTALLED and not arguments.web and not arguments.windows:
         VENDORED.extend(["-I", os.path.dirname(RAYLIB)])
     if arguments.instrument and arguments.profile:
@@ -4128,7 +4197,7 @@ def main():
     # A program that was built from just this is taken as it is. (Not
     # where the generated files are asked for: those come from building.)
     key = None
-    if not arguments.no_cache and not arguments.keep:
+    if not arguments.debug and not arguments.no_cache and not arguments.keep:
         if not os.path.isfile(arguments.program):
             sys.exit(f"ent: cannot find '{arguments.program}'")
         key = cache_key(arguments)
@@ -4156,11 +4225,18 @@ def main():
                 keep_in_cache(output, key, stem)
             return 0
         executable = os.path.join(temporary, stem)
+        if arguments.debug:
+            arguments.step_files = os.path.join(temporary, "debug-sources")
+            where.update(ENT_DEBUG_FILE=os.path.abspath(arguments.program),
+                         ENT_DEBUG_NAME="main", ENT_DEBUG_STEP="1")
+            for key_name in list(where):
+                if key_name.startswith("ENT_TEST_") or key_name == "ENT_DEBUG_QUIET":
+                    del where[key_name]
         build(arguments, executable, directory)
         if key:
             executable = keep_in_cache(executable, key, stem)
         return subprocess.run(launch(arguments, executable) + rest,
-                              env=where).returncode
+                              env=where, pass_fds=debug_fds(where)).returncode
 
 
 if __name__ == "__main__":

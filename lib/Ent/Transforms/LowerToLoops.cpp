@@ -27259,8 +27259,24 @@ static void lowerScheduleCalls(IRRewriter &rewriter, Region &body, Value arena) 
     SmallVector<Value> args(call.getArgs());
     args.push_back(arena);
     rewriter.setInsertionPoint(call);
-    rewriter.replaceOpWithNewOp<func::CallOp>(call, call.getSchedule(),
-                                              TypeRange{}, args);
+    // Keep main's source language limited to schedule calls and loops.
+    // Insert the debugger callbacks only once the calls become functions.
+    auto position = call->getAttrOfType<DenseI32ArrayAttr>("ent.debug_schedule");
+    if (!position || position.size() != 2) {
+      rewriter.replaceOpWithNewOp<func::CallOp>(call, call.getSchedule(),
+                                                TypeRange{}, args);
+      continue;
+    }
+    Location loc = call.getLoc();
+    SmallVector<Value> coordinates;
+    for (int32_t n : position.asArrayRef())
+      coordinates.push_back(arith::ConstantIntOp::create(rewriter, loc, n, 32));
+    func::CallOp::create(rewriter, loc, "ent___test_before_run",
+                         TypeRange{}, coordinates);
+    func::CallOp::create(rewriter, loc, call.getSchedule(), TypeRange{}, args);
+    func::CallOp::create(rewriter, loc, "ent___test_after_run",
+                         TypeRange{}, coordinates);
+    rewriter.eraseOp(call);
   }
 }
 
@@ -30283,6 +30299,13 @@ struct EntLowerToLoops
               FunctionOp, EnumOp, TableOp, BufferOp>(op))
         rewriter.eraseOp(&op);
 
+    // Resolve debugger snapshots now that the storage widths are known.
+    module.walk([&](UnrealizedConversionCastOp cast) {
+      if (!cast->hasAttr("ent.debug_word"))
+        return;
+      rewriter.setInsertionPoint(cast);
+      rewriter.replaceOp(cast, wordOf(rewriter, cast.getLoc(), cast.getOperand(0), *layout));
+    });
     lowerHashes(rewriter, module, *layout);
     lowerDuplicates(rewriter, module, *layout);
     if (failed(convertEntityTypes(module, layout->entities.idBits)))

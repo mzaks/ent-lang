@@ -38,6 +38,7 @@
 
 #include <memory>
 #include <optional>
+#include <set>
 
 using namespace mlir;
 using namespace mlir::ent;
@@ -45,6 +46,14 @@ using namespace mlir::ent;
 static llvm::cl::opt<std::string> stepTests(
     "ent-step-tests", llvm::cl::Hidden,
     llvm::cl::desc("Instrument test steps and write source file names"));
+
+static llvm::cl::opt<std::string> debugFrames(
+    "ent-debug-frames", llvm::cl::Hidden,
+    llvm::cl::desc("Track active system and procedure calls for the debug adapter"));
+
+static llvm::cl::opt<std::string> debugLocals(
+    "ent-debug-locals", llvm::cl::Hidden,
+    llvm::cl::desc("Capture visible test bindings and write their descriptions"));
 
 static llvm::cl::opt<std::string> coverageFile(
     "ent-coverage", llvm::cl::Hidden,
@@ -756,6 +765,10 @@ private:
   llvm::StringSet<> testNames;
   void cover(llvm::SMLoc at, Value condition = {});
   llvm::StringMap<int32_t> coverageLines;
+  llvm::StringMap<int32_t> localIds;
+  SmallVector<std::string> localDescriptions;
+  llvm::StringMap<std::string> debugTextTypes;
+  void captureLocals(Location at);
   bool appliedMutation = false;
   llvm::StringMap<int32_t> selectors;
   llvm::StringSet<> emittedSites;
@@ -778,6 +791,8 @@ private:
   LogicalResult parseTestRun();
   LogicalResult parseTest();
   LogicalResult finishTests();
+  LogicalResult addDebugger(std::string &code);
+  std::set<std::pair<unsigned, unsigned>> debugLines;
   void emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args);
   LogicalResult parseAssert(llvm::SMLoc at);
   LogicalResult parseSystem(bool isExtern, bool gpu = false);
@@ -1391,8 +1406,21 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
   }
   if (files)
     files->generators = std::move(generatorSites);
-  if (!testNames.empty() && failed(finishTests()))
-    return nullptr;
+  if (!testNames.empty()) {
+    if (failed(finishTests()))
+      return nullptr;
+  } else if (!stepTests.empty() || !debugLocals.empty()) {
+    if (!hasMain) {
+      (void)error("run --debug requires a program with a 'main' block");
+      return nullptr;
+    }
+    std::string code;
+    if (failed(addDebugger(code)))
+      return nullptr;
+    splice(code, "<ent debugger>");
+    if (failed(parseDeclarations()))
+      return nullptr;
+  }
   if (!foundOf.empty()) {
     emitError(FileLineColLoc::get(context, file, 1, 1))
         << "an index found is of '" << foundOf.begin()->getKey()
@@ -7366,17 +7394,8 @@ LogicalResult Parser::finishTests() {
       "system __test_start() { __test_id = __test_select() }\n"
       "system __test_end() { __test_finish() }\n"
       "schedule __test_run() { __test_start()\n";
-  if (!stepTests.empty()) {
-    std::error_code ec;
-    llvm::raw_fd_ostream files(stepTests, ec);
-    if (ec)
-      return error("cannot create debugger source map");
-    for (unsigned i = 1; i <= sourceMgr.getNumBuffers(); ++i)
-      files << sourceMgr.getMemoryBuffer(i)->getBufferIdentifier() << "\n";
-    code.insert(0, "extern proc __test_before_run(line: i32, column: i32)\n"
-                   "extern proc __test_after_run(line: i32, column: i32)\n"
-                   "extern fn __test_statement(line: i32, column: i32, source: i32) -> i32\n");
-  }
+  if (failed(addDebugger(code)))
+    return failure();
   if (!coverageFile.empty()) {
     std::error_code ec;
     llvm::raw_fd_ostream lines(coverageFile, ec);
@@ -7399,8 +7418,157 @@ LogicalResult Parser::finishTests() {
   return parseDeclarations();
 }
 
+LogicalResult Parser::addDebugger(std::string &code) {
+  if (!debugFrames.empty()) {
+    std::error_code ec;
+    llvm::raw_fd_ostream frames(debugFrames, ec);
+    if (ec)
+      return error("cannot create debugger frame map");
+    OpBuilder::InsertionGuard guard(builder);
+    int32_t id = 0;
+    auto instrument = [&](Region &body, StringRef name) {
+      if (body.empty())
+        return;
+      frames << name << "\n";
+      auto mark = [&](int32_t number) {
+        auto at = body.getLoc();
+        Value key = arith::ConstantIntOp::create(builder, at, number, 32);
+        auto call = InvokeOp::create(builder, at, builder.getI32Type(),
+                                     FlatSymbolRefAttr::get(context, "__test_frame"),
+                                     ValueRange{key}, UnitAttr());
+        call->setAttr("ent.debug_step", builder.getUnitAttr());
+      };
+      builder.setInsertionPointToStart(&body.front());
+      mark(++id);
+      builder.setInsertionPoint(body.front().getTerminator());
+      mark(0);
+    };
+    for (auto op : module.getOps<SystemOp>())
+      if (!op->hasAttr("ent.test_name"))
+        instrument(op.getBody(), op.getSymName());
+    for (auto op : module.getOps<FunctionOp>())
+      if (op.getProc())
+        instrument(op.getBody(), op.getSymName());
+    code.insert(0, "extern fn __test_frame(id: i32) -> i32\n");
+  }
+  if (!stepTests.empty()) {
+    std::error_code ec;
+    llvm::raw_fd_ostream files(stepTests, ec);
+    if (ec)
+      return error("cannot create debugger source map");
+    for (auto [source, line] : debugLines)
+      files << source << "\t" << line << "\t"
+            << sourceMgr.getMemoryBuffer(source)->getBufferIdentifier() << "\n";
+    code.insert(0, "extern proc __test_before_run(line: i32, column: i32)\n"
+                   "extern proc __test_after_run(line: i32, column: i32)\n"
+                   "extern fn __test_statement(line: i32, column: i32, source: i32) -> i32\n");
+  }
+  if (!debugLocals.empty()) {
+    std::error_code ec;
+    llvm::raw_fd_ostream out(debugLocals, ec);
+    if (ec)
+      return error("cannot create debugger binding map");
+    for (const auto &description : localDescriptions)
+      out << description << "\n";
+    for (const auto &entry : debugTextTypes)
+      code.insert(0, "extern fn " + entry.getKey().str() +
+                         "(id: i32, content: " + entry.getValue() + ") -> i32\n");
+    code.insert(0, "extern fn __test_local(id: i32, number: i64) -> i32\n"
+                   "extern fn __test_real(id: i32, number: f64) -> i32\n"
+                   "extern fn __test_entity(id: i32, target: i64) -> i32\n");
+  }
+  return success();
+}
+
+// Snapshot only existing SSA values. Never re-evaluate a user expression.
+// IDs 0 and 1 reset the snapshot and identify the current query entity.
+void Parser::captureLocals(Location at) {
+  if (debugLocals.empty())
+    return;
+  auto send = [&](StringRef helper, int32_t id, Value value) {
+    Value key = arith::ConstantIntOp::create(builder, at, id, 32);
+    auto call = InvokeOp::create(builder, at, builder.getI32Type(),
+                                 FlatSymbolRefAttr::get(context, helper),
+                                 ValueRange{key, value}, UnitAttr());
+    call->setAttr("ent.debug_step", builder.getUnitAttr());
+  };
+  Value zero = arith::ConstantIntOp::create(builder, at, 0, 64);
+  send("__test_local", 0, zero);
+  // Entity and index widths are chosen later, by world layout.
+  auto word = [&](Value value) {
+    auto cast = UnrealizedConversionCastOp::create(builder, at, builder.getI64Type(), value);
+    cast->setAttr("ent.debug_word", builder.getUnitAttr());
+    return cast.getResult(0);
+  };
+  Value current;
+  if (inQuery) {
+    current = EntityOp::create(builder, at, EntityType::get(context));
+    send("__test_entity", 1, word(current));
+  }
+  std::map<std::string, const Variable *> visible;
+  for (const auto &scope : scopes)
+    for (const auto &entry : scope)
+      visible[entry.getKey().str()] = &entry.getValue();
+  for (auto &[name, binding] : visible) {
+    if (name.empty() || name == "_")
+      continue;
+    auto id = [&](StringRef type, StringRef kind) {
+      auto desc = (name + "\t" + type + "\t" + kind).str();
+      auto entry = localIds.try_emplace(desc, localIds.size() + 2);
+      if (entry.second)
+        localDescriptions.push_back(desc);
+      return entry.first->getValue();
+    };
+    if (binding->kind == Variable::Ref && current && queryNames.contains(name)) {
+      auto ref = cast<RefType>(binding->value.getType());
+      send("__test_local", id(ref.getComponent().getValue(), "component"), zero);
+      continue;
+    }
+    Value value = binding->kind == Variable::Entity ? current : binding->value;
+    if (!value || (binding->kind != Variable::Value &&
+                   binding->kind != Variable::Entity)) {
+      send("__test_local", id(binding->component.empty() ? "row" : binding->component,
+                              "opaque"), zero);
+      continue;
+    }
+    Type type = value.getType();
+    if (isa<EntityType>(type)) {
+      send("__test_entity", id("entity", "entity"), word(value));
+    } else if (isa<TextType, StringType>(type)) {
+      std::string helper = "__test_text_";
+      if (auto text = dyn_cast<TextType>(type))
+        helper += std::to_string(text.getCapacity());
+      else
+        helper += "dynamic";
+      debugTextTypes[helper] = sourceType(type);
+      send(helper, id(sourceType(type), "text"), value);
+    } else if (isa<EnumType, IndexOfType>(type)) {
+      send("__test_local", id(sourceType(type), "unsigned"), word(value));
+    } else if (type.isF32() || type.isF64()) {
+      if (type.isF32())
+        value = arith::ExtFOp::create(builder, at, builder.getF64Type(), value);
+      send("__test_real", id(sourceType(type), "float"), value);
+    } else if (isa<IntegerType>(type)) {
+      bool positive = isUnsigned(type) || type.isInteger(1);
+      value = bits(at, value);
+      if (!value.getType().isInteger(64)) {
+        if (positive)
+          value = arith::ExtUIOp::create(builder, at, builder.getI64Type(), value);
+        else
+          value = arith::ExtSIOp::create(builder, at, builder.getI64Type(), value);
+      }
+      send("__test_local", id(sourceType(type), positive ? "unsigned" : "signed"), value);
+    } else {
+      send("__test_local", id(sourceType(type), "opaque"), zero);
+    }
+  }
+}
+
 void Parser::emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args) {
+  captureLocals(loc(at));
   auto [line, column] = sourceMgr.getLineAndColumn(at);
+  if (!stepTests.empty())
+    debugLines.emplace(sourceMgr.getMainFileID(), line);
   SmallVector<Value> values;
   for (auto n : {line, column})
     values.push_back(arith::ConstantIntOp::create(builder, loc(at), n, 32));
@@ -8225,7 +8393,13 @@ LogicalResult Parser::parseMainBlock() {
     }
     if (failed(expect(Token::RParen, "')'")))
       return failure();
-    CallOp::create(builder, loc(at), symbol(*schedule), args);
+    auto call = CallOp::create(builder, loc(at), symbol(*schedule), args);
+    if (!stepTests.empty() && !inTest) {
+      auto [line, column] = sourceMgr.getLineAndColumn(at);
+      debugLines.emplace(sourceMgr.getMainFileID(), line);
+      call->setAttr("ent.debug_schedule", builder.getDenseI32ArrayAttr(
+          {static_cast<int32_t>(line), static_cast<int32_t>(column)}));
+    }
     consumeIf(Token::Semicolon);
   }
   return expect(Token::RBrace, "'}'");
@@ -8439,11 +8613,14 @@ void Parser::cover(llvm::SMLoc at, Value condition) {
   if (!inSystem || inTest || !generatorName.empty())
     return;
   if (!stepTests.empty() && !condition && (!inFunction || inProc)) {
+    captureLocals(loc(at));
     // A debugger probe must not introduce a user procedure call into
     // restricted query bodies. Keep its effects visible to the optimizer.
     auto [line, column] = sourceMgr.getLineAndColumn(at);
+    unsigned source = sourceMgr.FindBufferContainingLoc(at);
+    debugLines.emplace(source, line);
     SmallVector<Value> args;
-    for (unsigned n : {line, column, sourceMgr.FindBufferContainingLoc(at)})
+    for (unsigned n : {line, column, source})
       args.push_back(arith::ConstantIntOp::create(builder, loc(at), n, 32));
     auto stop = InvokeOp::create(builder, loc(at), builder.getI32Type(),
                                  FlatSymbolRefAttr::get(context, "__test_statement"),
