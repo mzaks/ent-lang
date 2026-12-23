@@ -1614,6 +1614,44 @@ default is 256. Each attempt has a two-second timeout. Shrinking repeats
 any external effects of the property, so use `--no-shrink` for tests that
 cannot safely repeat those effects.
 
+### Debugging tests
+
+Run `ent test --debug` to pause on a failed check. Use `--step` to pause
+before and after each explicit `run` and at each assertion.
+
+```sh
+tools/ent test --step --filter "two half steps" examples/testing/motion_test.ent
+```
+
+At the first prompt, enter `entities Position` to see the ball at `x=2`.
+Enter `n` and then `entity 0` to see `x=5` after the system runs. Enter
+`n` twice and inspect `entity 0` again to see `x=8` after the schedule.
+Enter `c` to finish the case.
+
+| Command | Effect |
+| --- | --- |
+| `help` | List commands. |
+| `where` | Show the current source location and line. |
+| `world` | Show unique values and live entity counts by archetype. |
+| `uniques` | Show only unique values. |
+| `entities [Component]` | List up to 20 live entities, optionally filtered by component or tag. |
+| `more` | Show the next page. |
+| `entity ID` | Inspect a live entity by number, such as `0` or `#0`. |
+| `inputs` | Show generated values, bounds and source locations. |
+| `next` or `n` | Advance one stop in step mode. |
+| `continue` or `c` | Resume the current case until failure or completion. |
+| `quit` or `q` | Finish this file without further prompts. |
+
+Both modes require serial execution. The inspector shows world state at
+test checkpoints. Each system or schedule runs as a unit. Local variables
+and breakpoints inside systems are unavailable. Continuing or quitting
+preserves the test result and exit status.
+
+For a property, use `--step --seed 42 --case 2` to focus on one generated
+case, or combine `--debug` with `--replay` to inspect a remembered failure.
+Use `inputs` before continuing to inspect the original failing values.
+Shrinking runs without further prompts.
+
 ### Watch mode
 
 ```sh

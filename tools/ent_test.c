@@ -1,12 +1,18 @@
 // Linked only by ent test. Each process runs one case. A completion record
 // distinguishes success from a premature exit, even one with status zero.
-#include "ent_extern.h"
 
 #include <inttypes.h>
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#ifdef ENT_TEST_DEBUG
+#include "ent_debug.h"
+#else
+#include "ent_extern.h"
+#define debug_pause(line, column, failed) ((void)0)
+#endif
 
 static int checked;
 
@@ -55,6 +61,10 @@ ENT_SAME_RESULT int32_t ent___test_cover(int32_t site) {
 }
 
 int32_t ent___test_select(void) {
+#ifdef ENT_TEST_DEBUG
+  // Leave commands for later isolated test processes in the input pipe.
+  setvbuf(stdin, NULL, _IONBF, 0);
+#endif
   const char *id = getenv("ENT_TEST_CASE");
   if (!id)
     exit(2);
@@ -94,6 +104,8 @@ static void record(int32_t line, int32_t column, const char *detail, ...) {
   }
   if (fclose(out))
     exit(2);
+  if (line)
+    debug_pause(line, column, NULL);
   if (line || !checked)
     exit(1);
 }
@@ -237,13 +249,17 @@ float ent___test_any_f32(float lo, float hi, int32_t line, int32_t column) {
 
 void ent___test_assert(int32_t line, int32_t column, bool ok) {
   checked = 1;
-  if (!ok)
+  if (ok)
+    debug_pause(line, column, "Passed check");
+  else
     record(line, column, NULL);
 }
 
 void ent___test_found(int32_t line, int32_t column, bool ok) {
   checked = 1;
-  if (!ok)
+  if (ok)
+    debug_pause(line, column, "Passed check");
+  else
     record(line, column, "required entity field was unavailable");
 }
 
@@ -253,8 +269,10 @@ static const char *const prefix[] = {"", "!= ", "< ", "<= ", "> ", ">= "};
 void ent___test_integer(int32_t line, int32_t column, bool ok, int64_t actual,
                         int64_t expected, int32_t kind, int32_t comparison) {
   checked = 1;
-  if (ok)
+  if (ok) {
+    debug_pause(line, column, "Passed check");
     return;
+  }
   if (kind == 2)
     record(line, column, "actual: %s\nexpected: %s%s",
            actual ? "true" : "false", prefix[comparison],
@@ -270,7 +288,9 @@ void ent___test_integer(int32_t line, int32_t column, bool ok, int64_t actual,
 void ent___test_float(int32_t line, int32_t column, bool ok, double actual,
                       double expected, int32_t comparison) {
   checked = 1;
-  if (!ok)
+  if (ok)
+    debug_pause(line, column, "Passed check");
+  else
     record(line, column, "actual: %.17g\nexpected: %s%.17g", actual,
            prefix[comparison], expected);
 }
@@ -286,6 +306,8 @@ void ent___test_near(int32_t line, int32_t column, double actual,
     record(line, column, "actual: %.17g\nexpected: %.17g\ndifference: %.17g"
                          "\ntolerance: %.17g",
            actual, expected, difference, tolerance);
+  else
+    debug_pause(line, column, "Passed check");
 }
 
 void ent___test_finish(void) { record(0, checked, NULL); }

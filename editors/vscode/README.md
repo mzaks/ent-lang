@@ -31,6 +31,13 @@ Properties appear alongside tests. To repeat a failure, place the cursor inside
 the property and run **ent-lang: Replay Last Property Failure at Cursor**.
 Replay regenerates the saved case against your current code.
 
+Place the cursor in a test and choose **ent-lang: Debug Test at Cursor**
+to inspect a failed check in the integrated terminal. **ent-lang: Step
+Through Test at Cursor** pauses before and after each `run` and at
+assertions. **ent-lang: Debug Last Property Failure at Cursor** replays
+the saved trial. Type `world`, `entities` or `help` in the terminal.
+Use `n` to advance, `c` to resume or `q` to dismiss further prompts.
+
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
 to see missed lines in the editor and Problems panel. The Ent coverage
 output shows totals. Use **ent-lang: Clear Coverage** to remove the warnings.

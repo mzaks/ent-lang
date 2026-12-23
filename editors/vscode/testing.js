@@ -304,6 +304,37 @@ function register(context) {
     for (const uri of files) await load(uri);
   }
 
+  function atCursor() {
+    const editor = vscode.window.activeTextEditor;
+    const file = editor && controller.items.get(key(editor.document.uri));
+    let target;
+    file?.children.forEach(item => {
+      if (item.range.contains(editor.selection.active)) target = item;
+    });
+    return target;
+  }
+
+  async function debugTest(mode) {
+    if (!await workspace.saveAll(false)) return;
+    const target = atCursor();
+    if (!target || (mode === 'replay' && target.description !== 'property'))
+      return vscode.window.showInformationMessage(mode === 'replay'
+        ? 'Place the cursor inside an Ent property.' : 'Place the cursor inside an Ent test or property.');
+    const folder = workspace.getWorkspaceFolder(target.uri);
+    const cwd = folder?.uri.fsPath || path.dirname(target.uri.fsPath);
+    const config = workspace.getConfiguration('ent', target.uri);
+    const driver = driverPath(config.get('test.path'), folder ? [cwd] : []);
+    if (!driver) return vscode.window.showErrorMessage('Install the Ent SDK or set ent.test.path.');
+    // ProcessExecution keeps quoted test literals out of the shell.
+    const args = ['test', mode === 'step' ? '--step' : '--debug',
+      mode === 'replay' ? '--replay' : '--remember', '--literal', target.id, target.uri.fsPath];
+    const task = new vscode.Task({ type: 'ent-debug', mode }, folder || vscode.TaskScope.Workspace,
+      'Inspect ' + target.label, 'Ent', new vscode.ProcessExecution(driver, args, { cwd }));
+    task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true,
+      panel: vscode.TaskPanelKind.Dedicated, clear: true };
+    await vscode.tasks.executeTask(task);
+  }
+
   controller.refreshHandler = refresh;
   controller.resolveHandler = item => item ? undefined : refresh();
   context.subscriptions.push(controller, watched,
@@ -312,15 +343,12 @@ function register(context) {
     workspace.onDidOpenTextDocument(update),
     workspace.onDidChangeTextDocument(event => update(event.document)),
     workspace.onDidChangeWorkspaceFolders(refresh),
+    vscode.commands.registerCommand('ent.debugTest', () => debugTest('debug')),
+    vscode.commands.registerCommand('ent.stepTest', () => debugTest('step')),
+    vscode.commands.registerCommand('ent.debugProperty', () => debugTest('replay')),
     vscode.commands.registerCommand('ent.replayProperty', async () => {
-      const editor = vscode.window.activeTextEditor;
-      const file = editor && controller.items.get(key(editor.document.uri));
-      let target;
-      file?.children.forEach(item => {
-        if (item.description === 'property' && item.range.contains(editor.selection.active))
-          target = item;
-      });
-      if (!target) {
+      const target = atCursor();
+      if (target?.description !== 'property') {
         vscode.window.showInformationMessage('Place the cursor inside an Ent property to replay it.');
         return;
       }

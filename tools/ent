@@ -7,6 +7,7 @@
   ent fmt [--check | --stdout] [file.ent ...]
   ent check [program.ent] [-I dir]
   ent test [file.ent | directory ...] [--list] [--filter text] [--coverage] [--watch] [-I dir]
+           [--debug | --step]
   ent mutate [file.ent | directory ...] [--list] [--source file.ent] [--limit N]
   ent build [program.ent] [-o program] [-I dir] [more.c ...]
   ent run   [program.ent] [-I dir] [more.c ...] [-- arguments]
@@ -1781,6 +1782,8 @@ def build(arguments, output, directory):
     # program's machine code are then of.)
     # (On many threads its indexes are made so.)
     imported = os.path.join(directory, stem + ".imported.mlir")
+    if getattr(arguments, "step", False):
+        includes.append("--ent-step-tests")
     if getattr(arguments, "coverage_map", None):
         includes.append("--ent-coverage=" + arguments.coverage_map)
     if getattr(arguments, "mutation_file", None):
@@ -1824,7 +1827,9 @@ def build(arguments, output, directory):
     run([optimise, imported, indexes, "--mlir-print-debuginfo",
          "--mlir-print-op-on-diagnostic=false", "-o", module])
     header = os.path.join(directory, "ent_world.h")
-    run([translate, "--ent-to-c-header", module, "-o", header])
+    debug = getattr(arguments, "debug", False)
+    run([translate, "--ent-to-c-header", module, "-o", header]
+        + (["--ent-test-inspector"] if debug else []))
     # (A web page's memory is at most 4 GB, the world and all else: one
     # made for a machine may be larger, of capacities it never uses.)
     if arguments.web:
@@ -2038,6 +2043,9 @@ def build(arguments, output, directory):
             command = [cc, "-O2", "-ffp-contract=off", *cpu_flags(), *pic,
                        "-I", directory, *VENDORED, *cuda, *web,
                        *mpi, "-c", path, "-o", built]
+            if debug and path in (os.path.join(ROOT, "devices", "memory.c"),
+                                  os.path.join(ROOT, "tools", "ent_test.c")):
+                command.insert(1, "-DENT_TEST_DEBUG")
             compiled_object(command, path, built,
                             [arg for flag, arg in zip(command, command[1:])
                              if flag == "-I"], host, directory,
@@ -3699,6 +3707,8 @@ def test_sources(argv, driver):
         prog="ent test", description="Run native Ent tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
+    parser.add_argument("--debug", action="store_true", help="inspect the live world at failed checks")
+    parser.add_argument("--step", action="store_true", help="pause before and after each run and at assertions")
     parser.add_argument("--watch", action="store_true", help="rerun affected suites on changes")
     parser.add_argument("--report-junit", metavar="FILE", help="create a JUnit XML test report")
     parser.add_argument("--min-coverage", type=percent, metavar="PERCENT", help="minimum line coverage")
@@ -3731,6 +3741,9 @@ def test_sources(argv, driver):
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
     parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
     options = parser.parse_args(argv)
+    options.debug = options.debug or options.step
+    if options.debug and (options.list or options.parallel):
+        parser.error("--debug and --step require a serial test run")
     if options.clear_coverage:
         if len(argv) != 1:
             parser.error("--clear-coverage must be used alone")
@@ -3805,6 +3818,8 @@ def run_tests(options, driver, report):
         args = driver.parse_args(["test", program, runtime, "--no-cache"])
         args.I = options.I
         args.parallel = options.parallel
+        args.debug = options.debug
+        args.step = options.step
         args.threads = options.threads
         try:
             if options.watch:
@@ -3851,6 +3866,13 @@ def run_tests(options, driver, report):
                     if sites:
                         env.update(ENT_LINE_COUNT=str(max(sites)), ENT_LINE_HITS=os.path.join(work, "hits"))
                 for index, name, literal, inputs in cases:
+                    if options.debug:
+                        env.update(ENT_DEBUG_FILE=os.path.abspath(program), ENT_DEBUG_NAME=name,
+                                   ENT_DEBUG_QUIET=os.path.join(work, "debug-quiet"))
+                        if options.step:
+                            env["ENT_DEBUG_STEP"] = "1"
+                        else:
+                            env.pop("ENT_DEBUG_STEP", None)
                     if inputs is not None:
                         result = run_property(executable, env, program, lines, index, name, inputs, options)
                         if options.remember and not result["passed"]:

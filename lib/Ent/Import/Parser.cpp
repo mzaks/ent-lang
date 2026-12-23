@@ -42,6 +42,10 @@
 using namespace mlir;
 using namespace mlir::ent;
 
+static llvm::cl::opt<bool> stepTests(
+    "ent-step-tests", llvm::cl::Hidden,
+    llvm::cl::desc("Pause on test system and schedule boundaries"));
+
 static llvm::cl::opt<std::string> coverageFile(
     "ent-coverage", llvm::cl::Hidden,
     llvm::cl::desc("Write source lines and instrument executable statements"));
@@ -7232,7 +7236,11 @@ LogicalResult Parser::parseTestRun() {
     ScheduleOp::ensureTerminator(schedule->getRegion(0), builder, loc(at));
     target = symbol(id);
   }
+  if (stepTests)
+    emitTestCheck(at, "__test_before_run", {});
   CallOp::create(builder, loc(at), target, args);
+  if (stepTests)
+    emitTestCheck(at, "__test_after_run", {});
   return success();
 }
 
@@ -7358,6 +7366,9 @@ LogicalResult Parser::finishTests() {
       "system __test_start() { __test_id = __test_select() }\n"
       "system __test_end() { __test_finish() }\n"
       "schedule __test_run() { __test_start()\n";
+  if (stepTests)
+    code.insert(0, "extern proc __test_before_run(line: i32, column: i32)\n"
+                   "extern proc __test_after_run(line: i32, column: i32)\n");
   if (!coverageFile.empty()) {
     std::error_code ec;
     llvm::raw_fd_ostream lines(coverageFile, ec);

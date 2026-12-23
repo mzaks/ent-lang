@@ -120,5 +120,55 @@
     "shell": {
       "program": "sh"
     }
+  },
+  {
+    "label": "Ent: debug $ZED_CUSTOM_ent_test",
+    "tags": [
+      "ent-test",
+      "ent-property"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_TITLE": "$ZED_CUSTOM_ent_test"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --debug --remember --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: step through $ZED_CUSTOM_ent_test",
+    "tags": [
+      "ent-test",
+      "ent-property"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_TITLE": "$ZED_CUSTOM_ent_test"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --step --remember --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
+  },
+  {
+    "label": "Ent: debug last failure of $ZED_CUSTOM_ent_test",
+    "tags": [
+      "ent-property"
+    ],
+    "env": {
+      "ENT_SOURCE": "$ZED_FILE",
+      "ENT_TITLE": "$ZED_CUSTOM_ent_test"
+    },
+    "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --debug --replay --literal \"$ENT_TITLE\" \"$ENT_SOURCE\"",
+    "save": "all",
+    "reveal": "always",
+    "shell": {
+      "program": "sh"
+    }
   }
 ]

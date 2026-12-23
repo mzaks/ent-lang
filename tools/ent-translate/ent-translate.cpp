@@ -13,6 +13,7 @@
 #include "mlir/Tools/mlir-translate/MlirTranslateMain.h"
 #include "mlir/Tools/mlir-translate/Translation.h"
 #include "llvm/ADT/StringSet.h"
+#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/FormatVariadic.h"
 
 #include <functional>
@@ -518,6 +519,107 @@ static LogicalResult emitExternHeader(ModuleOp module, raw_ostream &os) {
   emitLanguageClose(os);
   os << "\n#endif // ENT_GENERATED_EXTERN_H\n";
   return success();
+}
+
+static llvm::cl::opt<bool> testInspector(
+    "ent-test-inspector", llvm::cl::Hidden,
+    llvm::cl::desc("Emit a read-only world visitor for ent test --debug"));
+
+/// Use the same typed accessors as a C host. The generated visitor knows
+/// the layout, while the test runtime handles commands, filtering and paging.
+static void inspectValue(raw_ostream &os, Type type, StringRef expr) {
+  os << "    { " << getCType(type) << " v = " << expr << "; ";
+  if (type.isInteger(1))
+    os << "fputs(v ? \"true\" : \"false\", stderr);";
+  else if (isa<EntityType>(type))
+    os << "if (v == ENT_NO_ENTITY) fputs(\"none\", stderr); "
+          "else fprintf(stderr, \"#%llu\", (unsigned long long)v);";
+  else if (auto text = dyn_cast<TextType>(type))
+    os << "debug_text(v.bytes, v.length, " << text.getCapacity() << ");";
+  else if (isa<StringType>(type))
+    os << "debug_text(v ? v->bytes : \"\", v ? v->length : 0, 256);";
+  else if (isa<FloatType>(type))
+    os << "fprintf(stderr, \"%.17g\", (double)v);";
+  else if (getCType(type).starts_with("uint"))
+    os << "fprintf(stderr, \"%llu\", (unsigned long long)v);";
+  else
+    os << "fprintf(stderr, \"%lld\", (long long)v);";
+  os << " }\n";
+}
+
+static void emitInspector(const WorldLayout &layout, raw_ostream &os) {
+  os << "\n#ifdef ENT_TEST_DEBUG\n"
+        "static void debug_visit(ent_world *w, struct debug_query *q) {\n";
+  os << "  if (q->mode == DEBUG_WORLD || q->mode == DEBUG_UNIQUES) {\n";
+  for (const WorldResource &resource : layout.resources) {
+    auto op = resource.op;
+    StringRef name = op.getSymName();
+    if (name == "__test_id" ||
+        (name.starts_with("for_count_") && op->hasAttr(WorldLayout::kTransientAttr)))
+      continue;
+    for (const auto &field : resource.fields) {
+      StringRef key = field.field.getValue();
+      os << "    fputs(\"  " << name;
+      if (key != "value")
+        os << "." << key;
+      os << " = \", stderr);\n";
+      inspectValue(os, field.type, "*ent_" + toIdentifier(name) + "_" +
+                                      toIdentifier(key) + "(w)");
+      os << "    fputc('\\n', stderr);\n";
+    }
+  }
+  os << "    if (q->mode == DEBUG_UNIQUES) return;\n  }\n";
+  for (const WorldArchetype &arch : layout.archetypes) {
+    auto op = arch.op;
+    std::string base = "ent_" + toIdentifier(op.getSymName()) + "_";
+    os << "  { int64_t n = " << base << "count(w);\n"
+       << "    if (q->mode == DEBUG_WORLD) debug_count(q, \"";
+    llvm::interleaveComma(op.getComponents(), os, [&](Attribute held) {
+      os << cast<FlatSymbolRefAttr>(held).getValue();
+    });
+    os << "\", n);\n"
+          "    else for (int64_t row = q->mode == DEBUG_ENTITY ? q->row : 0; row < n; ++row) {\n"
+          "      if (q->mode == DEBUG_ENTITY && q->archetype != " << arch.index << ") break;\n"
+          "      ent_entity id = ";
+    if (layout.entities.hasIds())
+      os << base << "id(w)[row];\n";
+    else
+      os << "((uint64_t)" << arch.index << " << ENT__ROW_BITS) | row;\n";
+    os << "      if (q->mode == DEBUG_ENTITY && q->id != id) continue;\n";
+    auto present = [&](FlatSymbolRefAttr component) {
+      if (!op.isOptional(component))
+        return std::string("1");
+      return base + toIdentifier(component.getValue()) + "_present(w)[row]";
+    };
+    os << "      if (*q->filter && !(0";
+    for (Attribute attr : op.getComponents()) {
+      auto component = cast<FlatSymbolRefAttr>(attr);
+      os << " || (" << present(component) << " && debug_matches(q, \""
+         << component.getValue() << "\"))";
+    }
+    os << ")) continue;\n"
+          "      if (q->seen++ < q->skip) continue;\n"
+          "      if (!debug_begin(q, id)) return;\n";
+    for (Attribute attr : op.getComponents()) {
+      auto component = cast<FlatSymbolRefAttr>(attr);
+      auto name = component.getValue();
+      os << "      if (" << present(component) << ") {\n"
+         << "        fputs(\"  " << name << "\", stderr);\n";
+      for (const auto &col : arch.columns) {
+        if (col.isStamp() || col.isPresence() || col.component.getValue() != name)
+          continue;
+        StringRef key = col.field.getValue();
+        os << "        fputs(\" " << key << "=\", stderr);\n";
+        inspectValue(os, col.type, base + toIdentifier(name) + "_" +
+                                       toIdentifier(key) + "(w)[row]");
+      }
+      os << "      }\n";
+    }
+    os << "      fputc('\\n', stderr);\n"
+          "      if (q->mode == DEBUG_ENTITY) return;\n"
+          "    }\n  }\n";
+  }
+  os << "}\n#endif\n";
 }
 
 /// Emit the C API of the world and the schedules of `module`: creation,
@@ -1295,6 +1397,8 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
 
   if (failed(emitFunctions(module, os, claim)))
     return failure();
+  if (testInspector)
+    emitInspector(*layout, os);
   emitLanguageClose(os);
 
   os << "\n#endif // ENT_GENERATED_WORLD_H\n";

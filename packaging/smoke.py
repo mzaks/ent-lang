@@ -52,6 +52,11 @@ def smoke(archive, work):
                                       "--coverage-report", coverage, "--report", report,
                                       "--min-coverage", "100", "--report-junit", junit):
         raise RuntimeError("SDK native tests failed")
+    step = run("ent", "test", "--step", "--filter", "two half steps",
+               sdk / "examples/testing/motion_test.ent",
+               input="entities Position\nn\nentity 0\nc\n", stderr=subprocess.STDOUT)
+    if "motion.Position x=2" not in step or "motion.Position x=5" not in step:
+        raise RuntimeError(f"SDK test debugger failed\n{step}")
     lines = json.loads(coverage.read_text())
     if xml.parse(junit).getroot().get("tests") != "6":
         raise RuntimeError("SDK JUnit report failed")

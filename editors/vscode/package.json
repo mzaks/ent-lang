@@ -2,7 +2,7 @@
   "name": "ent-lang",
   "displayName": "ent-lang",
   "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "ent-lang",
   "license": "MIT",
   "icon": "icons/ent-lang.png",
@@ -53,6 +53,8 @@
     "menus": {
       "editor/context": [
         { "command": "ent.coverageFile", "when": "editorLangId == ent", "group": "testing" },
+        { "command": "ent.debugTest", "when": "editorLangId == ent", "group": "testing" },
+        { "command": "ent.stepTest", "when": "editorLangId == ent", "group": "testing" },
         { "command": "ent.mutateFile", "when": "editorLangId == ent", "group": "testing" },
         { "command": "ent.replayProperty", "when": "editorLangId == ent", "group": "testing" }
       ]
@@ -66,6 +68,9 @@
       { "command": "ent.coverageFile", "title": "ent-lang: Coverage for Test File" },
       { "command": "ent.coverageProject", "title": "ent-lang: Coverage for Project" },
       { "command": "ent.clearCoverage", "title": "ent-lang: Clear Coverage" },
+      { "command": "ent.debugTest", "title": "ent-lang: Debug Test at Cursor" },
+      { "command": "ent.stepTest", "title": "ent-lang: Step Through Test at Cursor" },
+      { "command": "ent.debugProperty", "title": "ent-lang: Debug Last Property Failure at Cursor" },
       { "command": "ent.restartServer", "title": "ent-lang: Restart the language server" }
     ]
   },

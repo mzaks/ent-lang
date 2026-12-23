@@ -59,6 +59,23 @@ exports.run = async function () {
   await delay(150);
   const seed = await check('testing.runAtCursor', [prop]);
   assert.equal(await check('ent.replayProperty', [prop]), seed);
+  // The actual terminal task must select only the test at the cursor.
+  editor.selection = new vscode.Selection(1, 6, 1, 6);
+  let exit;
+  const ended = vscode.tasks.onDidEndTaskProcess(event => {
+    if (event.execution.task.definition.type === 'ent-debug') exit = event.exitCode;
+  });
+  await vscode.commands.executeCommand('ent.stepTest');
+  for (let n = 0; n < 60 && !vscode.window.activeTerminal; n++) await delay(100);
+  const terminal = vscode.window.activeTerminal;
+  assert.ok(terminal);
+  await delay(500);
+  terminal.sendText('world');
+  terminal.sendText('continue');
+  for (let n = 0; n < 200 && exit === undefined; n++) await delay(100);
+  ended.dispose();
+  assert.equal(exit, 0);
+  await vscode.window.showTextDocument(file.uri);
   const edit = new vscode.WorkspaceEdit();
   edit.replace(file.uri, new vscode.Range(0, 0, editor.document.lineCount, 0),
     'fn qualifies(n: i32) -> bool { n >= 10 }\ntest "above" { assert qualifies(11) }\n');

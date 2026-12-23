@@ -13,11 +13,11 @@ os.environ["ENT_BIN"] = str(Path(shutil.which(sys.argv[1])).parent)
 os.environ["LLVM_PREFIX"] = str(Path(shutil.which(sys.argv[2])).parents[1])
 
 
-def run(task, status=0):
+def run(task, status=0, commands=""):
     env = dict(os.environ)
     env.update({key: captures[value] for key, value in task.get("env", {}).items()})
     result = subprocess.run([task["shell"]["program"], "-c", task["command"]],
-                            env=env, text=True, timeout=60, stdout=subprocess.PIPE,
+                            env=env, input=commands, text=True, timeout=60, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT)
     assert result.returncode == status, result.stdout
     return result.stdout
@@ -33,14 +33,17 @@ with tempfile.TemporaryDirectory() as work:
     suite.write_text(f'test {title} {{ assert true }}\n'
                      'test "a" { assert false }\n')
     captures = {"$ZED_FILE": str(suite), "$ZED_CUSTOM_ent_test": title}
-    single, file, listing, project, replay, preview, mutate, mutate_project, coverage, all_coverage, clear = tasks
+    (single, file, listing, project, replay, preview, mutate, mutate_project,
+     coverage, all_coverage, clear, debug, step, debug_replay) = tasks
     assert "ent-test" in single["tags"]
     assert "1 passed, 0 failed" in run(single)
+    assert "Passed check" in run(step, commands="where\nc\n")
     assert f"{suite}:2:12: assertion failed" in run(file, 1)
     assert "a case_test.ent:2:1  a" in run(listing)
     assert "1 passed, 1 failed" in run(project, 1)
     captures["$ZED_CUSTOM_ent_test"] = '"a"'
     assert "0 passed, 1 failed" in run(single, 1)
+    assert "Failed check" in run(debug, 1, "world\nc\n")
 
     suite.write_text("""generator proc choose() -> i32 {
   let n = any(i32, 0, 100)
@@ -59,6 +62,8 @@ test "threshold extra" { assert true }
     failure = run(single, 1)
     assert "case: 2" in failure and "actual: 7" in failure and "0 passed, 1 failed" in failure
     assert run(replay, 1) == failure
+    paused = run(debug_replay, 1, "inputs\nc\n")
+    assert paused.count("Failed check") == 1 and "int 100 0 100" in paused, paused
     suite.write_text(suite.read_text().replace("n < 7", "n <= 100"))
     assert "1 passed, 0 failed" in run(replay)
 

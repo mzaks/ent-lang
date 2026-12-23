@@ -228,6 +228,20 @@ The runner prints the reduced inputs and a replay command. Use `--no-shrink`
 to inspect the original failure. See
 [property tests](docs/syntax.md#property-tests) for bounds and replay options.
 
+### Debugging tests
+
+Run `ent test --debug` to pause on a failed check. Use `--step` to pause
+before and after each explicit `run` and at each assertion.
+
+```sh
+tools/ent test --step --filter "two half steps" examples/testing/motion_test.ent
+```
+
+At the first prompt, enter `entities Position` to see the ball at `x=2`.
+Enter `n` and then `entity 0` to see `x=5` after the system runs. Enter
+`n` twice and inspect `entity 0` again to see `x=8` after the schedule.
+Enter `c` to finish the case. See the [debugger commands](docs/syntax.md#debugging-tests).
+
 ### Watch mode
 
 Run `ent test --watch` while editing. Each save reruns the affected test

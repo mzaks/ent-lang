@@ -51,6 +51,11 @@
 static _Thread_local void *ent_world_base = 0;
 static _Thread_local size_t ent_world_length = 0;
 
+#ifdef ENT_TEST_DEBUG
+static _Thread_local void *test_world;
+void *ent_test_world(void) { return test_world; }
+#endif
+
 #ifndef _WIN32
 static void ent_world_fails(const char *what) {
   fprintf(stderr, "ent: no memory for the world (%s): %s\n", what,
@@ -112,6 +117,9 @@ void *ent_world_memory(int64_t bytes) {
   ent_world_length = length;
   uintptr_t at = ((uintptr_t)base + ENT_WORLD_ALIGNMENT - 1) &
                  ~(uintptr_t)(ENT_WORLD_ALIGNMENT - 1);
+#ifdef ENT_TEST_DEBUG
+  test_world = (void *)at;
+#endif
   return (void *)at;
 }
 
@@ -215,6 +223,9 @@ void ent_world_free(void *world) {
     ;
 #else
     munmap(ent_world_base, ent_world_length);
+#endif
+#ifdef ENT_TEST_DEBUG
+  test_world = NULL;
 #endif
   ent_world_base = 0;
   ent_world_length = 0;

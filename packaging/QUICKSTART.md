@@ -54,6 +54,9 @@ test "negative numbers have positive squares" {
 }
 ```
 
+Use `ent test --debug` to pause on failure or `ent test --step` to pause at each
+run and assertion. Type `help` at the prompt to see the inspection commands.
+
 Use `ent test --list` to see test names and `ent test --filter negative`
 to run matching cases. Each test starts in its own process. See
 `examples/testing` in the SDK for examples using prefabs, procedures, queries

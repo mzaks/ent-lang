@@ -103,7 +103,7 @@ Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
 From the directory containing the VSIX run
 
 ```sh
-code --install-extension ent-lang-0.6.0.vsix
+code --install-extension ent-lang-0.7.0.vsix
 ```
 
 Alternatively use **Extensions: Install from VSIX** in the command palette.
@@ -127,6 +127,13 @@ Use Test Explorer to run a file, a selection or the whole workspace.
 Properties appear alongside tests. To repeat a failure, place the cursor inside
 the property and run **ent-lang: Replay Last Property Failure at Cursor**.
 Replay regenerates the saved case against your current code.
+
+Place the cursor in a test and choose **ent-lang: Debug Test at Cursor**
+to inspect a failed check in the integrated terminal. **ent-lang: Step
+Through Test at Cursor** pauses before and after each `run` and at
+assertions. **ent-lang: Debug Last Property Failure at Cursor** replays
+the saved trial. Type `world`, `entities` or `help` in the terminal.
+Use `n` to advance, `c` to resume or `q` to dismiss further prompts.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
 to see missed lines in the editor and Problems panel. The Ent coverage
@@ -192,6 +199,11 @@ project's test locations or **Ent: test project** for all discovered cases.
 The tasks save edited buffers first and use `sh` and the worktree's
 `./tools/ent` if present, otherwise `ent` on PATH. Open the repository
 root to use the checkout's driver.
+
+The run menu also offers **Ent: debug**, **Ent: step through** and, for
+properties, **Ent: debug last failure of**. Enter commands in the task
+terminal. Try `entities Position` and `n` in the last motion test to see
+how a system changes the ball's position. Use `help` to list commands.
 
 Choose **Ent: coverage for test file** or **Ent: coverage for project**
 to mark missed lines in open Ent files. **Ent: clear coverage** removes
