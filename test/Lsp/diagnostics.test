@@ -13,6 +13,12 @@
 // RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MISSING
 // MISSING: cannot find module 'shapes'
 // RUN: %cached-ent check -I %S/Inputs/project/game %t.ent
+// RUN: echo "import consle" > %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MODULE
+// MODULE: help: Replace 'consle' with 'console'
+// RUN: echo "schedule start() {} main { strat() }" > %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=SCHEDULE
+// SCHEDULE: help: Replace 'strat' with 'start'
 // RUN: echo "component Point { x: f32, y: f32, z: i32 }" > %t.ent
 // RUN: echo "world { spawn { Point { x: 1.0 } } }" >> %t.ent
 // RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=FIELDS

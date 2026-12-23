@@ -446,10 +446,11 @@ struct EntWorldMap : public mlir::ent::impl::EntWorldMapBase<EntWorldMap> {
 
     // What each system does.
     llvm::DenseMap<Operation *, SystemAccess> accesses;
+    StampPlan stamps = StampPlan::compute(module);
     for (Operation &op : module.getOps()) {
       if (!isa<SystemOp, ExternOp>(op))
         continue;
-      SystemAccess access = computeAccess(&op, map.archetypes);
+      SystemAccess access = computeAccess(&op, map.archetypes, &stamps);
       accesses[&op] = access;
       StringRef name = SymbolTable::getSymbolName(&op).getValue();
       auto system = dyn_cast<SystemOp>(op);

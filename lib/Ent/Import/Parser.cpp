@@ -821,6 +821,8 @@ private:
   LogicalResult parseWorld();
   LogicalResult parseDeclarations();
   LogicalResult parseImport();
+  StringRef declaredAs(StringRef name);
+  std::string notRun(bool inMain);
   LogicalResult parseMainBlock();
   FailureOr<ArrayAttr> parseNameList(StringRef what);
 
@@ -8125,7 +8127,12 @@ LogicalResult Parser::emitCondition(const Expr &expr) {
 LogicalResult Parser::parseSchedule() {
   llvm::SMLoc at = token.loc;
   FailureOr<std::string> name = identifier("a schedule name");
-  if (failed(name) || failed(expect(Token::LParen, "'('")))
+  if (failed(name))
+    return failure();
+  if (token.is(Token::LBrace) || token.isKeyword("run_if"))
+    return error(at, "a schedule has its parameters after its name, '()' if "
+                     "there are none: 'schedule " + *name + "() { .. }'");
+  if (failed(expect(Token::LParen, "'('")))
     return failure();
   SmallVector<std::pair<std::string, Type>> params;
   while (!token.is(Token::RParen)) {
@@ -8190,6 +8197,8 @@ LogicalResult Parser::parseSchedule() {
     return failure();
   while (!token.is(Token::RBrace)) {
     llvm::SMLoc callAt = token.loc;
+    if (std::string why = notRun(/*inMain=*/false); !why.empty())
+      return error(callAt, why);
     FailureOr<std::string> system = identifier("a system to run");
     if (failed(system) || failed(expect(Token::LParen, "'('")))
       return failure();
@@ -8328,6 +8337,9 @@ LogicalResult Parser::parseMain() {
   if (hasMain)
     return error(at, "a program has one 'main'");
   hasMain = true;
+  if (token.is(Token::LParen))
+    return error(at, "'main' has no parameters and no parentheses: "
+                     "'main { .. }'");
   OperationState state(loc(at), MainOp::getOperationName());
   Region *body = state.addRegion();
   body->push_back(new Block());
@@ -8340,6 +8352,51 @@ LogicalResult Parser::parseMain() {
     return failure();
   MainOp::ensureTerminator(main->getRegion(0), builder, loc(at));
   return success();
+}
+
+/// What the source has declared under `name`, before or after this place.
+StringRef Parser::declaredAs(StringRef name) {
+  unsigned buffer = sourceMgr.FindBufferContainingLoc(token.loc);
+  StringRef text = sourceMgr.getMemoryBuffer(buffer)->getBuffer();
+  for (const SourceScan::Word &word : scanEnt(text).declarations)
+    if (word.name == name)
+      return word.keyword == "schedule" ? "schedule"
+             : StringRef(word.keyword).ends_with("system") ? "system"
+                                                           : "";
+  return "";
+}
+
+/// Why what comes next in `main` or in a schedule runs nothing, if it looks
+/// like something else that is written often. Empty if it does not.
+std::string Parser::notRun(bool inMain) {
+  std::string where = inMain ? "'main'" : "a schedule";
+  std::string what = inMain ? "schedules" : "systems";
+  for (StringRef word : {"spawn", "despawn", "for", "let", "if", "while",
+                         "return", "add", "remove"}) {
+    if (!token.isKeyword(word))
+      continue;
+    Lexer ahead = lexer;
+    // (Unless it is the name of one.)
+    if (ahead.next().is(Token::LParen) &&
+        (systems.count(word) || schedules.count(word)))
+      return {};
+    std::string why = "'" + word.str() + "' is for a system: " + where +
+                      " only runs " + what;
+    if (word == "spawn")
+      why += ". What is there from the start goes in 'world { spawn { .. } }'";
+    return why;
+  }
+  if (!token.is(Token::Identifier) || token.isKeyword("loop"))
+    return {};
+  Lexer ahead = lexer;
+  Token next = ahead.next();
+  std::string name = token.spelling.str();
+  // `name` alone, before the next one or the end.
+  if ((next.is(Token::Identifier) || next.is(Token::RBrace) ||
+       next.is(Token::Semicolon)) &&
+      (systems.count(name) || schedules.count(name)))
+    return "'" + name + "' is run with parentheses: '" + name + "()'";
+  return {};
 }
 
 // { step* } of main or of a loop in it, at the builder's insertion point.
@@ -8375,13 +8432,26 @@ LogicalResult Parser::parseMainBlock() {
       consumeIf(Token::Semicolon);
       continue;
     }
+    if (std::string why = notRun(/*inMain=*/true); !why.empty())
+      return error(at, why);
     FailureOr<std::string> schedule = identifier("a schedule to run or 'loop'");
     if (failed(schedule) || failed(expect(Token::LParen, "'('")))
       return failure();
     auto known = schedules.find(*schedule);
-    if (known == schedules.end())
+    if (known == schedules.end()) {
+      StringRef later = declaredAs(*schedule);
+      if (systems.count(*schedule) || later == "system")
+        return error(at, "'" + *schedule +
+                             "' is a system, and 'main' runs schedules; "
+                             "declare one before it that runs the system: "
+                             "'schedule frame() { " + *schedule + "() }'");
+      if (later == "schedule")
+        return error(at, "schedule '" + *schedule +
+                             "' is declared after 'main'; it has to be "
+                             "before it");
       return error(at, "unknown schedule '" + *schedule +
                            "'; 'main' runs schedules, declared before it");
+    }
     SmallVector<mlir::Value> args;
     while (!token.is(Token::RParen)) {
       FailureOr<ExprPtr> arg = parseExpr();

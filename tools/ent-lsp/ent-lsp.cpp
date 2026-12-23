@@ -54,6 +54,7 @@
 #include "llvm/Support/SHA256.h"
 
 #include <chrono>
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -664,7 +665,10 @@ static bool maskFailure(std::string &copy, const SourceTypes &types,
 using Overlay = std::map<std::string, StringRef>;
 Analysis analyze(StringRef path, StringRef text,
                  ArrayRef<std::string> directories, ProjectFiles &files,
-                 const Overlay *overlay = nullptr, bool preview = false) {
+                 const Overlay *overlay = nullptr, bool preview = false,
+                 llvm::function_ref<bool()> abandoned = {}) {
+  // (Between the steps: nobody waits for what a newer edit replaced.)
+  auto given = [&] { return abandoned && abandoned(); };
   Analysis analysis;
   ModuleSearch search(files, path);
   MLIRContext context(overlay ? MLIRContext::Threading::DISABLED
@@ -746,7 +750,7 @@ Analysis analyze(StringRef path, StringRef text,
     size_t previous = 0;
     std::optional<completion::Locals> original;
     llvm::StringSet<> dependent;
-    for (unsigned attempt = 1; attempt < maxAttempts; ++attempt) {
+    for (unsigned attempt = 1; attempt < maxAttempts && !given(); ++attempt) {
       auto fresh = ArrayRef<Finding>(analysis.findings).drop_front(previous);
       auto error = llvm::find_if(fresh, [](const Finding &f) {
         return f.severity == DiagnosticSeverity::Error;
@@ -801,7 +805,7 @@ Analysis analyze(StringRef path, StringRef text,
                                  std::move(guess.place),
                                  std::move(guess.message),
                                  {}});
-  if (!module)
+  if (!module || given())
     return analysis;
   analysis.parsed = true;
   library = module->getOps<MainOp>().empty();
@@ -810,15 +814,20 @@ Analysis analyze(StringRef path, StringRef text,
   // apart.
   {
     OwningOpRef<ModuleOp> copy(cast<ModuleOp>(module->getOperation()->clone()));
-    PassManager passes(&context);
-    passes.addPass(createEntSchedule(EntScheduleOptions{/*explain=*/true}));
-    if (!overlay)
-      passes.addPass(createEntLowerToLoops());
-    (void)passes.run(*copy);
+    PassManager schedule(&context), lower(&context);
+    schedule.addPass(createEntSchedule(EntScheduleOptions{/*explain=*/true}));
+    lower.addPass(createEntLowerToLoops());
+    if (succeeded(schedule.run(*copy)) && !overlay && !given())
+      (void)lower.run(*copy);
   }
+  if (given())
+    return analysis;
 
   bool inferred = succeeded(inferArchetypes(*module));
   SmallVector<ArchetypeOp> archetypes(module->getOps<ArchetypeOp>());
+  StampPlan stamps;
+  if (inferred)
+    stamps = StampPlan::compute(*module);
   for (Operation &op : module->getOps()) {
     auto [keyword, kind] = describe(&op);
     if (keyword.empty())
@@ -844,7 +853,7 @@ Analysis analyze(StringRef path, StringRef text,
     if (declaration.place.file.empty())
       continue;
     if (inferred && isa<SystemOp, ExternOp>(op)) {
-      SystemAccess access = computeAccess(&op, archetypes);
+      SystemAccess access = computeAccess(&op, archetypes, &stamps);
       auto collect = [](const auto &columns, auto &result) {
         for (auto [archetype, component, field] : columns)
           if (!component.getValue().empty())
@@ -1167,7 +1176,7 @@ static llvm::json::Object markdown(std::string value) {
 //===----------------------------------------------------------------------===//
 
 struct Document {
-  std::string text;
+  std::string path, text;
   int64_t version = 0;
   Analysis latest;
   completion::Locals locals;
@@ -1439,11 +1448,54 @@ class Server {
 public:
   Server(std::vector<std::string> directories)
       : directories(std::move(directories)) {}
+  ~Server() { stop(); }
+
+  /// A handler, with what the server knows to itself.
+  template <auto Method, typename Param> void locked(const Param &params) {
+    std::lock_guard<std::mutex> lock(state);
+    (this->*Method)(params);
+  }
+  template <auto Method, typename Param, typename Result>
+  void answer(const Param &params, lsp::Callback<Result> reply) {
+    std::lock_guard<std::mutex> lock(state);
+    (this->*Method)(params, std::move(reply));
+  }
+  /// One that is asked at every key: by what the compiler says if that is
+  /// there soon, else by what it said before the edit (see `carry`).
+  template <auto Method, typename Param, typename Result>
+  void answerSoon(const Param &params, lsp::Callback<Result> reply) {
+    std::unique_lock<std::mutex> lock(state);
+    settled.wait_for(lock, std::chrono::milliseconds(50), [&] {
+      auto edit = edits.find(params.textDocument.uri.file());
+      return edit == edits.end() || edit->second.settled;
+    });
+    (this->*Method)(params, std::move(reply));
+  }
+  /// One that needs what the compiler says of the text as it is: answers
+  /// when that is there, and the messages after it are read meanwhile.
+  template <auto Method, typename Param, typename Result>
+  void whenSettled(const Param &params, lsp::Callback<Result> reply) {
+    std::lock_guard<std::mutex> lock(state);
+    auto edit = edits.find(params.textDocument.uri.file());
+    if (edit == edits.end() || edit->second.settled)
+      return (this->*Method)(params, std::move(reply));
+    // The outline is of the whole file; the others ask about a place in it,
+    // which is another after the next edit.
+    bool whole = std::is_same_v<Param, lsp::DocumentSymbolParams>;
+    edit->second.waiting.push_back(
+        {whole, [this, params, reply = std::move(reply)](bool settled) mutable {
+           if (settled)
+             return (this->*Method)(params, std::move(reply));
+           reply(llvm::make_error<lsp::LSPError>(
+               "the document was changed", lsp::ErrorCode::ContentModified));
+         }});
+  }
 
   void onInitialize(const OpenFolders &params,
                     lsp::Callback<llvm::json::Value> reply);
   void onInitialized(const lsp::InitializedParams &) {}
   void onShutdown(const lsp::NoParams &, lsp::Callback<std::nullptr_t> reply) {
+    stop();
     coverage.stop();
     shutdownRequested = true;
     reply(nullptr);
@@ -1483,7 +1535,11 @@ public:
 private:
   void readDocs(SourceDocs &docs, StringRef file, StringRef path,
                 const Document &doc);
-  void update(const lsp::URIForFile &uri, int64_t version);
+  /// The text of a document is another, and was `before`: have it analyzed.
+  void update(const lsp::URIForFile &uri, int64_t version, StringRef before);
+  void publish(const lsp::URIForFile &uri, const Document &document);
+  void analyzeEdits();
+  void stop();
   const Declaration *find(const Document &document,
                           const lsp::TextDocumentPositionParams &params,
                           Word &word);
@@ -1495,6 +1551,28 @@ private:
   ProjectFiles files;
   llvm::StringMap<Document> documents;
   Workspace workspace{files, documents, directories};
+
+  /// The analysis of a large program takes longer than a key. It is done on
+  /// one thread of its own (LowerToLoops allows for one), on a copy, of the
+  /// newest text only; `state` guards all of the above meanwhile.
+  struct Waiting {
+    bool acrossEdits;
+    llvm::unique_function<void(bool)> run;
+  };
+  struct Edit {
+    lsp::URIForFile uri;
+    bool settled = true;
+    /// Set when there is a newer text than the one being analyzed.
+    std::shared_ptr<std::atomic<bool>> outdated;
+    std::vector<Waiting> waiting;
+  };
+  static void giveUp(Edit &edit, bool all);
+  std::mutex state;
+  std::condition_variable edited, settled;
+  llvm::StringMap<Edit> edits;
+  std::deque<std::string> queue;
+  std::thread analyzer;
+  bool stopping = false;
 };
 
 lsp::Range rangeAt(const Place &place, int length = 0) {
@@ -1673,21 +1751,113 @@ static void explain(const Document &doc, Finding &finding,
       if (decl.keyword == "component")
         choices.push_back(written(decl));
   }
+  std::vector<std::string> modules;
+  if (message.starts_with("cannot find module '")) {
+    // (It is reported at the `import`.)
+    if (word == "import") {
+      word = lexer.next().spelling;
+      offset = word.begin() - text.begin();
+    }
+    auto places = moduleDirectories(at.file);
+    llvm::append_range(places, directories);
+    for (const auto &directory : places) {
+      std::error_code problem;
+      for (llvm::sys::fs::directory_iterator it(directory, problem), end;
+           !problem && it != end; it.increment(problem)) {
+        auto name = llvm::sys::path::filename(it->path());
+        if (name.consume_back(".ent") && name != llvm::sys::path::stem(at.file))
+          modules.push_back(name.str());
+      }
+    }
+    // (A module in two directories is one choice.)
+    llvm::sort(modules);
+    modules.erase(llvm::unique(modules), modules.end());
+    choices.append(modules.begin(), modules.end());
+  } else if (message.starts_with("unknown schedule '") ||
+             message.starts_with("unknown system '")) {
+    bool schedule = message.starts_with("unknown schedule '");
+    for (const auto &decl : doc.declarations)
+      if (decl.keyword == "schedule" ||
+          (!schedule && StringRef(decl.keyword).ends_with("system")))
+        choices.push_back(written(decl));
+  }
   auto name = closest(word, choices);
   if (!name.empty())
     finding.fix = Fix{offset, word.size(), name,
                       "Replace '" + word.str() + "' with '" + name + "'"};
 }
 
+static std::vector<size_t> startsOf(StringRef text) {
+  std::vector<size_t> starts = {0};
+  for (size_t i = 0; i < text.size(); ++i)
+    if (text[i] == '\n')
+      starts.push_back(i + 1);
+  return starts;
+}
+
+/// What was found in the text `before` an edit, at its places in the text
+/// there is now: what completion goes by until the edit is analyzed. What
+/// was inside the edited part has no place any more.
+static void carry(Document &document, StringRef before) {
+  StringRef now = document.text;
+  size_t most = std::min(before.size(), now.size()), head = 0, tail = 0;
+  while (head < most && before[head] == now[head])
+    ++head;
+  while (tail < most - head &&
+         before[before.size() - 1 - tail] == now[now.size() - 1 - tail])
+    ++tail;
+  auto moved = [&](size_t at) -> std::optional<size_t> {
+    if (at < head)
+      return at;
+    if (at >= before.size() - tail)
+      return at + now.size() - before.size();
+    return std::nullopt;
+  };
+  auto carryMap = [&](auto &map) {
+    std::remove_reference_t<decltype(map)> result;
+    for (auto &[at, value] : map)
+      if (auto place = moved(at))
+        result.emplace(*place, std::move(value));
+    map = std::move(result);
+  };
+  SourceTypes &types = document.latest.types;
+  for (auto &[at, value] : types.bindings)
+    value.visibleFrom = moved(value.visibleFrom).value_or(head);
+  carryMap(types.bindings);
+  carryMap(types.expressions);
+  carryMap(types.receivers);
+  carryMap(types.unknownFields);
+  carryMap(types.requiredFields);
+  std::vector<size_t> old = std::move(document.starts);
+  document.starts = startsOf(now);
+  auto carryPlace = [&](Place &place) {
+    if (unsigned(place.line) >= old.size())
+      return;
+    size_t at = moved(old[place.line] + place.column).value_or(head);
+    auto line = std::prev(llvm::upper_bound(document.starts, at));
+    place.line = line - document.starts.begin();
+    place.column = at - *line;
+  };
+  for (Declaration &declaration : document.declarations)
+    if (declaration.place.file == document.path)
+      carryPlace(declaration.place);
+  for (Declaration &test : document.latest.tests)
+    carryPlace(test.place);
+  document.latest.findings.clear();
+  document.locals = {};
+}
+
 static void analyzeDocument(Document &document, StringRef path,
                             ArrayRef<std::string> directories,
-                            ProjectFiles &files) {
-  document.latest = analyze(path, document.text, directories, files);
+                            ProjectFiles &files,
+                            llvm::function_ref<bool()> abandoned = {}) {
+  document.path = path.str();
+  document.latest = analyze(path, document.text, directories, files,
+                            /*overlay=*/nullptr, /*preview=*/false, abandoned);
+  if (abandoned && abandoned())
+    return;
   document.locals.build(document.text, document.latest.types);
-  document.starts = {0};
-  for (size_t i = 0; i < document.text.size(); ++i)
-    if (document.text[i] == '\n')
-      document.starts.push_back(i + 1);
+  document.starts = startsOf(document.text);
   std::vector<Declaration> known = std::move(document.declarations);
   document.declarations = std::move(document.latest.declarations);
   if (!document.latest.parsed) {
@@ -1779,11 +1949,91 @@ void Server::onCodeAction(const lsp::CodeActionParams &params,
   reply(std::move(actions));
 }
 
-void Server::update(const lsp::URIForFile &uri, int64_t version) {
+void Server::giveUp(Edit &edit, bool all) {
+  auto waiting = std::exchange(edit.waiting, {});
+  for (Waiting &one : waiting)
+    if (all || !one.acrossEdits)
+      one.run(false);
+    else
+      edit.waiting.push_back(std::move(one));
+}
+
+void Server::update(const lsp::URIForFile &uri, int64_t version,
+                    StringRef before) {
   Document &document = documents[uri.file()];
   document.version = version;
-  analyzeDocument(document, uri.file(), directories, files);
-  lsp::PublishDiagnosticsParams params(uri, version);
+  if (workspace.patient) {
+    analyzeDocument(document, uri.file(), directories, files);
+    return publish(uri, document);
+  }
+  carry(document, before);
+  Edit &edit = edits[uri.file()];
+  edit.uri = uri;
+  edit.settled = false;
+  if (edit.outdated)
+    *edit.outdated = true;
+  edit.outdated = std::make_shared<std::atomic<bool>>(false);
+  giveUp(edit, /*all=*/false);
+  if (!llvm::is_contained(queue, uri.file()))
+    queue.push_back(uri.file().str());
+  if (!analyzer.joinable())
+    analyzer = std::thread([this] { analyzeEdits(); });
+  edited.notify_one();
+}
+
+void Server::analyzeEdits() {
+  std::unique_lock<std::mutex> lock(state);
+  while (true) {
+    edited.wait(lock, [&] { return stopping || !queue.empty(); });
+    if (stopping)
+      return;
+    std::string path = std::move(queue.front());
+    queue.pop_front();
+    auto found = documents.find(path);
+    auto edit = edits.find(path);
+    if (found == documents.end() || edit == edits.end())
+      continue;
+    Document document;
+    document.text = found->second.text;
+    document.version = found->second.version;
+    document.declarations = found->second.declarations;
+    auto outdated = edit->second.outdated;
+    lock.unlock();
+    lsp::Logger::debug("analyze {0} version {1}", path, document.version);
+    analyzeDocument(document, path, directories, files,
+                    [&] { return outdated->load(); });
+    lock.lock();
+    // (The newer text, if there is one, is in the queue.)
+    if (*outdated || stopping)
+      continue;
+    Document &current = documents[path];
+    current = std::move(document);
+    Edit &done = edits.find(path)->second;
+    done.settled = true;
+    publish(done.uri, current);
+    for (Waiting &one : std::exchange(done.waiting, {}))
+      one.run(true);
+    settled.notify_all();
+  }
+}
+
+void Server::stop() {
+  {
+    std::lock_guard<std::mutex> lock(state);
+    stopping = true;
+    for (auto &edit : edits) {
+      if (edit.second.outdated)
+        *edit.second.outdated = true;
+      giveUp(edit.second, /*all=*/true);
+    }
+  }
+  edited.notify_all();
+  if (analyzer.joinable())
+    analyzer.join();
+}
+
+void Server::publish(const lsp::URIForFile &uri, const Document &document) {
+  lsp::PublishDiagnosticsParams params(uri, document.version);
   for (const Finding &finding : document.latest.findings) {
     lsp::Diagnostic diagnostic;
     diagnostic.source = "ent";
@@ -1825,20 +2075,29 @@ void Server::update(const lsp::URIForFile &uri, int64_t version) {
 }
 
 void Server::onOpen(const lsp::DidOpenTextDocumentParams &params) {
-  documents[params.textDocument.uri.file()].text = params.textDocument.text;
-  update(params.textDocument.uri, params.textDocument.version);
+  std::string &text = documents[params.textDocument.uri.file()].text;
+  std::string before = std::exchange(text, params.textDocument.text);
+  update(params.textDocument.uri, params.textDocument.version, before);
 }
 
 void Server::onChange(const lsp::DidChangeTextDocumentParams &params) {
   Document &document = documents[params.textDocument.uri.file()];
+  std::string before = document.text;
   if (failed(lsp::TextDocumentContentChangeEvent::applyTo(
           params.contentChanges, document.text)))
     lsp::Logger::error("a change to {0} could not be applied",
                        params.textDocument.uri.file());
-  update(params.textDocument.uri, params.textDocument.version);
+  update(params.textDocument.uri, params.textDocument.version, before);
 }
 
 void Server::onClose(const lsp::DidCloseTextDocumentParams &params) {
+  if (auto edit = edits.find(params.textDocument.uri.file());
+      edit != edits.end()) {
+    if (edit->second.outdated)
+      *edit->second.outdated = true;
+    giveUp(edit->second, /*all=*/true);
+    edits.erase(edit);
+  }
   documents.erase(params.textDocument.uri.file());
   coverage.close(params.textDocument.uri);
 }
@@ -2674,21 +2933,48 @@ int main(int argc, char **argv) {
   handler.method("initialize", &server, &Server::onInitialize);
   handler.notification("initialized", &server, &Server::onInitialized);
   handler.method("shutdown", &server, &Server::onShutdown);
-  handler.notification("textDocument/didOpen", &server, &Server::onOpen);
-  handler.notification("textDocument/didChange", &server, &Server::onChange);
-  handler.notification("textDocument/didClose", &server, &Server::onClose);
-  handler.method("textDocument/documentSymbol", &server, &Server::onSymbols);
-  handler.method("textDocument/implementation", &server, &Server::onImplementation);
-  handler.method("textDocument/references", &server, &Server::onReferences);
-  handler.method("workspace/symbol", &server, &Server::onWorkspaceSymbols);
-  handler.method("textDocument/prepareRename", &server, &Server::onPrepareRename);
-  handler.method("textDocument/codeAction", &server, &Server::onCodeAction);
-  handler.method("textDocument/rename", &server, &Server::onRename);
-  handler.method("textDocument/definition", &server, &Server::onDefinition);
-  handler.method("textDocument/signatureHelp", &server, &Server::onSignature);
-  handler.method("textDocument/completion", &server, &Server::onCompletion);
-  handler.method("textDocument/formatting", &server, &Server::onFormatting);
-  handler.method("textDocument/hover", &server, &Server::onHover);
+  handler.notification("textDocument/didOpen", &server,
+                       &Server::locked<&Server::onOpen, lsp::DidOpenTextDocumentParams>);
+  handler.notification("textDocument/didChange", &server,
+                       &Server::locked<&Server::onChange, lsp::DidChangeTextDocumentParams>);
+  handler.notification("textDocument/didClose", &server,
+                       &Server::locked<&Server::onClose, lsp::DidCloseTextDocumentParams>);
+  handler.method("textDocument/documentSymbol", &server,
+                 &Server::whenSettled<&Server::onSymbols, lsp::DocumentSymbolParams,
+                            std::vector<lsp::DocumentSymbol>>);
+  handler.method("textDocument/implementation", &server,
+                 &Server::whenSettled<&Server::onImplementation, lsp::TextDocumentPositionParams,
+                            std::vector<lsp::Location>>);
+  handler.method("textDocument/references", &server,
+                 &Server::whenSettled<&Server::onReferences, ReferenceParams,
+                            std::vector<lsp::Location>>);
+  handler.method("workspace/symbol", &server,
+                 &Server::answer<&Server::onWorkspaceSymbols, SymbolQuery,
+                       llvm::json::Value>);
+  handler.method("textDocument/prepareRename", &server,
+                 &Server::whenSettled<&Server::onPrepareRename, lsp::TextDocumentPositionParams,
+                            llvm::json::Value>);
+  handler.method("textDocument/codeAction", &server,
+                 &Server::whenSettled<&Server::onCodeAction, lsp::CodeActionParams,
+                            std::vector<lsp::CodeAction>>);
+  handler.method("textDocument/rename", &server,
+                 &Server::whenSettled<&Server::onRename, RenameParams,
+                            lsp::WorkspaceEdit>);
+  handler.method("textDocument/definition", &server,
+                 &Server::whenSettled<&Server::onDefinition, lsp::TextDocumentPositionParams,
+                            std::vector<lsp::Location>>);
+  handler.method("textDocument/signatureHelp", &server,
+                 &Server::answerSoon<&Server::onSignature, lsp::TextDocumentPositionParams,
+                           llvm::json::Value>);
+  handler.method("textDocument/completion", &server,
+                 &Server::answerSoon<&Server::onCompletion, lsp::TextDocumentPositionParams,
+                           llvm::json::Value>);
+  handler.method("textDocument/formatting", &server,
+                 &Server::answer<&Server::onFormatting, FormatParams,
+                       std::vector<lsp::TextEdit>>);
+  handler.method("textDocument/hover", &server,
+                 &Server::whenSettled<&Server::onHover, lsp::TextDocumentPositionParams,
+                            std::optional<lsp::Hover>>);
   server.coverage.publish = handler.outgoingNotification<lsp::PublishDiagnosticsParams>(
       "textDocument/publishDiagnostics");
 

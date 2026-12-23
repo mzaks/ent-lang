@@ -413,8 +413,74 @@ extern schedule frame() {
 system s() {
 }
 main {
-  // expected-error @+1 {{unknown schedule 's'; 'main' runs schedules, declared before it}}
+  // expected-error @+1 {{'s' is a system, and 'main' runs schedules; declare one before it that runs the system: 'schedule frame() { s() }'}}
   s()
+}
+
+// -----
+
+system s() {
+}
+// expected-error @+1 {{a schedule has its parameters after its name, '()' if there are none: 'schedule frame() { .. }'}}
+schedule frame {
+  s()
+}
+
+// -----
+
+system s() {
+}
+schedule frame() {
+  // expected-error @+1 {{'s' is run with parentheses: 's()'}}
+  s
+}
+
+// -----
+
+system s() {
+}
+schedule frame() {
+  // expected-error @+1 {{'for' is for a system: a schedule only runs systems}}
+  for i in 0..3 { s() }
+}
+
+// -----
+
+component P { x: f32 } capacity 4
+main {
+  // expected-error @+1 {{'spawn' is for a system: 'main' only runs schedules. What is there from the start goes in 'world { spawn { .. } }'}}
+  spawn { P { x: 1.0 } }
+}
+
+// -----
+
+schedule frame() {
+}
+main {
+  // expected-error @+1 {{'frame' is run with parentheses: 'frame()'}}
+  loop { frame } until true
+}
+
+// -----
+
+main {
+  // expected-error @+1 {{schedule 'frame' is declared after 'main'; it has to be before it}}
+  frame()
+}
+schedule frame() {
+}
+
+// -----
+
+main {
+  // expected-error @+1 {{unknown schedule 'fram'; 'main' runs schedules, declared before it}}
+  fram()
+}
+
+// -----
+
+// expected-error @+1 {{'main' has no parameters and no parentheses: 'main { .. }'}}
+main() {
 }
 
 // -----

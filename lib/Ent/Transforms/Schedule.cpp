@@ -20,14 +20,15 @@ namespace {
 class AccessCache {
 public:
   AccessCache(ModuleOp module)
-      : symbols(module), archetypes(module.getOps<ArchetypeOp>()) {}
+      : symbols(module), archetypes(module.getOps<ArchetypeOp>()),
+        stamps(StampPlan::compute(module)) {}
 
   /// The system's access plus what the run's condition reads.
   SystemAccess get(RunOp run) {
     Operation *system = symbols.lookup(run.getSystem());
     auto [it, inserted] = cache.try_emplace(system);
     if (inserted)
-      it->second = computeAccess(system, archetypes);
+      it->second = computeAccess(system, archetypes, &stamps);
     SystemAccess access = it->second;
     addConditionReads(run.getCondition(), access);
     return access;
@@ -36,6 +37,7 @@ public:
 private:
   SymbolTable symbols;
   SmallVector<ArchetypeOp> archetypes;
+  StampPlan stamps;
   llvm::DenseMap<Operation *, SystemAccess> cache;
 };
 

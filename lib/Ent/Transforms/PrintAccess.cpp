@@ -28,10 +28,11 @@ struct EntPrintAccess
     if (failed(inferArchetypes(module)))
       return signalPassFailure();
     SmallVector<ArchetypeOp> archetypes(module.getOps<ArchetypeOp>());
+    StampPlan stamps = StampPlan::compute(module);
     for (Operation &system : module.getOps()) {
       if (!isa<SystemOp, ExternOp>(system))
         continue;
-      SystemAccess access = computeAccess(&system, archetypes);
+      SystemAccess access = computeAccess(&system, archetypes, &stamps);
       // An extern system without a contract is opaque as a whole.
       if (access.opaqueOp == &system) {
         system.emitRemark() << "declares no access, so the system conflicts "

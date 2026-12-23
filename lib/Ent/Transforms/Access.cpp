@@ -135,7 +135,8 @@ static void writeStructure(SystemAccess &access, const StampPlan &stamps,
 }
 
 SystemAccess mlir::ent::computeAccess(ExternOp external,
-                                      ArrayRef<ArchetypeOp> archetypes) {
+                                      ArrayRef<ArchetypeOp> archetypes,
+                                      const StampPlan *plan) {
   SystemAccess access;
   if (!external.hasContract()) {
     access.opaqueOp = external;
@@ -143,7 +144,10 @@ SystemAccess mlir::ent::computeAccess(ExternOp external,
   }
   MLIRContext *context = external.getContext();
   StringAttr empty = StringAttr::get(context, "");
-  StampPlan stamps = StampPlan::compute(external->getParentOfType<ModuleOp>());
+  StampPlan own;
+  if (!plan)
+    own = StampPlan::compute(external->getParentOfType<ModuleOp>());
+  const StampPlan &stamps = plan ? *plan : own;
 
   // Everything the header gives access to for a name: every field, in
   // every archetype holding the component, with the rows' ids and count.
@@ -187,14 +191,16 @@ SystemAccess mlir::ent::computeAccess(ExternOp external,
 }
 
 SystemAccess mlir::ent::computeAccess(Operation *system,
-                                      ArrayRef<ArchetypeOp> archetypes) {
+                                      ArrayRef<ArchetypeOp> archetypes,
+                                      const StampPlan *plan) {
   if (auto external = dyn_cast<ExternOp>(system))
-    return computeAccess(external, archetypes);
-  return computeAccess(cast<SystemOp>(system), archetypes);
+    return computeAccess(external, archetypes, plan);
+  return computeAccess(cast<SystemOp>(system), archetypes, plan);
 }
 
 SystemAccess mlir::ent::computeAccess(SystemOp system,
-                                      ArrayRef<ArchetypeOp> archetypes) {
+                                      ArrayRef<ArchetypeOp> archetypes,
+                                      const StampPlan *plan) {
   SystemAccess access;
   llvm::DenseMap<Operation *, SmallVector<ArchetypeOp>> matched;
 
@@ -218,7 +224,10 @@ SystemAccess mlir::ent::computeAccess(SystemOp system,
   // Stamps some reactive query observes; ops that cause those events write
   // them and read the tick counter, reactive queries read them.
   MLIRContext *context = system.getContext();
-  StampPlan stamps = StampPlan::compute(system->getParentOfType<ModuleOp>());
+  StampPlan own;
+  if (!plan)
+    own = StampPlan::compute(system->getParentOfType<ModuleOp>());
+  const StampPlan &stamps = plan ? *plan : own;
   Column ticks{StringAttr(), empty, StringAttr::get(context, "ticks")};
   auto writeStamp = [&](ArchetypeOp archetype, const Stamp &stamp) {
     ::writeStamp(access, stamps, archetype, stamp);

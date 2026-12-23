@@ -54,19 +54,25 @@ struct SystemAccess {
                                           StringRef otherName) const;
 };
 
-/// Computes the access of `system` against the module's archetypes.
-SystemAccess computeAccess(SystemOp system, ArrayRef<ArchetypeOp> archetypes);
+/// Computes the access of `system` against the module's archetypes. What it
+/// stamps depends on the reactive queries of the whole module: who asks for
+/// many systems computes that plan once and gives it, and else each call
+/// walks the module for it.
+SystemAccess computeAccess(SystemOp system, ArrayRef<ArchetypeOp> archetypes,
+                           const StampPlan *stamps = nullptr);
 
 /// The access of an extern system is what it declares: every field of the
 /// components, resources and relations it lists, in every archetype
 /// holding them, and the set of entities of the archetypes in `writes`.
 /// Without a declaration it is opaque.
 SystemAccess computeAccess(ExternOp external,
-                           ArrayRef<ArchetypeOp> archetypes);
+                           ArrayRef<ArchetypeOp> archetypes,
+                           const StampPlan *stamps = nullptr);
 
 /// Either, for the op a run names.
 SystemAccess computeAccess(Operation *system,
-                           ArrayRef<ArchetypeOp> archetypes);
+                           ArrayRef<ArchetypeOp> archetypes,
+                           const StampPlan *stamps = nullptr);
 
 /// Adds what a run's or schedule's condition reads (resource fields) to
 /// `access`: a run reads them right before its system starts.
