@@ -45,7 +45,7 @@ def smoke(archive, work):
                 bundle.addfile(entry, io.BytesIO())
         (work / "bad.tar.gz.sha256").write_text(hashlib.sha256(bad.read_bytes()).hexdigest())
         result = subprocess.run([*install[:2], bad, *install[3:]], cwd=work, env=env,
-                                text=True, capture_output=True)
+                                text=True, capture_output=True, timeout=120)
         if result.returncode == 0 or "Unexpected entry" not in result.stderr:
             raise RuntimeError(f"Unsafe archive accepted: {entries} {result.stderr}")
     conflict = work / "other/bin/ent"

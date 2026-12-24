@@ -26,11 +26,8 @@ def unpack(source, folder):
                 member.issym() and not os.path.isabs(member.linkname)
                 and inside(os.path.join(os.path.dirname(name), member.linkname))))
             # (Nothing is written through a link.)
-            parent = os.path.dirname(name)
-            while parent:
-                safe = safe and parent not in links
-                parent = os.path.dirname(parent)
-            if not safe:
+            parents = [str(parent) for parent in Path(name).parents]
+            if not safe or links.intersection(parents):
                 raise SystemExit(f"Unexpected entry in the SDK archive: {member.name}")
             member.uid, member.gid = os.getuid(), os.getgid()
             member.uname = member.gname = ""
