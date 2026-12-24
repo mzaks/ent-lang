@@ -16,6 +16,23 @@
 // RUN: echo "import consle" > %t.ent
 // RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MODULE
 // MODULE: help: Replace 'consle' with 'console'
+
+// The rest of a file with a misspelled import is checked with the module
+// that was meant.
+// RUN: echo "import consle" > %t.ent
+// RUN: echo "component Point { x: f32 }" >> %t.ent
+// RUN: echo "system move() { for p: mut Point { p.y = 1.0 } }" >> %t.ent
+// RUN: echo "system greet() { spawn { Print { line: \"hi\" } } }" >> %t.ent
+// RUN: echo "schedule frame() { move() greet() write() lost() }" >> %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MEANT --implicit-check-not=error:
+// MEANT: :1:1: error: cannot find module 'consle'
+// MEANT: :3:38: error: component 'Point' has no field 'y'
+// MEANT: :5:43: error: unknown {{.*}}'lost'
+// Where none is like it, a name nobody declares may be that module's.
+// RUN: sed -i 's/consle/nowhere/' %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=NOWHERE --implicit-check-not=error:
+// NOWHERE: :1:1: error: cannot find module 'nowhere'
+// NOWHERE: :3:38: error: component 'Point' has no field 'y'
 // RUN: echo "schedule start() {} main { strat() }" > %t.ent
 // RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=SCHEDULE
 // SCHEDULE: help: Replace 'strat' with 'start'

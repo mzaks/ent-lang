@@ -79,6 +79,9 @@ struct SourceTypes {
   /// Main-buffer boundaries recorded while unwinding a failed parse.
   size_t failedStatement = llvm::StringRef::npos;
   size_t failedDeclaration = llvm::StringRef::npos;
+  /// Modules a diagnostic retry reads for the ones the main source names
+  /// and nobody finds (a misspelled import).
+  std::map<std::string, std::string> standIns;
   /// A diagnostic retry must never verify or lower its incomplete program.
   bool diagnosticsOnly = false;
 };

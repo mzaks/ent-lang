@@ -61,7 +61,10 @@ Three things, which the editors share:
   proposed edits together against the compiler front end. Resolve errors
   in affected files first. External declarations are excluded from rename.
 
-  The server reports the first error of a file, as the compiler does. While a file does not parse, its words
+  The server reports up to eight errors of a file, also past an import it
+  cannot find: a misspelled one is read as the module that was meant, and
+  without one like it only errors that cannot come from the missing module
+  are reported. While a file does not parse, its words
   alone say what it and the modules it imports declare: the outline, going
   to a definition and the declaration on hovering stay, and what a system
   reads and writes is what it was when the file last parsed. Ordinary diagnostics read imported modules from disk. Workspace

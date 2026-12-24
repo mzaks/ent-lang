@@ -593,6 +593,11 @@ static bool maskFailure(std::string &copy, const SourceTypes &types,
   Token first = lexer.next();
   if (!statement && (first.isKeyword("component") || first.isKeyword("unique")))
     return maskField(copy, start, error, dependent);
+  if (!statement && first.isKeyword("import")) {
+    size_t end = lexer.next().spelling.end() - text.begin();
+    std::fill(copy.begin() + start, copy.begin() + end, ' ');
+    return true;
+  }
   bool function = first.isKeyword("fn") || first.isKeyword("proc");
   if (!statement && !function && !first.isKeyword("system") &&
       !first.isKeyword("world") && !first.isKeyword("schedule") &&
@@ -666,6 +671,61 @@ static bool maskFailure(std::string &copy, const SourceTypes &types,
     if (copy[i] != '\n' && copy[i] != '\r')
       copy[i] = ' ';
   return true;
+}
+
+/// Suggest only a unique nearest spelling. A transposition costs two edits.
+static std::string closest(StringRef word, ArrayRef<StringRef> choices) {
+  unsigned best = word.size() >= 5 ? 2 : 1;
+  StringRef result;
+  bool tied = false;
+  for (StringRef choice : choices) {
+    unsigned distance = word.edit_distance(choice, true, best);
+    if (!distance)
+      return {};
+    if (distance > best)
+      continue;
+    if (!result.empty() && distance == best) {
+      tied |= choice != result;
+      continue;
+    }
+    result = choice;
+    best = distance;
+    tied = false;
+  }
+  return tied ? std::string() : result.str();
+}
+
+/// The modules a file can import, by name. (One in two directories is one
+/// choice.)
+static std::vector<std::string>
+modulesNear(StringRef file, ArrayRef<std::string> directories) {
+  std::vector<std::string> modules;
+  auto places = moduleDirectories(file);
+  llvm::append_range(places, directories);
+  for (const auto &directory : places) {
+    std::error_code problem;
+    for (llvm::sys::fs::directory_iterator it(directory, problem), end;
+         !problem && it != end; it.increment(problem)) {
+      auto name = llvm::sys::path::filename(it->path());
+      if (name.consume_back(".ent") && name != llvm::sys::path::stem(file))
+        modules.push_back(name.str());
+    }
+  }
+  llvm::sort(modules);
+  modules.erase(llvm::unique(modules), modules.end());
+  return modules;
+}
+
+/// Whether an error stands though a module is missing: it is about what was
+/// found. Any other may only follow from what that module declares, as with
+/// a name nobody knows or a buffer taken for a text.
+static bool standsAlone(StringRef message) {
+  return message.starts_with("cannot find module '") ||
+         message.starts_with("there is no file '") ||
+         message.contains("' has no field '") ||
+         message.contains("' needs a value for '") ||
+         message.contains("is not 'mut'") ||
+         message == "operands have different types";
 }
 
 /// Run the front end over `text`, the contents of the file `path`. With an
@@ -753,14 +813,30 @@ Analysis analyze(StringRef path, StringRef text,
   if (!module) {
     // Rebuild from clean parser state. Only the original program may reach
     // verification or lowering. Bound work on every editor keystroke.
-    constexpr unsigned maxAttempts = 8;
+    // (Of what only follows from another error, more is passed over.)
+    constexpr unsigned maxErrors = 8, maxAttempts = 16;
     std::string copy = text.str();
     SourceTypes retry;
     const SourceTypes *failed = &analysis.types;
     size_t previous = 0;
     std::optional<completion::Locals> original;
     llvm::StringSet<> dependent;
-    for (unsigned attempt = 1; attempt < maxAttempts && !given(); ++attempt) {
+    std::map<std::string, std::string> standIns;
+    bool missing = false;
+    // (One attempt can say more than one, and the last is not looked at.)
+    auto dropFollowing = [&](size_t from) {
+      auto &findings = analysis.findings;
+      findings.erase(std::remove_if(findings.begin() + from, findings.end(),
+                                    [&](const Finding &finding) {
+                                      return finding.severity ==
+                                                 DiagnosticSeverity::Error &&
+                                             finding.place.file == path &&
+                                             !standsAlone(finding.message);
+                                    }),
+                     findings.end());
+    };
+    for (unsigned attempt = 1, errors = 1;
+         errors < maxErrors && attempt < maxAttempts && !given(); ++attempt) {
       auto fresh = ArrayRef<Finding>(analysis.findings).drop_front(previous);
       auto error = llvm::find_if(fresh, [](const Finding &f) {
         return f.severity == DiagnosticSeverity::Error;
@@ -777,7 +853,8 @@ Analysis analyze(StringRef path, StringRef text,
       offset += error->place.column;
       // Ignoring a failed initializer also hides its binding. A use
       // resolving to that binding in the original file is not a new error.
-      bool cascade = dependent.contains(error->message);
+      bool cascade = dependent.contains(error->message) ||
+                     (missing && !standsAlone(error->message));
       if (attempt > 1 &&
           StringRef(error->message).starts_with("unknown name '")) {
         if (!original)
@@ -786,14 +863,41 @@ Analysis analyze(StringRef path, StringRef text,
             local && copy[local->definition] == ' ')
           cascade = true;
       }
+      // A module nobody finds: the one it is a misspelling of is read for
+      // it, if there is one. Else what the file does not declare may be
+      // that module's, and is no error to report.
+      bool standsIn = false;
+      if (StringRef(error->message).starts_with("cannot find module '")) {
+        Lexer lexer(text.drop_front(offset));
+        lexer.next();
+        std::string name = lexer.next().spelling.str();
+        std::vector<std::string> modules = modulesNear(path, directories);
+        SmallVector<StringRef> choices(modules.begin(), modules.end());
+        std::string other = closest(name, choices);
+        auto imported = [&](const SourceScan::Word &word) {
+          return word.name == other;
+        };
+        if (!other.empty() && llvm::none_of(scanEnt(text).imports, imported)) {
+          standsIn = true;
+          standIns[name] = other;
+          dependent.insert("unknown module '" + name + "'; import it first");
+        } else {
+          missing = true;
+        }
+      }
       if (cascade)
         analysis.findings.erase(analysis.findings.begin() +
                                 (error - analysis.findings.data()));
-      if (!maskFailure(copy, *failed, offset, dependent))
+      else
+        ++errors;
+      if (missing)
+        dropFollowing(previous);
+      if (!standsIn && !maskFailure(copy, *failed, offset, dependent))
         break;
       previous = analysis.findings.size();
       retry = {};
       retry.diagnosticsOnly = true;
+      retry.standIns = standIns;
       (void)parse(copy, retry);
       failed = &retry;
       // Preserve the first result for every original source location.
@@ -803,6 +907,8 @@ Analysis analyze(StringRef path, StringRef text,
       analysis.types.unknownFields.merge(retry.unknownFields);
       analysis.types.requiredFields.merge(retry.requiredFields);
     }
+    if (missing)
+      dropFollowing(previous);
     llvm::StringSet<> visited;
     SmallString<256> real;
     if (!llvm::sys::fs::real_path(path, real))
@@ -1660,28 +1766,6 @@ void Server::onInitialize(const OpenFolders &params,
 
 static lsp::Range sourceRange(const Document &, size_t, size_t);
 
-/// Suggest only a unique nearest spelling. A transposition costs two edits.
-static std::string closest(StringRef word, ArrayRef<StringRef> choices) {
-  unsigned best = word.size() >= 5 ? 2 : 1;
-  StringRef result;
-  bool tied = false;
-  for (StringRef choice : choices) {
-    unsigned distance = word.edit_distance(choice, true, best);
-    if (!distance)
-      return {};
-    if (distance > best)
-      continue;
-    if (!result.empty() && distance == best) {
-      tied |= choice != result;
-      continue;
-    }
-    result = choice;
-    best = distance;
-    tied = false;
-  }
-  return tied ? std::string() : result.str();
-}
-
 /// Only suggest a direct import when one visible module declares this name.
 /// Respect search order for modules that shadow one another.
 static std::string importFor(StringRef path, StringRef word, StringRef kind,
@@ -1796,20 +1880,7 @@ static void explain(const Document &doc, Finding &finding,
       word = lexer.next().spelling;
       offset = word.begin() - text.begin();
     }
-    auto places = moduleDirectories(at.file);
-    llvm::append_range(places, directories);
-    for (const auto &directory : places) {
-      std::error_code problem;
-      for (llvm::sys::fs::directory_iterator it(directory, problem), end;
-           !problem && it != end; it.increment(problem)) {
-        auto name = llvm::sys::path::filename(it->path());
-        if (name.consume_back(".ent") && name != llvm::sys::path::stem(at.file))
-          modules.push_back(name.str());
-      }
-    }
-    // (A module in two directories is one choice.)
-    llvm::sort(modules);
-    modules.erase(llvm::unique(modules), modules.end());
+    modules = modulesNear(at.file, directories);
     choices.append(modules.begin(), modules.end());
   } else if (message.starts_with("unknown schedule '") ||
              message.starts_with("unknown system '")) {

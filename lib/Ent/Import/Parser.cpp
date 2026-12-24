@@ -1881,6 +1881,10 @@ LogicalResult Parser::parseImport() {
   consumeIf(Token::Semicolon);
   if (StringRef(*name).contains("::"))
     return error(at, "expected a module name");
+  if (editorTypes && current == root)
+    if (auto other = editorTypes->standIns.find(*name);
+        other != editorTypes->standIns.end())
+      *name = other->second;
 
   const llvm::MemoryBuffer *importer =
       sourceMgr.getMemoryBuffer(sourceMgr.FindBufferContainingLoc(at));
