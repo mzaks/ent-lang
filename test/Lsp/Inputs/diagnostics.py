@@ -72,6 +72,7 @@ with tempfile.TemporaryDirectory() as root:
     verify(path, decl + "system move() { for p: Position { let n = p.sp|ed } }", "speed")
     verify(path, decl + "system move() { for p: mut Position { p.sp|ed = 1 } }", "speed")
     verify(path, 'world { spawn { Pr|int { line: "hi" } } }', "import console\n")
+    verify(path, 'fn size(x: f32) -> f32 { a|bs(x) }', "import math\n")
     verify(path, "component Pair { x: i32, y: i32 }\n"
            "system read() { for p: Pair { let n = p.|z } }", None)
     verify(path, "component Pair { x: i32, y: i32 }\n"

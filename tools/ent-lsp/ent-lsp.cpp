@@ -1766,15 +1766,16 @@ void Server::onInitialize(const OpenFolders &params,
 
 static lsp::Range sourceRange(const Document &, size_t, size_t);
 
-/// Only suggest a direct import when one visible module declares this name.
-/// Respect search order for modules that shadow one another.
-static std::string importFor(StringRef path, StringRef word, StringRef kind,
-                             ArrayRef<std::string> directories) {
+/// The visible modules that declare this name as one of these kinds. Respect
+/// search order for modules that shadow one another.
+static std::vector<std::string> importsFor(StringRef path, StringRef word,
+                                           ArrayRef<StringRef> kinds,
+                                           ArrayRef<std::string> directories) {
   auto dirs = moduleDirectories(path);
   llvm::append_range(dirs, directories);
   llvm::StringSet<> seen;
   seen.insert(llvm::sys::path::stem(path));
-  std::string result;
+  std::vector<std::string> result;
   for (const auto &dir : dirs) {
     std::error_code ec;
     for (llvm::sys::fs::directory_iterator it(dir, ec), end; !ec && it != end;
@@ -1789,15 +1790,14 @@ static std::string importFor(StringRef path, StringRef word, StringRef kind,
       if (!buffer || !(*buffer)->getBuffer().contains(word))
         continue;
       for (const auto &decl : scanEnt((*buffer)->getBuffer()).declarations) {
-        if (decl.name != word || decl.keyword != kind)
+        if (decl.name != word || !llvm::is_contained(kinds, decl.keyword))
           continue;
-        if (!result.empty())
-          return {};
-        result = name.str();
+        result.push_back(name.str());
         break;
       }
     }
   }
+  llvm::sort(result);
   return result;
 }
 
@@ -1848,6 +1848,25 @@ static void explain(const Document &doc, Finding &finding,
     return;
   }
 
+  // What a module declares that the file does not import: the `import` to
+  // add, or where several have the name, which.
+  const StringRef functions[] = {"fn", "proc", "extern fn", "extern proc"};
+  auto suggestImport = [&](ArrayRef<StringRef> kinds) {
+    auto modules = importsFor(at.file, word, kinds, directories);
+    // (A name many modules have says nothing.)
+    if (modules.empty() || modules.size() > 4)
+      return false;
+    if (modules.size() == 1) {
+      auto newline = text.contains("\r\n") ? "\r\n" : "\n";
+      finding.fix =
+          Fix{0, 0, "import " + modules[0] + newline,
+              "Import '" + modules[0] + "' for '" + word.str() + "'"};
+      return true;
+    }
+    finding.help = "'" + word.str() + "' is in the modules '" +
+                   llvm::join(modules, "', '") + "': import one of them";
+    return true;
+  };
   SmallVector<StringRef> choices;
   const auto &fields = doc.latest.types.unknownFields;
   if (auto it = fields.find(offset); it != fields.end()) {
@@ -1856,18 +1875,18 @@ static void explain(const Document &doc, Finding &finding,
   } else if (message.starts_with("unknown name '") ||
              message.starts_with("unknown component '") ||
              message.starts_with("unknown component or binding '")) {
-    if (lexer.next().spelling == "::")
+    StringRef next = lexer.next().spelling;
+    if (next == "::")
       return;
-    bool unique = message.starts_with("unknown name '");
-    auto module =
-        importFor(at.file, word, unique ? "unique" : "component", directories);
-    if (!module.empty()) {
-      auto newline = text.contains("\r\n") ? "\r\n" : "\n";
-      finding.fix = Fix{0, 0, "import " + module + newline,
-                        "Import '" + module + "' for '" + word.str() + "'"};
+    bool name = message.starts_with("unknown name '");
+    // (A statement that calls a proc no one declared is a name, too.)
+    if (name && next == "(") {
+      suggestImport(functions);
       return;
     }
-    if (unique)
+    if (name ? suggestImport({"unique"}) : suggestImport({"component", "tag"}))
+      return;
+    if (name)
       return;
     for (const auto &decl : doc.declarations)
       if (decl.keyword == "component")
@@ -1885,9 +1904,19 @@ static void explain(const Document &doc, Finding &finding,
   } else if (message.starts_with("unknown schedule '") ||
              message.starts_with("unknown system '")) {
     bool schedule = message.starts_with("unknown schedule '");
+    if (schedule ? suggestImport({"schedule"})
+                 : suggestImport({"system", "extern system", "schedule"}))
+      return;
     for (const auto &decl : doc.declarations)
       if (decl.keyword == "schedule" ||
           (!schedule && StringRef(decl.keyword).ends_with("system")))
+        choices.push_back(written(decl));
+  }
+  if (message.starts_with("unknown function '")) {
+    if (suggestImport(functions))
+      return;
+    for (const auto &decl : doc.declarations)
+      if (llvm::is_contained(functions, decl.keyword))
         choices.push_back(written(decl));
   }
   auto name = closest(word, choices);
