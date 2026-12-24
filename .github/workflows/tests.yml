@@ -1,10 +1,10 @@
-# Builds the compiler and runs the tests, on Linux. The steps themselves are
+# Builds the compiler and runs the tests, on Linux and on a Mac. The steps themselves are
 # in .github/ci.sh, which also runs outside of GitHub.
 name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, releases]
   pull_request:
   workflow_dispatch:
 
@@ -61,5 +61,42 @@ jobs:
         if: always()
         with:
           name: results-${{ matrix.part }}
+          path: build/tests-${{ matrix.part }}.xml
+          if-no-files-found: ignore
+
+  mac-build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: .github/ci.sh packages
+      - run: .github/ci.sh build
+      - run: tar -C build -czf tools.tar.gz bin/ent-opt bin/ent-translate bin/ent-lsp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools-mac
+          path: tools.tar.gz
+          retention-days: 3
+
+  mac-test:
+    needs: mac-build
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: .github/ci.sh packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools-mac
+      - run: mkdir -p build && tar -C build -xzf tools.tar.gz
+      - run: .github/ci.sh test ${{ matrix.part }} 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-mac-${{ matrix.part }}
           path: build/tests-${{ matrix.part }}.xml
           if-no-files-found: ignore
