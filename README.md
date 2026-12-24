@@ -12,13 +12,14 @@ the old names for results taken before.)
 How it came to be, from the first commit to v0.1, is told in the
 [devlog](docs/devlog/README.md).
 
-## Linux SDK preview
+## Install
 
-With the [installer, SDK archive and checksum](packaging/QUICKSTART.md) in
-one directory, run
+There are SDKs for Linux (x86-64) and Macs with Apple's chips. With the
+[installer, SDK archive and checksum](packaging/QUICKSTART.md) of a
+[release](https://github.com/mzaks/ent-lang/releases) in one directory, run
 
 ```sh
-python3 install.py ent-lang-*-linux-x86_64-glibc228.tar.gz
+python3 install.py ent-lang-*.tar.gz
 export PATH="$HOME/.local/bin:$PATH"
 ent new playground --template bounce
 cd playground
@@ -74,7 +75,8 @@ Homebrew's.
 
 On every push to `main` and every pull request GitHub builds the compiler and
 runs the tests on Ubuntu 24.04 ([workflow](.github/workflows/tests.yml), its
-steps in [ci.sh](.github/ci.sh)). Tests that need a GPU, Mojo, Goose,
+steps in [ci.sh](.github/ci.sh)). On a Mac it does so once a
+week and for releases ([workflow](.github/workflows/tests-mac.yml)). Tests that need a GPU, Mojo, Goose,
 Emscripten, the CL SDK, a keyring or a game's own files are skipped there: run
 those here.
 
@@ -118,7 +120,7 @@ ent doc --html reference.html   # generate a searchable offline reference
 ```
 
 Open `reference.html` in a browser. Press `/` to search or select a module
-and follow a symbol link such as `#window::circle`. The Linux SDK includes
+and follow a symbol link such as `#window::circle`. The SDK includes
 a generated `api.html`. Links to the source open the main branch on GitHub.
 
 The generator reads the top-level `.ent` files in [devices](devices) and

@@ -1,0 +1,41 @@
+# Builds the compiler and runs the tests on a Mac with Apple's chips: once a
+# week, for a tag v* and by hand. Not on every push: GitHub has few of these
+# Macs, and gives a job up that has waited for one for 15 minutes. Such a job
+# says "cancelled", and nothing of the tests: run it again.
+name: tests-mac
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # (Each part builds for itself: a job that waits for another waits twice
+  # for one of GitHub's Macs, of which there are few.)
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: .github/ci.sh packages
+      - run: .github/ci.sh build
+      - run: .github/ci.sh test ${{ matrix.part }} 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: results-mac-${{ matrix.part }}
+          path: build/tests-${{ matrix.part }}.xml
+          if-no-files-found: ignore
