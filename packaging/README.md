@@ -9,7 +9,7 @@ What the two share is in `sdk.py`. For the Mac, on one with Apple's chips:
 `brew install llvm@22 pixi`, `pixi install --locked` in `.github/toolchain`,
 then `.github/ci.sh sdk`. The rest of this page is on Linux's.
 
-Use the Linux x86-64 Pixi setup in the [build instructions](../README.md#build)
+Use the Linux x86-64 Pixi setup in the [build instructions](../docs/building.md)
 with LLVM 22.1.8. Keep the Pixi package cache for the license files. The
 packager uses Python 3.10+, CMake, Git, GNU make, GCC, binutils, tar, gzip,
 FileCheck on PATH, the GPL text at `/usr/share/licenses/spdx/GPL-3.0-only.txt`
