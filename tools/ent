@@ -857,6 +857,20 @@ def run(command, **options):
     return result
 
 
+def undefined_names(nm, objects):
+    """What `nm` (llvm-nm) lists of the names the objects need. A Mac's may
+    carry LLVM bitcode next to their code, as those of Rust's standard
+    library do: of a later LLVM than nm's it cannot be read, and is then
+    left alone (the code's own names say the same)."""
+    command = [nm, "--undefined-only", "--just-symbol-name"]
+    listed = subprocess.run(command + objects, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True)
+    if listed.returncode:
+        listed = run(command + ["--no-llvm-bc"] + objects,
+                     stdout=subprocess.PIPE, text=True)
+    return listed.stdout
+
+
 # A loop over entities is worth running on many threads where one call of
 # it takes at least this long on one (its threads' time together, where
 # it ran on many): a fork and a meeting at its end cost some microseconds.
@@ -2204,9 +2218,7 @@ def build(arguments, output, directory):
     used = set()
     if others:
         names = find_tool("llvm-nm", llvm_directories())
-        listed = run([names, "--undefined-only", "--just-symbol-name"] + others,
-                     stdout=subprocess.PIPE, text=True).stdout
-        for name in listed.split():
+        for name in undefined_names(names, others).split():
             if name.endswith(":"):
                 continue  # (the file the names after it are of)
             if sys.platform == "darwin" and name.startswith("_"):
