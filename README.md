@@ -77,10 +77,10 @@ language instead of a library. The name is *ent*-ity plus *lang*, and German
   threads. You write no threads, and the results stay the same.
 - **Tools included.** [Tests, property tests, coverage and a
   debugger](docs/tools.md), and [support for VS Code and Zed](editors/README.md).
-- **Windows, sound and more** come as [modules](devices). You can write your own
+- **Windows, sound and more** come as [modules](docs/modules.md). You can write your own
   [in C](docs/syntax.md#extern-fns-and-procs), or in languages such as
   [Rust](examples/rust) and [Mojo](examples/mojo).
-- **Beyond the desktop.** Programs can also be built for the browser, for
+- **Beyond the desktop.** Programs can also be built [for the browser](docs/sharing.md), for
   [NVIDIA GPUs](docs/gpu.md) and for [many processes](docs/ranks.md). These need
   tools that the download does not include.
 
