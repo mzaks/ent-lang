@@ -1556,7 +1556,6 @@ def rust_ir(crate, directory, host, verbose):
         return None
     target = os.path.join(cache_directory() + "-rust", hashlib.sha256(
         os.path.realpath(crate).encode()).hexdigest()[:16])
-    deps = os.path.join(target, "release", "deps")
     built = subprocess.run(
         [cargo, "rustc", "--release", "--quiet", "--lib", "--manifest-path",
          os.path.join(crate, "Cargo.toml"), "--target-dir", target, "--",
@@ -1572,9 +1571,11 @@ def rust_ir(crate, directory, host, verbose):
                     re.M | re.S)
     name = (lib.group(1) if lib else names[0] if names else "").replace(
         "-", "_")
-    made = [os.path.join(deps, entry) for entry in (
-        os.listdir(deps) if os.path.isdir(deps) else [])
-        if entry.startswith(name + "-") and entry.endswith(".ll")]
+    # (In release/deps, or since Cargo 1.100 in release/build/<package>/
+    # <hash>/out.)
+    made = [os.path.join(folder, entry) for folder, _, entries in
+            os.walk(os.path.join(target, "release")) for entry in entries
+            if entry.startswith(name + "-") and entry.endswith(".ll")]
     if built.returncode or not name or not made:
         if verbose:
             sys.stderr.write(f"{crate}: note: its Rust could not be read to "
