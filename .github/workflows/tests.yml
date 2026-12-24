@@ -78,10 +78,9 @@ jobs:
       - run: .github/ci.sh packages
       - run: .github/ci.sh build
       - name: TRIAL rust
-        if: matrix.part == 1
         continue-on-error: true
         run: |
-          export ENT_BIN=$PWD/build/bin LLVM_PREFIX=/opt/homebrew/opt/llvm@22
+          export ENT_BIN=$PWD/build/bin LLVM_PREFIX=/opt/homebrew/opt/llvm@22 LIBCLANG_PATH=/opt/homebrew/opt/llvm@22/lib
           python3 tools/ent build --no-cache -I examples/rust examples/rust/calls.ent -o /tmp/calls && /tmp/calls
       - run: .github/ci.sh test ${{ matrix.part }} 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

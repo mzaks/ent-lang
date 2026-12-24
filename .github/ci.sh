@@ -15,6 +15,8 @@ cd "$(dirname "$0")/.."
 if [ "$(uname)" = Darwin ]; then
   LLVM=/opt/homebrew/opt/llvm@22
   LIT=$PWD/build/venv/bin/lit
+  # (bindgen's, for the devices in Rust.)
+  export LIBCLANG_PATH=$LLVM/lib
 else
   LLVM=$PWD/.github/toolchain/.pixi/envs/default
   LIT=$LLVM/bin/lit

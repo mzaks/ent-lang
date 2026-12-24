@@ -89,7 +89,8 @@ def notices(sdk, packages, elsewhere=()):
         "# Where the bundled binaries come from\n\n"
         "Packages of conda-forge, changed only by leaving out their debugging\n"
         "symbols. Each one's source is at the address below; the patches and\n"
-        "scripts it was built with are in its `recipe` folder here. ent-lang's own source is at https://github.com/mzaks/ent-lang\n"
+        "scripts it was built with are in its `recipe` folder here. ent-lang's own\n"
+        "source is at https://github.com/mzaks/ent-lang\n"
         f"and raylib's at https://github.com/raysan5/raylib (commit {REV}).\n\n"
         "| Package | Version | License | Source | Binary package |\n|---|---|---|---|---|\n"
         + "\n".join(sorted(sources)) + "\n")

@@ -1,4 +1,11 @@
-# Building the Linux SDK preview
+# Building the SDKs
+
+GitHub builds both, Linux's and the Mac's, and tries them, on a push to the
+branch `releases` or of a tag `v*`; a tag makes a draft of a release with
+them, to be published by hand ([workflow](../.github/workflows/release.yml)).
+What the two share is in `sdk.py`. For the Mac, on one with Apple's chips:
+`brew install llvm@22 pixi`, `pixi install --locked` in `.github/toolchain`,
+then `.github/ci.sh sdk`. The rest of this page is on Linux's.
 
 Use the Linux x86-64 Pixi setup in the [build instructions](../README.md#build)
 with LLVM 22.1.8. Keep the Pixi package cache for the license files. The

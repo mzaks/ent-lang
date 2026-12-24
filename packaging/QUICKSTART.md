@@ -1,17 +1,24 @@
-# ent-lang for Linux x86-64
+# ent-lang for Linux and macOS
 
-This development build targets glibc 2.28 or newer. Install Python 3.10 or newer, GCC
+On Linux, x86-64 with glibc 2.28 or newer: install Python 3.10 or newer, GCC
 with its C and C++ development files, and binutils. Bounce uses X11 or
-XWayland and OpenGL 3.3. The compiler, LLVM tools, standard modules and a
+XWayland and OpenGL 3.3.
+
+On a Mac, one with Apple's chips and macOS 13 or newer: run
+`xcode-select --install` for Apple's Command Line Tools, which have the C
+compiler and Python.
+
+The compiler, LLVM tools, standard modules and a
 static copy of raylib are included.
 
 ## Install and run
 
-Keep `install.py`, one trusted `*-glibc228.tar.gz` archive and its adjacent
+Keep `install.py`, the archive for your system (`*-linux-x86_64-glibc228.tar.gz`
+or `*-macos-arm64.tar.gz`) and its adjacent
 `.sha256` file together. In that folder run
 
 ```sh
-python3 install.py ent-lang-*-linux-x86_64-glibc228.tar.gz
+python3 install.py ent-lang-*.tar.gz
 export PATH="$HOME/.local/bin:$PATH"
 ent doctor
 ent new hello

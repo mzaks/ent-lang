@@ -215,6 +215,11 @@ static void pick_electrodes(void) {
   }
 }
 
+// (A Mac has no such flag: a library's names are its own there.)
+#ifndef RTLD_DEEPBIND
+#define RTLD_DEEPBIND 0
+#endif
+
 static void open_dish(void) {
   if (dish)
     return;
