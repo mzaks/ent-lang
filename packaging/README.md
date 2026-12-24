@@ -3,6 +3,8 @@
 GitHub builds both, Linux's and the Mac's, and tries them, on a push to the
 branch `releases` or of a tag `v*`; a tag makes a draft of a release with
 them, to be published by hand ([workflow](../.github/workflows/release.yml)).
+A version is its date, `v2026.12.24`, without zeros in front (`v2027.1.5`); a
+second one on a day ends in `.2`.
 What the two share is in `sdk.py`. For the Mac, on one with Apple's chips:
 `brew install llvm@22 pixi`, `pixi install --locked` in `.github/toolchain`,
 then `.github/ci.sh sdk`. The rest of this page is on Linux's.
