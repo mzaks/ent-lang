@@ -4228,7 +4228,9 @@ def main():
     if "--" in own:
         rest = own[own.index("--") + 1:]
         own = own[:own.index("--")]
-    arguments = parser.parse_args(own)
+    # (Intermixed: before Python 3.12.7 `run --parallel game.ent` had no
+    # program, taken for left out as the option came.)
+    arguments = parser.parse_intermixed_args(own)
     arguments.debug = arguments.debug or bool(arguments.breakpoints)
     if arguments.debug:
         if arguments.command != "run":
