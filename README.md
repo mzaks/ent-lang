@@ -20,17 +20,23 @@ Snow falling in a window, the whole program:
 
 ```
 import window
+import wyhash
 
 component Position { x: f32, y: f32 }
 component Speed { down: f32 }
 default_capacity 1000
 
+fn chance(n: i64, below: f32) -> f32 {
+  wyrand_unit(1, n) as f32 * below
+}
+
 world {
   Window.title = "snow"
+  Window.fps = 60
   for i in 0..500 {
     spawn {
-      Position { x: (i * 53 % 800) as f32, y: (i * 31 % 450) as f32 },
-      Speed { down: 20.0 + (i % 7) as f32 * 10.0 }
+      Position { x: chance(i * 3, 800.0), y: chance(i * 3 + 1, 450.0) },
+      Speed { down: 20.0 + chance(i * 3 + 2, 60.0) }
     }
   }
 }
@@ -43,7 +49,7 @@ system fall() {
 }
 
 system draw() {
-  for p: Position { circle(p.x, p.y, 2.0, 0xffffff) }
+  for p: Position { circle(p.x, p.y, 3.0, 0xffffff) }
 }
 
 schedule frame() { begin() fall() draw() present() }
@@ -102,6 +108,8 @@ on a Mac. The [quickstart](packaging/QUICKSTART.md) has the details, and
 
 ## Where to go next
 
+- **Start here:** [your first program](docs/tutorial.md) turns the snow above into
+  a small game, in about fifteen minutes.
 - **Read some programs:** [hello](examples/hello.ent),
   [bounce](examples/bounce.ent), [snake](examples/snake.ent) and
   [towers](examples/towers.ent), from short to longer. Larger ones, such as
