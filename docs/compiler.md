@@ -64,6 +64,46 @@ build/bin/ent-opt examples/integrate.mlir --ent-print-access -o /dev/null
 build/bin/ent-opt examples/integrate.mlir --ent-schedule=explain=1
 ```
 
+## Systems written in C
+
+An `extern system` is the older, wider door: a system declared in
+ent-lang, with its access, and implemented in C against the generated
+header, working on the world itself. The compiler takes its declared
+access on trust. `examples/bullets_main.ent` is the bullets example that
+way; its one extern system prints the result
+(`examples/extern/bullets_report.c`).
+
+```
+world {
+  for i in 0..2 {
+    spawn {
+      Position { x: i as f32 * 100.0 },
+      Cooldown { seconds: i as f32 * 0.5, period: 1.0 }
+    }
+  }
+}
+
+extern system report() reads Position, Cooldown, Lifetime
+
+schedule finish() { report() }
+
+main {
+  loop { frame(0.25) } until Clock.frame == 8
+  finish()
+}
+```
+
+```sh
+build/bin/ent-translate --import-ent examples/bullets_main.ent -o /tmp/bm.mlir
+build/bin/ent-translate --ent-to-c-header /tmp/bm.mlir \
+    -o /tmp/bullets_main_world.h
+build/bin/ent-opt /tmp/bm.mlir --ent-lower-to-loops --convert-scf-to-cf \
+    --convert-to-llvm --reconcile-unrealized-casts \
+  | $LLVM/bin/mlir-translate --mlir-to-llvmir -o /tmp/bm.ll
+$LLVM/bin/clang -O2 -Wno-override-module -I/tmp /tmp/bm.ll \
+    examples/extern/bullets_report.c -o /tmp/bm && /tmp/bm
+```
+
 ## The dialect today
 
 When each effect becomes visible to the rest of the program (the frame
@@ -743,3 +783,13 @@ different archetypes share no columns. Two consequences the lowering uses:
   tree, with few entities a depth, keeps its one loop. On the river at
   1e6 nodes that takes 0.47x the time of the one loop with 12 threads and
   0.37x with 4 on the fast cores (see `bench/RESULTS.md`).
+
+## The language server
+
+`build/bin/ent-lsp` is a language server for `.ent` files: it runs the
+compiler's front end as a file changes and gives an editor its errors and
+warnings, the outline, where a name is declared, and on hovering over a
+name its declaration and comment, and for a system what it reads and
+writes and what it waits for in a schedule. `editors/` has what VS Code
+and Zed need to use it and to colour the source (a TextMate grammar and a
+tree-sitter grammar); see [`editors/README.md`](../editors/README.md).
