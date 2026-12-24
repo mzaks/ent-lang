@@ -92,6 +92,8 @@ property "boundary" {
     output = run("mutate", mixed / "a_empty_test.ent", status=1)
     assert "no test declarations" in output and "mutation sites" not in output, output
 
+    # (The baseline has the same limit, and on a busy machine a new program
+    # may take over a second to start.)
     slow = Path("slow_test.ent")
     slow.write_text('''extern proc pause_test()
 fn ready(n: i32) -> bool { n == 1 }
@@ -101,8 +103,8 @@ test "slow mutant" {
 }
 ''')
     slow.with_suffix(".c").write_text(
-        '#include "ent_extern.h"\n#include <unistd.h>\nvoid ent_pause_test(void) { sleep(4); }\n')
-    output = run("mutate", "--timeout", "1", slow, status=1)
+        '#include "ent_extern.h"\n#include <unistd.h>\nvoid ent_pause_test(void) { sleep(60); }\n')
+    output = run("mutate", "--timeout", "5", slow, status=1)
     assert "TIMEOUT  slow_test.ent:" in output, output
     assert "0 killed, 0 survived, 1 timed out" in output, output
 

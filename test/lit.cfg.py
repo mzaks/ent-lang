@@ -182,5 +182,7 @@ machine_path = os.pathsep.join(
     path for path in os.environ.get("PATH", "").split(os.pathsep)
     if path and os.path.realpath(path) != toolchain)
 host_cc = os.environ.get("ENT_CC") or shutil.which("cc", path=machine_path)
+# (Quoted: a folder on the PATH may have a space in its name, as those in a
+# Mac's "Application Support" do.)
 config.substitutions.append(
-    ("%host-cc", "env PATH={} {}".format(machine_path, host_cc or "cc")))
+    ("%host-cc", 'env "PATH={}" {}'.format(machine_path, host_cc or "cc")))
