@@ -1,4 +1,4 @@
-"""Assemble the x86-64 Linux SDK from the README's Pixi build."""
+"""Assemble the x86-64 Linux SDK from the Pixi build in docs/building.md."""
 from pathlib import Path
 import re
 import shutil

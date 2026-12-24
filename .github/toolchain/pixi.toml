@@ -1,5 +1,5 @@
 # The LLVM the tests on GitHub build and run with (see ../ci.sh): the one of
-# the README's Linux build, and what the tests themselves need of Python. For
+# docs/building.md's Linux build, and what the tests themselves need of Python. For
 # Macs the one their SDK is made with; the tests there use Homebrew's.
 [workspace]
 name = "ent-toolchain"

@@ -3,13 +3,13 @@
 ent-lang source lives in `.ent` files. `ent-translate --import-ent` parses
 one into the `ent` dialect, with locations pointing into the source, so
 errors from later passes still name the `.ent` line. Everything here maps
-directly onto the dialect described in the README; the semantics of when
+directly onto the dialect described in [`compiler.md`](compiler.md); the semantics of when
 effects become visible are in [`sync-points.md`](sync-points.md).
 
 ```sh
 build/bin/ent-translate --import-ent examples/bullets.ent -o bullets.mlir
 build/bin/ent-translate --ent-to-c-header bullets.mlir -o bullets_world.h
-build/bin/ent-opt bullets.mlir --ent-lower-to-loops ...   # as in the README
+build/bin/ent-opt bullets.mlir --ent-lower-to-loops ...   # as in compiler.md
 ```
 
 `examples/*.ent` are the examples of `examples/*.mlir` written in ent-lang;
@@ -3268,7 +3268,7 @@ index (docs/indexes.md, step 12). Built with `--tune trace.json` (a
 trace of a run built with `--trace`), only the `for`s whose loops took
 at least 1% of the traced run are named, each with how long they took. (With
 `--threads=ent`, `--tune` also takes what a run wrote of its loops'
-threads, `ENT_THREADS_PROFILE=file`: see the README. That names no
+threads, `ENT_THREADS_PROFILE=file`: see tools.md. That names no
 indexes.)
 
 ### Entities given to a fn or proc

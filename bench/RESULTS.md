@@ -3183,7 +3183,7 @@ with `--parallel`. Ryzen AI 9 HX 370, one core (CPU 2), native.
 ## 2026-10-15: fusing systems that send
 
 Systems with applies and accumulates are fused where nothing else in the
-sequence touches what they send to (see README, Fusion). Every fused build
+sequence touches what they send to (see docs/compiler.md, Fusion). Every fused build
 gives the days of the unfused one to the bit, on one core and on all
 (examples/beecs both ways, examples/epidemic at a million people).
 
