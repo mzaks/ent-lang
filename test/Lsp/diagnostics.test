@@ -8,6 +8,22 @@
 // CHECK: ^~~~~
 // CHECK: help: Import 'console' for 'Print'
 
+// So are functions, systems and tags, and `ent run` says it as well.
+// RUN: echo "component Point { x: f32 }" > %t.ent
+// RUN: echo "system move() { for p: mut Point { p.x = abs(p.x) } }" >> %t.ent
+// RUN: echo "system draw() { circle(1.0, 1.0, 2.0, 0) }" >> %t.ent
+// RUN: echo "schedule frame() { begin() move() draw() }" >> %t.ent
+// RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=CALLS
+// CALLS: error: unknown function 'abs'
+// CALLS: help: Import 'math' for 'abs'
+// CALLS: error: unknown name 'circle'
+// CALLS: help: Import 'window' for 'circle'
+// CALLS: error: unknown system 'begin'
+// CALLS: help: Import 'window' for 'begin'
+// RUN: not %cached-ent run %t.ent 2>&1 | FileCheck %s --check-prefix=STARTED --implicit-check-not=circle
+// STARTED: error: unknown function 'abs'
+// STARTED: help: Import 'math' for 'abs'
+
 // A command-line check only searches explicit module directories.
 // RUN: echo "import shapes" > %t.ent
 // RUN: not %cached-ent check %t.ent 2>&1 | FileCheck %s --check-prefix=MISSING
@@ -61,3 +77,16 @@
 // MULTI: :11:22: error: unknown name 'foo'
 // MULTI: :12:23: error: unknown name 'bar'
 // MULTI: :13:17: error: 'Position' needs a value for 'width'
+
+// Of a name that several modules have, all of them are said. A misspelled
+// function of the file itself is said as it is spelled there.
+// RUN: rm -rf %t.names && mkdir %t.names
+// RUN: echo "fn half(x: f32) -> f32 { x * 0.5 }" > %t.names/one.ent
+// RUN: echo "fn half(x: f32) -> f32 { x / 2.0 }" > %t.names/two.ent
+// RUN: echo "component Point { x: f32 }" > %t.names/main.ent
+// RUN: echo "fn twice(x: f32) -> f32 { x * 2.0 }" >> %t.names/main.ent
+// RUN: echo "system a() { for p: mut Point { p.x = half(p.x) } }" >> %t.names/main.ent
+// RUN: echo "system b() { for p: mut Point { p.x = twce(p.x) } }" >> %t.names/main.ent
+// RUN: not %cached-ent check -I %t.names %t.names/main.ent 2>&1 | FileCheck %s --check-prefix=NAMES
+// NAMES: help: 'half' is in the modules 'one', 'two': import one of them
+// NAMES: help: Replace 'twce' with 'twice'

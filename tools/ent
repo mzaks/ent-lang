@@ -379,6 +379,25 @@ def c_compilers(arguments):
             host_compiler("ENT_CXX", ["c++"], "clang++"))
 
 
+def say_help(program, directories):
+    """After the compiler's error in a program: the help `ent check` has for
+    it, if any (a module to import, say)."""
+    own = [os.environ.get("ENT_BIN"), ENT_TOOLS]
+    checker = shutil.which("ent-lsp", path=os.pathsep.join(filter(None, own)))
+    if not checker:
+        return
+    checked = subprocess.run(
+        [checker, "--check", os.path.abspath(program),
+         *[flag for path in directories for flag in ("-I", path)]],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True).stderr
+    # (Of the first error: the compiler stops at it.)
+    errors = 0
+    for line in checked.splitlines():
+        errors += bool(re.search(r":\d+:\d+: error: ", line))
+        if errors == 1 and line.startswith("help: "):
+            sys.stderr.write(line + "\n")
+
+
 def made_of(arguments):
     """What the program is made of, as the compiler finds it: the files of
     its source and of the modules it imports, the program's first; and the
@@ -400,6 +419,7 @@ def made_of(arguments):
             + (["--ent-mutation=list"] if mutations else []),
             stdout=subprocess.PIPE, text=True)
         if listed.returncode:
+            say_help(arguments.program, arguments.I)
             sys.exit(listed.returncode)
         changes = []
         sources, assets, tests, sites = [], {}, [], {}
