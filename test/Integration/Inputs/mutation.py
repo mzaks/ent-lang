@@ -67,6 +67,31 @@ property "boundary" {
     assert "baseline failed" in output and "wrong" in output, output
     assert "Testing 1 mutations" not in output
 
+    # Files without tests, that do not parse or whose C does not compile are
+    # said, and the others are gone on with.
+    mixed = Path("mixed")
+    mixed.mkdir()
+    (mixed / "a_empty_test.ent").write_text("")
+    (mixed / "b_broken_test.ent").write_text('test "x" { assert 1 == ')
+    (mixed / "c_native_test.ent").write_text(
+        'extern proc lost()\nfn less(n: i32) -> bool { n < 3 }\n'
+        'test "native" { lost() assert less(1) }\n')
+    (mixed / "c_native_test.c").write_text("this is not C\n")
+    (mixed / "d_good_test.ent").write_text(
+        'fn twice(n: i32) -> i32 { n * 2 }\ntest "good" { assert twice(3) == 6 }\n')
+    for flags in ([], ["--rebuild"]):
+        report = Path(f"mixed{len(flags)}.jsonl")
+        output = run("mutate", "--report", report, *flags, mixed, status=1)
+        for name in ("a_empty", "b_broken", "c_native"):
+            assert f"ERROR mixed/{name}_test.ent" in output, output
+        assert "1 killed, 0 survived, 0 timed out, 3 file errors" in output, output
+        assert "Mutation score: 100.00%" in output, output
+        assert json.loads(report.read_text().splitlines()[-1])["file_errors"] == 3
+    output = run("mutate", "--list", mixed, status=1)
+    assert "d_good_test.ent:1:" in output and "2 file errors" not in output, output
+    output = run("mutate", mixed / "a_empty_test.ent", status=1)
+    assert "no test declarations" in output and "mutation sites" not in output, output
+
     slow = Path("slow_test.ent")
     slow.write_text('''extern proc pause_test()
 fn ready(n: i32) -> bool { n == 1 }

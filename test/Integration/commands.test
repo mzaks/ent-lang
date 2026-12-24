@@ -1,0 +1,18 @@
+// The usage names every command, each says what it is with --help, and one
+// there is not is said with the nearest there is.
+// RUN: %cached-ent --help | FileCheck %s --check-prefix=HELP
+// RUN: %cached-ent help | FileCheck %s --check-prefix=HELP
+// HELP: usage: ent {new,check,run,build,test,mutate,fmt,doc,map,doctor,dap,version}
+// RUN: %cached-ent doctor --help | FileCheck %s --check-prefix=DOCTOR
+// DOCTOR: usage: ent doctor
+// RUN: %cached-ent dap --help | FileCheck %s --check-prefix=DAP
+// DAP: usage: ent dap
+// RUN: %cached-ent mutate --help | FileCheck %s --check-prefix=MUTATE
+// MUTATE: usage: ent mutate
+// RUN: %cached-ent new --help | FileCheck %s --check-prefix=NEW
+// NEW: usage: ent new
+// RUN: not %cached-ent mutat 2>&1 | FileCheck %s --check-prefix=NEAR
+// NEAR: ent: unknown command 'mutat'. Did you mean 'mutate'?
+// NEAR-NEXT: Commands: new, check,
+// RUN: not %cached-ent game.ent 2>&1 | FileCheck %s --check-prefix=FILE
+// FILE: ent: unknown command 'game.ent'. Did you mean 'run game.ent'?

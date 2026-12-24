@@ -1854,7 +1854,9 @@ ent mutate --limit 5 --seed 42 --cases 20 examples/testing
 
 The runner discovers suites like `ent test` and compiles each suite once
 in a temporary directory. It runs the baseline with all mutations disabled
-and stops if any test fails. Each subsequent test or property trial runs
+and stops if any test fails. A file that has no tests or does not build is
+reported as an `ERROR`, and the other suites are still tested; the command
+then fails at the end. Each subsequent test or property trial runs
 in a fresh process with exactly one mutation enabled. The executable is
 reused only within this command. Your source files stay untouched.
 
@@ -1891,7 +1893,8 @@ Each completed mutation writes one JSON line with the absolute source path,
 one-based line and UTF-8 byte column, original and replacement operators
 and outcome. Detected mutations and timeouts include the suite, test title
 and property case when applicable. A final `summary` record contains counts,
-the number of available sites before limiting, seed as a decimal string,
+the number of files left out because of errors (`file_errors`), the number
+of available sites before limiting, seed as a decimal string,
 case count and timeout. A missing summary indicates an incomplete run.
 Existing files are never overwritten.
 

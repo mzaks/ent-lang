@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build and run ent-lang programs.
 
-  ent doctor
-  ent dap
+  ent doctor                       (check the tools programs are built with)
+  ent dap                          (serve an editor's debugger)
+  ent version
   ent doc [module | module::name | --search term | --html file]
   ent new directory [--template hello|bounce]
   ent fmt [--check | --stdout] [file.ent ...]
@@ -3508,15 +3509,29 @@ def run_mutations(options, driver, report):
 
 def evaluate_mutations(options, driver, report, scratch):
     suites, sites = [], {}
+    broken = []
+
+    # A file that has no tests or does not build is said, as `ent test` says
+    # it, and the others are gone on with.
+    def leave_out(program, error):
+        if not isinstance(error, SystemExit) or isinstance(error.code, str):
+            print(error, file=sys.stderr)
+        print(f"ERROR {program}", file=sys.stderr, flush=True)
+        broken.append(program)
+
     runtime = os.path.join(ROOT, "tools", "ent_test.c")
     for program in test_files(options.paths):
         args = driver.parse_args(["test", program, runtime])
         args.I = options.I
         args.list_mutations = True
         args.selectors = {}
-        sources, _ = made_of(args)
-        if not args.tests:
-            sys.exit(f"ent mutate: no tests in {program}")
+        try:
+            sources, _ = made_of(args)
+            if not args.tests:
+                sys.exit(f"ent mutate: no test declarations in {program}")
+        except (SystemExit, OSError) as error:
+            leave_out(program, error)
+            continue
         suites.append((args, sources))
         source_paths = {os.path.realpath(source) for source in sources}
         for site in dict.fromkeys(args.mutations):
@@ -3528,14 +3543,14 @@ def evaluate_mutations(options, driver, report, scratch):
             key = path, int(line), int(column), before, after
             sites.setdefault(key, []).append((args, sources, site))
     if not sites:
-        sys.exit("ent mutate: no matching mutation sites")
+        sys.exit(1 if broken and not suites else "ent mutate: no matching mutation sites")
     selected = sorted(sites)[:options.limit]
     guided = not options.no_coverage and not options.rebuild
     if not options.list:
         for key in selected:
             for args, _, site in sites[key]:
                 args.selectors.setdefault(site, len(args.selectors) + 1)
-        for args, sources in suites:
+        for args, sources in list(suites):
             args.coverage = None
             if guided and args.selectors:
                 args.coverage = {selector: [] for selector in args.selectors.values()}
@@ -3547,10 +3562,23 @@ def evaluate_mutations(options, driver, report, scratch):
                     with open(args.mutation_file, "w", encoding="utf-8") as manifest:
                         for site in args.selectors:
                             print(site, file=manifest)
-                build(args, args.executable, work)
-            failure = mutation_suite(args, sources, options)
+            try:
+                if not options.rebuild:
+                    build(args, args.executable, work)
+                failure = mutation_suite(args, sources, options)
+            except (SystemExit, OSError) as error:
+                leave_out(args.program, error)
+                suites = [suite for suite in suites if suite[0] is not args]
+                continue
             if failure:
                 sys.exit(f"ent mutate: baseline failed ({failure[0]}): {failure[1]}")
+        # (What only those left out reach is not tried.)
+        kept = {id(args) for args, _ in suites}
+        for key in selected:
+            sites[key] = [use for use in sites[key] if id(use[0]) in kept]
+        selected = [key for key in selected if sites[key]]
+        if not selected:
+            sys.exit("ent mutate: no mutations left to test")
         print(f"Baseline passed. Testing {len(selected)} mutations.", flush=True)
         if guided:
             eligible = sum(len(cases) for args, _ in suites
@@ -3589,19 +3617,19 @@ def evaluate_mutations(options, driver, report, scratch):
             print(json.dumps(record), file=report, flush=True)
         print(f"{outcome}  {change}" + (f"  {detail}" if detail else ""), flush=True)
     if options.list:
-        return 0
+        return int(bool(broken))
     if report:
-        summary = dict(type="summary", counts=counts, seed=str(options.seed),
+        summary = dict(type="summary", counts=counts, file_errors=len(broken), seed=str(options.seed),
                        cases=options.cases, timeout=options.timeout, available=len(sites))
         print(json.dumps(summary), file=report, flush=True)
     if review:
         print("\nReview these mutations", *review, sep="\n")
     print(f"{counts['KILLED']} killed, {counts['SURVIVED']} survived, "
-          f"{counts['TIMEOUT']} timed out")
+          f"{counts['TIMEOUT']} timed out" + (f", {len(broken)} file errors" if broken else ""))
     print(f"Mutation score: {counts['KILLED'] * 100 / len(selected):.2f}%")
     score_failed = (bool(counts["SURVIVED"]) if options.min_score is None else
                     below_minimum("Mutation score", options.min_score, counts["KILLED"], len(selected)))
-    return int(bool(score_failed or counts["TIMEOUT"]))
+    return int(bool(score_failed or counts["TIMEOUT"] or broken))
 
 
 def editor_coverage_path():
@@ -4021,9 +4049,15 @@ def run_tests(options, driver, report):
     return int(bool(failed or errors or threshold_failed))
 
 
+# Every command, in the order the usage has them.
+COMMANDS = ("new", "check", "run", "build", "test", "mutate", "fmt", "doc", "map",
+            "doctor", "dap", "version")
+
+
 def program_parser():
     parser = argparse.ArgumentParser(
         prog="ent", description=__doc__,
+        usage="ent {" + ",".join(COMMANDS) + "} [options] [program] [more.c ...]",
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=["build", "run", "map", "check", "fmt", "doc", "test"])
     parser.add_argument("program", nargs="?", default="main.ent",
@@ -4139,6 +4173,23 @@ def program_parser():
 
 
 def main():
+    if sys.argv[1:] == ["help"]:
+        sys.argv[1] = "--help"
+    if len(sys.argv) > 1 and sys.argv[1] not in COMMANDS and not sys.argv[1].startswith("-"):
+        import difflib
+        near = ([f"run {sys.argv[1]}"] if sys.argv[1].endswith(".ent") else
+                difflib.get_close_matches(sys.argv[1], COMMANDS, 1))
+        print(f"ent: unknown command '{sys.argv[1]}'."
+              + (f" Did you mean '{near[0]}'?" if near else "")
+              + f"\nCommands: {', '.join(COMMANDS)}. Run 'ent --help' for more.", file=sys.stderr)
+        return 2
+    if sys.argv[1:2] in (["dap"], ["doctor"], ["version"]):
+        # (No options but --help.)
+        argparse.ArgumentParser(prog="ent " + sys.argv[1], description={
+            "dap": "Serve the Debug Adapter Protocol on standard input and output, for editors.",
+            "doctor": "Check the tools that build programs, by building and running one.",
+            "version": "Say which version of ent-lang this is.",
+        }[sys.argv[1]]).parse_args(sys.argv[2:])
     if sys.argv[1:] == ["dap"]:
         from ent_dap import serve
         return serve(os.path.realpath(__file__))
