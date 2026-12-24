@@ -10,3 +10,4 @@
 /examples/analog/doom_recordings/doom1.wad
 # What a program built with --trace writes where it runs.
 *.trace.json
+/.github/toolchain/.pixi/

@@ -1,5 +1,7 @@
 # <img src="docs/ent-lang.svg" alt="" width="48" align="top"> ent-lang
 
+[![tests](https://github.com/mzaks/ent-lang/actions/workflows/tests.yml/badge.svg)](https://github.com/mzaks/ent-lang/actions/workflows/tests.yml)
+
 A research language built on the Entity Component System pattern; the name
 reads as *Ent*-ity plus *lang*, and as German "entlang" ("along"): systems
 run along the entities their queries match. Programs are written in `.ent` files and
@@ -69,6 +71,12 @@ the environment's libraries; the tests and benchmarks compile with the
 environment's clang. Tested on Arch Linux, x86-64. Removing `build/`
 removes the toolchain with it. Below, set `LLVM` to that prefix instead of
 Homebrew's.
+
+On every push to `main` and every pull request GitHub builds the compiler and
+runs the tests on Ubuntu 24.04 ([workflow](.github/workflows/tests.yml), its
+steps in [ci.sh](.github/ci.sh)). Tests that need a GPU, Mojo, Goose,
+Emscripten, the CL SDK, a keyring or a game's own files are skipped there: run
+those here.
 
 Run the toy simulation: generate the world's C header, lower the program
 with fused, parallel entity loops, and link it with its C host and the

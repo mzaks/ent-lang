@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# What the workflow `tests` runs (workflows/tests.yml), a step a word:
+#
+#   .github/ci.sh packages      what the tests link, from Ubuntu (24.04)
+#   .github/ci.sh build         ent-opt, ent-translate and ent-lsp
+#   .github/ci.sh test 2 4      the second quarter of the tests
+#
+# LLVM comes from .github/toolchain (`pixi install --locked` there). The same
+# steps run in a container of ubuntu:24.04, to try a change to them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+LLVM=$PWD/.github/toolchain/.pixi/envs/default
+# The raylib the SDK is packaged with (packaging/linux.py).
+RAYLIB=$(sed -n 's/^REV = "\(.*\)"/\1/p' packaging/linux.py)
+
+packages() {
+  sudo apt-get update -q
+  # (llvm-18-tools: FileCheck and its like, which conda-forge leaves out.
+  # libclang: bindgen's, for the devices in Rust; GitHub's machines have cargo.)
+  sudo apt-get install -qy --no-install-recommends \
+    build-essential git llvm-18-tools libclang-18-dev \
+    libcurl4-openssl-dev libsqlite3-dev libssl-dev libxml2-dev \
+    libopenmpi-dev openmpi-bin \
+    libgl1-mesa-dev libx11-dev libxcursor-dev libxi-dev libxinerama-dev \
+    libxrandr-dev
+  local tool
+  for tool in FileCheck not count split-file; do
+    ln -sf /usr/lib/llvm-18/bin/$tool "$LLVM/bin/$tool"
+  done
+  # Ubuntu packages no raylib.
+  local source
+  source=$(mktemp -d)
+  git -C "$source" init -q
+  git -C "$source" fetch -q --depth 1 https://github.com/raysan5/raylib.git "$RAYLIB"
+  git -C "$source" checkout -q FETCH_HEAD
+  make -s -C "$source/src" -j"$(nproc)" RAYLIB_LIBTYPE=SHARED
+  sudo make -s -C "$source/src" install RAYLIB_LIBTYPE=SHARED
+  sudo ldconfig
+  rm -rf "$source"
+}
+
+configure() {
+  # The environment's own compiler: LLVM's libraries want a newer libstdc++
+  # than Ubuntu's.
+  "$LLVM/bin/cmake" -S . -B build -G Ninja \
+    -DCMAKE_MAKE_PROGRAM="$LLVM/bin/ninja" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER="$LLVM/bin/clang" \
+    -DCMAKE_CXX_COMPILER="$LLVM/bin/clang++" \
+    -DCMAKE_PREFIX_PATH="$LLVM" -DENT_LIT="$LLVM/bin/lit" \
+    -DMLIR_DIR="$LLVM/lib/cmake/mlir" -DLLVM_DIR="$LLVM/lib/cmake/llvm"
+}
+
+build() {
+  configure
+  "$LLVM/bin/cmake" --build build --target ent-opt ent-translate ent-lsp
+}
+
+# (Each run configures: the tests' settings name this machine's paths. The
+# programs themselves are the ones `build` left in build/bin.)
+run_tests() {
+  [ -f build/test/lit.site.cfg.py ] || configure
+  "$LLVM/bin/lit" -v --order=lexical --run-shard="$1" --num-shards="$2" \
+    --time-tests --timeout=2400 --xunit-xml-output="build/tests-$1.xml" build/test
+}
+
+case "${1-}" in
+  packages) packages ;;
+  build) build ;;
+  test) run_tests "${2-1}" "${3-1}" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
