@@ -75,8 +75,13 @@ config.substitutions.append(
      if sys.platform == "darwin" else "")
 )
 # Link flags for the OpenMP runtime that ships with the same LLVM.
+# (On a Mac perhaps Homebrew's own package of it.)
+openmp = config.llvm_lib_dir
+if sys.platform == "darwin" and not os.path.exists(
+        os.path.join(openmp, "libomp.dylib")):
+    openmp = "/opt/homebrew/opt/libomp/lib"
 config.substitutions.append(
-    ("%openmp", f"-L{config.llvm_lib_dir} -lomp -Wl,-rpath,{config.llvm_lib_dir}")
+    ("%openmp", f"-L{openmp} -lomp -Wl,-rpath,{openmp}")
 )
 
 # An NVIDIA GPU, its driver and CUDA's headers: the tests of systems on the

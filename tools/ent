@@ -255,7 +255,7 @@ def find_tool(name, directories):
 def llvm_directories():
     prefixes = [os.environ.get("LLVM_PREFIX"),
                 SDK if INSTALLED else os.path.join(ROOT, "build/toolchain/.pixi/envs/default"),
-                "/opt/homebrew/opt/llvm"]
+                "/opt/homebrew/opt/llvm@22", "/opt/homebrew/opt/llvm"]
     return [os.path.join(prefix, "bin") for prefix in prefixes if prefix]
 
 
@@ -1987,6 +1987,17 @@ def build(arguments, output, directory):
         # file: its directory is not one to look for other libraries in.
         library = os.path.join(os.path.dirname(os.path.dirname(clang)), "lib")
         runtime = "libomp.dylib" if sys.platform == "darwin" else "libomp.so"
+        # (Homebrew has it in a package of its own, `libomp`, since LLVM 22.)
+        if (sys.platform == "darwin" and arguments.threads == "openmp"
+                and not arguments.windows
+                and not os.path.isfile(os.path.join(library, runtime))):
+            apart = [folder for folder in (os.path.join(prefix, "opt/libomp/lib")
+                                           for prefix in homebrew())
+                     if os.path.isfile(os.path.join(folder, runtime))]
+            if not apart:
+                sys.exit("ent: --parallel needs OpenMP: 'brew install libomp', "
+                         "or build with --threads=ent")
+            library = apart[0]
         link = [os.path.join(library, runtime), "-Wl,-rpath," + library]
         # (--threads=ent: devices/threads.c in OpenMP's place, which
         # defines what the program calls of it.)

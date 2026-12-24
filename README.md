@@ -32,12 +32,12 @@ See [building the SDK](packaging/README.md) to create and test an archive.
 
 ## Build
 
-Requires Homebrew LLVM (tested with 22.1.8, which ships MLIR, FileCheck and
-`mlir-runner`) and CMake. `lit` lives in a local venv.
+Requires Homebrew's `llvm@22` (tested with 22.1.8, which ships MLIR, FileCheck
+and `mlir-runner`), `libomp` for programs built with `--parallel`, and CMake. `lit` lives in a local venv.
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install lit
-cmake -S . -B build -DMLIR_DIR=/opt/homebrew/opt/llvm/lib/cmake/mlir \
+cmake -S . -B build -DMLIR_DIR=/opt/homebrew/opt/llvm@22/lib/cmake/mlir \
       -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build -j
 cmake --build build --target check-ent

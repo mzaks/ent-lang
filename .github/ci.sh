@@ -24,7 +24,7 @@ RAYLIB=$(sed -n 's/^REV = "\(.*\)"/\1/p' packaging/linux.py)
 
 packages() {
   if [ "$(uname)" = Darwin ]; then
-    brew install -q llvm@22 raylib
+    brew install -q llvm@22 libomp raylib
     python3 -m venv build/venv
     build/venv/bin/pip install -q lit==23.1.2 psutil numpy
     return
