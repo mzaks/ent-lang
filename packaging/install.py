@@ -9,6 +9,37 @@ import tarfile
 import tempfile
 
 
+def unpack(source, folder):
+    """Extract the archive, of files, folders and links that stay in it.
+    (tarfile's own filter for this is missing from Debian 12's Python, and
+    takes links between folders for ones that lead out in Ubuntu 22.04's.)"""
+    def inside(path):
+        path = os.path.normpath(path)
+        return not os.path.isabs(path) and path.split(os.sep)[0] != ".."
+
+    with tarfile.open(fileobj=source, mode="r:gz") as bundle:
+        members = bundle.getmembers()
+        links = {os.path.normpath(m.name) for m in members if m.issym()}
+        for member in members:
+            name = os.path.normpath(member.name)
+            safe = inside(member.name) and (member.isreg() or member.isdir() or (
+                member.issym() and not os.path.isabs(member.linkname)
+                and inside(os.path.join(os.path.dirname(name), member.linkname))))
+            # (Nothing is written through a link.)
+            parent = os.path.dirname(name)
+            while parent:
+                safe = safe and parent not in links
+                parent = os.path.dirname(parent)
+            if not safe:
+                raise SystemExit(f"Unexpected entry in the SDK archive: {member.name}")
+            member.uid, member.gid = os.getuid(), os.getgid()
+            member.uname = member.gname = ""
+            member.mode = 0o755 if member.isdir() or member.mode & 0o100 else 0o644
+        if hasattr(tarfile, "fully_trusted_filter"):
+            bundle.extraction_filter = tarfile.fully_trusted_filter
+        bundle.extractall(folder, members)
+
+
 def install(archive, prefix):
     checksum = Path(str(archive) + ".sha256").read_text().split()[0]
     with archive.open("rb") as source:
@@ -17,8 +48,6 @@ def install(archive, prefix):
             digest.update(block)
         if digest.hexdigest() != checksum:
             raise SystemExit("SDK checksum mismatch. Download the archive and checksum again.")
-        if not hasattr(tarfile, "data_filter"):
-            raise SystemExit("Update Python 3 to a security release with tarfile.data_filter.")
         base = prefix / "share/ent-lang"
         versions = base / "versions"
         commands = prefix / "bin"
@@ -34,8 +63,7 @@ def install(archive, prefix):
             stage = Path(tmp)
             if not release.exists():
                 source.seek(0)
-                with tarfile.open(fileobj=source, mode="r:gz") as bundle:
-                    bundle.extractall(stage, filter="data")
+                unpack(source, stage)
                 sdk, = stage.iterdir()
                 if not sdk.is_dir() or sdk.is_symlink():
                     raise SystemExit("Expected one SDK folder")

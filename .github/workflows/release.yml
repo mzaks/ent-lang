@@ -1,0 +1,78 @@
+# Builds the SDK, installs it on systems that have nothing else, and for a
+# tag v* makes a draft of a release with it: a person publishes that. On the
+# branch `releases` and by hand it does all but the draft.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+    branches: [releases]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      # (The whole history: the version is said from the last tag.)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # (Not from the cache: the notices are read from the packages as they
+      # were downloaded, which the cache leaves out.)
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          manifest-path: .github/toolchain/pixi.toml
+          locked: true
+          cache: false
+      - run: .github/ci.sh packages
+      - run: .github/ci.sh sdk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-linux
+          path: build/dist/
+          retention-days: 7
+
+  clean:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "fedora:latest",
+                 "rockylinux/rockylinux:8", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-linux
+          path: dist
+      - run: >
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/dist:/dist:ro"
+          ${{ matrix.system }} sh /repo/packaging/clean.sh /dist
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, clean]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-linux
+          path: dist
+      - run: >
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag
+          --generate-notes --title "ent-lang $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

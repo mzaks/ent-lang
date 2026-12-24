@@ -1,6 +1,6 @@
 # ent-lang for Linux x86-64
 
-This development build targets glibc 2.28 or newer. Install an up-to-date Python 3.10 or newer, GCC
+This development build targets glibc 2.28 or newer. Install Python 3.10 or newer, GCC
 with its C and C++ development files, and binutils. Bounce uses X11 or
 XWayland and OpenGL 3.3. The compiler, LLVM tools, standard modules and a
 static copy of raylib are included.

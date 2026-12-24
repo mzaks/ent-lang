@@ -12,7 +12,7 @@ clang = "22.1.8.*"
 clangxx = "22.1.8.*"
 llvm-openmp = "22.1.8.*"
 lld = "22.1.8.*"
-cmake = "*"
+cmake = ">=3.31"
 lit = "*"
 ninja = "*"
 numpy = "*"
@@ -22,3 +22,5 @@ python = "3.13.*"
 # (LLVM's CMake files ask for the headers of these.)
 zlib = "*"
 zstd = "*"
+# (LLVM's libxml2, in the build without ICU: the SDK carries it.)
+libxml2-16 = { version = "2.15.4.*", build = "hbdfff7e_*" }

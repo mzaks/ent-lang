@@ -1,6 +1,7 @@
 """Assemble the x86-64 Linux SDK from the README's Pixi build."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -9,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
-LLVM = BUILD / "toolchain/.pixi/envs/default"
+LLVM = Path(os.environ.get("ENT_TOOLCHAIN") or BUILD / "toolchain/.pixi/envs/default").resolve()
 PORTABLE = BUILD / "sdk-linux"
 SYSROOT = LLVM / "x86_64-conda-linux-gnu/sysroot"
 RAY = BUILD / "raylib"
@@ -25,7 +26,18 @@ def copy(src, dest):
     shutil.copy(src, dest)
 
 
+def raylib_source():
+    """The pinned commit, from a clone in build/raylib if there is one."""
+    if not (RAY / ".git").exists():
+        subprocess.run(["git", "init", "-q", RAY], check=True)
+    if subprocess.run(["git", "-C", RAY, "cat-file", "-e", REV + "^{commit}"],
+                      stderr=subprocess.DEVNULL).returncode:
+        subprocess.run(["git", "-C", RAY, "fetch", "-q", "--depth", "1",
+                        "https://github.com/raysan5/raylib.git", REV], check=True)
+
+
 def graphics(work, sdk):
+    raylib_source()
     # A separate tree avoids reusing objects from a web build.
     src = work / "src"
     archive = work / "ray.tar"
@@ -33,11 +45,19 @@ def graphics(work, sdk):
                     "src", "LICENSE"], check=True)
     subprocess.run(["tar", "xf", archive, "-C", work], check=True)
     subprocess.run(["make", "-C", src, "-j4", f"CC={LLVM}/bin/clang",
-                    "CUSTOM_CFLAGS=-fPIC -idirafter /usr/include"], check=True)
+                    "CUSTOM_CFLAGS=-fPIC -MD -idirafter /usr/include"], check=True)
     for name in ("libraylib.a", "raylib.h", "raymath.h", "rlgl.h"):
         copy(src / name, sdk / "toolchain/raylib" / name)
     copy(work / "LICENSE", sdk / "licenses/raylib.txt")
     copy(src / "external/glfw/LICENSE.md", sdk / "licenses/glfw.md")
+    # The single-file libraries that went into it carry their notices in
+    # their own text.
+    used = {name for made in src.glob("*.d")
+            for name in re.findall(r"external/[\w.]+\.[ch]\b", made.read_text())}
+    if not {"external/miniaudio.h", "external/stb_image.h"} <= used:
+        raise RuntimeError(f"raylib's bundled libraries not found: {used}")
+    for name in used:
+        copy(src / name, sdk / "licenses/raylib" / Path(name).name)
 
 
 def compiler(work, sdk):
@@ -63,8 +83,12 @@ def compiler(work, sdk):
     subprocess.run(["strip", "--strip-unneeded", *binaries], check=True)
     for path in binaries:
         deps = output("ldd", path)
-        if "not found" in deps or str(ROOT) in deps:
-            raise RuntimeError(f"{path}: {deps}")
+        # Whatever is neither here nor glibc's a clean system may not have.
+        others = [line.strip() for line in deps.splitlines()
+                  if str(prefix) not in line and not re.match(
+                      r"\s*(linux-vdso|/lib64/ld-linux|lib(c|m|dl|rt|pthread)\.so)", line)]
+        if others:
+            raise RuntimeError(f"{path} needs {others}")
         versions = re.findall(r"GLIBC_(\d+)\.(\d+)", output("readelf", "-V", path))
         if any((int(a), int(b)) > (2, 28) for a, b in versions):
             raise RuntimeError(f"{path} requires glibc newer than 2.28")
@@ -72,19 +96,47 @@ def compiler(work, sdk):
     for exe in prefix.glob("bin/*"):
         output(loader, "--library-path", f"{prefix}/lib:{SYSROOT}/lib64", exe, "--help")
     shutil.copytree(LLVM / "share/licenses", sdk / "licenses/runtime")
-    copy("/usr/share/licenses/spdx/GPL-3.0-only.txt", sdk / "licenses/runtime/GPL-3.0.txt")
+    # (Arch's and Debian's copies of the same text.)
+    gpl = next(path for path in (Path("/usr/share/licenses/spdx/GPL-3.0-only.txt"),
+                                 Path("/usr/share/common-licenses/GPL-3")) if path.is_file())
+    copy(gpl, sdk / "licenses/runtime/GPL-3.0.txt")
     headers = "lib/clang/22/include"
     shutil.copytree(LLVM / headers, prefix / headers)
     packages = {"clang-22", "llvm-tools-22", "mlir", "libllvm22", "libclang-cpp22.1",
-                "llvm-openmp", "libxml2-16", "libiconv", "libzlib", "zstd"}
+                "llvm-openmp", "libxml2-16", "libiconv", "libzlib", "zstd",
+                "libgcc", "libstdcxx"}
+    sources = []
     for record in (LLVM / "conda-meta").glob("*.json"):
         data = json.loads(record.read_text())
         if data["name"] in packages:
-            source = Path(data["link"]["source"]) / "info/licenses"
-            shutil.copytree(source, sdk / "licenses" / record.stem)
+            info = Path(data["link"]["source"]) / "info"
+            notices = sdk / "licenses" / record.stem
+            # (GCC's are those in share/licenses, above.)
+            if (info / "licenses").is_dir():
+                shutil.copytree(info / "licenses", notices)
+            elif data["name"] not in ("libgcc", "libstdcxx"):
+                raise RuntimeError(f"No license in {info}")
+            recipe = next(path for path in (info / "recipe/rendered_recipe.yaml",
+                                            info / "recipe/meta.yaml") if path.is_file())
+            origin = re.search(r"https?://\S+\.(?:tar\.\w+|tgz|zip)", recipe.read_text())
+            if not origin:
+                raise RuntimeError(f"No source address in {recipe}")
+            # How it was made, patches and scripts included: what the GPL
+            # and LGPL ask for beside the source itself.
+            shutil.copytree(info / "recipe", notices / "recipe")
+            sources.append(f"| {data['name']} | {data['version']} | {data['license']} "
+                           f"| {origin[0]} | {data['url']} |")
             packages.remove(data["name"])
     if packages:
         raise RuntimeError(f"Missing dependency notices for {packages}")
+    (sdk / "licenses/SOURCES.md").write_text(
+        "# Where the bundled binaries come from\n\n"
+        "Packages of conda-forge, changed only by leaving out their debugging\n"
+        "symbols. Each one's source is at the address below; the patches and scripts it was built with are in its `recipe`\n"
+        "folder here. ent-lang's own source is at https://github.com/mzaks/ent-lang\n"
+        f"and raylib's at https://github.com/raysan5/raylib (commit {REV}).\n\n"
+        "| Package | Version | License | Source | Binary package |\n|---|---|---|---|---|\n"
+        + "\n".join(sorted(sources)) + "\n")
 
 
 def main():

@@ -1,9 +1,12 @@
 """Test a trusted local SDK archive away from the checkout."""
+import hashlib
+import io
 import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import xml.etree.ElementTree as xml
 
@@ -31,6 +34,20 @@ def smoke(archive, work):
     bad.write_bytes(b"damaged")
     (work / "bad.tar.gz.sha256").write_text("0" * 64)
     reject(*install[:2], bad, *install[3:])
+    # Nor may an archive write outside its folder, by a name or a link.
+    for entries in ([("../out", None)], [("/out", None)], [("sdk/up", "../../..")],
+                    [("sdk/a", "b"), ("sdk/a/out", None)]):
+        with tarfile.open(bad, "w:gz") as bundle:
+            for name, target in entries:
+                entry = tarfile.TarInfo(name)
+                if target:
+                    entry.type, entry.linkname = tarfile.SYMTYPE, target
+                bundle.addfile(entry, io.BytesIO())
+        (work / "bad.tar.gz.sha256").write_text(hashlib.sha256(bad.read_bytes()).hexdigest())
+        result = subprocess.run([*install[:2], bad, *install[3:]], cwd=work, env=env,
+                                text=True, capture_output=True)
+        if result.returncode == 0 or "Unexpected entry" not in result.stderr:
+            raise RuntimeError(f"Unsafe archive accepted: {entries} {result.stderr}")
     conflict = work / "other/bin/ent"
     conflict.parent.mkdir(parents=True)
     conflict.write_text("existing command")
