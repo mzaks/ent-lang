@@ -1,9 +1,10 @@
 # The LLVM the tests on GitHub build and run with (see ../ci.sh): the one of
-# the README's Linux build, and what the tests themselves need of Python.
+# the README's Linux build, and what the tests themselves need of Python. For
+# Macs the one their SDK is made with; the tests there use Homebrew's.
 [workspace]
 name = "ent-toolchain"
 channels = ["conda-forge"]
-platforms = ["linux-64"]
+platforms = ["linux-64", "osx-arm64"]
 
 [dependencies]
 mlir = "22.1.8.*"
@@ -22,5 +23,7 @@ python = "3.13.*"
 # (LLVM's CMake files ask for the headers of these.)
 zlib = "*"
 zstd = "*"
+
+[target.linux-64.dependencies]
 # (LLVM's libxml2, in the build without ICU: the SDK carries it.)
 libxml2-16 = { version = "2.15.4.*", build = "hbdfff7e_*" }

@@ -2065,7 +2065,12 @@ def build(arguments, output, directory):
                 # GLFW loads X11 dynamically, but raylib's clipboard calls
                 # Xlib directly. Link against the runtime soname.
                 index = libraries.index("-lraylib")
-                libraries[index:index + 1] = [RAYLIB, "-l:libX11.so.6", "-ldl", "-lpthread", "-lrt"]
+                libraries[index:index + 1] = [RAYLIB] + (
+                    [flag for name in ("Cocoa", "IOKit", "OpenGL", "CoreVideo",
+                                       "CoreAudio", "AudioToolbox")
+                     for flag in ("-framework", name)]
+                    if sys.platform == "darwin" else
+                    ["-l:libX11.so.6", "-ldl", "-lpthread", "-lrt"])
             link = libraries + link
     # (A page with a window has a font in it: there are none of the
     # machine's on the web.)

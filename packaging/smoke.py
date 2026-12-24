@@ -128,7 +128,8 @@ def smoke(archive, work):
     run("python3", dap, prefix / "bin/ent")
     run("ent", "map", "--no-window", "hello.ent")
     run("ent", "build", "--no-cache", "balls/main.ent", "-o", "bounce")
-    deps = subprocess.check_output(["ldd", work / "bounce"], text=True)
+    loads = ["otool", "-L"] if sys.platform == "darwin" else ["ldd"]
+    deps = subprocess.check_output([*loads, work / "bounce"], text=True)
     if "raylib" in deps or "not found" in deps:
         raise RuntimeError(deps)
     test = Path(__file__).resolve().parents[1] / "test/Lsp/server.test"

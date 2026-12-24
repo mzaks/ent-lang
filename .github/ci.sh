@@ -5,7 +5,7 @@
 #                               Homebrew
 #   .github/ci.sh build         ent-opt, ent-translate and ent-lsp
 #   .github/ci.sh test 2 4      the second quarter of the tests
-#   .github/ci.sh sdk           the Linux SDK, tried, in build/dist
+#   .github/ci.sh sdk           this system's SDK, tried, in build/dist
 #
 # LLVM comes from .github/toolchain (`pixi install --locked` there), on a Mac
 # from Homebrew, before `build` too. The same steps run in a container of
@@ -19,8 +19,8 @@ else
   LLVM=$PWD/.github/toolchain/.pixi/envs/default
   LIT=$LLVM/bin/lit
 fi
-# The raylib the SDK is packaged with (packaging/linux.py).
-RAYLIB=$(sed -n 's/^REV = "\(.*\)"/\1/p' packaging/linux.py)
+# The raylib the SDK is packaged with (packaging/sdk.py).
+RAYLIB=$(sed -n 's/^REV = "\(.*\)"/\1/p' packaging/sdk.py)
 
 packages() {
   if [ "$(uname)" = Darwin ]; then
@@ -88,7 +88,11 @@ run_tests() {
 
 # (After the machine's own on the PATH: cmake and FileCheck.)
 sdk() {
-  ENT_TOOLCHAIN=$LLVM PATH="$PATH:$LLVM/bin" python3 packaging/linux.py
+  local toolchain=$PWD/.github/toolchain/.pixi/envs/default system=linux
+  # (FileCheck, on a Mac, from Homebrew's LLVM.)
+  [ "$(uname)" = Linux ] || system=macos
+  ENT_TOOLCHAIN=$toolchain PATH="$PATH:$toolchain/bin:$LLVM/bin" \
+    python3 packaging/$system.py
 }
 
 case "${1-}" in
