@@ -3,7 +3,7 @@
 Open a saved `.ent` file to use syntax highlighting and snippets for
 `component`, `system`, `schedule`, `for` and `spawn`.
 
-Install the [Linux SDK](https://github.com/mzaks/ent-lang/blob/main/packaging/QUICKSTART.md)
+Install the [SDK for Linux or macOS](https://github.com/mzaks/ent-lang/blob/main/packaging/QUICKSTART.md)
 or build ent-lsp from source. Run `ent doctor` in a terminal to check the SDK.
 The extension discovers the server in an open checkout, on PATH or under
 `~/.local`. Set `ent.server.path` to choose another executable. Use

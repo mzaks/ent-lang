@@ -246,7 +246,8 @@ logpoints and arbitrary expression evaluation are unsupported. Program output ap
 
 ## VS Code
 
-Install the matching [SDK](../packaging/QUICKSTART.md) and the extension.
+Install the matching [SDK](../packaging/QUICKSTART.md) and the extension, whose
+VSIX is with the SDK in each [release](https://github.com/mzaks/ent-lang/releases).
 From the directory containing the VSIX run
 
 ```sh
