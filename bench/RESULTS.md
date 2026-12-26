@@ -986,7 +986,7 @@ gathers along incoming ones with a lookup per edge) against hand-written C
 over compressed rows: `c-push` (rows by source, firing neurons add into
 their targets), `c-pull` (rows by target, weights stored in target order,
 every neuron sums), `c-pull-par` (the same with `omp parallel for`). `-par`
-ent-lang variants: parallel entity loops, `parallel-min-entities=1`. The bias
+ent variants: parallel entity loops, `parallel-min-entities=1`. The bias
 sets the firing rate (the `firing` column: neurons firing per step);
 weights scale with 1/K. us per step, median of 5 processes (spread).
 Checksums (a hash of every potential's bits) agree in all configurations:
@@ -1307,7 +1307,7 @@ below 3 (2.7 at the start, 2.6 at the end):
   about the same elsewhere: the fixed, compile-time degree was most of the
   push gap at 1e6 reported before.
 - With the integration parallel in C too, `ent-pull-par` takes 0.75-0.76x
-  `c-pull-par` at 1e4 (C forks twice per step, ent-lang's -par variants as
+  `c-pull-par` at 1e4 (C forks twice per step, ent's -par variants as
   well, but C's step is slower there; not measured why), 0.99-1.01x at
   1e5 and 1.06-1.09x at 1e6.
 - The integration alone matches C at 1e4 and 1e5 (1.0x, 0.98x), from 3.9x
@@ -1803,7 +1803,7 @@ nodes themselves in that order.
 us per step (spread), best in bold; `ent-sorted` is the same program with
 its tree `sorted` (see the next entry):
 
-| nodes | shape | depth | c-order | c-pairs | c-sorted | ent-lang | ent-sorted |
+| nodes | shape | depth | c-order | c-pairs | c-sorted | ent | ent-sorted |
 |---|---|---|---|---|---|---|---|
 | 1e4 | bushy | 21 | 6.1 (3%) | 4.3 (3%) | **3.5 (3%)** | 5.4 (2%) | 3.6 (5%) |
 | 1e4 | deep | 2,192 | 9.0 (2%) | 8.4 (2%) | 8.2 (1%) | **8.1 (2%)** | 8.5 (2%) |
@@ -1894,7 +1894,7 @@ before every step, so every step sorts the edges, and a sorted archetype
 its rows, first. ms per step (spread), 5 rounds of 50 steps after 10, and
 in brackets what one sort costs: the step less the step without it.
 
-| nodes | shape | ent-lang | ent-sorted |
+| nodes | shape | ent | ent-sorted |
 |---|---|---|---|
 | 1e4 | bushy | 0.053 (3%) [0.048] | 0.063 (1%) [0.059] |
 | 1e5 | bushy | 1.05 (2%) [0.99] | 1.22 (1%) [1.18] |
@@ -1937,7 +1937,7 @@ sum of all flows to 1e-4.
 
 us per step (spread):
 
-| nodes | shape | depth | c-sorted | ent-lang | ent-sorted | ent-two | ent-two-sorted |
+| nodes | shape | depth | c-sorted | ent | ent-sorted | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|---|---|
 | 1e4 | bushy | 21 | 3.5 (5%) | 5.4 (2%) | 3.6 (2%) | 8.0 (4%) | 4.4 (4%) |
 | 1e4 | deep | 2,192 | 8.2 (2%) | 8.1 (2%) | 8.6 (2%) | 8.7 (8%) | 9.7 (5%) |
@@ -2003,7 +2003,7 @@ the C.
 
 us per step (spread); `ent-two` before is the entry above:
 
-| nodes | shape | c-pairs | ent-lang | ent-two before | ent-two | ent-two-sorted |
+| nodes | shape | c-pairs | ent | ent-two before | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|---|
 | 1e4 | bushy | 4.3 (6%) | 5.4 (6%) | 8.0 | 6.6 (1%) | 4.4 (3%) |
 | 1e4 | deep | 8.5 (3%) | 8.2 (1%) | 8.7 | 8.2 (2%) | 9.7 (5%) |
@@ -2059,7 +2059,7 @@ goes through the keys in order. With `--resort` at 1e6 nodes, 7 rounds of
 50 steps after 10, ms a sort costs (the step with it less the step
 without; before is the two entries above):
 
-| shape | ent-lang before | ent-lang | sorted before | sorted | two before | two | two sorted before | two sorted |
+| shape | ent before | ent | sorted before | sorted | two before | two | two sorted before | two sorted |
 |---|---|---|---|---|---|---|---|---|
 | bushy | 17.9 | 17.4 | 23.8 | 23.1 | 19.2 | 18.3 | 36.9 | 34.8 |
 | deep | 5.4 | 4.0 | 8.1 | 6.8 | 9.8 | 6.0 | 17.4 | 15.4 |
@@ -2108,7 +2108,7 @@ machine, pinning and flags; 1e6 nodes, 5 rounds.
 
 us per step (spread), 200 steps after 50; checksums agree with the C:
 
-| shape | c-pairs | ent-lang | ent-sorted | ent-two | ent-two-sorted |
+| shape | c-pairs | ent | ent-sorted | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|
 | bushy | 835.6 (10%) | 991.5 (22%) | 406.5 (6%) | 1,127.1 (14%) | 499.2 (14%) |
 | deep | 847.1 (11%) | 873.0 (4%) | 873.9 (2%) | 879.8 (2%) | 1,692.0 (6%) |
@@ -2118,7 +2118,7 @@ ms per step with one node connected before every step to the node it
 already flows into, 50 steps after 10: by the program (`--divert`, the
 river's schedule `divert`), and by the host (`--resort`):
 
-| shape | ent-lang, program | ent-lang, host | ent-sorted, program | ent-sorted, host | ent-two, program | ent-two, host |
+| shape | ent, program | ent, host | ent-sorted, program | ent-sorted, host | ent-two, program | ent-two, host |
 |---|---|---|---|---|---|---|
 | bushy | 0.98 (92%) | 27.0 (10%) | 23.2 (16%) | 23.6 (1%) | 1.05 (27%) | 28.8 (1%) |
 | deep | 0.88 (3%) | 4.1 (7%) | 7.7 (4%) | 7.9 (10%) | 0.88 (4%) | 8.2 (6%) |
@@ -2204,7 +2204,7 @@ that runs out. Same machine, pinning and flags; 1e6 nodes, 5 rounds.
 us per step, 200 steps after 50, checksums agreeing with the C; since the
 entry above, a tree a host has built is listed by key:
 
-| shape | c-pairs | ent-lang | ent-two |
+| shape | c-pairs | ent | ent-two |
 |---|---|---|---|
 | bushy | 906.4 (19%) | 675.8 (2%) | 863.3 (2%) |
 | deep | 845.0 (2%) | 845.3 (2%) | 988.6 (3%) |
@@ -2214,7 +2214,7 @@ us per step with `--move`, 50 steps after 10: before every step the
 program puts node 1000 + s under node 999 + s, which the step before put
 at the order's end, so a node with about 1,000 below it moves each step:
 
-| shape | ent-lang | ent-sorted | ent-two |
+| shape | ent | ent-sorted | ent-two |
 |---|---|---|---|
 | bushy | 914.4 (3%) | 23,294.9 (1%) | 1,105.1 (3%) |
 | shuffled | 827.4 (10%) | 20,934.2 (2%) | 981.8 (16%) |
@@ -2314,7 +2314,7 @@ checksums agree.
 
 us per step (spread):
 
-| nodes | shape | ent-lang | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal | ent-two-mortal-sorted |
+| nodes | shape | ent | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal | ent-two-mortal-sorted |
 |---|---|---|---|---|---|---|---|---|---|
 | 1e5 | bushy | 46.7 (1%) | 111.2 | 84.1 (11%) | 37.1 (2%) | 62.9 (2%) | 468.2 | 85.8 (8%) | 45.4 (1%) |
 | 1e5 | deep | 81.0 (1%) | 100.4 | 90.4 (2%) | 86.0 (1%) | 93.2 (2%) | 342.9 | 93.9 (0%) | 185.1 (1%) |
@@ -2360,7 +2360,7 @@ checksums agree.
 
 us per step (spread); before is the entry above:
 
-| nodes | shape | ent-lang | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal |
+| nodes | shape | ent | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal |
 |---|---|---|---|---|---|---|---|---|
 | 1e5 | bushy | 46.7 (3%) | 84.1 | 52.0 (2%) | 37.0 (3%) | 62.3 (4%) | 85.8 | 59.7 (2%) |
 | 1e5 | deep | 80.9 (2%) | 90.4 | 81.6 (3%) | 86.0 (1%) | 93.0 (1%) | 93.9 | 86.6 (2%) |
@@ -3806,7 +3806,7 @@ lookups a run, eight runs, the loop without the lookups taken off
 (CPU 2), `-march=native`, on mains. absl with the index's hash and with
 its own:
 
-| keys | found: ent-lang | found: absl | not there: ent-lang | not there: absl |
+| keys | found: ent | found: absl | not there: ent | not there: absl |
 |---|---|---|---|---|
 | 1,000 in a row | 2.5 | 1.0 / 1.2 | 2.3 | 4.7 / 0.9 |
 | 1,000 at random | 2.7 | 1.9 / 2.0 | 3.3 | 2.2 / 1.8 |
@@ -3913,11 +3913,11 @@ CPU 2; ms, the median of 3 processes of each one's best of 3 runs.
 
 | variant | PageRank | search |
 |---|---|---|
-| ent-lang | 151.0 | 6.63 |
-| ent-lang, without the search | 45.1 | |
+| ent | 151.0 | 6.63 |
+| ent, without the search | 45.1 | |
 | GAP | 40.9 | 3.33 |
-| ent-lang, all cores | 33.6 | 2.26 |
-| ent-lang without the search, all cores | 8.13 | |
+| ent, all cores | 33.6 | 2.26 |
+| ent without the search, all cores | 8.13 | |
 | GAP, all cores | 6.64 | 0.67 |
 
 The search reads the links out of a page (top down) and into it (bottom
@@ -3944,11 +3944,11 @@ field some loop writes (whose copy would be old). The same graph:
 
 | variant | PageRank | search |
 |---|---|---|
-| ent-lang, before | 151.0 | 6.63 |
-| ent-lang | 45.2 | 4.53 |
-| ent-lang, without the search | 45.8 | |
+| ent, before | 151.0 | 6.63 |
+| ent | 45.2 | 4.53 |
+| ent, without the search | 45.8 | |
 | GAP | 40.9 | 3.37 |
-| ent-lang, all cores | 8.12 | 2.05 |
+| ent, all cores | 8.12 | 2.05 |
 | GAP, all cores | 6.29 | 0.67 |
 
 PageRank read both ways now costs what it costs read one way, 1.10 times
@@ -4033,11 +4033,11 @@ GAP makes its queue from its bitmap). The same graph, ms, the median of
 
 | variant | search |
 |---|---|
-| ent-lang, before | 4.53 |
-| ent-lang | 3.50 |
+| ent, before | 4.53 |
+| ent | 3.50 |
 | GAP | 3.51 |
-| ent-lang, all cores, before | 2.05 |
-| ent-lang, all cores | 1.27 |
+| ent, all cores, before | 2.05 |
+| ent, all cores | 1.27 |
 | GAP, all cores | 0.70 |
 
 On one core the search costs what GAP's does. Of a search, by step (one
@@ -4068,11 +4068,11 @@ graph, ms, the median of 5 processes of each one's best of 3 runs:
 
 | variant | search |
 |---|---|
-| ent-lang, one core, before | 3.50 |
-| ent-lang, one core | 3.52 |
+| ent, one core, before | 3.50 |
+| ent, one core | 3.52 |
 | GAP, one core | 3.31 |
-| ent-lang, all cores, before | 1.27 |
-| ent-lang, all cores | 0.68 |
+| ent, all cores, before | 1.27 |
+| ent, all cores | 0.68 |
 | GAP, all cores | 0.67 |
 
 On all cores the search costs what GAP's does: of a search, the big step
@@ -4101,7 +4101,7 @@ k neighbours a scan finds, nearest first, of ent-lang and of octTree
 power, one core is CPU 2; ms, the median of 3 processes of each one's
 best run, and of ent-lang's the making of the index.
 
-| points | n | k | ent-lang | (made) | octTree | ent-lang, all | (made) | octTree, all |
+| points | n | k | ent | (made) | octTree | ent, all | (made) | octTree, all |
 |---|---|---|---|---|---|---|---|---|
 | 2DinCube | 1M | 1 | 293.6 | 23.8 | 238.7 | 52.9 | 30.2 | 25.0 |
 | 2Dkuzmin | 100k | 1 | 9262 | 0.6 | 20.4 | 1250 | 3.3 | 2.8 |
@@ -4246,7 +4246,7 @@ anew each time, not in it). AMD Ryzen AI 9 HX 370, on mains power.
 
 4096 bodies:
 
-| theta | quad | mean error | worst | per body | treecode | ent-lang, 1 core | all | apart |
+| theta | quad | mean error | worst | per body | treecode | ent, 1 core | all | apart |
 |---|---|---|---|---|---|---|---|---|
 | 1.0 | no | 0.003749 | 0.051544 | 602.9 | 11.0 | 39.5 | 4.4 | 7.0e-15 |
 | 1.0 | yes | 0.001258 | 0.027898 | 602.9 | 12.0 | 44.8 | 5.1 | 1.4e-14 |
@@ -4257,7 +4257,7 @@ anew each time, not in it). AMD Ryzen AI 9 HX 370, on mains power.
 
 65536 bodies:
 
-| theta | quad | mean error | worst | per body | treecode | ent-lang, 1 core | all | apart |
+| theta | quad | mean error | worst | per body | treecode | ent, 1 core | all | apart |
 |---|---|---|---|---|---|---|---|---|
 | 1.0 | no | 0.001818 | 0.060703 | 1210.8 | 315 | 1306 | 144.6 | 3.2e-14 |
 | 1.0 | yes | 0.001048 | 0.035480 | 1210.8 | 343 | 1680 | 181.2 | 4.2e-14 |
@@ -4797,7 +4797,7 @@ best of 10; every language gives the same sums. Built for this processor
 `tools/ent`, a module's .build by `ENT_CPU`), one core pinned / all cores
 (`--parallel`), Ryzen AI 9 HX 370, on mains power, no clamp:
 
-| | ent-lang | C | Rust | Goose |
+| | ent | C | Rust | Goose |
 |---|---:|---:|---:|---:|
 | mix, splitmix64's finish | **0.24** / 0.25 | 0.89 / 0.33 | 0.89 / 0.62 | 1.00 / 0.32 |
 | square_sum(n % 200), an array | **2.0** / 0.46 | 15.4 / 1.9 | 15.1 / 2.6 | 14.6 / 14.5 (a proc) |
