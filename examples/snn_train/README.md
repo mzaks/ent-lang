@@ -191,7 +191,7 @@ as the network's own step; an epoch on 24 threads is 78 s, BPTT's 156 s.
 
 - `check/toy.c` trains the toy with e-prop in C: the same numbers at
   random (wyhash), the same order of every sum (a neuron's synapses by
-  source, the hidden neurons before the inputs, as ent's ids order them),
+  source, the hidden neurons before the inputs, as ent-lang's ids order them),
   the same Adam. Its output is the program's, byte for byte, the
   checksum of the bits of every weight included.
 - The toy with `--parallel` on 8 threads, and SHD on 24 (`2 300 200`),

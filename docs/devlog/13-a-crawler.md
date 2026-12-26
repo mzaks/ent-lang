@@ -15,7 +15,7 @@ argument was about decoupling. It was made on slides.
 Eight years later there's a language to check it in. To give the pipeline
 real work we put a crawler on top: an answered page becomes the asks for the
 pages it links to, so the pipeline feeds itself. That's also a good test of
-ent-lang, because a crawler is mostly things ent hadn't done yet: text, the
+ent-lang, because a crawler is mostly things ent-lang hadn't done yet: text, the
 network, and millions of entities of which a few dozen are busy.
 
 The plan had seven steps, C0 to C6, written down in
@@ -55,7 +55,7 @@ all. They do. The slides were right, which is a relief after eight years.
 
 ## Text had to come first
 
-A crawler reads HTML and builds URLs, and ent's `text` could not be made
+A crawler reads HTML and builds URLs, and ent-lang's `text` could not be made
 from bytes that C handed over. I had the choice of a stopgap (hash the URLs
 to `u64` and never look at them again) or the feature. We took the feature:
 an `extern fn` may now return `text`. Then `find`, `slice` and `lower` went
@@ -64,7 +64,7 @@ the rule I keep coming back to: the proper language feature over a stopgap,
 and a library over a built-in.
 
 With that, the URL rules (normalise, resolve, RFC 9309 robots.txt) are plain
-ent fns over `text`, about 580 lines in `urls.ent` and `robots.ent`.
+ent-lang fns over `text`, about 580 lines in `urls.ent` and `robots.ent`.
 
 ## The mock, and the first three walls
 
@@ -93,7 +93,7 @@ it. For a reference we wrote the same crawler in C (`bench/http/crawl.c`):
 same rules, same report, URL functions one for one. Both crawl a local epoll
 server, so the network is honest but not the bottleneck.
 
-First result, 10⁵ pages at 64 connections: C 2.3 s, ent 22.7 s.
+First result, 10⁵ pages at 64 connections: C 2.3 s, ent-lang 22.7 s.
 
 The cause was one sentence long. A live crawl runs thousands of small
 frames (4,223 here), and every system looked at every waiting ask in every
@@ -128,7 +128,7 @@ the server's log of what was really fetched:
 | 10⁵ pages, 64 connections | s |
 |---|---:|
 | C (ours, curl multi) | 2.24 |
-| **ent** | 2.79 |
+| **ent-lang** | 2.79 |
 | spider-rs, visited set in memory | 4.3 |
 | Colly (Go, 4 cores, 2.2 GB) | 5.9 |
 | wget | 85 |
@@ -142,7 +142,7 @@ with a port, spider a saner retry backoff); `bench/http/README.md` lists what
 and why.
 
 At 10⁶ pages the order changes: spider in memory 23.0 s (on four cores,
-missing 1 % of the images), C 27.9 s, ent 32.3 s. Colly was stopped at
+missing 1 % of the images), C 27.9 s, ent-lang 32.3 s. Colly was stopped at
 14 GB after 620,000 URLs.
 
 A million pages also found a bug that 10⁵ hides. At the end of a level the
@@ -155,7 +155,7 @@ also counts.
 
 One question I asked along the way: would XDP or io_uring close the gap to
 C? We measured instead of guessing. The kernel is a quarter to a third of
-the CPU for C and ent alike. What ent spends more is its own code, so no.
+the CPU for C and ent-lang alike. What ent-lang spends more is its own code, so no.
 
 ## Real sites
 
@@ -175,7 +175,7 @@ with four asks out, six broken links). Sorry, friends.
 
 ## Stop choosing capacities
 
-Every ent archetype has a capacity, and I was tired of rebuilding the
+Every ent-lang archetype has a capacity, and I was tired of rebuilding the
 crawler for each site size. The fix I wanted: say one large capacity, 2²⁶
 asks, and pay only for what a crawl uses. That was not true yet. A crawl of
 20 pages in a world built for 16M asks wrote 1,126 MB, most of it offset
@@ -213,8 +213,8 @@ and fixed the trees to go over the keys in use. The window now peaks at
 
 ## What's still open
 
-- ent is 1.16× C at 10⁶ pages (32.3 s against 27.9) and 1.25× at 10⁵. The
-  rest is ent's own code per page: a spawn per link, the `apart` moves,
+- ent-lang is 1.16× C at 10⁶ pages (32.3 s against 27.9) and 1.25× at 10⁵. The
+  rest is ent-lang's own code per page: a spawn per link, the `apart` moves,
   normalising URLs.
 - Memory at 10⁶ is 1.45 GB against C's 0.6 GB. It was 2.8 GB.
 - Two apart moves in one `for` are not supported (the last one wins), and

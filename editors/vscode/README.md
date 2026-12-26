@@ -26,7 +26,7 @@ the same command lists schedules and related systems.
 
 ### Native debugging
 
-Set a gutter breakpoint in an Ent program and press F5. Choose **Ent** if
+Set a gutter breakpoint in an ent-lang program and press F5. Choose **ent-lang** if
 prompted. Use the Call Stack, Variables and Watch panels to inspect the
 current statement, the caller, local bindings and world values. Breakpoints
 are verified when compilation finishes. The adapter runs `ent dap` using
@@ -38,7 +38,7 @@ This `.vscode/launch.json` configuration debugs a file with `main`.
 {
   "version": "0.2.0",
   "configurations": [
-    { "type": "ent", "request": "launch", "name": "Ent", "program": "${file}" }
+    { "type": "ent", "request": "launch", "name": "ent-lang", "program": "${file}" }
   ]
 }
 ```
@@ -59,7 +59,7 @@ explanation in the Debug Console.
 
 ### Running a program in VS Code
 
-Open a saved Ent file containing `main`, such as `examples/hello.ent`.
+Open a saved ent-lang file containing `main`, such as `examples/hello.ent`.
 Click **Run Program** above `main`, use the play button in the editor
 toolbar, or choose **ent-lang: Run Program** from the Command Palette.
 VS Code saves edits and runs `ent run` on that file in the integrated
@@ -78,7 +78,7 @@ continue. Use `breakpoints` to list stops and `delete 1` to remove one.
 ### Running tests in VS Code
 
 Open the Testing view to discover `*_test.ent` files in a trusted
-workspace. Opening a saved Ent file also discovers tests in it.
+workspace. Opening a saved ent-lang file also discovers tests in it.
 Run a case from the gutter or select **Test: Run Test at Cursor**.
 Use Test Explorer to run a file, a selection or the whole workspace.
 Properties appear alongside tests. To repeat a failure, place the cursor inside
@@ -96,19 +96,19 @@ bindings, `print dt` to inspect one value, or `current` to inspect the entity
 being processed.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
-to see missed lines in the editor and Problems panel. The Ent coverage
+to see missed lines in the editor and Problems panel. The ent-lang coverage
 output shows totals. Use **ent-lang: Clear Coverage** to remove the warnings.
 The CLI and language server must use the same SDK and cache directory.
 
 With a test file active, run **ent-lang: Preview Mutations in Test File**
 or **ent-lang: Mutate Test File**. **ent-lang: Mutate Project** runs the
-active workspace folder's suites. The Ent mutations output shows progress.
-Survivors and timeouts appear as warnings in Problems. Editing Ent code
+active workspace folder's suites. The ent-lang mutations output shows progress.
+Survivors and timeouts appear as warnings in Problems. Editing ent-lang code
 or running **ent-lang: Clear Mutation Diagnostics** clears the warnings.
-Failed assertions include the Ent message and a link to the source.
+Failed assertions include the ent-lang message and a link to the source.
 The extension saves edited files before running and compiles each
 selected file once.
 
-Use a matching Ent CLI with `ent test --report`. The extension checks
+Use a matching ent-lang CLI with `ent test --report`. The extension checks
 `ent.test.path`, then `tools/ent` in the test's workspace folder,
 then PATH and the SDK under `~/.local`.

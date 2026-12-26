@@ -28,14 +28,14 @@ meant for other programs too, not only for the crawler.
 
 The questions this example is meant to answer:
 
-1. **Does the talk's decomposition hold up in ent?** Systems added and
+1. **Does the talk's decomposition hold up in ent-lang?** Systems added and
    removed without changes elsewhere, with the compiler's access checks
    as the proof that nothing depended on them (§8, K7 and K10).
 2. **Is the crawler fast?** Against a C crawler on libcurl's multi
    interface and against established crawlers (§9).
 3. **Does it hold up on real sites?** Crawls of public sites that allow
    it, politely (§9.3).
-4. **What does ent lack for programs that live on text and I/O?** (§10)
+4. **What does ent-lang lack for programs that live on text and I/O?** (§10)
 
 ## 2. Scope
 
@@ -83,7 +83,7 @@ The questions this example is meant to answer:
 | `urls.ent` | Fns: where a link goes (URL resolving and normalising) and where the links of a page are (§7.3). |
 | `crawl.ent` | The crawler's layer: link extraction, hosts, depth, politeness, the report (§4.2, §5.2). Knows nothing of sockets. |
 | `mock.ent` | The mock: loads the manifest, answers request data from it with a simulated clock (§6.1). |
-| `live.ent` | The live device's ent side (§6.2). |
+| `live.ent` | The live device's ent-lang side (§6.2). |
 | `devices/http.ent`, `devices/http.c` | The HTTP client device, a module from the start (§6.2), with its own tests in `test/Integration/http_device.test` (D1 to D10, §8.1; built in C2). |
 | `crawl_mock.ent`, `crawl_live.ent` | The two programs: the same layers, another schedule (§6). |
 | `crawl_lean.ent` | crawl_mock.ent without the optional systems (§8, K7). |
@@ -443,7 +443,7 @@ server are not what is measured:
 | Scrapy | The most used crawler framework (Python, Twisted, asynchronous). |
 | Colly | Go, goroutines; a common choice when Scrapy is too slow. |
 | spider (spider-rs) | Rust, tokio; says it is the fastest. |
-| `bench/http/crawl.c` | Ours in C on curl multi: what ent should match. |
+| `bench/http/crawl.c` | Ours in C on curl multi: what ent-lang should match. |
 
 The rules, so that they do the same work:
 
@@ -481,7 +481,7 @@ Run by hand, never in checks or benchmarks, with these rules:
   becomes a case in K12); failures by kind; pages that broke the
   device (each becomes a case in D1 to D10 where it can).
 
-## 10. What ent lacks for this
+## 10. What ent-lang lacks for this
 
 ### 10.1 Text from C (done in C0)
 
@@ -551,7 +551,7 @@ around in the example, not in the compiler:
   pages. Live, a frame takes what came in a few milliseconds: 4,223
   frames at 64 connections, and `settle` (pages waiting for their
   level, looked at again each frame), `be_polite` and `pace` (every
-  unsent ask sorted by serial), and `Links` sorted anew make ent 10
+  unsent ask sorted by serial), and `Links` sorted anew make ent-lang 10
   times C's time there (bench/http/RESULTS.md, 9.1). Not a cost of the
   pipeline's shape: of what each system visits. Partly fixed: `classify`
   (a page `Html` once), `be_polite` by turns, `Links` connected only once
@@ -601,8 +601,8 @@ around in the example, not in the compiler:
 | **C0** | §10.1 decided and, if a language feature, built with its own tests. | `extract_links` can make a URL `text`. |
 | **C1** | `site.py`, `pipeline.ent`, `crawl.ent`, `mock.ent`, `crawl_mock.ent`, `crawl_combined.ent`, `check/`. | K1 to K7, K10 and K12 (generated cases) pass on the mock; mock throughput measured. |
 | **C2** | `devices/http` and the local server with its httpbin endpoints and TLS listener. | D1 to D10 pass (done: test/Integration/http_device.test). |
-| **C3** | `crawl_live.ent`, `robots.txt`, `bench/http/crawl.c`. | K8, K9 and K11 pass (done: check/crawl.py --live); the live benchmark against C is measured and written down (done: bench/http/live.py, RESULTS.md: C 2.3 s at 10⁵ pages, ent 5.5 to 22.7 s, per-frame work over every waiting ask; after the first fixes 4.8 to 10.6 s, then 4.7 to 7.4 s, then 4.2 to 5.0 s, then 3.2 to 4.1 s). |
-| **C4** | The other crawlers' setups, the mirrored real site. | §9.2 measured and written down, every crawler verified first (done on the generated site, bench/http/others.py, RESULTS.md: at 10⁵ C 2.3 s, ent 2.8, spider 4.0, Colly 6.2, wget 85, Scrapy 156; at 10⁶ spider 23, C 28, ent 37, Colly out of 14 GB; the mirror of books.toscrape.com, bench/http/mirror.py and `others.py --site`, 2026-11-10: ent 0.140 s, C 0.152, the same 3,204 URLs). |
+| **C3** | `crawl_live.ent`, `robots.txt`, `bench/http/crawl.c`. | K8, K9 and K11 pass (done: check/crawl.py --live); the live benchmark against C is measured and written down (done: bench/http/live.py, RESULTS.md: C 2.3 s at 10⁵ pages, ent-lang 5.5 to 22.7 s, per-frame work over every waiting ask; after the first fixes 4.8 to 10.6 s, then 4.7 to 7.4 s, then 4.2 to 5.0 s, then 3.2 to 4.1 s). |
+| **C4** | The other crawlers' setups, the mirrored real site. | §9.2 measured and written down, every crawler verified first (done on the generated site, bench/http/others.py, RESULTS.md: at 10⁵ C 2.3 s, ent-lang 2.8, spider 4.0, Colly 6.2, wget 85, Scrapy 156; at 10⁶ spider 23, C 28, ent-lang 37, Colly out of 14 GB; the mirror of books.toscrape.com, bench/http/mirror.py and `others.py --site`, 2026-11-10: ent-lang 0.140 s, C 0.152, the same 3,204 URLs). |
 | **C5** | `sites.md`, crawls of the public sites. | §9.3 run; what it found is in K12 and D1 to D10. (Done 2026-11-10: quotes, books and crawler-test.com against mirror.py, bench/http/public.py; what crawler-test.com found is /cases.html in K12, and a crawl that did not end, fixed. Nothing for D1 to D10: the device answered each odd page as curl does.) |
 | **C6** | A live window (Clay, `layout`, `window`): requests in flight, slow ones, errors, history. | Shows a crawl as it runs. (Done 2026-11-10: `watch.ent` and `crawl_window.ent`, laid out by lib/layout.ent and drawn by layout_window.ent rather than Clay: the counts, what is out (oldest first), the slow asks, the errors (newest first), the answers each second as bars; the texts made again at most 30 times a second while the crawl runs, which does not wait for the screen. Its report is crawl_live's, line for line, on a site of 2,000 pages (`close_when_done 1` and `screenshot FILE` in live.conf, by hand: it needs a display, so not in check/crawl.py).) |
 

@@ -101,7 +101,7 @@ tools/ent run -I examples/snn_train -I examples/jepa examples/jepa/check/predict
 ```
 
 Its weights' gradients and the latents' against difference quotients
-(the latents' moved in `Latents` on ent's side, so the rows' layout
+(the latents' moved in `Latents` on ent-lang's side, so the rows' layout
 across the call is checked too): within a millionth of the largest.
 
 With `predictor_state` the predictor has a memory, a carried state s (a
@@ -1513,14 +1513,14 @@ step not believed (seen a step ago and now said on a place no way leads
 to from there, or not said with its place well within his sight) gains
 nothing: such a step is a few in a thousand.
 
-**The steps ahead in ent** (`ahead.ent`; bit 256). Playing was slow, not
+**The steps ahead in ent-lang** (`ahead.ent`; bit 256). Playing was slow, not
 learning: two thirds of a life's time went to `lives_on`, each of his
 sequences of eight ways moving all the ghosts' weights a step by the
 model, on one thread in Mojo. First the same numbers for less there: a
 place's and a kind's two sums made once for where he then is, the way
 he went there, how many steps on and where the red one is taken to be,
 no list made for each, the half of the terms that is nought left out.
-Then the weighing in ent: `predictor_plan` says -7 where the four ways
+Then the weighing in ent-lang: `predictor_plan` says -7 where the four ways
 are to be weighed, `predictor_ahead` hands over the weights, the map's
 ways and the model's numbers, each of the four ways is an entity with
 rows of its own (the weights a step ahead each, and the sums kept), and
@@ -1533,9 +1533,9 @@ passes of five lives. 30 lives a pass, the first two passes, seconds:
 |---|---|---|
 | as it was (other runs on the machine) | 301 | 352 |
 | the same numbers for less, in Mojo (as loaded) | 202 | 303 |
-| in ent, one thread (as loaded) | 166 | 265 |
-| in ent, one thread (the machine nearly idle) | 130 | 154 |
-| in ent, four threads (nearly idle) | 84 | 147 |
+| in ent-lang, one thread (as loaded) | 166 | 265 |
+| in ent-lang, one thread (the machine nearly idle) | 130 | 154 |
+| in ent-lang, four threads (nearly idle) | 84 | 147 |
 
 The four ways are not as much work each, so four threads are half as
 fast again at best. A `for` of four entities runs on threads only where

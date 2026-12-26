@@ -18,7 +18,7 @@ index is a device, the compiler can't see it. It can't keep the index up to
 date at the right moment, it can't make it on the GPU, and it can't turn your
 plain loop into an index lookup. If it's in the language, it can do all three.
 (It can't inline a device either: a function called per entity is 4–7×
-faster written in ent than behind `extern fn`, measured in
+faster written in ent-lang than behind `extern fn`, measured in
 [post 12](12-goose-and-device-languages.md).)
 
 The rule came from the sync-point model: **a query reads an index as it was
@@ -163,7 +163,7 @@ its own Plummer model:
   and forces within 1e-13 of treecode's.
 - A walk per body was 3.6 to 5× slower than treecode on one core. treecode
   walks once per *cube* of bodies and builds interaction lists.
-- `groups.ent` does the same in plain ent, with no new syntax. The monopole
+- `groups.ent` does the same in plain ent-lang, with no new syntax. The monopole
   version is **at parity on one core (1.02 to 1.05×)**, the quadrupole version
   is 1.5× slower, and on all cores both are **4 to 5.5× faster** than
   treecode.
@@ -180,8 +180,8 @@ running sums. A million uniform 3D points, k=10, one core:
 
 | | ms |
 |---|---|
-| ent k-d tree | **922** |
-| ent Morton | 973 |
+| ent-lang k-d tree | **922** |
+| ent-lang Morton | 973 |
 | PBBS octTree | 1,098 |
 | nanoflann 2.0.1 | 2,780 |
 

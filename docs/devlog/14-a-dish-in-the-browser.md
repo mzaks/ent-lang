@@ -79,7 +79,7 @@ in a browser it's a worker.
 maths library. glibc's `tan` and Emscripten's musl `tan` may differ in
 the last bit, and a last bit is enough to send a ball elsewhere a minute
 later. So the game has its own generator (splitmix64) and its own `tan`
-and `exp`, as series in plain arithmetic. ent already compiles every C file
+and `exp`, as series in plain arithmetic. ent-lang already compiles every C file
 with `-ffp-contract=off`, so no multiply and add get fused differently on
 different machines.
 
@@ -108,7 +108,7 @@ The dish had also been steering Pac-Man: `pacman_dish.ent` stims where
 the nearest pellet and ghost are, and takes the way from whichever motor
 region fires most. Nothing is learnt there; the wiring does it, and with
 the stims off he scores half as much. Natively the pilot loads
-`libdish.so` with `dlopen` and `RTLD_DEEPBIND`, because the game is an ent
+`libdish.so` with `dlopen` and `RTLD_DEEPBIND`, because the game is an ent-lang
 world too and the two would otherwise share symbol names.
 
 A browser has no `dlopen`. But it has no trouble with two WebAssembly

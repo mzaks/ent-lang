@@ -229,7 +229,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-# Installed SDKs keep the private Ent and LLVM tools together. Only the
+# Installed SDKs keep the private ent-lang and LLVM tools together. Only the
 # driver and language server have links in the public bin directory.
 SDK = os.path.join(ROOT, "toolchain")
 INSTALLED = os.path.isfile(os.path.join(SDK, "bin", "ent-opt"))
@@ -3104,7 +3104,7 @@ def new_project(args):
 
 def format_sources(argv):
     parser = argparse.ArgumentParser(
-        prog="ent fmt", description="Format Ent files in place (default: main.ent).")
+        prog="ent fmt", description="Format ent-lang files in place (default: main.ent).")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true",
                       help="list files needing formatting and exit with status 1")
@@ -3516,7 +3516,7 @@ def below_minimum(label, minimum, hits, total):
 
 def mutate_sources(argv, driver):
     parser = argparse.ArgumentParser(prog="ent mutate",
-                                     description="Check which changes your Ent tests detect.")
+                                     description="Check which changes your ent-lang tests detect.")
     parser.add_argument("paths", nargs="*", help="test files or directories")
     parser.add_argument("-I", action="append", default=[], metavar="dir")
     parser.add_argument("--list", action="store_true", help="list changes without running tests")
@@ -3761,7 +3761,7 @@ def write_junit(path, results):
     def clean(value):
         return re.sub(r"[^\x09\x0a\x0d\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]", "?", value)
 
-    suite = xml.Element("testsuite", name="Ent", tests=str(len(results)),
+    suite = xml.Element("testsuite", name="ent-lang", tests=str(len(results)),
                         failures=str(sum(kind == "failure" for _, _, kind, _ in results)),
                         errors=str(sum(kind == "error" for _, _, kind, _ in results)))
     for program, name, kind, message in results:
@@ -3862,7 +3862,7 @@ def watch_tests(options, driver):
 
 def test_sources(argv, driver):
     parser = argparse.ArgumentParser(
-        prog="ent test", description="Run native Ent tests in separate processes.")
+        prog="ent test", description="Run native ent-lang tests in separate processes.")
     parser.add_argument("paths", nargs="*", help="files or directories (default: *_test.ent recursively)")
     parser.add_argument("--list", action="store_true", help="list selected tests without building")
     parser.add_argument("--break", dest="breakpoints", action="append", default=[],
@@ -3897,7 +3897,7 @@ def test_sources(argv, driver):
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument("--filter", default="", metavar="TEXT", help="substring of the test name")
     selection.add_argument("--exact", metavar="NAME", help="match a complete, case-sensitive test name")
-    selection.add_argument("--literal", action="append", metavar="TITLE", help="match a quoted title as written in Ent source")
+    selection.add_argument("--literal", action="append", metavar="TITLE", help="match a quoted title as written in ent-lang source")
     parser.add_argument("-I", action="append", default=[], metavar="dir")
     parser.add_argument("--no-cache", action="store_true",
                         help="build anew, and keep nothing of it")

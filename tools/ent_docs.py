@@ -1,4 +1,4 @@
-"""Generate the terminal and offline references from the bundled Ent sources."""
+"""Generate the terminal and offline references from the bundled ent-lang sources."""
 
 import argparse
 from dataclasses import dataclass

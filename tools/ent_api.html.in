@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ent API reference</title>
+<title>ent-lang API reference</title>
 <style>
 :root {
   color-scheme: light dark;
@@ -75,7 +75,7 @@ article h2 { font-size:21px; letter-spacing:-.4px; margin:0; overflow-wrap:anywh
 }
 </style>
 <div class="bar"><div>
-<a class="brand" href="#console"><!--LOGO-->Ent API reference</a>
+<a class="brand" href="#console"><!--LOGO-->ent-lang API reference</a>
 <button id="menu" aria-controls="modules" aria-expanded="false">Modules</button>
 <input type="search" id="query" aria-label="Search reference" placeholder="Search modules, symbols and descriptions">
 <small>Press / to search</small>
@@ -133,7 +133,7 @@ function display() {
     for (const link of active.querySelectorAll('article h2 a'))
       aside.append(link.cloneNode(true));
   }
-  document.title = (term || active.id) + ' · Ent API reference';
+  document.title = (term || active.id) + ' · ent-lang API reference';
   if (!term && target?.matches('article')) target.scrollIntoView();
   else window.scrollTo(0,0);
 }

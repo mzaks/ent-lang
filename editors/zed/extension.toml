@@ -17,7 +17,7 @@ path = "editors/tree-sitter-ent"
 
 [language_servers.ent-lsp]
 name = "ent-lsp"
-languages = ["Ent"]
+languages = ["ent-lang"]
 
 [debug_adapters.Ent]
 schema_path = "debug_adapter_schemas/Ent.json"

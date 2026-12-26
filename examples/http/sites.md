@@ -42,7 +42,7 @@ mirror of books.toscrape.com is the second site of §9.2
 
 ## What it found (2026-11-10)
 
-| Site | Asks | Links on its pages | Scanner against Python | ent's crawl against mirror.py's | Its mirror crawled locally |
+| Site | Asks | Links on its pages | Scanner against Python | ent-lang's crawl against mirror.py's | Its mirror crawled locally |
 |---|---|---|---|---|---|
 | quotes.toscrape.com (depth 12) | 267 | 4,451 | all alike | 317 report lines, all alike | all alike |
 | books.toscrape.com (all of it) | 3,204 | 43,724 | all alike | 3,204 lines, all alike | all alike |

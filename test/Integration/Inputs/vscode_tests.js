@@ -106,7 +106,7 @@ exports.run = async function () {
     }
   });
   const launched = await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
-    type: 'ent', name: 'Ent DAP', request: 'launch', program: hello.fsPath
+    type: 'ent', name: 'ent-lang DAP', request: 'launch', program: hello.fsPath
   });
   assert.ok(launched);
   for (let n = 0; n < 300 && !stopEvent && exited === undefined; ++n) await delay(100);
@@ -215,7 +215,7 @@ exports.run = async function () {
   await vscode.commands.executeCommand('ent.previewMutations');
   await vscode.commands.executeCommand('ent.mutateFile');
   const warnings = () => vscode.languages.getDiagnostics(file.uri)
-    .filter(item => item.source === 'Ent mutations');
+    .filter(item => item.source === 'ent-lang mutations');
   for (let n = 0; n < 30 && !warnings().length; n++) await delay(100);
   assert.equal(warnings().length, 1);
   assert.equal(editor.document.getText(warnings()[0].range), '>=');
@@ -230,7 +230,7 @@ exports.run = async function () {
   assert.ok(await vscode.workspace.applyEdit(extra));
   await vscode.window.showTextDocument(file.uri);
   const missed = () => vscode.languages.getDiagnostics(file.uri)
-    .filter(item => item.source === 'Ent coverage');
+    .filter(item => item.source === 'ent-lang coverage');
   async function expectCoverage(count) {
     for (let n = 0; n < 60 && missed().length !== count; n++) await delay(100);
     assert.equal(missed().length, count, JSON.stringify(vscode.languages.getDiagnostics(file.uri)));

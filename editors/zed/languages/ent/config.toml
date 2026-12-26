@@ -1,4 +1,4 @@
-name = "Ent"
+name = "ent-lang"
 grammar = "ent"
 path_suffixes = ["ent"]
 line_comments = ["// "]

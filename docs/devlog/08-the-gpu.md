@@ -123,7 +123,7 @@ meetings. 100 days, ms per day:
 | four threads | 60.5 | 26.1 |
 | one core and the GPU | **3.9** | 0.24 |
 
-857,886 people are infected in every row. Before `math` moved into ent, the
+857,886 people are infected in every row. Before `math` moved into ent-lang, the
 GPU day was 18.8 ms.
 
 **beecs** ran 100 honeybee colonies side by side, every forager its own

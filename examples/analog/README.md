@@ -329,7 +329,7 @@ ngspice and with Xyce; the IBM power grids come out as published; and
   way 2 231 s on one core. Of that, 80% is the cells' equation, which
   way 2 now solves only for cells whose nodes were told anew, and which
   shares its exp and pow; and on 16 threads the cells' loop alone (built
-  `--parallel --tune` with a trace of the run: by ent's rule a loop of
+  `--parallel --tune` with a trace of the run: by ent-lang's rule a loop of
   640 entities is not worth threads, and the loops of the nodes are
   not), 10 ms of it takes 9.5 s by way 1, 23.4 on one core. What is left
   is the steps: all tiles go by one, 0.45 us, as some tile is always in

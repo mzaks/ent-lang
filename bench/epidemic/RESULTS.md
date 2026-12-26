@@ -204,7 +204,7 @@ four threads is `chance` (2.8), `infect` (1.7), `lay` (1.4) and `tests`
 
 ## 2026-10-17, at the end: `math` on the GPU, and what comes back as the words that changed
 
-`math` is written in ent (docs/gpu.md), so `infect`, `progress`,
+`math` is written in ent-lang (docs/gpu.md), so `infect`, `progress`,
 `symptoms` and `tests` build as `gpu system`s (`progress` once the log
 of its moves is a system of its own, `moves`). Marked so, they first
 made a day slower on four threads (14.9 ms where it was 12.3): each

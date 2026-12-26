@@ -1,7 +1,7 @@
 {
   "name": "ent-lang",
   "displayName": "ent-lang",
-  "description": "Ent language support with completion, indentation, diagnostics, navigation and system access information.",
+  "description": "Support for ent-lang with completion, indentation, diagnostics, navigation and system access information.",
   "version": "0.11.0",
   "publisher": "ent-lang",
   "license": "MIT",
@@ -17,13 +17,13 @@
     "debuggers": [
       {
         "type": "ent",
-        "label": "Ent",
+        "label": "ent-lang",
         "languages": ["ent"],
         "configurationAttributes": {
           "launch": {
             "required": ["program"],
             "properties": {
-              "program": {"type": "string", "description": "Ent source file containing main or the selected test."},
+              "program": {"type": "string", "description": "ent-lang source file containing main or the selected test."},
               "cwd": {"type": "string", "description": "Working directory for the program."},
               "args": {"type": "array", "items": {"type": "string"}, "description": "Arguments passed to the program."},
               "env": {"type": "object", "additionalProperties": {"type": "string"}},
@@ -35,7 +35,7 @@
             }
           }
         },
-        "initialConfigurations": [{"type": "ent", "name": "Ent: Active File", "request": "launch", "program": "${file}"}]
+        "initialConfigurations": [{"type": "ent", "name": "ent-lang: Active File", "request": "launch", "program": "${file}"}]
       }
     ],
     "languages": [

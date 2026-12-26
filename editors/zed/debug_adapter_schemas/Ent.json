@@ -6,7 +6,7 @@
   "properties": {
     "program": {
       "type": "string",
-      "description": "Ent source file containing main or the selected test."
+      "description": "ent-lang source file containing main or the selected test."
     },
     "cwd": {
       "type": "string",

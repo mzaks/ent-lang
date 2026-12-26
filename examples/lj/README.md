@@ -91,5 +91,5 @@ says, at step 0, what `melt.ent` says to every digit (`-6.7733681
   edges every 20 steps, 24 ms each.
 - Before the atoms stayed out of the box between the lists, every pair
   was seen as the nearest image of its other atom: the forces took 8.5
-  ms a step, and ent's `image` is selects where the C's is branches
+  ms a step, and ent-lang's `image` is selects where the C's is branches
   (8.2 ms as selects in the C, 7.3 as branches).

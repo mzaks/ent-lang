@@ -126,19 +126,19 @@ rounds like the generated code.
 
 The first benchmark (M4 Max) wasn't kind:
 
-- ent push took 1.55–1.73× the time of hand-written C push;
-- **ent pull took 6.3–9.4×** C pull.
+- ent-lang push took 1.55–1.73× the time of hand-written C push;
+- **ent-lang pull took 6.3–9.4×** C pull.
 
 The results file listed three suspects, unmeasured. So we measured. Three
 diagnostic C variants each added one behaviour of the generated loop to C's
 pull: reading through the index, storing the input on every edge, and
-checking every id. Together they landed within 2–5% of ent pull. The index
+checking every id. Together they landed within 2–5% of ent-lang pull. The index
 cost about 7× out of cache, and the per-edge store up to 2.5×. One suspect we
 had been sure of, the reloaded archetype count, was wrong: LLVM hoists it.
 
 Then the fixes, one gap at a time. Each step is a commit with a number:
 
-| step | ent pull / C pull |
+| step | ent-lang pull / C pull |
 |---|---|
 | start | 6.3–9.4× |
 | a relation visited only by incoming edges is **stored sorted by target**; the visited neuron's input is **carried in a register** through the edge loop | 1.09–1.27× |
@@ -180,13 +180,13 @@ The like-for-like review was humbling, for the C side:
   compressed-rows code needs, C push slowed down: the old variant took
   0.71–0.81× the time of the honest one at 1e6. Most of the push gap had been
   C cheating.
-- C's parallel pull ran only the propagation in parallel, while ent's ran
+- C's parallel pull ran only the propagation in parallel, while ent-lang's ran
   every loop. Now both do.
 
 With like-for-like C, from 1e4 to 1e6 neurons:
 
-- **ent push took 0.92–1.02×** the time of C push;
-- **ent pull took 0.97–1.04×** C pull.
+- **ent-lang push took 0.92–1.02×** the time of C push;
+- **ent-lang pull took 0.97–1.04×** C pull.
 
 The integration loop alone still took 1.63× at 1e6 with the same loop shape
 and vector width. Not explained, and the file says so.

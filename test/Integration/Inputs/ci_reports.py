@@ -34,6 +34,7 @@ test "checks & <boundary>" {
     run("test", "--report-junit", "ok.xml", "--min-coverage", "66.66",
         "--min-branch-coverage", "50")
     root = xml.parse("ok.xml").getroot()
+    assert root.get("name") == "ent-lang"
     assert root.get("tests") == "1" and root.get("failures") == "0"
     assert root.find("testcase").get("name") == "checks & <boundary>"
     run("test", "--report-junit", "ok.xml", status=2)

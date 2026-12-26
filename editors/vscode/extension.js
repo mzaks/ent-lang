@@ -52,7 +52,7 @@ exports.activate = async function (context) {
       async resolveDebugConfiguration(folder, config) {
         const document = vscode.window.activeTextEditor?.document;
         if (!config.type && document?.languageId === 'ent')
-          config = { type: 'ent', request: 'launch', name: 'Ent', program: document.uri.fsPath };
+          config = { type: 'ent', request: 'launch', name: 'ent-lang', program: document.uri.fsPath };
         if (!config.program || !await vscode.workspace.saveAll(false)) return undefined;
         return config;
       }
@@ -62,7 +62,7 @@ exports.activate = async function (context) {
         const root = session.workspaceFolder?.uri;
         const config = vscode.workspace.getConfiguration('ent', root);
         const driver = driverPath(config.get('test.path'), root ? [root.fsPath] : []);
-        if (!driver) throw Error('Install the Ent SDK or set ent.test.path.');
+        if (!driver) throw Error('Install the ent-lang SDK or set ent.test.path.');
         return new vscode.DebugAdapterExecutable(driver, ['dap'], { cwd: root?.fsPath });
       }
     }),

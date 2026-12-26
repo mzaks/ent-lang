@@ -107,7 +107,7 @@ tools/ent run examples/traffic/junctions.ent
 
 `test/Integration/traffic_ring.test` runs a few roads and checks the
 flows without braking to the cell; `test/Integration/traffic_idm.test`
-runs two roads of the driver model in ent and in C and compares them to
+runs two roads of the driver model in ent-lang and in C and compares them to
 the bit, on one core and on all; `test/Integration/traffic_lanes.test`
 does so for `lanes.ent` with one lane (against `check/idm.c`) and with
 two and three (against `check/lanes.c`); `test/Integration/traffic_show.test`

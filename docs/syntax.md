@@ -1507,7 +1507,7 @@ generators only. A JSON failure record includes `seed`, `case` and
 
 Draw a population size and use a counted loop to build it. Each visit to
 a generator draws a value. A `generator proc` can draw its own inputs and
-use ordinary Ent operations such as `spawn`. Pass the components it changes
+use ordinary ent-lang operations such as `spawn`. Pass the components it changes
 as mutable parameters, just as for a regular procedure.
 
 ```ent
@@ -1751,9 +1751,9 @@ ent test --watch --editor-coverage
 
 The first run uses the selected files or directories. After that, the
 runner polls for changes and reruns the test files that depend on the
-changed inputs. It tracks imported Ent modules, declared assets, adjacent
+changed inputs. It tracks imported ent-lang modules, declared assets, adjacent
 native implementations and their discovered local headers. New test files
-are discovered in watched directories. A new Ent module can change import
+are discovered in watched directories. A new ent-lang module can change import
 resolution, so adding one reruns the selection. The watcher keeps listening
 after failures and syntax errors. Press Ctrl+C to stop.
 
@@ -1786,7 +1786,7 @@ once. Short-circuit operands and loop iteration counts are outside this metric.
 For example, calling `if n < 0 { -n } else { n }` only with positive numbers
 covers the line and one of its two outcomes.
 
-The total includes imported Ent modules reached by the selected suites
+The total includes imported ent-lang modules reached by the selected suites
 and ordinary helper procedures. It excludes test and property bodies,
 generator procedures, schedules, external code and generated test dispatch.
 Hits are combined across suites and property trials. Shrinking attempts
@@ -1805,7 +1805,7 @@ Use a separate path for the test results written by `--report`.
 Run `ent test --editor-coverage` from the workspace root to share results
 with ent-lsp, or use the coverage commands in Zed and VS Code. The server
 shows warnings in open files whose contents still match the saved report.
-Results persist in the Ent cache until replaced or cleared. Run
+Results persist in the ent-lang cache until replaced or cleared. Run
 `ent test --clear-coverage` from the same directory to remove them.
 
 ### Continuous integration
@@ -1952,7 +1952,7 @@ directory. Explicit file paths can have other names. Use `--list` to list
 cases after parsing or `--list --locations` to include each declaration's
 line and column. Select cases with one of `--filter text` (case-insensitive
 substring), `--exact name` (case-sensitive full name) or `--literal title`
-(the quoted Ent source spelling, including escapes, for editor tasks).
+(the quoted ent-lang source spelling, including escapes, for editor tasks).
 Repeat `--literal` to select several tests in one build. The optional
 `--report FILE` creates a new JSON Lines file with one result per completed
 case, separate from program output. Assertion failures include one-based

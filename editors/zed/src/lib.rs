@@ -27,7 +27,7 @@ impl zed::Extension for EntExtension {
                     .map(|_| format!("{root}/tools/ent"))
             })
             .or_else(|| worktree.which("ent"))
-            .ok_or("Install the Ent SDK or add ent to PATH")?;
+            .ok_or("Install the ent-lang SDK or add ent to PATH")?;
         Ok(zed::DebugAdapterBinary {
             command: Some(driver),
             arguments: vec!["dap".into()],
@@ -47,14 +47,14 @@ impl zed::Extension for EntExtension {
         config: zed::serde_json::Value,
     ) -> Result<zed::StartDebuggingRequestArgumentsRequest> {
         if config["request"] == "attach" {
-            return Err("Ent supports launching a program or a test".into());
+            return Err("ent-lang supports launching a program or a test".into());
         }
         Ok(zed::StartDebuggingRequestArgumentsRequest::Launch)
     }
 
     fn dap_config_to_scenario(&mut self, config: zed::DebugConfig) -> Result<zed::DebugScenario> {
         let zed::DebugRequest::Launch(launch) = config.request else {
-            return Err("Ent requires a launch request".into());
+            return Err("ent-lang requires a launch request".into());
         };
         let env: std::collections::BTreeMap<_, _> = launch.envs.into_iter().collect();
         let settings = zed::serde_json::json!({

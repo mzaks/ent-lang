@@ -172,7 +172,7 @@ Zed extension at the grammar with ...", one for each new piece of syntax. On
 
 Devices in Mojo and Rust, and purity checked instead of trusted, came in
 [post 11](11-other-languages-and-v0-1.md). A device in Goose, what it taught
-the checks, and a comparison of ent, C, Rust and Goose for device functions
+the checks, and a comparison of ent-lang, C, Rust and Goose for device functions
 are in [post 12](12-goose-and-device-languages.md).
 
 ## What this settled

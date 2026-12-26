@@ -161,7 +161,7 @@ Built (2026-10-23, `docs/syntax.md`, Hash indexes):
   `devices/text.c`). Measured
   against wyhash64 (two such multiplies), aHash without AES (the same
   folded multiply twice and a rotate: its fast form needs the AES
-  instructions, which ent's code does not have) and SplitMix64's
+  instructions, which ent-lang's code does not have) and SplitMix64's
   finalizer, in the table as the index has it (`bench/RESULTS.md`,
   2026-10-23): the fastest, by about a fifth, and runs as short where
   keys are at random, shorter where they are made by a rule (numbers in
@@ -1090,7 +1090,7 @@ place of the index text's `N_split`:
   place, against a grid's answers, and the cells as laid out, one core
   and all), `gpu.test` (`Inputs/kdtree_gpu.ent` and the same programs
   made on the GPU), errors in `test/Import/index-errors.ent`.
-- Measured (bench/RESULTS.md, 2026-10-26): its queries the fastest ent
+- Measured (bench/RESULTS.md, 2026-10-26): its queries the fastest ent-lang
   has on one core, 3 to 3.5 times nanoflann's on a million points; its
   making 90 ms on one core, 35 on all, 5 to 8 on the GPU (the Morton
   index's 16, 9 and 16). On all cores the Morton index stays the

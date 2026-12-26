@@ -107,7 +107,7 @@ written by hand. There were two reasons:
 
 ## The name
 
-*Ent*-ity plus *lang*, and also German *entlang*, "along": systems run *along*
+*ent*-ity plus *lang*, and also German *entlang*, "along": systems run *along*
 the entities their queries match. It was called ecs-lang for its first four
 days. The rename is in [post 03](03-from-dialect-to-language.md).
 

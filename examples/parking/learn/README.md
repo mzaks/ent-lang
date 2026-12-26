@@ -54,7 +54,7 @@ python3 examples/parking/learn/check/belief.py judge test/parking.bin belief.bin
 2. A network that says what is round the vehicle now and ahead, held
    against the grid on records it has not seen (does not clear the bar
    yet: below).
-3. The same in ent with the training on the GPU, as `examples/jepa`
+3. The same in ent-lang with the training on the GPU, as `examples/jepa`
    (done: `learn.ent`).
 4. The parker on it: the field it searches made of the network's rays
    where they differ from the grid, and `watch` asking where what moves

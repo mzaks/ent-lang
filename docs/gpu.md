@@ -145,7 +145,7 @@ Errors, each naming the construct and what it waits for:
 |---|---|---|
 | sending a fraction (`f32`, `f64`), accumulating one but by `min=`, `max=`, or sending with `=` | combined at the commit point in the order of the rows, which the GPU does not keep: needs the sends sorted by target and combined in that order on the GPU (keep such a system on the CPU) | later |
 | sending to a field the query also reads or writes | what is sent lands when the query ends; on the GPU it lands as it is sent | never |
-| `extern fn` | the C runs on the CPU; the GPU's own functions round differently from the machine's library, which breaks the same-results rule (`math` is written in ent and runs on both, see below) | G2 |
+| `extern fn` | the C runs on the CPU; the GPU's own functions round differently from the machine's library, which breaks the same-results rule (`math` is written in ent-lang and runs on both, see below) | G2 |
 | a `for` over other entities inside the `for` | fine on a GPU (it is its best case), but needs the `old` copy and the inner loop's order kept | G2 |
 | further up a tree than the parent (`*`, `hops`, siblings, paths), a tree's edges (`for` over them), a `sorted` tree | the links and the lists in order are the CPU's | later |
 | `top down`, `bottom up` where a parent may be a child too, or with a fraction combined | needs the depths one after another (a list of each) | later |
@@ -195,7 +195,7 @@ ent-opt gets an option `gpu=1` on `--ent-lower-to-loops`. Without it, a
    and compiled by the driver when the program starts.
 
 Floating point: the kernels must round as the CPU does. LLVM emits no
-`contract` flags for ent code, so NVPTX keeps `mul.rn` and `add.rn`
+`contract` flags for ent-lang code, so NVPTX keeps `mul.rn` and `add.rn`
 apart (G0's checksums agree). The GPU test mode (below) keeps it so.
 
 ## Residency
@@ -272,7 +272,7 @@ off what the GPU goes through (see "After step 4").
 
 The functions MLIR's lowering calls (`mgpuModuleLoadJIT`,
 `mgpuModuleGetFunction`, `mgpuLaunchKernel`, `mgpuStream*`, unload), and
-ent's own: `ent_gpu_arena`, `ent_gpu_to_device`, `ent_gpu_to_host`,
+ent-lang's own: `ent_gpu_arena`, `ent_gpu_to_device`, `ent_gpu_to_host`,
 `ent_gpu_wrote`, `ent_gpu_wait`, `ent_gpu_world_to_host`,
 `ent_gpu_range_to_host`, `ent_gpu_range_wrote`. One stream:
 `mgpuStreamCreate` gives it to every launch, and the synchronize and
@@ -562,7 +562,7 @@ infinity was a number. It is now IEEE 754's (`cmpf une`).
 How fast they are, ns a call over a million entities on one core
 (a Zen 5c core, CPU 6, `-march=native`), against glibc's:
 
-| f64 | ent | glibc | f32 | ent | glibc |
+| f64 | ent-lang | glibc | f32 | ent-lang | glibc |
 |---|---|---|---|---|---|
 | `tan64` | 21.8 | 20.9 | `tan` | 6.6 | 5.7 |
 | `atan64` | 9.3 | 13.3 | `atan` | 2.0 | 6.7 |

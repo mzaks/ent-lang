@@ -103,7 +103,7 @@ language server to say.
 
 ## Workspace and ECS navigation
 
-Open the project folder in Zed or VS Code and restart the Ent language
+Open the project folder in Zed or VS Code and restart the ent-lang
 server after rebuilding it. Both editors use standard language server commands.
 
 1. Open **Go to Symbol in Workspace** (Zed's project symbols) and search
@@ -121,7 +121,7 @@ server after rebuilding it. Both editors use standard language server commands.
 5. Preview **Rename Symbol** on `x`. The field changes in the module
    and its importing tests. The prefab parameter also named `x` stays put.
 
-The index scans Ent files in workspace folders using the module search
+The index scans ent-lang files in workspace folders using the module search
 exclusions above. Semantic requests analyze the defining file and direct
 importers on background threads and keep the results. An edit
 re-analyzes the edited file and the files that import it. Hovering over
@@ -146,8 +146,8 @@ debugger, which still accepts commands such as `entities` and `print`.
 
 1. Open this repository as a workspace and open `examples/testing/motion.ent`.
 2. Click the gutter at line 8, on `p.x += distance(v.dx, dt)`.
-3. In Zed, run **debugger: start** and select **Ent: Motion Test**.
-   In VS Code, select **Ent: Motion Test** in Run and Debug and press F5.
+3. In Zed, run **debugger: start** and select **ent-lang: Motion Test**.
+   In VS Code, select **ent-lang: Motion Test** in Run and Debug and press F5.
 4. In Locals, expand `current` → `motion.Position` → `x` to see 2. Expand
    `p` to inspect its fields directly. Add `p.x` and `v.dx` to Watch.
 5. Select the calling test frame and evaluate `Position(ball).x`. Continue
@@ -164,7 +164,7 @@ Expand an entity-valued field to follow its target. For example, if
 `Life(Aim(link).target).hp` to Watch. A `none` field has no children.
 A reference to a destroyed entity expands to **No longer live**.
 
-To debug a program, open a file containing `main` and choose **Ent: Active File**.
+To debug a program, open a file containing `main` and choose **ent-lang: Active File**.
 For example, set a breakpoint on the print statement in `examples/hello.ent`
 and watch `clock.Time.frame`. Breakpoints are verified after compilation.
 Use Step Into to enter a system or procedure, Step Over to stay in the
@@ -175,7 +175,7 @@ location, so it can wait for an external call to return.
 ### Conditional breakpoints
 
 In Zed or VS Code, edit a gutter breakpoint and enter a condition. For
-**Ent: Motion Test**, set `p.x > 3` on line 8 of `examples/testing/motion.ent`.
+**ent-lang: Motion Test**, set `p.x > 3` on line 8 of `examples/testing/motion.ent`.
 The first visit has `x = 2` and runs without interruption. The second stops
 before the update, with `x = 5`.
 
@@ -206,7 +206,7 @@ your own project. For Zed, use the following array in `.zed/debug.json`.
 ```json
 [
   {
-    "label": "Ent: Active File",
+    "label": "ent-lang: Active File",
     "adapter": "Ent",
     "request": "launch",
     "program": "$ZED_FILE",
@@ -222,7 +222,7 @@ For VS Code, use the following object in `.vscode/launch.json`.
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Ent: Active File",
+      "name": "ent-lang: Active File",
       "type": "ent",
       "request": "launch",
       "program": "${file}",
@@ -234,7 +234,7 @@ For VS Code, use the following object in `.vscode/launch.json`.
 
 Use `cwd`, `args`, `env` and `include` for the working directory, program
 arguments, environment and module search paths. To debug a test, set
-`program` to its source file and `test` to the exact title without Ent
+`program` to its source file and `test` to the exact title without ent-lang
 quotes. A property also accepts numeric `seed` and `case`. A failed check
 stops automatically. Continue to let the test runner report the failure.
 
@@ -268,7 +268,7 @@ Set `ent.server.arguments` for additional module paths such as
 
 ### Running a program in VS Code
 
-Open a saved Ent file containing `main`, such as `examples/hello.ent`.
+Open a saved ent-lang file containing `main`, such as `examples/hello.ent`.
 Click **Run Program** above `main`, use the play button in the editor
 toolbar, or choose **ent-lang: Run Program** from the Command Palette.
 VS Code saves edits and runs `ent run` on that file in the integrated
@@ -287,7 +287,7 @@ continue. Use `breakpoints` to list stops and `delete 1` to remove one.
 ### Running tests in VS Code
 
 Open the Testing view to discover `*_test.ent` files in a trusted
-workspace. Opening a saved Ent file also discovers tests in it.
+workspace. Opening a saved ent-lang file also discovers tests in it.
 Run a case from the gutter or select **Test: Run Test at Cursor**.
 Use Test Explorer to run a file, a selection or the whole workspace.
 Properties appear alongside tests. To repeat a failure, place the cursor inside
@@ -305,20 +305,20 @@ bindings, `print dt` to inspect one value, or `current` to inspect the entity
 being processed.
 
 Run **ent-lang: Coverage for Test File** or **ent-lang: Coverage for Project**
-to see missed lines in the editor and Problems panel. The Ent coverage
+to see missed lines in the editor and Problems panel. The ent-lang coverage
 output shows totals. Use **ent-lang: Clear Coverage** to remove the warnings.
 The CLI and language server must use the same SDK and cache directory.
 
 With a test file active, run **ent-lang: Preview Mutations in Test File**
 or **ent-lang: Mutate Test File**. **ent-lang: Mutate Project** runs the
-active workspace folder's suites. The Ent mutations output shows progress.
-Survivors and timeouts appear as warnings in Problems. Editing Ent code
+active workspace folder's suites. The ent-lang mutations output shows progress.
+Survivors and timeouts appear as warnings in Problems. Editing ent-lang code
 or running **ent-lang: Clear Mutation Diagnostics** clears the warnings.
-Failed assertions include the Ent message and a link to the source.
+Failed assertions include the ent-lang message and a link to the source.
 The extension saves edited files before running and compiles each
 selected file once.
 
-Use a matching Ent CLI with `ent test --report`. The extension checks
+Use a matching ent-lang CLI with `ent test --report`. The extension checks
 `ent.test.path`, then `tools/ent` in the test's workspace folder,
 then PATH and the SDK under `~/.local`.
 
@@ -358,47 +358,47 @@ The extension starts the server the settings name, else `ent-lsp` from the
 ### Running a program in Zed
 
 Open a file containing `main`, such as `examples/hello.ent`. Click the
-run button beside `main` or choose **Ent: run program** in the task picker.
+run button beside `main` or choose **ent-lang: run program** in the task picker.
 Zed saves edits and runs `ent run` on the active file in the terminal.
 The task uses `./tools/ent` in a checkout or `ent` on your PATH.
 
-Choose **Ent: debug program** from the run menu beside `main` or the task
+Choose **ent-lang: debug program** from the run menu beside `main` or the task
 picker. In the terminal, type `s` to enter a system, `n` to reach the next
 schedule checkpoint, `locals` to inspect bindings, `c` to resume or `q` to
 stop the program.
 
 To start at a particular line in the file containing `main`, put the cursor
-on a statement and choose **Ent: debug program to cursor** in the task
+on a statement and choose **ent-lang: debug program to cursor** in the task
 picker. At the debugger prompt, use `break 14` or `break clock.ent:33`,
 then `c` to continue. Type `breakpoints` to list stops.
 
 ### Running tests in Zed
 
-Open an Ent project and use the outline to find a `test` or `property` by title.
+Open an ent-lang project and use the outline to find a `test` or `property` by title.
 Click the run button beside its declaration to run just that case.
-For a failing property, choose **Ent: replay last failure of …** from its
+For a failing property, choose **ent-lang: replay last failure of …** from its
 run menu to regenerate the same case after editing your code.
 The task passes the quoted source title through the environment and
 matches it exactly, including any escapes. In the task picker, choose
-**Ent: test file** for the active file, **Ent: list tests** for the
-project's test locations or **Ent: test project** for all discovered cases.
+**ent-lang: test file** for the active file, **ent-lang: list tests** for the
+project's test locations or **ent-lang: test project** for all discovered cases.
 The tasks save edited buffers first and use `sh` and the worktree's
 `./tools/ent` if present, otherwise `ent` on PATH. Open the repository
 root to use the checkout's driver.
 
-The run menu also offers **Ent: debug**, **Ent: step through** and, for
-properties, **Ent: debug last failure of**. Enter commands in the task
+The run menu also offers **ent-lang: debug**, **ent-lang: step through** and, for
+properties, **ent-lang: debug last failure of**. Enter commands in the task
 terminal. Try `entities Position` and `n` in the last motion test to see
 how a system changes the ball's position. Use `s` to enter the system.
 Type `locals` for visible bindings, `print dt` for one value, or `current`
 for the entity being processed. Use `help` to list commands.
 
-Choose **Ent: coverage for test file** or **Ent: coverage for project**
-to mark missed lines in open Ent files. **Ent: clear coverage** removes
+Choose **ent-lang: coverage for test file** or **ent-lang: coverage for project**
+to mark missed lines in open ent-lang files. **ent-lang: clear coverage** removes
 the marks. Restart Zed after updating the SDK so it loads the new server.
 
-For mutation testing, choose **Ent: preview mutations in test file**,
-**Ent: mutate test file** or **Ent: mutate project** in the task picker.
+For mutation testing, choose **ent-lang: preview mutations in test file**,
+**ent-lang: mutate test file** or **ent-lang: mutate project** in the task picker.
 The final review lists survivors and timeouts with terminal links to source.
 
 The terminal prints `file:line:column` for declarations and failed

@@ -11,7 +11,7 @@ pure. Then the rule got a stress test from a language that compiles to C.
 
 [Goose](https://github.com/aardappel/goose), by Wouter van Oortmerssen, is
 memory-safe, has no heap and turns into one C file. That makes it a good fit
-for the functions a device hands to ent: a UDF written with bounds checked,
+for the functions a device hands to ent-lang: a UDF written with bounds checked,
 no allocator to get wrong and no pointer arithmetic, in code that reads
 cleaner than the C it replaces. The first candidates are the C we still
 write by hand, the parsers and file formats (WAD lumps, saves,
@@ -21,9 +21,9 @@ library stays C. So we built a device, and it now lives in `examples/goose`.
 ## The device
 
 The shape is the usual one plus a shim. `goose` makes `goosedev.goose` into
-C, and `goosedev_shim.c` includes that C, maps ent's "count and one pointer
+C, and `goosedev_shim.c` includes that C, maps ent-lang's "count and one pointer
 per field" onto Goose's slices, and calls `goose_init` from a constructor.
-One function all the way through, the median of a buffer. ent declares it:
+One function all the way through, the median of a buffer. ent-lang declares it:
 
 ```
 buffer Values { value: i64 } capacity 4096
@@ -52,9 +52,9 @@ int64_t ent_goosedev_median(int32_t count, const int64_t *values) {
 }
 ```
 
-The shim includes `ent_extern.h`, so a signature that drifts from ent's
+The shim includes `ent_extern.h`, so a signature that drifts from ent-lang's
 declaration is a compile error, not a wrong call. One surprise: `goose` reads
-a `goosedev.build` next to its source as *its own* project file, and ent's
+a `goosedev.build` next to its source as *its own* project file, and ent-lang's
 `goosedev.build` is one line of shell, so the build script compiles a copy of
 the source in a folder of its own. Two languages, one file extension, zero
 coordination.
@@ -69,14 +69,14 @@ The `i64[>..]` in `median` lives on Goose's *data stack*, and the data stacks
 belong to the program instance. The spike also had `square_sum`, which
 pushes the squares below `n` into such an array and adds them up, declared
 an `extern fn` and called from a parallel `for`. A Goose program that starts
-no threads is built without thread-local storage, so every ent worker
+no threads is built without thread-local storage, so every ent-lang worker
 calling `square_sum` shared one stack. Each function was "pure" by the look of its source and racing by the
 look of its C. Attaching each thread to its own stack fixed it in the spike.
 I asked Wouter about it, and his answer was clear: threads managed in C talk
 to Goose only on the main thread. The question of attaching threads is open
 for discussion as [goose#232](https://github.com/aardappel/goose/issues/232).
 
-That splits the device the way ent already splits devices:
+That splits the device the way ent-lang already splits devices:
 
 - `mix` uses no data stack. It's an `extern fn`, and a `for` over a million
   entities calls it on all cores.
@@ -88,7 +88,7 @@ the C side can catch it. So the parser checks what it's given and answers
 -1 for a stray byte and -2 for too many numbers. A bad file is an answer, not
 a crash.
 
-## Does ent call procs on the main thread?
+## Does ent-lang call procs on the main thread?
 
 A question I hadn't asked before. It does, and now a test pins it. A proc is
 called on the thread that runs the schedule, also from a `for` and also in a
@@ -142,21 +142,21 @@ compares the output byte for byte, and then flips `square_sum` to an
 
 Goose's own benchmarks put it 1.3–2.3× ahead of Rust, and I'd hoped arrays on
 a data stack would beat a heap here too. So `bench/devices` runs one program
-against a module `dev` written four times, in ent, C, Rust and Goose: the same
+against a module `dev` written four times, in ent-lang, C, Rust and Goose: the same
 declarations, the same algorithm, written the way each language's programmer
 would (a stack array in C, a `Vec` in Rust, the data stack in Goose, no array
-at all in ent, whose fns have none). Every language gives the same sums.
+at all in ent-lang, whose fns have none). Every language gives the same sums.
 
 The first finding was embarrassing. Device code was compiled for any x86-64
 even when the program was built for this CPU, so every comparison so far had
-pitted a native ent program against baseline C. Now device code follows the
+pitted a native ent-lang program against baseline C. Now device code follows the
 program: C and C++ get the processor flags of `ENT_CFLAGS`, and a module's
 `.build` gets them as `ENT_CPU`. The default stays "any x86-64", because a
 game you give away has to run on someone else's machine.
 
 Built for this CPU, ms, best of ten (one core / all cores):
 
-| | ent | C | Rust | Goose |
+| | ent-lang | C | Rust | Goose |
 |---|---:|---:|---:|---:|
 | `mix`, per entity, 1M | **0.24** / 0.25 | 0.89 / 0.33 | 0.89 / 0.62 | 1.00 / 0.32 |
 | `square_sum(n % 200)`, an array, per entity | **2.0** / 0.46 | 15.4 / 1.9 | 15.1 / 2.6 | 14.6 / 14.5 |
@@ -165,10 +165,10 @@ Built for this CPU, ms, best of ten (one core / all cores):
 | median of 1M by quickselect | 12.2 | 6.9 | **6.8** | 7.0 |
 | blur 2048 × 2048 bytes, 3 by 3 | 14.6 | **6.7** | 7.8 | 8.0 |
 
-- **Per entity, ent's own fns win** by 4–7×. They're inlined into the `for`
-  and vectorised, while an extern fn is a call LLVM can't see into. Where ent
+- **Per entity, ent-lang's own fns win** by 4–7×. They're inlined into the `for`
+  and vectorised, while an extern fn is a call LLVM can't see into. Where ent-lang
   has no array, LLVM sums the squares without one.
-- **Over a buffer, ent's procs lose,** about 2× behind all three. A proc's
+- **Over a buffer, ent-lang's procs lose,** about 2× behind all three. A proc's
   loop over rows is plain scalar code, and something in each row read or
   `+=` costs more than it should. That's now on my list.
 - **C, Rust and Goose run at one speed,** within 20% of each other. Goose's
@@ -180,7 +180,7 @@ Built for this CPU, ms, best of ten (one core / all cores):
   stack, so it's a proc and stays on one core: 14.5 ms where C takes 1.9. A
   fixed array (`median16`) lives on the native stack, so that one is a fn and
   uses all cores like the others.
-- **Built for any x86-64,** ent's `mix` takes 0.80 ms (no 64-bit vector
+- **Built for any x86-64,** ent-lang's `mix` takes 0.80 ms (no 64-bit vector
   multiply), and `square_sum` takes 54.7 in C, 54.1 in Goose and 29.1 in
   Rust. Everything else stays within a few percent.
 
@@ -190,7 +190,7 @@ three, which is exactly what the sums are for. One `as u32` mended it.
 
 ## What this settled
 
-- **Write it in ent first.** A function that works on values belongs in ent,
+- **Write it in ent-lang first.** A function that works on values belongs in ent-lang,
   where it's inlined, vectorised and checked like the rest.
 - **A device language is about safety and what's already written,** not
   speed. C, Rust and Goose are equally fast at device work. Goose buys

@@ -5,7 +5,7 @@
 ## The rule this post builds on
 
 Since 5 October ([post 04](04-devices.md)), code in other languages never gets
-the world. A device is ent systems calling `extern fn` and `extern proc`:
+the world. A device is ent-lang systems calling `extern fn` and `extern proc`:
 
 - an `extern fn` is pure, so it may be called from any number of threads at
   once;
@@ -18,7 +18,7 @@ had to be checked once the compiler stopped taking "pure" on trust.
 ## Mojo, on the CPU
 
 I'm a Mojo person, so Mojo came first. The device is a `.mojo` file, a `.build`
-file holding one shell command, and declarations on the ent side:
+file holding one shell command, and declarations on the ent-lang side:
 
 ```
 extern fn mix(x: u64) -> u64
@@ -42,7 +42,7 @@ needs it for its runtime libraries.
 The results:
 
 - A million calls from a parallel `for` were exact against Python.
-- Lists were allocated on ent's threads, and errors raised in Mojo were caught
+- Lists were allocated on ent-lang's threads, and errors raised in Mojo were caught
   before the C border, since a C-ABI export may not raise.
 - Pure functions compile to the same machine code as C.
 - The costs are real, though. Loading Mojo's runtime takes about 7.5 ms at
@@ -80,7 +80,7 @@ pointer per field, and nothing else of the world:
   finished, `take` fills `Finished` and returns the ticket. If not, it
   returns −1.
 
-Two small ent systems call them. `send` hands `Starts` to `submit` when no job
+Two small ent-lang systems call them. `send` hands `Starts` to `submit` when no job
 is out. `collect` runs every tick, asks `take`, and spawns a `Chain` entity
 for each row of a finished job (trimmed; the real one also notes a failed
 job):
@@ -108,7 +108,7 @@ Mojo's API has no non-blocking way to ask whether work is done, hence the
 thread. Errors are stored and reported by `take`, not by the worker:
 printing from the worker raced CUDA's teardown at exit in 17 runs out of 40.
 
-`bench/mojo/run.py` computes Collatz chains on an RTX 4050 against ent on a
+`bench/mojo/run.py` computes Collatz chains on an RTX 4050 against ent-lang on a
 Ryzen AI 9 HX 370. Times in ms, medians of 7 processes:
 
 | Rows | GPU, first job | GPU, warm | CPU, 1 thread | CPU, all threads |
@@ -130,7 +130,7 @@ it, the numbers were taken again and the README rewritten. That's the
 
 Rust was worth a look for its crates. The device in `examples/rust` is a
 static library that cargo builds. Its `build.rs` runs bindgen on the header
-ent generates, and a four-line macro turns any mismatch into a compile
+ent-lang generates, and a four-line macro turns any mismatch into a compile
 error:
 
 ```rust
@@ -139,14 +139,14 @@ pub extern "C" fn ent_rustdev_mix(x: u64) -> u64 { /* … */ }
 same_signature!(ent::ent_rustdev_mix, ent_rustdev_mix);
 ```
 
-Declare `mix` as taking `u32` in ent, and Rust refuses to build. That's the
+Declare `mix` as taking `u32` in ent-lang, and Rust refuses to build. That's the
 first device language where a signature mismatch can't reach run time.
 
 `pngs.ent` reads 31 kinds of PNG through the `png` crate and through stb, and
 gets the same colours from both. In the spike, the crate was 1.6–2.4× faster
 than stb (7.5 against 12.3 ms per megapixel). There's no per-thread setup and
 no start-up cost. Cross-language LTO doesn't work yet: rustc is on LLVM 23 and
-ent on LLVM 22, and the bitcode won't read across.
+ent-lang on LLVM 22, and the bitcode won't read across.
 
 ## Purity, checked instead of trusted
 

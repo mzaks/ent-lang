@@ -1456,7 +1456,7 @@ class Coverage {
         if (row >= snapshot.ranges.size())
           continue;
         auto &diagnostic = params.diagnostics.emplace_back();
-        diagnostic.source = "Ent coverage";
+        diagnostic.source = "ent-lang coverage";
         diagnostic.message = message;
         diagnostic.severity = lsp::DiagnosticSeverity::Warning;
         diagnostic.range = snapshot.ranges[row];
@@ -3055,7 +3055,7 @@ int main(int argc, char **argv) {
   llvm::InitLLVM init(argc, argv);
   llvm::cl::opt<std::string> check("check", llvm::cl::desc("Check one source file"));
   llvm::cl::opt<bool> formatInput("format-stdin",
-                                 llvm::cl::desc("Format Ent source from stdin"));
+                                 llvm::cl::desc("Format ent-lang source from stdin"));
   llvm::cl::opt<bool> litTest(
       "lit-test",
       llvm::cl::desc("Read messages separated by lines of '// -----', and "

@@ -1,4 +1,4 @@
-"""Debug Adapter Protocol for serial native Ent programs and test cases."""
+"""Debug Adapter Protocol for serial native ent-lang programs and test cases."""
 
 import codecs
 import json
@@ -179,7 +179,7 @@ class Variables:
         direct = next((v for v in bindings if v["name"] == expression), None)
         if direct:
             return direct
-        # Resolve Ent component reads such as Position(ball).x and p.x
+        # Resolve ent-lang component reads such as Position(ball).x and p.x
         # without calling user functions or evaluating arbitrary code.
         match = re.fullmatch(r"([\w.]+)\((.+)\)(?:\.(\w+))?", expression)
         if match:
@@ -304,7 +304,7 @@ class Condition:
         return value
 
     def matches(self, tree, bindings):
-        # Ent rounds a numeric literal to the type of the other operand.
+        # ent-lang rounds a numeric literal to the type of the other operand.
         # Keep the original value of large integers until a conversion is needed.
         def operand(node, other):
             if node[0] != "literal" or type(node[1]) not in (int, float) or other[0] != "read":
@@ -373,7 +373,7 @@ class Adapter:
         cwd = config.get("cwd") or os.getcwd()
         program = os.path.abspath(os.path.join(cwd, program))
         if not program.endswith(".ent") or not os.path.isfile(program):
-            raise ValueError(f"Expected an Ent source file at {program}")
+            raise ValueError(f"Expected an ent-lang source file at {program}")
         cmd = [sys.executable, self.driver]
         if config.get("test"):
             cmd += ["test", "--step-into", "--exact", config["test"], program]
@@ -531,7 +531,7 @@ class Adapter:
             return dict(sources=[dict(path=f, name=os.path.basename(f))
                                  for f in sorted({p for p, _ in self.sites or {}})])
         elif command == "threads":
-            return dict(threads=[dict(id=1, name="Ent")])
+            return dict(threads=[dict(id=1, name="ent-lang")])
         elif command == "stackTrace":
             frames = [dict(id=i, name=f["name"], line=f["line"] - self.line_offset,
                            column=f["column"] - self.column_offset,

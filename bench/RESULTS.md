@@ -986,7 +986,7 @@ gathers along incoming ones with a lookup per edge) against hand-written C
 over compressed rows: `c-push` (rows by source, firing neurons add into
 their targets), `c-pull` (rows by target, weights stored in target order,
 every neuron sums), `c-pull-par` (the same with `omp parallel for`). `-par`
-ent variants: parallel entity loops, `parallel-min-entities=1`. The bias
+ent-lang variants: parallel entity loops, `parallel-min-entities=1`. The bias
 sets the firing rate (the `firing` column: neurons firing per step);
 weights scale with 1/K. us per step, median of 5 processes (spread).
 Checksums (a hash of every potential's bits) agree in all configurations:
@@ -1170,7 +1170,7 @@ and 1.9 at the end.
   1.55-1.73x). Its cost is the second pass (the combine), not the checks.
 - `ent-pull-par` takes 0.97-0.99x `c-pull-par` at 1e5 x 100 and 0.73-0.83x
   at 1e6 x 20, where it is the fastest variant; at 1e4 x 100 1.31-1.38x
-  (spreads up to 31%). The comparison is not like for like: ent's `-par`
+  (spreads up to 31%). The comparison is not like for like: ent-lang's `-par`
   variants also run the integrate loop in parallel, the C ones only the
   propagation. Not measured how much that accounts for.
 
@@ -1247,7 +1247,7 @@ clang unrolled the edge loop (`c-push-fixed` keeps that form). And
 schedule without `propagate`; same dynamics as each other, not as the
 others).
 
-The ent side. The integration loop was 3.9x C's at 1e6 (790 against 202
+The ent-lang side. The integration loop was 3.9x C's at 1e6 (790 against 202
 us): C's vectorises (4 wide, interleaved 4), the generated one did not.
 Three things, found one at a time with LLVM's vectoriser remarks:
 - The directly combined spike count loaded and stored a cell of the arena
@@ -1301,18 +1301,18 @@ below 3 (2.7 at the start, 2.6 at the end):
 
 - Push and pull match hand-written C at every size measured: `ent-push`
   takes 0.92-1.02x the time of `c-push`, `ent-pull` 0.97-1.04x `c-pull`.
-  Push cells at 1e4 and 1e5 spread widely for C and ent alike (up to 111%
+  Push cells at 1e4 and 1e5 spread widely for C and ent-lang alike (up to 111%
   and 57%); the 1e6 cells spread 14-44% in this run.
 - `c-push-fixed` (the old c-push) takes 0.71-0.81x of `c-push` at 1e6 and
   about the same elsewhere: the fixed, compile-time degree was most of the
   push gap at 1e6 reported before.
 - With the integration parallel in C too, `ent-pull-par` takes 0.75-0.76x
-  `c-pull-par` at 1e4 (C forks twice per step, ent's -par variants as
+  `c-pull-par` at 1e4 (C forks twice per step, ent-lang's -par variants as
   well, but C's step is slower there; not measured why), 0.99-1.01x at
   1e5 and 1.06-1.09x at 1e6.
 - The integration alone matches C at 1e4 and 1e5 (1.0x, 0.98x), from 3.9x
   before. At 1e6 it takes 1.63x (334 against 204 us in the 9-process run;
-  ent's processes spread 24%, C's 4%). Not explained: the loops have the
+  ent-lang's processes spread 24%, C's 4%). Not explained: the loops have the
   same shape and vector width. Push and pull at 1e6, which include the
   integration, match C within the spread.
 
@@ -1803,7 +1803,7 @@ nodes themselves in that order.
 us per step (spread), best in bold; `ent-sorted` is the same program with
 its tree `sorted` (see the next entry):
 
-| nodes | shape | depth | c-order | c-pairs | c-sorted | ent | ent-sorted |
+| nodes | shape | depth | c-order | c-pairs | c-sorted | ent-lang | ent-sorted |
 |---|---|---|---|---|---|---|---|
 | 1e4 | bushy | 21 | 6.1 (3%) | 4.3 (3%) | **3.5 (3%)** | 5.4 (2%) | 3.6 (5%) |
 | 1e4 | deep | 2,192 | 9.0 (2%) | 8.4 (2%) | 8.2 (1%) | **8.1 (2%)** | 8.5 (2%) |
@@ -1894,7 +1894,7 @@ before every step, so every step sorts the edges, and a sorted archetype
 its rows, first. ms per step (spread), 5 rounds of 50 steps after 10, and
 in brackets what one sort costs: the step less the step without it.
 
-| nodes | shape | ent | ent-sorted |
+| nodes | shape | ent-lang | ent-sorted |
 |---|---|---|---|
 | 1e4 | bushy | 0.053 (3%) [0.048] | 0.063 (1%) [0.059] |
 | 1e5 | bushy | 1.05 (2%) [0.99] | 1.22 (1%) [1.18] |
@@ -1937,7 +1937,7 @@ sum of all flows to 1e-4.
 
 us per step (spread):
 
-| nodes | shape | depth | c-sorted | ent | ent-sorted | ent-two | ent-two-sorted |
+| nodes | shape | depth | c-sorted | ent-lang | ent-sorted | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|---|---|
 | 1e4 | bushy | 21 | 3.5 (5%) | 5.4 (2%) | 3.6 (2%) | 8.0 (4%) | 4.4 (4%) |
 | 1e4 | deep | 2,192 | 8.2 (2%) | 8.1 (2%) | 8.6 (2%) | 8.7 (8%) | 9.7 (5%) |
@@ -2003,7 +2003,7 @@ the C.
 
 us per step (spread); `ent-two` before is the entry above:
 
-| nodes | shape | c-pairs | ent | ent-two before | ent-two | ent-two-sorted |
+| nodes | shape | c-pairs | ent-lang | ent-two before | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|---|
 | 1e4 | bushy | 4.3 (6%) | 5.4 (6%) | 8.0 | 6.6 (1%) | 4.4 (3%) |
 | 1e4 | deep | 8.5 (3%) | 8.2 (1%) | 8.7 | 8.2 (2%) | 9.7 (5%) |
@@ -2059,7 +2059,7 @@ goes through the keys in order. With `--resort` at 1e6 nodes, 7 rounds of
 50 steps after 10, ms a sort costs (the step with it less the step
 without; before is the two entries above):
 
-| shape | ent before | ent | sorted before | sorted | two before | two | two sorted before | two sorted |
+| shape | ent-lang before | ent-lang | sorted before | sorted | two before | two | two sorted before | two sorted |
 |---|---|---|---|---|---|---|---|---|
 | bushy | 17.9 | 17.4 | 23.8 | 23.1 | 19.2 | 18.3 | 36.9 | 34.8 |
 | deep | 5.4 | 4.0 | 8.1 | 6.8 | 9.8 | 6.0 | 17.4 | 15.4 |
@@ -2108,7 +2108,7 @@ machine, pinning and flags; 1e6 nodes, 5 rounds.
 
 us per step (spread), 200 steps after 50; checksums agree with the C:
 
-| shape | c-pairs | ent | ent-sorted | ent-two | ent-two-sorted |
+| shape | c-pairs | ent-lang | ent-sorted | ent-two | ent-two-sorted |
 |---|---|---|---|---|---|
 | bushy | 835.6 (10%) | 991.5 (22%) | 406.5 (6%) | 1,127.1 (14%) | 499.2 (14%) |
 | deep | 847.1 (11%) | 873.0 (4%) | 873.9 (2%) | 879.8 (2%) | 1,692.0 (6%) |
@@ -2118,7 +2118,7 @@ ms per step with one node connected before every step to the node it
 already flows into, 50 steps after 10: by the program (`--divert`, the
 river's schedule `divert`), and by the host (`--resort`):
 
-| shape | ent, program | ent, host | ent-sorted, program | ent-sorted, host | ent-two, program | ent-two, host |
+| shape | ent-lang, program | ent-lang, host | ent-sorted, program | ent-sorted, host | ent-two, program | ent-two, host |
 |---|---|---|---|---|---|---|
 | bushy | 0.98 (92%) | 27.0 (10%) | 23.2 (16%) | 23.6 (1%) | 1.05 (27%) | 28.8 (1%) |
 | deep | 0.88 (3%) | 4.1 (7%) | 7.7 (4%) | 7.9 (10%) | 0.88 (4%) | 8.2 (6%) |
@@ -2204,7 +2204,7 @@ that runs out. Same machine, pinning and flags; 1e6 nodes, 5 rounds.
 us per step, 200 steps after 50, checksums agreeing with the C; since the
 entry above, a tree a host has built is listed by key:
 
-| shape | c-pairs | ent | ent-two |
+| shape | c-pairs | ent-lang | ent-two |
 |---|---|---|---|
 | bushy | 906.4 (19%) | 675.8 (2%) | 863.3 (2%) |
 | deep | 845.0 (2%) | 845.3 (2%) | 988.6 (3%) |
@@ -2214,7 +2214,7 @@ us per step with `--move`, 50 steps after 10: before every step the
 program puts node 1000 + s under node 999 + s, which the step before put
 at the order's end, so a node with about 1,000 below it moves each step:
 
-| shape | ent | ent-sorted | ent-two |
+| shape | ent-lang | ent-sorted | ent-two |
 |---|---|---|---|
 | bushy | 914.4 (3%) | 23,294.9 (1%) | 1,105.1 (3%) |
 | shuffled | 827.4 (10%) | 20,934.2 (2%) | 981.8 (16%) |
@@ -2314,7 +2314,7 @@ checksums agree.
 
 us per step (spread):
 
-| nodes | shape | ent | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal | ent-two-mortal-sorted |
+| nodes | shape | ent-lang | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal | ent-two-mortal-sorted |
 |---|---|---|---|---|---|---|---|---|---|
 | 1e5 | bushy | 46.7 (1%) | 111.2 | 84.1 (11%) | 37.1 (2%) | 62.9 (2%) | 468.2 | 85.8 (8%) | 45.4 (1%) |
 | 1e5 | deep | 81.0 (1%) | 100.4 | 90.4 (2%) | 86.0 (1%) | 93.2 (2%) | 342.9 | 93.9 (0%) | 185.1 (1%) |
@@ -2360,7 +2360,7 @@ checksums agree.
 
 us per step (spread); before is the entry above:
 
-| nodes | shape | ent | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal |
+| nodes | shape | ent-lang | ent-mortal before | ent-mortal | ent-mortal-sorted | ent-two | ent-two-mortal before | ent-two-mortal |
 |---|---|---|---|---|---|---|---|---|
 | 1e5 | bushy | 46.7 (3%) | 84.1 | 52.0 (2%) | 37.0 (3%) | 62.3 (4%) | 85.8 | 59.7 (2%) |
 | 1e5 | deep | 80.9 (2%) | 90.4 | 81.6 (3%) | 86.0 (1%) | 93.0 (1%) | 93.9 | 86.6 (2%) |
@@ -3739,7 +3739,7 @@ ms, and slots looked at a search):
 
 The least work and runs as short where keys are at random, shorter where
 they follow a rule. aHash's own form takes the AES instructions, which
-ent's code does not have; without them it is the same folded multiply,
+ent-lang's code does not have; without them it is the same folded multiply,
 twice, and a rotate. A text is held by two hashes, of 64 bits each, by
 two seeds (wyhash's loop for its bytes would be the one to compare there:
 not done).
@@ -3806,7 +3806,7 @@ lookups a run, eight runs, the loop without the lookups taken off
 (CPU 2), `-march=native`, on mains. absl with the index's hash and with
 its own:
 
-| keys | found: ent | found: absl | not there: ent | not there: absl |
+| keys | found: ent-lang | found: absl | not there: ent-lang | not there: absl |
 |---|---|---|---|---|
 | 1,000 in a row | 2.5 | 1.0 / 1.2 | 2.3 | 4.7 / 0.9 |
 | 1,000 at random | 2.7 | 1.9 / 2.0 | 3.3 | 2.2 / 1.8 |
@@ -3913,11 +3913,11 @@ CPU 2; ms, the median of 3 processes of each one's best of 3 runs.
 
 | variant | PageRank | search |
 |---|---|---|
-| ent | 151.0 | 6.63 |
-| ent, without the search | 45.1 | |
+| ent-lang | 151.0 | 6.63 |
+| ent-lang, without the search | 45.1 | |
 | GAP | 40.9 | 3.33 |
-| ent, all cores | 33.6 | 2.26 |
-| ent without the search, all cores | 8.13 | |
+| ent-lang, all cores | 33.6 | 2.26 |
+| ent-lang without the search, all cores | 8.13 | |
 | GAP, all cores | 6.64 | 0.67 |
 
 The search reads the links out of a page (top down) and into it (bottom
@@ -3944,11 +3944,11 @@ field some loop writes (whose copy would be old). The same graph:
 
 | variant | PageRank | search |
 |---|---|---|
-| ent, before | 151.0 | 6.63 |
-| ent | 45.2 | 4.53 |
-| ent, without the search | 45.8 | |
+| ent-lang, before | 151.0 | 6.63 |
+| ent-lang | 45.2 | 4.53 |
+| ent-lang, without the search | 45.8 | |
 | GAP | 40.9 | 3.37 |
-| ent, all cores | 8.12 | 2.05 |
+| ent-lang, all cores | 8.12 | 2.05 |
 | GAP, all cores | 6.29 | 0.67 |
 
 PageRank read both ways now costs what it costs read one way, 1.10 times
@@ -4033,11 +4033,11 @@ GAP makes its queue from its bitmap). The same graph, ms, the median of
 
 | variant | search |
 |---|---|
-| ent, before | 4.53 |
-| ent | 3.50 |
+| ent-lang, before | 4.53 |
+| ent-lang | 3.50 |
 | GAP | 3.51 |
-| ent, all cores, before | 2.05 |
-| ent, all cores | 1.27 |
+| ent-lang, all cores, before | 2.05 |
+| ent-lang, all cores | 1.27 |
 | GAP, all cores | 0.70 |
 
 On one core the search costs what GAP's does. Of a search, by step (one
@@ -4068,11 +4068,11 @@ graph, ms, the median of 5 processes of each one's best of 3 runs:
 
 | variant | search |
 |---|---|
-| ent, one core, before | 3.50 |
-| ent, one core | 3.52 |
+| ent-lang, one core, before | 3.50 |
+| ent-lang, one core | 3.52 |
 | GAP, one core | 3.31 |
-| ent, all cores, before | 1.27 |
-| ent, all cores | 0.68 |
+| ent-lang, all cores, before | 1.27 |
+| ent-lang, all cores | 0.68 |
 | GAP, all cores | 0.67 |
 
 On all cores the search costs what GAP's does: of a search, the big step
@@ -4081,7 +4081,7 @@ the two steps bottom up 0.15 and 0.06 (GAP 0.18 and 0.07). A `for` over a
 set's entities runs on many threads where the set holds 1/32 of what a
 plain loop needs (a million): each entity costs about 2.8 ns found by its
 bit, where a row of a plain loop costs 0.1. On one core GAP varies from
-3.31 to 3.51 between runs, ent from 3.37 to 3.52; bottom up is 1.73 ms
+3.31 to 3.51 between runs, ent-lang from 3.37 to 3.52; bottom up is 1.73 ms
 where GAP's is 1.53. PageRank is as before (47.7 ms, GAP 40.8; 8.45 and
 6.55 on all cores).
 
@@ -4099,9 +4099,9 @@ asks every point. Every point `bench/points/check.cc` draws (200) has all
 k neighbours a scan finds, nearest first, of ent-lang and of octTree
 (PBBS's own check holds only the first). Ryzen AI 9 HX 370 on mains
 power, one core is CPU 2; ms, the median of 3 processes of each one's
-best run, and of ent's the making of the index.
+best run, and of ent-lang's the making of the index.
 
-| points | n | k | ent | (made) | octTree | ent, all | (made) | octTree, all |
+| points | n | k | ent-lang | (made) | octTree | ent-lang, all | (made) | octTree, all |
 |---|---|---|---|---|---|---|---|---|
 | 2DinCube | 1M | 1 | 293.6 | 23.8 | 238.7 | 52.9 | 30.2 | 25.0 |
 | 2Dkuzmin | 100k | 1 | 9262 | 0.6 | 20.4 | 1250 | 3.3 | 2.8 |
@@ -4233,10 +4233,10 @@ a walk over the cells of a Morton index (`for c in Bodies.cells`,
 against the cube of its level the body is in) and its quadrupoles from
 the cells' sums of the second moments. On treecode's Plummer model
 (seed 123), at three `theta`, with and without `usequad`. Errors: how
-far each acceleration is from the direct sum's (ent's), over how big
+far each acceleration is from the direct sum's (ent-lang's), over how big
 that is, the mean and the worst over the bodies. Per body: the forces
 of cells and bodies on a body, treecode's (nbbtot + nbctot) and the
-walk's, which are the same: ent's index has `leaf 1` and treecode's root
+walk's, which are the same: ent-lang's index has `leaf 1` and treecode's root
 cube (`wrap` over the places moved by half of it), so the same cells,
 opened for the same bodies. `apart`: the most a body's acceleration by
 the walk is from treecode's, over how big that is (the same terms, added
@@ -4246,7 +4246,7 @@ anew each time, not in it). AMD Ryzen AI 9 HX 370, on mains power.
 
 4096 bodies:
 
-| theta | quad | mean error | worst | per body | treecode | ent, 1 core | all | apart |
+| theta | quad | mean error | worst | per body | treecode | ent-lang, 1 core | all | apart |
 |---|---|---|---|---|---|---|---|---|
 | 1.0 | no | 0.003749 | 0.051544 | 602.9 | 11.0 | 39.5 | 4.4 | 7.0e-15 |
 | 1.0 | yes | 0.001258 | 0.027898 | 602.9 | 12.0 | 44.8 | 5.1 | 1.4e-14 |
@@ -4257,7 +4257,7 @@ anew each time, not in it). AMD Ryzen AI 9 HX 370, on mains power.
 
 65536 bodies:
 
-| theta | quad | mean error | worst | per body | treecode | ent, 1 core | all | apart |
+| theta | quad | mean error | worst | per body | treecode | ent-lang, 1 core | all | apart |
 |---|---|---|---|---|---|---|---|---|
 | 1.0 | no | 0.001818 | 0.060703 | 1210.8 | 315 | 1306 | 144.6 | 3.2e-14 |
 | 1.0 | yes | 0.001048 | 0.035480 | 1210.8 | 343 | 1680 | 181.2 | 4.2e-14 |
@@ -4281,9 +4281,9 @@ anew each time, not in it). AMD Ryzen AI 9 HX 370, on mains power.
   around the origin) the cells are others and the errors close to these
   (0.000957 against 0.000890 at 0.75 with quadrupoles, 4096).
 
-## 2026-10-25: treecode's group walk, in ent
+## 2026-10-25: treecode's group walk, in ent-lang
 
-`bench/treecode/groups.ent`: treecode's own walk written in ent over
+`bench/treecode/groups.ent`: treecode's own walk written in ent-lang over
 the Morton index's cells (`Bodies_cells`), next to the walk for each
 body (`forces.ent`). Each cell is a sink: its candidates are the cells
 inside those its parent opened, sorted into bodies, cells far enough
@@ -4427,7 +4427,7 @@ All cores:
 
 - Made on all cores 8 to 10.6 ms where 11.7 to 14.3; on one core 15 to
   19 where 20 to 24. Against octTree on all cores 1.04 to 1.25 where
-  1.07 to 1.35 (Plummer 0.50: ent the faster).
+  1.07 to 1.35 (Plummer 0.50: ent-lang the faster).
 - What is left on one thread, about 4 ms of a million points: splitting
   the cells (binary searches, about half), the leads filled, `next`, the
   boxes of cells above the leaves.
@@ -4528,7 +4528,7 @@ median of 3, against octTree on all cores.
 | 3DinCube | 1M | 10 | 99.4 (9.1) | 166.8 (15.0) | 185.6 (25.0) | 102.0 (10.1) | 99.9 |
 | 3Dplummer | 100k | 10 | 3840 (24.2) | 1405 (4.6) | 23.1 (5.0) | 10.8 (0.9) | 22.3 |
 
-- On points spread evenly the grid on the GPU is the fastest ent has,
+- On points spread evenly the grid on the GPU is the fastest ent-lang has,
   and on 2DinCube and 3DinCube k 10 as fast as octTree on all cores or
   faster. Where points crowd (Kuzmin, Plummer) a grid is the wrong
   index anyway.
@@ -4641,7 +4641,7 @@ The GPU (the index made there):
 | 3DinCube | 1M | 10 | 175.8 (16.3) | 165.7 (8.1) | 96.7 (6.2) |
 | 3Dplummer | 100k | 10 | 22.4 (4.3) | 17.5 (1.7) | 3846 (18.2) |
 
-- The k-d tree's queries alone are the fastest ent has on one core
+- The k-d tree's queries alone are the fastest ent-lang has on one core
   (3DinCube k 10: 831 ms against the Morton index's 955, octTree's
   1098 in all); against nanoflann's queries 3 to 3.5 times as fast on
   the million points, 1.3 on Plummer's 100,000. Its making is what it costs: 90 ms of a million in three sides
@@ -4784,20 +4784,20 @@ every step, as often as it is read). 100 steps, s, the best of three:
 
 The same said either way.
 
-## 2026-11-06: device code in ent, C, Rust and Goose
+## 2026-11-06: device code in ent-lang, C, Rust and Goose
 
 `bench/devices/run.sh`: the same program (`drive.ent`) with a module `dev`
 in each language, the same declarations, and the same algorithm in each
 (written as that language's programmer would: a VLA in C, a `Vec` in
-Rust, a growing array on the data stack in Goose; no array in ent, whose
-fns have none). Per entity, 1M calls of an `extern fn` (ent: its own fn);
-on a buffer, one call of an `extern proc` (ent: its own proc). ms, the
+Rust, a growing array on the data stack in Goose; no array in ent-lang, whose
+fns have none). Per entity, 1M calls of an `extern fn` (ent-lang: its own fn);
+on a buffer, one call of an `extern proc` (ent-lang: its own proc). ms, the
 best of 10; every language gives the same sums. Built for this processor
 (`ENT_CFLAGS=-march=native`, which device code now follows: C and C++ by
 `tools/ent`, a module's .build by `ENT_CPU`), one core pinned / all cores
 (`--parallel`), Ryzen AI 9 HX 370, on mains power, no clamp:
 
-| | ent | C | Rust | Goose |
+| | ent-lang | C | Rust | Goose |
 |---|---:|---:|---:|---:|
 | mix, splitmix64's finish | **0.24** / 0.25 | 0.89 / 0.33 | 0.89 / 0.62 | 1.00 / 0.32 |
 | square_sum(n % 200), an array | **2.0** / 0.46 | 15.4 / 1.9 | 15.1 / 2.6 | 14.6 / 14.5 (a proc) |
@@ -4806,15 +4806,15 @@ best of 10; every language gives the same sums. Built for this processor
 | median of 1M, quickselect on a copy | 12.2 | 6.9 | **6.8** | 7.0 |
 | 3 by 3 blur of 2048 × 2048 bytes | 14.6 | **6.7** | 7.8 | 8.0 |
 
-Built for any x86-64, one core, what differs: ent's mix 0.80 (no 64-bit
+Built for any x86-64, one core, what differs: ent-lang's mix 0.80 (no 64-bit
 vector multiply), square_sum C 54.7, Rust 29.1, Goose 54.1; the rest
 within a few percent of the table.
 
 - **A fn per entity is best in ent.** Its fns are inlined into the `for`
   and vectorised; an extern fn is a call per entity, through a module LLVM
-  sees only as an object: 3.7× for mix, 7× for square_sum (where ent
+  sees only as an object: 3.7× for mix, 7× for square_sum (where ent-lang
   writes no array: LLVM sums the squares without one).
-- **Over a buffer, ent's procs are half as fast** as all three others:
+- **Over a buffer, ent-lang's procs are half as fast** as all three others:
   parse 1.8×, median 1.8×, blur 2.2×. To look into: what each row read
   and `+=` costs in a proc's loop.
 - **Goose, Rust and C are one speed here**, within 20% either way. Goose's
@@ -4831,9 +4831,9 @@ within a few percent of the table.
 - Goose computes `u8 + u8` in 8 bits (no promotion, its §6.2): the blur's
   first version wrapped and gave another sum; one `as u32` mended it.
 
-## 2026-11-06: why ent's procs over buffers are slow; TBAA tried
+## 2026-11-06: why ent-lang's procs over buffers are slow; TBAA tried
 
-`bench/devices` had ent's procs at about half the speed of C, Rust and
+`bench/devices` had ent-lang's procs at about half the speed of C, Rust and
 Goose over a buffer. The blur's IR, each pixel: every read of `from[i]`
 compares with the buffer's count, takes row 0 where it is past it, and
 gives nought then (a row outside reads nought, the language's rule); the
@@ -4842,7 +4842,7 @@ checks the capacity (a way out that calls `puts` and `abort`) and stores
 the count back. LLVM cannot keep the counts in registers: all is one
 block of memory to it, and a byte stored to a row may be a count.
 
-The same blur in C, shaped as ent's (clang, native, one core, 2048 × 2048):
+The same blur in C, shaped as ent-lang's (clang, native, one core, 2048 × 2048):
 
 | | ms |
 |---|---:|
@@ -4877,7 +4877,7 @@ vectorised: LLVM says "early exit loop with more than one early exit"
 (one capacity check for each of its two `+=`), and with one `+=` gives no
 reason. The median's scan loops come out another shape with the count
 held, and slower. Not chosen for all, then: `ENT_TBAA=1` asks for it.
-What is left between ent and C here is the language's guards (a read past
+What is left between ent-lang and C here is the language's guards (a read past
 the rows is nought, a row more stops the program) and the shape they give
 the loops, not the counts.
 

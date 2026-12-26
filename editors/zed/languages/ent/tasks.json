@@ -1,6 +1,6 @@
 [
   {
-    "label": "Ent: test $ZED_CUSTOM_ent_test",
+    "label": "ent-lang: test $ZED_CUSTOM_ent_test",
     "tags": [
       "ent-test",
       "ent-property"
@@ -17,7 +17,7 @@
     }
   },
   {
-    "label": "Ent: test file $ZED_FILENAME",
+    "label": "ent-lang: test file $ZED_FILENAME",
     "env": {
       "ENT_SOURCE": "$ZED_FILE"
     },
@@ -28,7 +28,7 @@
     }
   },
   {
-    "label": "Ent: list tests",
+    "label": "ent-lang: list tests",
     "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --list --locations",
     "save": "all",
     "shell": {
@@ -36,7 +36,7 @@
     }
   },
   {
-    "label": "Ent: test project",
+    "label": "ent-lang: test project",
     "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --remember",
     "save": "all",
     "shell": {
@@ -44,7 +44,7 @@
     }
   },
   {
-    "label": "Ent: replay last failure of $ZED_CUSTOM_ent_test",
+    "label": "ent-lang: replay last failure of $ZED_CUSTOM_ent_test",
     "tags": [
       "ent-property"
     ],
@@ -60,7 +60,7 @@
     }
   },
   {
-    "label": "Ent: preview mutations in test file $ZED_FILENAME",
+    "label": "ent-lang: preview mutations in test file $ZED_FILENAME",
     "env": {
       "ENT_SOURCE": "$ZED_FILE"
     },
@@ -72,7 +72,7 @@
     "reveal": "always"
   },
   {
-    "label": "Ent: mutate test file $ZED_FILENAME",
+    "label": "ent-lang: mutate test file $ZED_FILENAME",
     "env": {
       "ENT_SOURCE": "$ZED_FILE"
     },
@@ -84,7 +84,7 @@
     "reveal": "always"
   },
   {
-    "label": "Ent: mutate project",
+    "label": "ent-lang: mutate project",
     "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" mutate",
     "save": "all",
     "shell": {
@@ -93,7 +93,7 @@
     "reveal": "always"
   },
   {
-    "label": "Ent: coverage for test file $ZED_FILENAME",
+    "label": "ent-lang: coverage for test file $ZED_FILENAME",
     "env": {
       "ENT_SOURCE": "$ZED_FILE"
     },
@@ -105,7 +105,7 @@
     "reveal": "always"
   },
   {
-    "label": "Ent: coverage for project",
+    "label": "ent-lang: coverage for project",
     "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --editor-coverage --remember",
     "save": "all",
     "shell": {
@@ -114,7 +114,7 @@
     "reveal": "always"
   },
   {
-    "label": "Ent: clear coverage",
+    "label": "ent-lang: clear coverage",
     "command": "driver=ent; if [ -x ./tools/ent ]; then driver=./tools/ent; fi; exec \"$driver\" test --clear-coverage",
     "save": "none",
     "shell": {
@@ -122,7 +122,7 @@
     }
   },
   {
-    "label": "Ent: debug $ZED_CUSTOM_ent_test",
+    "label": "ent-lang: debug $ZED_CUSTOM_ent_test",
     "tags": [
       "ent-test",
       "ent-property"
@@ -139,7 +139,7 @@
     }
   },
   {
-    "label": "Ent: step through $ZED_CUSTOM_ent_test",
+    "label": "ent-lang: step through $ZED_CUSTOM_ent_test",
     "tags": [
       "ent-test",
       "ent-property"
@@ -156,7 +156,7 @@
     }
   },
   {
-    "label": "Ent: debug last failure of $ZED_CUSTOM_ent_test",
+    "label": "ent-lang: debug last failure of $ZED_CUSTOM_ent_test",
     "tags": [
       "ent-property"
     ],
@@ -172,7 +172,7 @@
     }
   },
   {
-    "label": "Ent: run program $ZED_FILENAME",
+    "label": "ent-lang: run program $ZED_FILENAME",
     "tags": [
       "ent-main"
     ],
@@ -187,7 +187,7 @@
     }
   },
   {
-    "label": "Ent: debug program $ZED_FILENAME",
+    "label": "ent-lang: debug program $ZED_FILENAME",
     "tags": [
       "ent-main"
     ],
@@ -202,7 +202,7 @@
     }
   },
   {
-    "label": "Ent: debug program to cursor $ZED_FILENAME:$ZED_ROW",
+    "label": "ent-lang: debug program to cursor $ZED_FILENAME:$ZED_ROW",
     "env": {
       "ENT_SOURCE": "$ZED_FILE",
       "ENT_LINE": "$ZED_ROW"

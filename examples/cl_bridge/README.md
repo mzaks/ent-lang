@@ -448,7 +448,7 @@ uint64_t dish_checksum(dish *d);                     // every potential and weig
 `DishParams` in `ent_dish.py`; a host built against an older one reads the
 wrong fields.
 
-A C host reaches an ent world's columns (`ent_world.h`) but not its
+A C host reaches an ent-lang world's columns (`ent_world.h`) but not its
 buffers, so a step's spikes are a count on each electrode
 (`Electrode.count`), which `dish_step` turns into a list of
 (channel, step). To build a shared library at all, `tools/ent` gained
@@ -644,7 +644,7 @@ replays the same rallies.
 ## Pac-Man
 
 `pacman/pacman_dish.ent` is `examples/pacman.ent` with the dish as its
-pilot, in real time: a game an ent world, the dish another, loaded by a
+pilot, in real time: a game an ent-lang world, the dish another, loaded by a
 device (`pacman/dishpilot.c`, with `dlopen`, its symbols kept to itself,
 `RTLD_LOCAL | RTLD_DEEPBIND`). Each frame:
 

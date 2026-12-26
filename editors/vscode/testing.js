@@ -6,7 +6,7 @@ const { spawn } = require('node:child_process');
 const { driverPath } = require('./server');
 
 // Discover incomplete files without building them. Keep the source spelling
-// for --literal so only Ent needs to interpret escape sequences.
+// for --literal so only ent-lang needs to interpret escape sequences.
 function declarations(text) {
   const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]|\b(?:test|property|main)\b|\S/g;
   const cases = [];
@@ -38,7 +38,7 @@ async function runDriver(uri, args, token, append) {
   const folder = vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath;
   const config = vscode.workspace.getConfiguration('ent', uri);
   const driver = driverPath(config.get('test.path'), folder ? [folder] : []);
-  if (!driver) throw Error('Install the Ent SDK or set ent.test.path to the ent executable.');
+  if (!driver) throw Error('Install the ent-lang SDK or set ent.test.path to the ent executable.');
   const child = spawn(driver, args, {
     cwd: folder || path.dirname(uri.fsPath), detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -89,7 +89,7 @@ async function execute(items, run, token, replay) {
     for (const item of items) {
       const result = records.get(item.id);
       if (!result) {
-        run.errored(item, new vscode.TestMessage(tail || 'No test result. Check the Ent SDK version.'));
+        run.errored(item, new vscode.TestMessage(tail || 'No test result. Check the ent-lang SDK version.'));
       } else if (result.passed) {
         run.passed(item);
       } else {
@@ -98,7 +98,7 @@ async function execute(items, run, token, replay) {
         const message = new vscode.TestMessage(result.message + hint);
         if (result.line) {
           const line = result.line - 1;
-          // Ent columns count UTF-8 bytes. VS Code positions count UTF-16 units.
+          // ent-lang columns count UTF-8 bytes. VS Code positions count UTF-16 units.
           const source = (await vscode.workspace.openTextDocument(uri)).lineAt(line).text;
           const column = Buffer.from(source).subarray(0, result.column - 1).toString().length;
           message.location = new vscode.Location(uri, new vscode.Position(line, column));
@@ -113,7 +113,7 @@ async function execute(items, run, token, replay) {
 
 function registerMutations(context) {
   const diagnostics = vscode.languages.createDiagnosticCollection('ent-mutations');
-  const output = vscode.window.createOutputChannel('Ent mutations');
+  const output = vscode.window.createOutputChannel('ent-lang mutations');
   let running = false, revision = 0;
   function clear() {
     revision++;
@@ -127,10 +127,10 @@ function registerMutations(context) {
     }
     const uri = vscode.window.activeTextEditor?.document.uri;
     if (!uri || uri.scheme !== 'file' || !uri.fsPath.endsWith('.ent'))
-      return vscode.window.showInformationMessage('Open an Ent file first.');
+      return vscode.window.showInformationMessage('Open an ent-lang file first.');
     const project = vscode.workspace.getWorkspaceFolder(uri);
     if (!project && mode === 'project')
-      return vscode.window.showInformationMessage('Open an Ent project folder first.');
+      return vscode.window.showInformationMessage('Open an ent-lang project folder first.');
     running = true;
     try {
       if (!await vscode.workspace.saveAll(false)) return;
@@ -139,7 +139,7 @@ function registerMutations(context) {
       output.clear();
       output.show(true);
       await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification, title: 'Ent mutation testing', cancellable: true,
+        location: vscode.ProgressLocation.Notification, title: 'ent-lang mutation testing', cancellable: true,
       }, async (_, token) => {
         const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ent-mutate-'));
         try {
@@ -161,7 +161,7 @@ function registerMutations(context) {
           const records = data.split('\n').filter(Boolean).map(line => JSON.parse(line));
           const summary = records.pop();
           if (summary?.type !== 'summary' || ![0, 1].includes(code))
-            throw Error(tail || 'Incomplete mutation report. Check your Ent SDK.');
+            throw Error(tail || 'Incomplete mutation report. Check your ent-lang SDK.');
           const groups = new Map();
           for (const result of records) {
             if (result.outcome === 'KILLED') continue;
@@ -176,7 +176,7 @@ function registerMutations(context) {
             const label = result.outcome === 'TIMEOUT' ? 'Mutation timed out' : 'Surviving mutation';
             const warning = new vscode.Diagnostic(range,
               label + ': ' + result.before + ' → ' + result.after, vscode.DiagnosticSeverity.Warning);
-            warning.source = 'Ent mutations';
+            warning.source = 'ent-lang mutations';
             if (!groups.has(result.file)) groups.set(result.file, [source, []]);
             groups.get(result.file)[1].push(warning);
           }
@@ -186,7 +186,7 @@ function registerMutations(context) {
         } finally { await fs.rm(tmp, { recursive: true, force: true }); }
       });
     } catch (error) {
-      vscode.window.showErrorMessage('Ent mutations: ' + error.message.slice(-500));
+      vscode.window.showErrorMessage('ent-lang mutations: ' + error.message.slice(-500));
     } finally { running = false; }
   }
 
@@ -201,12 +201,12 @@ function registerMutations(context) {
 }
 
 function registerCoverage(context) {
-  const output = vscode.window.createOutputChannel('Ent coverage');
+  const output = vscode.window.createOutputChannel('ent-lang coverage');
   let running = false;
   async function run(mode) {
     const uri = vscode.window.activeTextEditor?.document.uri;
     if (!uri || uri.scheme !== 'file' || !vscode.workspace.getWorkspaceFolder(uri))
-      return vscode.window.showInformationMessage('Open a file in an Ent workspace first.');
+      return vscode.window.showInformationMessage('Open a file in an ent-lang workspace first.');
     if (running) {
       output.show(true);
       return;
@@ -220,14 +220,14 @@ function registerCoverage(context) {
       output.clear();
       if (mode !== 'clear') output.show(true);
       await vscode.window.withProgress({
-        location: vscode.ProgressLocation.Notification, title: 'Ent coverage', cancellable: true,
+        location: vscode.ProgressLocation.Notification, title: 'ent-lang coverage', cancellable: true,
       }, async (_, token) => {
         const { code, tail } = await runDriver(uri, args, token, text => output.append(text));
         if (code !== 0 && !token.isCancellationRequested)
           throw Error(tail || 'Coverage run failed.');
       });
     } catch (error) {
-      vscode.window.showErrorMessage('Ent coverage: ' + error.message.slice(-500));
+      vscode.window.showErrorMessage('ent-lang coverage: ' + error.message.slice(-500));
     } finally { running = false; }
   }
   context.subscriptions.push(output,
@@ -239,7 +239,7 @@ function registerCoverage(context) {
 function register(context) {
   registerCoverage(context);
   registerMutations(context);
-  const controller = vscode.tests.createTestController('ent', 'Ent');
+  const controller = vscode.tests.createTestController('ent', 'ent-lang');
   const workspace = vscode.workspace;
   const pattern = '**/*_test.ent';
   const watched = workspace.createFileSystemWatcher(pattern);
@@ -287,7 +287,7 @@ function register(context) {
       });
     } catch (error) {
       if (error.code === 'ENOENT') controller.items.delete(key(uri));
-      else console.warn('Ent test discovery:', error);
+      else console.warn('ent-lang test discovery:', error);
     }
   }
 
@@ -321,7 +321,7 @@ function register(context) {
     const target = atCursor();
     if (!target || (mode === 'replay' && target.description !== 'property'))
       return vscode.window.showInformationMessage(mode === 'replay'
-        ? 'Place the cursor inside an Ent property.' : 'Place the cursor inside an Ent test or property.');
+        ? 'Place the cursor inside an ent-lang property.' : 'Place the cursor inside an ent-lang test or property.');
     const args = ['test', mode === 'step' ? '--step' : '--debug',
       mode === 'replay' ? '--replay' : '--remember', '--literal', target.id, target.uri.fsPath];
     return terminalTask(target.uri, { type: 'ent-debug', mode }, 'Inspect ' + target.label, args);
@@ -329,10 +329,10 @@ function register(context) {
 
   async function runProgram(debug, uri = vscode.window.activeTextEditor?.document.uri, cursor) {
     if (!uri || uri.scheme !== 'file' || !uri.fsPath.endsWith('.ent'))
-      return vscode.window.showInformationMessage('Open an Ent program with a main block.');
+      return vscode.window.showInformationMessage('Open an ent-lang program with a main block.');
     const doc = await workspace.openTextDocument(uri);
     if (declarations(doc.getText()).main === undefined)
-      return vscode.window.showInformationMessage('Run the Ent file that declares main.');
+      return vscode.window.showInformationMessage('Run the ent-lang file that declares main.');
     if (!await workspace.saveAll(false)) return;
     const type = debug ? 'ent-debug-program' : 'ent-run';
     const line = cursor ? cursor.selection.active.line + 1 : undefined;
@@ -347,9 +347,9 @@ function register(context) {
     const cwd = folder?.uri.fsPath || path.dirname(uri.fsPath);
     const config = workspace.getConfiguration('ent', uri);
     const driver = driverPath(config.get('test.path'), folder ? [cwd] : []);
-    if (!driver) return vscode.window.showErrorMessage('Install the Ent SDK or set ent.test.path.');
+    if (!driver) return vscode.window.showErrorMessage('Install the ent-lang SDK or set ent.test.path.');
     const task = new vscode.Task(definition, folder || vscode.TaskScope.Workspace,
-      label, 'Ent', new vscode.ProcessExecution(driver, args, { cwd }));
+      label, 'ent-lang', new vscode.ProcessExecution(driver, args, { cwd }));
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, focus: true,
       panel: vscode.TaskPanelKind.Dedicated, clear: true };
     await vscode.tasks.executeTask(task);
@@ -387,7 +387,7 @@ function register(context) {
     vscode.commands.registerCommand('ent.replayProperty', async () => {
       const target = atCursor();
       if (target?.description !== 'property') {
-        vscode.window.showInformationMessage('Place the cursor inside an Ent property to replay it.');
+        vscode.window.showInformationMessage('Place the cursor inside an ent-lang property to replay it.');
         return;
       }
       const source = new vscode.CancellationTokenSource();
@@ -395,14 +395,14 @@ function register(context) {
         await runTests(new vscode.TestRunRequest([target]), source.token, true);
       } finally { source.dispose(); }
     }),
-    controller.createRunProfile('Run Ent tests', vscode.TestRunProfileKind.Run,
+    controller.createRunProfile('Run ent-lang tests', vscode.TestRunProfileKind.Run,
       (request, token) => runTests(request, token, false), true));
 
   async function runTests(request, token, replay) {
     const run = controller.createTestRun(request);
     try {
       if (!await workspace.saveAll(false)) {
-        run.appendOutput('Ent tests cancelled because saving failed.\r\n');
+        run.appendOutput('ent-lang tests cancelled because saving failed.\r\n');
         return;
       }
       const selected = request.include && new Set(request.include);
