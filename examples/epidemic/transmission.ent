@@ -58,12 +58,8 @@ buffer Laid { day: i32, order: i32, index: i32, rows: i32, stubs: i32, bits: i32
 // Today's order of the stubs: how many there are, where today's rows
 // are, and the numbers the order is worked out by, each way.
 unique Pairing {
-  kept: i32, rows: i32, stubs: i32, bits: i32, order: i32, index: i32, a: u64, b: u64, c: u64,
+  kept: i32 = 1, rows: i32, stubs: i32, bits: i32, order: i32, index: i32, a: u64, b: u64, c: u64,
   d: u64, back_a: u64, back_b: u64, back_c: u64
-}
-
-world {
-  Pairing.kept = 1
 }
 
 // Whether there is a lockdown today.

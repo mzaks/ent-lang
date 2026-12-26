@@ -115,7 +115,7 @@ const COMPLY = 15
 // the ages twice), and how many households, people in each network by
 // their age, and ties there are.
 unique City {
-  panel: text[126], fit: f64, households: i32, ties: i32,
+  panel: text[126] = "baseline_household_demographics.csv", fit: f64, households: i32, ties: i32,
   primary: i32, secondary: i32, working: i32, retired: i32, elderly: i32
 }
 
@@ -130,10 +130,6 @@ buffer Sums { value: f64 } capacity 30
 buffer Ring { who: entity } capacity 16
 // The members of the household that is being settled.
 buffer Members { who: entity } capacity 64
-
-world {
-  City.panel = "baseline_household_demographics.csv"
-}
 
 // The panel read from its file: a line of names, then a line for each
 // household, nine numbers with commas between.

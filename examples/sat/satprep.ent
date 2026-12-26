@@ -84,20 +84,11 @@ buffer Mark { stamp: i32 } capacity 16
 // `drain_steps` literals are looked at in all (REGRandom-K4-L1-Seed5 looks
 // at 44 billion, no other problem of the dev set at more than 112 million).
 unique Prep {
-  on: bool, limit: i32, clause_limit: i32, subsume_size: i32, subsume_steps: i64, sub_limit: i32,
-  drain_steps: i64,
+  on: bool = true, limit: i32 = 32, clause_limit: i32 = 20, subsume_size: i32 = 20,
+  subsume_steps: i64 = 200000000, sub_limit: i32 = 1000,
+  drain_steps: i64 = 1000000000,
   eliminated: i32, removed: i64, resolvents: i64, subsumed: i64, strengthened: i64,
   steps: i64, stamp: i32, seconds: f64
-}
-
-world {
-  Prep.on = true
-  Prep.limit = 32
-  Prep.clause_limit = 20
-  Prep.subsume_size = 20
-  Prep.subsume_steps = 200000000
-  Prep.sub_limit = 1000
-  Prep.drain_steps = 1000000000
 }
 
 // `clause`, of signature `bits`, onto the list of `lit`, which moves where

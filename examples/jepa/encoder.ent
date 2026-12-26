@@ -39,7 +39,7 @@ import bptt
 // program says otherwise).
 unique Data { records: i32, train: i32, radius: i32, channels: i32, sight_bytes: i32, record_bytes: i32 }
 // count: the frames of the batch drawn (batch * length).
-unique Frames { length: i32, batch: i32, count: i32 }
+unique Frames { length: i32 = 4, batch: i32 = 16, count: i32 }
 unique Frame { at: i32, base: i32 }
 // Rows written in turn, one per readout, in the readouts' order.
 unique Writing { n: i32 }
@@ -81,11 +81,6 @@ buffer Seq { record: i32 } capacity 4096
 buffer Actions { a: i32 } capacity 4096
 buffer Latents { z: f32 } capacity 2097152
 buffer Grads { g: f32 } capacity 2097152
-
-world {
-  Frames.length = 4
-  Frames.batch = 16
-}
 
 fn u32_at(a: u8, b: u8, c: u8, d: u8) -> i32 {
   (a as i32) | ((b as i32) << 8) | ((c as i32) << 16) | ((d as i32) << 24)

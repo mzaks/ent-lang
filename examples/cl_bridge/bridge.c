@@ -102,7 +102,6 @@ void dish_defaults(dish_params *p) {
   ent_world *w = ent_world_create();
   if (!w)
     return;
-  ent_world_init(w);
   p->seed = *ent_Dish_seed(w);
   p->neurons = *ent_Dish_neurons(w);
   p->inhibitory = *ent_Dish_inhibitory(w);
@@ -168,7 +167,6 @@ dish *dish_create(const dish_params *p) {
     return NULL;
   }
   ent_world *w = d->world;
-  ent_world_init(w);
   *ent_Dish_seed(w) = p->seed;
   *ent_Dish_neurons(w) = p->neurons;
   *ent_Dish_inhibitory(w) = p->inhibitory;

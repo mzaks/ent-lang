@@ -18,7 +18,6 @@ void *hall_create(int32_t robots, int64_t seed, int32_t ring,
   ent_world *w = ent_world_create();
   if (!w)
     return 0;
-  ent_hall_world_init(w);
   if (robots < 1)
     robots = 1;
   if (robots > ENT_hall_Robot_archetype_CAPACITY)

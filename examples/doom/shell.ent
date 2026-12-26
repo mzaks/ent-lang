@@ -52,7 +52,7 @@ import world
 // program is to end. `resize`: the view is of another size or detail
 // now. `lighter`: the picture is to be shown lighter or darker now.
 transient unique Shell {
-  game: bool, demo: bool, page: i32, pagetic: i32, turn: bool, start: bool,
+  game: bool, demo: bool, page: i32 = -1, pagetic: i32, turn: bool = true, start: bool,
   skill: i32, wanted: bool, fresh: bool, quit: bool, resize: bool,
   lighter: bool
 }
@@ -224,8 +224,8 @@ table quit_sounds: i32 = [57, 26, 27, 31, 35, 36, 38, 52]
 // when it last moved the skull (`lastx`, `lasty`); the tic until which
 // it does nothing (`wait`), and its buttons the tic before (`held`).
 transient unique Menu {
-  on: bool, which: i32, item: i32, skull: i32, count: i32, prompt: i32,
-  answer: bool, mouse: i32, leaving: i32, tic: i32, mx: i32, my: i32,
+  on: bool, which: i32 = MENU_MAIN, item: i32, skull: i32, count: i32 = 10, prompt: i32,
+  answer: bool, mouse: i32 = 5, leaving: i32, tic: i32, mx: i32, my: i32,
   lastx: i32, lasty: i32, wait: i32, held: i32, under: bool
 }
 // The line the skull was at when each menu was left, and which keys
@@ -241,7 +241,7 @@ transient buffer Keyheld { down: bool } capacity 64
 // (-1: none yet, -2: the next one that is saved in). `typing`: a name is
 // being typed for the place `which`, and has `at` letters.
 transient unique Slot {
-  save: bool, load: bool, which: i32, loaded: bool, room: i32, quick: i32,
+  save: bool, load: bool, which: i32, loaded: bool, room: i32, quick: i32 = -1,
   typing: bool, at: i32
 }
 // The names of the six places, 24 bytes each (the first nought: nothing
@@ -253,12 +253,6 @@ const LINEHEIGHT = 16
 const SKULLXOFF = -32
 
 world {
-  Shell.page = -1
-  Shell.turn = true
-  Menu.count = 10
-  Menu.which = MENU_MAIN
-  Menu.mouse = 5
-  Slot.quick = -1
   Volume.sfx = 8
   Volume.music = 8
   // (The Esc key is the menu's.)

@@ -52,15 +52,8 @@ buffer Wpick { w: f64 } capacity 16
 // `random`: the values to start with at random, not the phases. What it did: the flips, the fewest clauses false, whether the
 // values became a model, how long it took.
 unique Walk {
-  limit: i64, seed: u64, cb: f64, random: bool,
+  limit: i64, seed: u64 = 1, cb: f64, random: bool,
   clauses: i32, flips: i64, best: i32, found: bool, seconds: f64
-}
-
-world {
-  Walk.limit = 0
-  Walk.seed = 1
-  Walk.cb = 0.0
-  Walk.random = false
 }
 
 // The next number drawn, of the state given (SplitMix64).

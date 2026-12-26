@@ -40,16 +40,11 @@ unique Best { vote: f32 }
 unique Pick { class: i32 }
 // Adam's decays and eps, b1^t and b2^t, and 1 minus them (Net.rate is its
 // rate); whether it takes a step after this sample.
-unique Adam { b1: f32, b2: f32, eps: f32, p1: f32, p2: f32, c1: f32, c2: f32 }
-unique Batch { due: bool }
-
-world {
-  Adam.b1 = 0.9
-  Adam.b2 = 0.999
-  Adam.eps = 1.0e-8
-  Adam.p1 = 1.0
-  Adam.p2 = 1.0
+unique Adam {
+  b1: f32 = 0.9, b2: f32 = 0.999, eps: f32 = 1.0e-8, p1: f32 = 1.0, p2: f32 = 1.0, c1: f32,
+  c2: f32
 }
+unique Batch { due: bool }
 
 system soft_max() {
   Soft.top = -1.0e30

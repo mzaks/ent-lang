@@ -67,22 +67,14 @@ buffer Bots { robot: entity } capacity 131072
 // wait for one another in a ring of up to so many all go at once.
 // patience: a robot that has wanted a tile for so many frames is stuck.
 unique Hall {
-  seed: i64, aisles: i32, rows: i32, robots: i32, ring: i32, patience: i32
+  seed: i64 = 1, aisles: i32, rows: i32 = 104, robots: i32 = 10000, ring: i32 = 64,
+  patience: i32 = 1000
 }
 unique Clock { tick: i64 }
 unique Tally { picked: i64, brought: i64, charged: i64, moves: i64, broke: i64 }
 // stuck: how many robots are, this frame. since: the first frame any was
 // (before any, -1).
-unique Frame { hash: u64, digest: u64, stuck: i64, since: i64 }
-
-world {
-  Hall.seed = 1
-  Hall.rows = 104
-  Hall.robots = 10000
-  Hall.ring = 64
-  Hall.patience = 1000
-  Frame.since = -1
-}
+unique Frame { hash: u64, digest: u64, stuck: i64, since: i64 = -1 }
 
 fn mix(x: u64) -> u64 {
   var z = x + 0x9e3779b97f4a7c15

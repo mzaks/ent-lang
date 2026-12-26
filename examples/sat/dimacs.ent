@@ -16,10 +16,8 @@ buffer Clauses { lit: i32 } capacity 16
 
 // `read`: whether the file was there and is a problem; `error` says what
 // was wrong where it is not.
-unique Problem { file: text[126], read: bool, vars: i32, clauses: i32, error: text[126] }
-
-world {
-  Problem.file = "problem.cnf"
+unique Problem {
+  file: text[126] = "problem.cnf", read: bool, vars: i32, clauses: i32, error: text[126]
 }
 
 fn space(byte: u8) -> bool { byte == 32 || byte == 9 || byte == 10 || byte == 13 }

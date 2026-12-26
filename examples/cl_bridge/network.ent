@@ -30,53 +30,53 @@ import math
 // Of the parameters, the time constants are in steps (milliseconds);
 // lengths in units of the square's side.
 unique Dish {
-  seed: i64,
-  neurons: i32,
-  inhibitory: f32,   // the share of inhibitory neurons
-  tau: f32,          // the membrane's time constant
-  thr: f32,          // the threshold; the potential rests at 0, resets to 0
-  refractory: f32,   // steps after a spike the neuron does not integrate
-  adapt_inc: f32,    // what a spike adds to the neuron's adaptation, which is taken off its potential
-  tau_adapt: f32,    // the adaptation's time constant
-  density: f32,      // the chance of a synapse between two neurons at no distance
-  reach: f32,        // the distance over which that chance falls by e
-  reach_cut: f32,    // no synapse is longer than this many reaches
-  w_exc: f32,        // an excitatory synapse's weight at the start
-  w_inh: f32,        // an inhibitory synapse's weight (fixed)
-  w_max: f32,        // an excitatory weight is kept in [0, w_max]
-  stdp: bool,        // whether the excitatory weights learn
-  a_plus: f32,       // a spike after a presynaptic one strengthens by a_plus * trace * (w_max - w)
-  a_minus: f32,      // one before it weakens by a_minus * trace * w
-  tau_plus: f32,     // the presynaptic trace's time constant
-  tau_minus: f32,    // the postsynaptic trace's
-  noise_rate: f32,   // the chance of a kick of noise, a neuron a step
-  noise_amp: f32,    // its size
-  stim_gain: f32,    // a stim's current into a neuron its axon passes through the electrode, per unit of stim
-  stim_reach: f32,   // the distance (electrode to axon) over which that falls by e
-  axon: f32,         // the length of a neuron's axon, straight from it in a direction drawn
-  conduct: f32,      // how fast a spike runs along an axon (lengths a step): a stim reaches the soma that much later
-  depress: f32,      // short-term depression: the share of a neuron's synaptic resources a spike uses (0: none)
-  tau_recover: f32,  // the time constant of their recovery
-  hear_reach: f32,   // an electrode hears the neurons this near it (of those whose electrode it is)
-  tau_syn: f32,      // what came in along the synapses fades with this time constant (0: at once)
-  fast: f32,         // and as much again times this acts at once (fast synapses beside the slow)
-  home_rate: f32,    // homeostasis: the rate (Hz) a neuron scales its excitatory synapses towards
-  tau_home: f32,     // the time constant of the rate it holds against that
-  home_gain: f32,    // how fast it scales them (0: not at all), with STDP
-  modulated: bool,   // reward-modulated STDP: what STDP would change goes into each synapse's
-                     // eligibility, and the weight changes by reward_gain times it times the dopamine
-  tau_elig: f32,     // the eligibility's time constant
-  tau_reward: f32,   // the dopamine's
-  reward_gain: f32,
-  reward_channel: i32,  // a stim on this channel is dopamine, not current (-1: none)
-  punish_channel: i32,  // and one on this, dopamine taken away (-1: none)
-  hard: bool,        // hard bounds: STDP's steps are a_plus and a_minus times w_max / 2 whatever
-                     // the weight (as soft bounds' at w_max / 2), the weight still kept in [0, w_max]
-  dopamine: f32,     // the dopamine now
-  tick: i32,         // the steps run
-  spikes: i64,       // the spikes so far
-  check: u64,        // the checksum, after `checksum`
-  w_mean: f32        // the mean excitatory weight, after `checksum`
+  seed: i64 = 1,
+  neurons: i32 = 1024,
+  inhibitory: f32 = 0.2,      // the share of inhibitory neurons
+  tau: f32 = 20.0,            // the membrane's time constant
+  thr: f32 = 1.0,             // the threshold; the potential rests at 0, resets to 0
+  refractory: f32 = 2.0,      // steps after a spike the neuron does not integrate
+  adapt_inc: f32 = 0.0682,    // what a spike adds to the neuron's adaptation, which is taken off its potential
+  tau_adapt: f32 = 66.8,      // the adaptation's time constant
+  density: f32 = 0.3,         // the chance of a synapse between two neurons at no distance
+  reach: f32 = 0.2,           // the distance over which that chance falls by e
+  reach_cut: f32 = 8.0,       // no synapse is longer than this many reaches
+  w_exc: f32 = 0.00194,       // an excitatory synapse's weight at the start
+  w_inh: f32 = 0.0295,        // an inhibitory synapse's weight (fixed)
+  w_max: f32 = 0.00605,       // an excitatory weight is kept in [0, w_max]
+  stdp: bool = true,          // whether the excitatory weights learn
+  a_plus: f32 = 0.002,        // a spike after a presynaptic one strengthens by a_plus * trace * (w_max - w)
+  a_minus: f32 = 0.002,       // one before it weakens by a_minus * trace * w
+  tau_plus: f32 = 20.0,       // the presynaptic trace's time constant
+  tau_minus: f32 = 20.0,      // the postsynaptic trace's
+  noise_rate: f32 = 0.00532,  // the chance of a kick of noise, a neuron a step
+  noise_amp: f32 = 0.51,      // its size
+  stim_gain: f32 = 8.16,      // a stim's current into a neuron its axon passes through the electrode, per unit of stim
+  stim_reach: f32 = 0.0646,   // the distance (electrode to axon) over which that falls by e
+  axon: f32 = 0.274,          // the length of a neuron's axon, straight from it in a direction drawn
+  conduct: f32 = 0.0552,      // how fast a spike runs along an axon (lengths a step): a stim reaches the soma that much later
+  depress: f32 = 0.231,       // short-term depression: the share of a neuron's synaptic resources a spike uses (0: none)
+  tau_recover: f32 = 1070.0,  // the time constant of their recovery
+  hear_reach: f32 = 0.03,     // an electrode hears the neurons this near it (of those whose electrode it is)
+  tau_syn: f32 = 270.0,       // what came in along the synapses fades with this time constant (0: at once)
+  fast: f32 = 47.8,           // and as much again times this acts at once (fast synapses beside the slow)
+  home_rate: f32 = 1.33,      // homeostasis: the rate (Hz) a neuron scales its excitatory synapses towards
+  tau_home: f32 = 60000.0,    // the time constant of the rate it holds against that
+  home_gain: f32 = 0.0859,    // how fast it scales them (0: not at all), with STDP
+  modulated: bool,            // reward-modulated STDP: what STDP would change goes into each synapse's
+                              // eligibility, and the weight changes by reward_gain times it times the dopamine
+  tau_elig: f32 = 1000.0,     // the eligibility's time constant
+  tau_reward: f32 = 200.0,    // the dopamine's
+  reward_gain: f32 = 1.0,
+  reward_channel: i32 = -1,   // a stim on this channel is dopamine, not current (-1: none)
+  punish_channel: i32 = -1,   // and one on this, dopamine taken away (-1: none)
+  hard: bool,                 // hard bounds: STDP's steps are a_plus and a_minus times w_max / 2 whatever
+                              // the weight (as soft bounds' at w_max / 2), the weight still kept in [0, w_max]
+  dopamine: f32,              // the dopamine now
+  tick: i32,                  // the steps run
+  spikes: i64,                // the spikes so far
+  check: u64,                 // the checksum, after `checksum`
+  w_mean: f32                 // the mean excitatory weight, after `checksum`
 }
 
 // Per step, worked out from Dish when the dish is made.
@@ -126,50 +126,6 @@ unique Wired { rows: i32 }
 // The neurons by where they are, for wiring each to those near it.
 index Near of Spot grid (x, y) cell Dish.reach * Dish.reach_cut {
   number: Neuron.number
-}
-
-world {
-  Dish.seed = 1
-  Dish.neurons = 1024
-  Dish.inhibitory = 0.2
-  Dish.tau = 20.0
-  Dish.thr = 1.0
-  Dish.refractory = 2.0
-  Dish.adapt_inc = 0.0682
-  Dish.tau_adapt = 66.8
-  Dish.density = 0.3
-  Dish.reach = 0.2
-  Dish.reach_cut = 8.0
-  Dish.w_exc = 0.00194
-  Dish.w_inh = 0.0295
-  Dish.w_max = 0.00605
-  Dish.stdp = true
-  Dish.a_plus = 0.002
-  Dish.a_minus = 0.002
-  Dish.tau_plus = 20.0
-  Dish.tau_minus = 20.0
-  Dish.noise_rate = 0.00532
-  Dish.noise_amp = 0.51
-  Dish.stim_gain = 8.16
-  Dish.stim_reach = 0.0646
-  Dish.axon = 0.274
-  Dish.conduct = 0.0552
-  Dish.depress = 0.231
-  Dish.tau_recover = 1070.0
-  Dish.hear_reach = 0.03
-  Dish.tau_syn = 270.0
-  Dish.fast = 47.8
-  Dish.home_rate = 1.33
-  Dish.tau_home = 60000.0
-  Dish.home_gain = 0.0859
-  Dish.modulated = false
-  Dish.tau_elig = 1000.0
-  Dish.tau_reward = 200.0
-  Dish.reward_gain = 1.0
-  Dish.reward_channel = -1
-  Dish.punish_channel = -1
-  Dish.hard = false
-  Dish.dopamine = 0.0
 }
 
 // SplitMix64's mix: whole-number multiplies that keep the low bits, so a

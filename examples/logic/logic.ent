@@ -41,18 +41,13 @@ import circuit
 // 1: as rows of buffers, plain.ent; 2: as entities, only those whose
 // inputs changed, events.ent).
 unique Run {
-  cycles: i32, seed: i64, shown: bool, cycle: i32, sum: u64, written: bool, way: i32
+  cycles: i32 = 1000, seed: i64 = 1, shown: bool = true, cycle: i32, sum: u64, written: bool,
+  way: i32
 }
 
 // The inputs' values of the cycle, and the outputs'.
 buffer Stim { bits: u64 } capacity 16
 buffer Seen { bits: u64 } capacity 16
-
-world {
-  Run.cycles = 1000
-  Run.seed = 1
-  Run.shown = true
-}
 
 fn mix(x: u64) -> u64 {
   let a = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
