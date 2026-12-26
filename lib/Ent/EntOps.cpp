@@ -1,5 +1,6 @@
 #include "Ent/EntOps.h"
 #include "Ent/Structure.h"
+#include "Ent/World.h"
 
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/Matchers.h"
@@ -1141,7 +1142,31 @@ ParseResult ResourceOp::parse(OpAsmParser &parser, OperationState &result) {
 }
 void ResourceOp::print(OpAsmPrinter &p) { printRecord(*this, p); }
 LogicalResult ResourceOp::verify() {
-  return verifyRecord(*this, getFieldNames(), getFieldTypes());
+  if (failed(verifyRecord(*this, getFieldNames(), getFieldTypes())))
+    return failure();
+  Attribute given = (*this)->getAttr(WorldLayout::kDefaultsAttr);
+  if (!given)
+    return success();
+  auto defaults = dyn_cast<ArrayAttr>(given);
+  if (!defaults || defaults.size() != getFieldTypes().size())
+    return emitOpError() << "'" << WorldLayout::kDefaultsAttr
+                         << "' says a value, or unit, for each field";
+  for (auto [name, typeAttr, value] :
+       llvm::zip(getFieldNames(), getFieldTypes(), defaults)) {
+    if (isa<UnitAttr>(value))
+      continue;
+    Type type = cast<TypeAttr>(typeAttr).getValue();
+    std::optional<APInt> bits = storedBits(value);
+    bool number = isa<IntegerType, FloatType, IndexType, TextType, EnumType>(
+        type);
+    // (A bool is a bit, stored in a byte.)
+    unsigned width = type.isInteger(1) ? 1 : 8 * getStorageBytes(type);
+    if (!number || !bits || bits->getBitWidth() != width ||
+        isa<FloatType>(type) != isa<FloatAttr>(value))
+      return emitOpError("field ")
+             << name << " of type " << type << " cannot start as " << value;
+  }
+  return success();
 }
 Type ResourceOp::getFieldType(StringRef name) {
   return lookupFieldType(getFieldNames(), getFieldTypes(), name);

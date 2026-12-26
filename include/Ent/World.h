@@ -781,6 +781,10 @@ struct WorldLayout {
   /// as (offset, bytes): the uniques' entity fields, which start as
   /// `none`, not as the first entity.
   SmallVector<std::pair<uint64_t, uint64_t>, 0> nobodies;
+  /// What a new world sets the uniques' fields to that are declared with a
+  /// value (`volume: f32 = 1.0`), as (offset, bytes as they are stored).
+  /// Written last: over the zeroes.
+  SmallVector<std::pair<uint64_t, std::string>, 0> defaults;
   /// Total size of the arena.
   uint64_t totalBytes = 0;
   /// Where what a saved world holds ends: the uniques and buffers that
@@ -796,6 +800,9 @@ struct WorldLayout {
   /// What a declaration is marked with that is not part of a saved world
   /// (`transient unique`, `transient buffer`).
   static constexpr llvm::StringLiteral kTransientAttr = "ent.transient";
+  /// On an ent.resource: what its fields start as, an attribute for each
+  /// field as it is stored, a unit where none is declared.
+  static constexpr llvm::StringLiteral kDefaultsAttr = "ent.defaults";
   /// On a buffer: it is a set (`set Name`), a bit for each entity key
   /// (see `entityKeys`) in its field `bits` of u64 words; its capacity
   /// the words, whatever it was declared with. Transient.
@@ -835,6 +842,10 @@ struct WorldLayout {
 /// not supported (i1, i8, i16, i32, i64, index, f32, f64 and entity ids
 /// are).
 uint64_t getStorageBytes(Type type);
+
+/// The bits a constant is stored as (a number's, a bool's), or none where
+/// it is no number.
+std::optional<llvm::APInt> storedBits(Attribute value);
 
 } // namespace mlir::ent
 

@@ -27611,6 +27611,29 @@ static LogicalResult lowerMain(IRRewriter &rewriter, MainOp main,
                                   ValueRange{index});
           scf::YieldOp::create(builder, loc);
         });
+  // The uniques' fields that are declared with a value: that, a word (or a
+  // smaller number) at a time. What is nought is so already.
+  for (const auto &[offset, stored] : layout.defaults) {
+    uint64_t word = std::min<uint64_t>(stored.size(), 8);
+    auto type = rewriter.getIntegerType(8 * word);
+    for (uint64_t at = 0; at < stored.size(); at += word) {
+      uint64_t bits = 0;
+      for (uint64_t i = 0; i < word; ++i)
+        bits |= uint64_t(uint8_t(stored[at + i])) << (8 * i);
+      if (!bits)
+        continue;
+      Value place = memref::ViewOp::create(
+          rewriter, loc, MemRefType::get({1}, type), created,
+          arith::ConstantIndexOp::create(rewriter, loc, offset + at),
+          ValueRange{});
+      memref::StoreOp::create(
+          rewriter, loc,
+          arith::ConstantOp::create(
+              rewriter, loc,
+              IntegerAttr::get(type, APInt(8 * word, bits))),
+          place, ValueRange{zero});
+    }
+  }
   // (On many ranks, MPI around it all: devices/ranks.c. Until they are
   // placed, every row of a distributed archetype is every rank's.)
   if (ranksMode) {

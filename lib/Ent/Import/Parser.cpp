@@ -636,7 +636,10 @@ private:
   //===--------------------------------------------------------------===//
 
   FailureOr<Type> parseType();
-  LogicalResult parseFields(Record &record);
+  /// With `defaults` (a unique's), a field may say what it starts as,
+  /// `volume: f32 = 1.0`: an attribute for each field, a unit where not.
+  LogicalResult parseFields(Record &record,
+                            SmallVector<Attribute> *defaults = nullptr);
   /// An arrow between two nodes of a pattern, `-[ ... ]->` or `<-[ ... ]-`
   /// (and with `~` for `-`, from an entity to the sibling after it). The
   /// start is taken up to its `[`; what is in the brackets is the
@@ -816,6 +819,8 @@ private:
                    Spawned spawned, llvm::SMLoc at,
                    function_ref<FailureOr<mlir::Value>(Spawned)> rest);
   FailureOr<Attribute> constantOf(const Expr &expr, Type type);
+  /// `[= value]` after the type of a unique's field; a unit without.
+  FailureOr<Attribute> parseDefault(StringRef field, Type type);
   LogicalResult parseSchedule();
   LogicalResult parseMain();
   LogicalResult parseWorld();
@@ -3419,8 +3424,70 @@ LogicalResult Parser::parseTable() {
   return success();
 }
 
-// `{ name: type, ... }`
-LogicalResult Parser::parseFields(Record &record) {
+FailureOr<Attribute> Parser::parseDefault(StringRef field, Type type) {
+  if (!consumeIf(Token::Assign))
+    return Attribute(builder.getUnitAttr());
+  llvm::SMLoc at = token.loc;
+  if (isa<EntityType>(type))
+    return error(at, "'" + field + "' is an entity: it starts as 'none', and "
+                     "is given one in 'world'");
+  if (isa<StringType>(type))
+    return error(at, "'" + field + "' is a text of any length, which starts "
+                     "without bytes: say how many it holds at most ('" +
+                         field + ": text[N] = ...'), or set it in 'world'");
+  FailureOr<ExprPtr> value = parseExpr();
+  if (failed(value))
+    return failure();
+  if (isa<EnumType, TextType>(type))
+    return constantOf(**value, type);
+  if (!type.isIntOrFloat() && !type.isIndex())
+    return error(at, "a field that starts as something is a number, a bool, "
+                     "an enum or a text[N]");
+  if (!isWrittenOut(**value))
+    return error(at, "what a field starts as is written out: numbers and "
+                     "bools, consts, and what computes with them; anything "
+                     "else is set in 'world'");
+  // Written where it is thrown away, as an assignment of it would be (the
+  // same rules, the same rounding), and computed here.
+  Block scratch;
+  OpBuilder::InsertionGuard guard(builder);
+  builder.setInsertionPointToEnd(&scratch);
+  FailureOr<mlir::Value> made = emit(**value, type);
+  if (failed(made))
+    return failure();
+  if (made->getType() != type)
+    return mismatch(at, made->getType(), type);
+  llvm::DenseMap<mlir::Value, Attribute> known;
+  for (Operation &op : scratch) {
+    // (A number without a sign is computed with as its bits.)
+    if (isa<UnrealizedConversionCastOp>(op)) {
+      known[op.getResult(0)] = known.lookup(op.getOperand(0));
+      continue;
+    }
+    SmallVector<Attribute> operands;
+    for (mlir::Value operand : op.getOperands())
+      operands.push_back(known.lookup(operand));
+    SmallVector<OpFoldResult> results;
+    if (op.getNumResults() != 1 || failed(op.fold(operands, results)))
+      continue;
+    // (No results: the op is folded in place, and gives its own.)
+    if (results.size() == 1) {
+      if (auto constant = dyn_cast<Attribute>(results[0]))
+        known[op.getResult(0)] = constant;
+      else
+        known[op.getResult(0)] = known.lookup(cast<mlir::Value>(results[0]));
+    }
+  }
+  Attribute constant = known.lookup(*made);
+  if (!constant || !storedBits(constant))
+    return error(at, "this has no value that is known as it is written (a "
+                     "division by nought?)");
+  return constant;
+}
+
+// `{ name: type, ... }`, and for a unique `{ name: type = value, ... }`
+LogicalResult Parser::parseFields(Record &record,
+                                  SmallVector<Attribute> *defaults) {
   if (failed(expect(Token::LBrace, "'{'")))
     return failure();
   while (!token.is(Token::RBrace)) {
@@ -3431,6 +3498,16 @@ LogicalResult Parser::parseFields(Record &record) {
     if (failed(type))
       return failure();
     record.fields.push_back({*name, *type});
+    if (defaults) {
+      FailureOr<Attribute> value = parseDefault(*name, *type);
+      if (failed(value))
+        return failure();
+      defaults->push_back(*value);
+    } else if (token.is(Token::Assign)) {
+      return error(token.loc, "only a unique's field says what it starts as; "
+                              "the others are given their values where a row "
+                              "or an entity is made");
+    }
     if (!consumeIf(Token::Comma))
       break;
   }
@@ -7025,20 +7102,25 @@ LogicalResult Parser::parseRelation() {
   return success();
 }
 
-// unique Name { fields } / unique Name: type
+// unique Name { field: type [= value], ... } / unique Name: type [= value]
 LogicalResult Parser::parseUnique() {
   llvm::SMLoc at = token.loc;
   FailureOr<std::string> name = identifier("a unique's name");
   if (failed(name))
     return failure();
   Record record;
+  SmallVector<Attribute> defaults;
   if (consumeIf(Token::Colon)) {
     FailureOr<Type> type = parseType();
     if (failed(type))
       return failure();
     record.fields.push_back({"value", *type});
     record.shorthand = true;
-  } else if (failed(parseFields(record))) {
+    FailureOr<Attribute> value = parseDefault(*name, *type);
+    if (failed(value))
+      return failure();
+    defaults.push_back(*value);
+  } else if (failed(parseFields(record, &defaults))) {
     return failure();
   }
   SmallVector<Attribute> names, types;
@@ -7052,6 +7134,9 @@ LogicalResult Parser::parseUnique() {
                          builder.getArrayAttr(types));
   if (transientNext)
     declared->setAttr(WorldLayout::kTransientAttr, builder.getUnitAttr());
+  if (!llvm::all_of(defaults, llvm::IsaPred<UnitAttr>))
+    declared->setAttr(WorldLayout::kDefaultsAttr,
+                      builder.getArrayAttr(defaults));
   uniques[*name] = std::move(record);
   return success();
 }

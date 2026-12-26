@@ -114,6 +114,7 @@ tag Enemy                                   // a component without fields
 tag Close apart capacity 1000               // those with it stored apart
 unique Clock { dt: f32, frame: i64 }        // exists once (a resource)
 unique Score: i64                           // shorthand: one field, `value`
+unique Sound { volume: f32 = 1.0, off: bool }      // what a field starts as
 buffer Marks { x: f32, kind: i32 } capacity 4096   // rows the program fills
 enum Way { Right, Down, Left, Up }          // a type of named cases
 archetype Gun { Position, optional Stunned } capacity 4
@@ -146,6 +147,15 @@ capacity Inside 4096                        // another capacity for one declared
   (`target == none`) and as no other; what is sent to it goes nowhere,
   and what is looked up of it is not found. A unique's entity field
   starts as `none` (its numbers start as 0).
+- A field of a unique may say what it starts as, `volume: f32 = 1.0`
+  (also `unique Score: i64 = 5`); one that does not starts as 0, `false`,
+  an enum's first case or a text without bytes. The value is written out:
+  a number, a bool, a case of an enum, a text for a `text[N]`, consts, and
+  what computes with them. It is there from the moment the world is made,
+  before any `world` runs, in a C host's world too (`ent_world_create`),
+  whatever the order of the imports. What has to be computed as the
+  program starts is set in `world`; a `text` of any length and an entity
+  cannot have one yet. A component's fields have none: a spawn gives them.
 - `capacity` on a component bounds how many entities can have it; an
   archetype the compiler infers from spawns takes the smallest capacity
   among its required components, or `default_capacity`.

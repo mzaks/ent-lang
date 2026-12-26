@@ -41,6 +41,10 @@ escaped = ask(prelude + r'let label = "\{p.|')
 after_error = ask(prelude + 'let broken = missing()\nlet value = Position(ball).|')
 partial_query = ask(prelude + '} for q: Position without Vel|')
 partial_keyword = ask("pre|")
+# The type of a field that says what it starts as, without the value.
+knob = ask("enum Mode { Idle, Ready }\n"
+           "unique Knob { level: f32 = 1.0 + 2.0, kind: Mode = Mode.Ready, on: bool }\n"
+           "system turn() { Knob.|")
 partial = ask(prelude + 'let label = "🌿" v.d|')
 shadow = ask(prelude + "for p: Velocity { p.|")
 restored = ask(prelude + "for p: Velocity { let hidden = 1 } p.|")
@@ -178,6 +182,7 @@ assert not items(literal) and not items(escaped)
 assert items(after_error) == {"x": "f32", "y": "f64"}, items(after_error)
 assert set(items(partial_query)) == {"Velocity"}
 assert "prefab" in items(partial_keyword)
+assert items(knob) == {"level": "f32", "kind": "Mode", "on": "bool"}, items(knob)
 assert items(fields) == items(restored) == {"x": "f32", "y": "f64"}, items(fields)
 assert items(partial) == items(shadow) == {"dx": "f32", "dy": "f32"}
 assert items(locals_)["dt"] == "f32" and items(locals_)["p"] == "Position"

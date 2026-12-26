@@ -102,7 +102,15 @@ module.exports = grammar({
 
     unique: ($) =>
       seq(optional('transient'), 'unique', field('name', $.identifier),
-          choice($.fields, seq(':', field('type', $._type)))),
+          choice(alias($.unique_fields, $.fields),
+                 seq(':', field('type', $._type), optional($._default)))),
+    // { field: type, field: type = value, .. }
+    unique_fields: ($) =>
+      seq('{', optional(list(alias($.unique_field, $.field))), '}'),
+    unique_field: ($) =>
+      seq(field('name', $.identifier), ':', field('type', $._type),
+          optional($._default)),
+    _default: ($) => seq('=', field('value', $._expression)),
 
     enum: ($) =>
       seq('enum', field('name', $.identifier), '{',

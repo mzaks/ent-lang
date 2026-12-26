@@ -1,0 +1,3 @@
+// A module whose unique starts as something, with a `world` that reads it.
+unique Loud { volume: f32 = 0.75, twice: f32 }
+world { Loud.twice = Loud.volume * 2.0 }

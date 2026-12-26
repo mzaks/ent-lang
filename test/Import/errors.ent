@@ -1481,3 +1481,30 @@ system s() {
   // expected-error @+1 {{value has a different type than the target: it is an i32, and the target holds a row number of 'Arena' (as i32 is a number)}}
   Top.c = n
 }
+
+// -----
+
+// expected-error @+1 {{only a unique's field says what it starts as; the others are given their values where a row or an entity is made}}
+component Speed { v: f32 = 1.0 }
+
+// -----
+
+// expected-error @+1 {{'who' is an entity: it starts as 'none', and is given one in 'world'}}
+unique Pick { who: entity = none }
+
+// -----
+
+// expected-error @+1 {{this text has 5 bytes, but the field is a text[4]}}
+unique Title: text[4] = "hello"
+
+// -----
+
+fn two() -> i32 { 2 }
+// expected-error @+1 {{what a field starts as is written out: numbers and bools, consts, and what computes with them; anything else is set in 'world'}}
+unique Set { a: i32 = two() }
+
+// -----
+
+enum Mode { Idle, Run }
+// expected-error @+1 {{the enum has no case 'Walk'}}
+unique Set { a: Mode = Mode.Walk }

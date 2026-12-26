@@ -190,19 +190,25 @@ inline std::vector<Binding> members(llvm::StringRef code, bool cases = false) {
   Lexer lexer(code);
   unsigned depth = 0;
   llvm::StringRef name;
-  const char *type = nullptr;
+  const char *type = nullptr, *typeEnd = nullptr;
   for (Token t = lexer.next(); t.kind != Token::Eof; t = lexer.next()) {
     auto word = t.spelling;
     bool close = word == "}" || word == ")" || word == "]";
     if (depth == 1 && (word == "," || close)) {
       if (!name.empty() && (type || cases))
         result.push_back(
-            {name, type ? llvm::StringRef(type, word.begin() - type).trim()
+            {name, type ? llvm::StringRef(type, (typeEnd ? typeEnd
+                                                         : word.begin()) -
+                                                    type)
+                              .trim()
                         : llvm::StringRef()});
       name = {};
-      type = nullptr;
+      type = typeEnd = nullptr;
     } else if (depth == 1 && word == ":") {
       type = word.end();
+    } else if (depth == 1 && type && word == "=") {
+      // (A unique's field with what it starts as.)
+      typeEnd = word.begin();
     } else if (depth == 1 && name.empty() && t.kind == Token::Identifier) {
       name = word;
     }

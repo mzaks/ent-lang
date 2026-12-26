@@ -9,6 +9,14 @@
 using namespace mlir;
 using namespace mlir::ent;
 
+std::optional<APInt> mlir::ent::storedBits(Attribute value) {
+  if (auto number = dyn_cast<FloatAttr>(value))
+    return number.getValue().bitcastToAPInt();
+  if (auto number = dyn_cast<IntegerAttr>(value))
+    return number.getValue();
+  return std::nullopt;
+}
+
 uint64_t mlir::ent::getStorageBytes(Type type) {
   if (isa<IndexType, EntityType, StringType>(type))
     return 8;
@@ -457,8 +465,9 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
   auto placeResource = [&](WorldResource &entry) -> LogicalResult {
     ResourceOp resource(entry.op);
     end = llvm::alignTo(end, kColumnAlignment);
-    for (auto [name, typeAttr] :
-         llvm::zip(resource.getFieldNames(), resource.getFieldTypes())) {
+    auto defaults = resource->getAttrOfType<ArrayAttr>(kDefaultsAttr);
+    for (auto [index, name, typeAttr] : llvm::enumerate(
+             resource.getFieldNames(), resource.getFieldTypes())) {
       Type type = cast<TypeAttr>(typeAttr).getValue();
       uint64_t bytes = storageBytes(type);
       if (bytes == 0)
@@ -469,6 +478,16 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
       entry.fields.push_back({cast<StringAttr>(name), type, offset});
       if (isa<EntityType>(type))
         layout.nobodies.push_back({offset, bytes});
+      if (defaults && !isa<UnitAttr>(defaults[index])) {
+        // (Lowest byte first, as every machine the compiler is for.)
+        APInt bits = storedBits(defaults[index])->zext(8 * bytes);
+        std::string stored(bytes, 0);
+        for (uint64_t i = 0; i < bytes; ++i)
+          stored[i] = char(bits.extractBitsAsZExtValue(8, 8 * i));
+        // (Nought is what it is without.)
+        if (!bits.isZero())
+          layout.defaults.push_back({offset, std::move(stored)});
+      }
       end = offset + bytes;
     }
     return success();

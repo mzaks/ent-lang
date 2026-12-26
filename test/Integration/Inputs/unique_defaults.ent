@@ -1,0 +1,35 @@
+// What a unique's fields start as, said where they are declared.
+import console
+import loud
+
+const HALF = 0.5
+const BIG: i64 = 1 << 40
+enum Mode { Idle, Run, Halt }
+default_capacity 8
+
+unique Set {
+  a: f32 = 1.0, b: f64 = -2.5 * 60.0, c: i32 = -7, d: i64 = BIG + 1,
+  e: bool = true, f: Mode = Mode.Halt, g: text[126] = "tune.ogg",
+  h: u8 = 200, i: u32 = 4000000000, j: f32 = HALF / 2.0, k: i16 = -3,
+  plain: i32, nought: i32 = 0, who: entity,
+}
+unique Score: i64 = 5
+unique Title: text[14] = "caf\xc3\xa9 \"x\""
+// (Not part of a saved world, and kept apart from the rest.)
+transient unique View { zoom: f32 = 3.0, name: text[6] = "view" }
+
+// `world` comes after, and sees them.
+world {
+  Score = Score * 2
+  Set.c += 1
+}
+
+system say() {
+  put("{Set.a} {Set.b} {Set.c} {Set.d} {Set.e} {Set.g}")
+  put("{Set.f == Mode.Halt} {Set.h as i32} {Set.i as i64} {Set.j} {Set.k as i32}")
+  put("{Set.plain} {Set.nought} {Set.who == none}")
+  put("{Score} {Title} {View.zoom} {View.name}")
+  put("{Loud.volume} {Loud.twice}")
+}
+schedule once() { say() }
+main { once() }

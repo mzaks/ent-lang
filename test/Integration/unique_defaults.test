@@ -1,0 +1,23 @@
+// A unique's field says what it starts as (`volume: f32 = 1.0`): it is
+// that before any `world` runs, in a program and in a C host's world.
+// RUN: %ent run %S/Inputs/unique_defaults.ent 2>/dev/null | FileCheck %s --match-full-lines
+// RUN: %ent run --parallel %S/Inputs/unique_defaults.ent 2>/dev/null | FileCheck %s --match-full-lines
+
+// CHECK:      1.0 -150.0 -6 1099511627777 true tune.ogg
+// CHECK-NEXT: true 200 4000000000 0.25 -3
+// CHECK-NEXT: 0 0 true
+// CHECK-NEXT: 10 café "x" 3.0 view
+// CHECK-NEXT: 0.75 1.5
+
+// RUN: rm -rf %t.dir && mkdir %t.dir && cp %S/Inputs/loud.ent %t.dir
+// RUN: grep -v '^main' %S/Inputs/unique_defaults.ent > %t.dir/hosted.ent
+// RUN: %ent build %t.dir/hosted.ent %S/Inputs/unique_defaults_host.c -o %t.host
+// RUN: %t.host | FileCheck %s --check-prefix=HOST --match-full-lines
+// HOST:      made: 1 -150 -7 1099511627777 1 tune.ogg 5
+// HOST-NEXT: also: 200 4000000000 0.25 3 0 0.75
+
+// A text of any length has none yet.
+// RUN: echo 'import text' > %t.dir/words.ent
+// RUN: echo 'unique Title: text = "x"' >> %t.dir/words.ent
+// RUN: not %ent check %t.dir/words.ent 2>&1 | FileCheck %s --check-prefix=WORDS
+// WORDS: words.ent:2:22: error: 'Title' is a text of any length, which starts without bytes: say how many it holds at most ('Title: text[N] = ...'), or set it in 'world'

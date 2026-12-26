@@ -311,6 +311,8 @@ is specified in [`docs/sync-points.md`](sync-points.md).
   resource field instead (`add`, `min` or `max`), with the same rules and
   guarantees as `ent.apply`: combined when the query ends, in a fixed
   order, so the result is the same however the query ran.
+  The attribute `ent.defaults = [1.0 : f32, unit]` says what its fields
+  start as (a unit: nought), which a new world is made with.
 - `ent.system @s(%params) { ... }`: what a system reads and writes is
   inferred from its body (`--ent-print-access` shows it). It may also declare
   it, `ent.system @s(%params) reads [...] writes [...] { ... }`, as a

@@ -690,7 +690,8 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
         "void ent_gpu_range_to_host(const void *at, int64_t size);\n"
         "void ent_gpu_range_wrote(const void *at, int64_t size);\n"
         "#endif\n\n";
-  os << "// Counts and resources start at zero, and so do the slots of "
+  os << "// Counts and resources start at zero (or as their declaration "
+        "says), and so do the slots of "
         "trees, where\n// zero is no edge. Columns are left "
         "uninitialised:\n// nothing reads beyond an archetype's count, and "
         "untouched pages cost\n// no memory.\n"
@@ -715,6 +716,14 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
   for (auto [offset, bytes] : layout->nobodies)
     os << llvm::formatv("  memset((char *)arena + {0}, 0xff, {1});\n", offset,
                         bytes);
+  // The uniques' fields that are declared with a value: its bytes.
+  for (const auto &[offset, stored] : layout->defaults) {
+    os << llvm::formatv("  memcpy((char *)arena + {0}, \"", offset);
+    for (unsigned char byte : StringRef(stored).rtrim('\0'))
+      os << '\\' << char('0' + (byte >> 6)) << char('0' + (byte >> 3 & 7))
+         << char('0' + (byte & 7));
+    os << llvm::formatv("\", {0});\n", StringRef(stored).rtrim('\0').size());
+  }
   os << "  return (ent_world *)arena;\n}\n\n";
   // A world is given back with the texts of any length its fields hold:
   // each a block of its own (as a program's `main` gives them back at
