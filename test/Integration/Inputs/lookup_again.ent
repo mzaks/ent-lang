@@ -1,0 +1,74 @@
+// A field of an entity read outside a `for`, written by a `for`, and read
+// again: the second read finds what was written.
+component P { x: i32, y: i32 } capacity 8
+component Q { p: entity } capacity 8
+unique Out { a: i32, b: i32 }
+default_capacity 8
+
+test "assert let sees what a for wrote" {
+  let p = spawn { P { x: 1, y: 7 } }
+  assert let a = P(p).x
+  assert a == 1
+  for q: mut P { q.x = 2 }
+  assert let b = P(p).x
+  assert b == 2
+}
+
+test "if let sees what a for wrote" {
+  let p = spawn { P { x: 1, y: 7 } }
+  if let a = P(p).x { Out.a = a }
+  for q: mut P { q.x = 2 }
+  if let b = P(p).x { Out.b = b }
+  assert Out.a == 1
+  assert Out.b == 2
+}
+
+test "another field, sent to by a for" {
+  let p = spawn { P { x: 1, y: 7 } }
+  spawn { Q { p: p } }
+  assert let a = P(p).x
+  assert a == 1
+  for q: Q { P(q.p).y += 3 }
+  assert let b = P(p).y
+  assert b == 10
+}
+
+test "a destroyed entity is found no more" {
+  let p = spawn { P { x: 1, y: 7 } }
+  if let a = P(p).x { Out.a = a }
+  for e, q: P { e.destroy() }
+  if let b = P(p).x { Out.b = b } else { Out.b = -1 }
+  assert Out.a == 1
+  assert Out.b == -1
+}
+
+test "a component taken away is found no more" {
+  let p = spawn { P { x: 1, y: 7 }, Q { p: none } }
+  if let a = P(p).x { Out.a = a }
+  for e, q: P { e.remove(P) }
+  if let b = P(p).x { Out.b = b } else { Out.b = -1 }
+  assert Out.a == 1
+  assert Out.b == -1
+}
+
+test "in a loop, what the turn before wrote" {
+  let p = spawn { P { x: 1, y: 7 } }
+  if let a = P(p).x { Out.a = a }
+  var turn = 0
+  while turn < 3 {
+    if let b = P(p).x { Out.b = b }
+    for q: mut P { q.x += 1 }
+    turn += 1
+  }
+  assert Out.a == 1
+  assert Out.b == 3
+}
+
+test "read before a for and in it" {
+  let p = spawn { P { x: 1, y: 7 } }
+  if let a = P(p).x { Out.a = a }
+  for q: mut P { q.x = 5 }
+  for q: P { if let b = P(p).x { Out.b += b } }
+  assert Out.a == 1
+  assert Out.b == 5
+}

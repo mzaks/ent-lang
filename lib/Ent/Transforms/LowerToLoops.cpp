@@ -6796,8 +6796,9 @@ static void lowerLookupsOf(IRRewriter &rewriter, func::FuncOp func,
   // entity once, where the first of them stands, and read all the fields
   // there: finding it is most of what a lookup costs, in time and in
   // code. Only where that one is before the others whatever happens, and
-  // nothing between could have written the component (nothing does in
-  // the loop they are in).
+  // nothing between could have written the component: nothing does in
+  // the loop they are in, or, where that is not one loop, nothing that
+  // runs between them writes at all.
   // (The loop they are in: what one query became, which is marked, or
   // else what is around them in the function's body.)
   auto scopeOf = [&](Operation *op) {
@@ -6847,6 +6848,42 @@ static void lowerLookupsOf(IRRewriter &rewriter, func::FuncOp func,
     }
     return written[{first, component}] = any;
   };
+  // Of two that are not in one loop (outside a `for`, before one and in
+  // it): whether anything that runs from the first to the second may
+  // write, whatever it writes. A loop between them may have set the field,
+  // or destroyed the entity.
+  auto mayWrite = [](Operation *op) {
+    return op
+        ->walk([](Operation *inner) {
+          if (isa<LookupOp>(inner) ||
+              inner->hasTrait<OpTrait::HasRecursiveMemoryEffects>())
+            return WalkResult::advance();
+          auto effects = dyn_cast<MemoryEffectOpInterface>(inner);
+          if (!effects || effects.hasEffect<MemoryEffects::Write>() ||
+              effects.hasEffect<MemoryEffects::Free>())
+            return WalkResult::interrupt();
+          return WalkResult::advance();
+        })
+        .wasInterrupted();
+  };
+  auto writtenBetween = [&](Operation *first, Operation *second) {
+    for (Operation *op = second;; op = op->getParentOp()) {
+      // (Around the second: of an `if` only what is before it, of a loop
+      // all, which may have run in the turn before.)
+      if (op != second && !isa<scf::IfOp>(op) && mayWrite(op))
+        return true;
+      for (Operation *before = op->getPrevNode(); before;
+           before = before->getPrevNode()) {
+        if (before == first)
+          return false;
+        if (mayWrite(before))
+          return true;
+      }
+      if (op->getBlock() == first->getBlock() ||
+          op->getParentOp() == func.getOperation())
+        return true;
+    }
+  };
   DominanceInfo dominance(func);
   SmallVector<SmallVector<LookupOp, 4>> groups;
   for (LookupOp lookup : lookups) {
@@ -6858,7 +6895,9 @@ static void lowerLookupsOf(IRRewriter &rewriter, func::FuncOp func,
             first.getComponentAttr() == lookup.getComponentAttr() &&
             first->hasAttr(kTrustedAttr) == lookup->hasAttr(kTrustedAttr) &&
             dominance.properlyDominates(first.getOperation(),
-                                        lookup.getOperation())) {
+                                        lookup.getOperation()) &&
+            (scopeOf(first) == scopeOf(lookup) ||
+             !writtenBetween(first, lookup))) {
           group.push_back(lookup);
           placed = true;
           break;

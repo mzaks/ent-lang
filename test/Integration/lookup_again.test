@@ -1,0 +1,7 @@
+// A field read outside a `for`, written (or its entity destroyed) by a
+// `for`, and read again (Inputs/lookup_again.ent): the second read was
+// taken for the first, and gave what the field had held.
+// RUN: %cached-ent test --no-cache %S/Inputs/lookup_again.ent | FileCheck %s
+// RUN: %cached-ent test --no-cache --parallel %S/Inputs/lookup_again.ent | FileCheck %s
+// CHECK-NOT: FAIL
+// CHECK: {{[1-9][0-9]*}} passed, 0 failed
