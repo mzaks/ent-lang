@@ -1,0 +1,1 @@
+// RUN: %python %S/Inputs/world_imports.py ent-lsp %ent run
