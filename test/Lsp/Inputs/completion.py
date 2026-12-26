@@ -35,6 +35,12 @@ def ask(text, method="completion", **params):
 
 send("initialize", {"capabilities": {}}, id=0)
 fields = ask(prelude + "if true { p.|")
+interpolation = ask(prelude + 'let label = "🌿 {p.x} {v.d|')
+literal = ask(prelude + 'let label = "p.|')
+escaped = ask(prelude + r'let label = "\{p.|')
+after_error = ask(prelude + 'let broken = missing()\nlet value = Position(ball).|')
+partial_query = ask(prelude + '} for q: Position without Vel|')
+partial_keyword = ask("pre|")
 partial = ask(prelude + 'let label = "🌿" v.d|')
 shadow = ask(prelude + "for p: Velocity { p.|")
 restored = ask(prelude + "for p: Velocity { let hidden = 1 } p.|")
@@ -167,6 +173,11 @@ def items(number):
     return {entry["label"]: entry["detail"] for entry in results[number]}
 
 
+assert items(interpolation) == {"dx": "f32", "dy": "f32"}, items(interpolation)
+assert not items(literal) and not items(escaped)
+assert items(after_error) == {"x": "f32", "y": "f64"}, items(after_error)
+assert set(items(partial_query)) == {"Velocity"}
+assert "prefab" in items(partial_keyword)
 assert items(fields) == items(restored) == {"x": "f32", "y": "f64"}, items(fields)
 assert items(partial) == items(shadow) == {"dx": "f32", "dy": "f32"}
 assert items(locals_)["dt"] == "f32" and items(locals_)["p"] == "Position"

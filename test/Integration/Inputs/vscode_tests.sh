@@ -32,6 +32,7 @@ ENT
 cp examples/testing/motion.ent "$d/project/motion.ent"
 cat >"$d/project/client.ent" <<'ENT'
 import motion
+import motion
 system inspect() { for p: Position { let value = p.x } }
 ENT
 cp examples/hello.ent "$d/project/hello world.ent"

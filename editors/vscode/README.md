@@ -14,6 +14,14 @@ and keywords. Try `p.` inside a query, `Window.` after importing `window`,
 or `module::` for imported names. Completion and hover show
 declarations, source comments and relevant module examples. Calls show
 parameter hints and documentation.
+
+Enable inlay hints to see inferred binding types. Semantic highlighting
+distinguishes components, fields, systems and schedules when the theme
+supports it. Completion also works inside unfinished interpolations.
+Use **Organize Imports** to sort and deduplicate plain import groups and
+remove unused function-only modules. Comments and world initializers
+separate groups.
+
 **Format Document** applies the spacing rules of `ent fmt` and uses your
 editor's indentation settings. Choose two spaces to match the CLI. It
 preserves line breaks within the program and the text of string literals. Hover over a system to see access and scheduling details.

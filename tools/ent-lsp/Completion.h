@@ -8,6 +8,25 @@
 
 namespace mlir::ent::completion {
 
+// The lexer returns an error token up to the cursor inside a string.
+// Resume only inside the last unclosed, unescaped interpolation.
+inline const char *interpolation(Token token) {
+  if (token.kind != Token::Error || !token.spelling.starts_with("\""))
+    return nullptr;
+  const char *start = nullptr;
+  auto rest = token.spelling.drop_front();
+  while (!rest.empty()) {
+    if (rest.consume_front("\\")) {
+      if (!rest.empty()) rest = rest.drop_front();
+      continue;
+    }
+    if (rest.front() == '{') start = rest.begin() + 1;
+    if (rest.front() == '}') start = nullptr;
+    rest = rest.drop_front();
+  }
+  return start;
+}
+
 struct Binding {
   llvm::StringRef name, type;
 };
@@ -92,6 +111,10 @@ struct Context {
     };
     Lexer lexer(text);
     for (Token t = lexer.next(); t.kind != Token::Eof; t = lexer.next()) {
+      if (auto *start = interpolation(t)) {
+        lexer = Lexer(Text(start, t.spelling.end() - start));
+        continue;
+      }
       Text word = t.spelling;
       Frame &frame = scopes.back();
       if (word == "{" || word == "(" || word == "[") {

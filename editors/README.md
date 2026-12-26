@@ -8,7 +8,7 @@ Three things, which the editors share:
   - the errors and warnings of the importer, the verifier, scheduling and
     lowering, where they are;
   - quick fixes for missing `mut`, misspelled components and query fields,
-    and missing imports for components and unique resources. Open the
+    and missing imports for components, unique resources, tags, functions and systems. Open the
     editor's code actions on the highlighted name to review and apply a fix.
     Ambiguous suggestions are skipped. The same hints appear in `ent check`;
   - completions for imports, keywords, top-level names, parameters, local
@@ -100,6 +100,28 @@ Three things, which the editors share:
 
 Both grammars take more than the compiler does; what is wrong is for the
 language server to say.
+
+## Editing in Zed and VS Code
+
+The shared server provides these features after you open an `.ent` file.
+Rebuild `ent-lsp` and restart the language server to pick up changes.
+
+- **Inlay hints** show the compiler's inferred type next to a binding,
+  such as `: f32` after `speed` in `let speed = p.x * 2.0`. Explicit
+  annotations stay as written. Enable inlay hints in your editor to see them.
+- **Semantic highlighting** distinguishes components, fields, enum cases,
+  functions, systems, schedules, parameters and locals. The editor and
+  theme determine how semantic tokens appear.
+- **Organize Imports** sorts and deduplicates groups of plain imports.
+  Blank lines, commented imports, unresolved modules, modules with imports
+  of their own and world initializers separate groups. In a file that
+  parses, the action can remove unused modules consisting only of function
+  definitions. It leaves other potentially stateful imports in place.
+  The action appears when there is an edit to make.
+- **Completion** works inside an unfinished interpolation. Try typing
+  `"speed {v.` inside a query that binds `v`. Ordinary text and escaped
+  braces stay quiet. A component lookup such as `Position(ball).` can
+  still suggest fields when a previous error interrupted type inference.
 
 ## Workspace and ECS navigation
 

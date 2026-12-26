@@ -1334,6 +1334,21 @@ bool fromJSON(const llvm::json::Value &value, OpenFolders &result,
   return true;
 }
 
+struct HintParams {
+  lsp::TextDocumentIdentifier textDocument;
+  lsp::Range range;
+};
+bool fromJSON(const llvm::json::Value &value, HintParams &params,
+              llvm::json::Path path) {
+  llvm::json::ObjectMapper mapper(value, path);
+  return mapper && mapper.map("textDocument", params.textDocument) &&
+         mapper.map("range", params.range);
+}
+
+static constexpr const char *semanticKinds[] = {
+    "namespace", "struct", "enum", "enumMember", "property", "function",
+    "method", "event", "parameter", "variable", "type", "class"};
+
 struct FormatParams {
   lsp::TextDocumentIdentifier textDocument;
   unsigned width = 2;
@@ -1621,6 +1636,8 @@ public:
   void onClose(const lsp::DidCloseTextDocumentParams &params);
   void onSignature(const lsp::TextDocumentPositionParams &params,
                    lsp::Callback<llvm::json::Value> reply);
+  void onHints(const HintParams &, lsp::Callback<llvm::json::Value>);
+  void onTokens(const lsp::DocumentSymbolParams &, lsp::Callback<llvm::json::Value>);
   void onCompletion(const lsp::TextDocumentPositionParams &params,
                     lsp::Callback<llvm::json::Value> reply);
   void onFormatting(const FormatParams &params,
@@ -1750,7 +1767,14 @@ void Server::onInitialize(const OpenFolders &params,
       {"signatureHelpProvider", llvm::json::Object{{"triggerCharacters", llvm::json::Array{"(", ","}}}},
       {"documentFormattingProvider", true},
       {"documentSymbolProvider", true},
-      {"codeActionProvider", true},
+      {"codeActionProvider", llvm::json::Object{
+          {"codeActionKinds", llvm::json::Array{"quickfix", "source.organizeImports"}}}},
+      {"inlayHintProvider", true},
+      {"semanticTokensProvider", llvm::json::Object{
+          {"full", true},
+          {"legend", llvm::json::Object{
+              {"tokenTypes", llvm::json::Array(semanticKinds)},
+              {"tokenModifiers", llvm::json::Array{"declaration", "readonly"}}}}}},
       {"definitionProvider", true},
       {"referencesProvider", true},
       {"implementationProvider", true},
@@ -2059,15 +2083,29 @@ static int checkFile(StringRef path, ArrayRef<std::string> directories) {
   return errors ? 1 : 0;
 }
 
+#include "Editing.inc"
+
 void Server::onCodeAction(const lsp::CodeActionParams &params,
                           lsp::Callback<std::vector<lsp::CodeAction>> reply) {
   std::vector<lsp::CodeAction> actions;
   auto it = documents.find(params.textDocument.uri.file());
   const auto &only = params.context.only;
-  if (it == documents.end() ||
-      (!only.empty() && !llvm::is_contained(only, "quickfix")))
+  if (it == documents.end())
     return reply(std::move(actions));
   const Document &doc = it->second;
+  if (only.empty() || llvm::is_contained(only, "source") ||
+      llvm::is_contained(only, "source.organizeImports")) {
+    auto edits = organizeImports(doc, documents);
+    if (!edits.empty()) {
+      auto &action = actions.emplace_back();
+      action.kind = "source.organizeImports";
+      action.title = "Organize imports";
+      action.edit.emplace().changes[params.textDocument.uri.uri().str()] =
+          std::move(edits);
+    }
+  }
+  if (!only.empty() && !llvm::is_contained(only, "quickfix"))
+    return reply(std::move(actions));
   for (const auto &finding : doc.latest.findings) {
     if (!finding.fix)
       continue;
@@ -2695,7 +2733,7 @@ void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
   Lexer lexer(prefix);
   StringRef rest = prefix;
   for (Token token = lexer.next(); token.kind != Token::Eof; token = lexer.next()) {
-    if (token.kind == Token::Error)
+    if (token.kind == Token::Error && !completion::interpolation(token))
       return reply(std::move(items));
     rest = prefix.drop_front(token.spelling.end() - prefix.begin());
   }
@@ -2765,6 +2803,19 @@ void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
   bool slot = scope.opener == "{" && (cursor.last() == "{" || cursor.last() == ",");
   StringRef receiverName = member ? cursor.last(1) : scope.head;
   if (member) {
+    // A previous error may have stopped type collection before a
+    // component lookup or a buffer subscript. Recover its receiver.
+    if (receiverName == ")" || receiverName == "]") {
+      int depth = 0;
+      for (int i = 1; !cursor.last(i).empty(); ++i) {
+        auto word = cursor.last(i);
+        if (word == ")" || word == "]") ++depth;
+        if ((word == "(" || word == "[") && --depth == 0) {
+          receiverName = cursor.last(i + 1);
+          break;
+        }
+      }
+    }
     if (auto *local = cursor.lookup(receiverName))
       receiverName = local->type;
     const auto &types = doc.latest.types;
@@ -2863,7 +2914,9 @@ void Server::onCompletion(const lsp::TextDocumentPositionParams &params,
                            "relation", "archetype", "capacity", "default_capacity",
                            "system", "schedule", "world", "main", "fn", "extern",
                            "spawn", "for", "mut", "with", "if", "else", "let",
-                           "loop", "until", "return", "true", "false"})
+                           "loop", "until", "return", "true", "false", "var",
+                           "proc", "prefab", "without", "where", "buffer", "table",
+                           "index", "none", "break", "continue"})
       add(word, "keyword", Kind::Keyword);
   reply(std::move(items));
 }
@@ -3125,6 +3178,10 @@ int main(int argc, char **argv) {
                        &Server::locked<&Server::onChange, lsp::DidChangeTextDocumentParams>);
   handler.notification("textDocument/didClose", &server,
                        &Server::locked<&Server::onClose, lsp::DidCloseTextDocumentParams>);
+  handler.method("textDocument/inlayHint", &server,
+                 &Server::whenSettled<&Server::onHints, HintParams, llvm::json::Value>);
+  handler.method("textDocument/semanticTokens/full", &server,
+                 &Server::whenSettled<&Server::onTokens, lsp::DocumentSymbolParams, llvm::json::Value>);
   handler.method("textDocument/documentSymbol", &server,
                  &Server::whenSettled<&Server::onSymbols, lsp::DocumentSymbolParams,
                             std::vector<lsp::DocumentSymbol>>);

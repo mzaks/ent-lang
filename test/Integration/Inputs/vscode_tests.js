@@ -32,6 +32,17 @@ exports.run = async function () {
   const rename = await execute('vscode.executeDocumentRenameProvider', motion, field, 'distanceX');
   assert.equal(rename.size, 2);
 
+  const client = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'client.ent');
+  const view = await vscode.window.showTextDocument(client);
+  const range = new vscode.Range(new vscode.Position(0, 0), view.document.lineAt(2).range.end);
+  const hints = await execute('vscode.executeInlayHintProvider', client, range);
+  assert.ok(hints.some(h => h.label === ': f32'), JSON.stringify(hints));
+  const tokens = await execute('vscode.provideDocumentSemanticTokens', client);
+  assert.ok(tokens?.data.length > 0);
+  const actions = await execute('vscode.executeCodeActionProvider', client, range,
+    'source.organizeImports', 1);
+  assert.ok(actions.some(a => a.title === 'Organize imports' && a.edit), JSON.stringify(actions));
+
   const hello = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'hello world.ent');
   const program = await vscode.window.showTextDocument(hello);
   await program.edit(edit => edit.insert(new vscode.Position(0, 0), '// main {}\n'));
