@@ -12,7 +12,7 @@ repository = "https://github.com/mzaks/ent-lang"
 # repository = "file:///path/to/ent-lang", with a commit of it.
 [grammars.ent]
 repository = "https://github.com/mzaks/ent-lang"
-rev = "b1060c54efde80d34631d5291175e33ad7f054ee"
+rev = "24e834b417059f992c0176ece84afd2f39471d72"
 path = "editors/tree-sitter-ent"
 
 [language_servers.ent-lsp]
