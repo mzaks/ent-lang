@@ -1,3 +1,18 @@
+// A binding that starts with a string literal: the capacity of its type is
+// what the compiler counted (22 bytes for "x{1}"), not one the program
+// chose, unless it says `as text[N]`.
+static bool isPlainText(StringRef afterName) {
+  Lexer lexer(afterName.split('\n').first);
+  if (lexer.next().spelling != "=" || lexer.next().kind != Token::String)
+    return false;
+  for (Token t = lexer.next(); t.kind != Token::Eof && t.kind != Token::Error &&
+                               t.spelling != "let" && t.spelling != "var";
+       t = lexer.next())
+    if (t.spelling == "as")
+      return false;
+  return true;
+}
+
 // These handlers run against the settled revision, so byte offsets in
 // compiler facts and local bindings refer to exactly the same buffer.
 void Server::onHints(const HintParams &params,
@@ -24,6 +39,9 @@ void Server::onHints(const HintParams &params,
       type = "row";
     if (type.empty())
       continue;
+    if (StringRef(type).starts_with("text[") &&
+        isPlainText(StringRef(doc.text).drop_front(end)))
+      type = "text";
     hints.push_back(llvm::json::Object{
         {"position", lsp::toJSON(pos)}, {"kind", 1}, {"label", ": " + type}});
   }

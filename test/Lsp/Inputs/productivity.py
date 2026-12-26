@@ -22,6 +22,10 @@ system move(dt: f32) {
   }
 }
 schedule tick() { move(0.5) }
+system texts() {
+  let shown = "{1} hp"
+  let cut = "{1} hp" as text[8]
+}
 """
 messages = []
 
@@ -48,6 +52,7 @@ with tempfile.TemporaryDirectory() as folder:
     for i, only in [(5, 'source.organizeImports'), (6, 'quickfix')]:
         send('textDocument/codeAction', dict(textDocument=doc, range=span(0, 17),
              context=dict(diagnostics=[], only=[only])), id=i)
+    send('textDocument/inlayHint', dict(textDocument=doc, range=span(17, 22)), id=8)
     send('shutdown', {}, id=7)
     send('exit', {})
     raw = subprocess.check_output([sys.argv[1], '-lit-test'],
@@ -69,6 +74,8 @@ caps = results[0]['capabilities']
 assert caps['inlayHintProvider']
 assert results[2] == [dict(position=dict(line=10, character=9), label=': f32', kind=1)], results
 assert not results[3] and len(results[1]) == 2, results[1]
+# The size of a text is shown only where the program chose it.
+assert [hint['label'] for hint in results[8]] == [': text', ': text[8]'], results[8]
 legend = caps['semanticTokensProvider']['legend']['tokenTypes']
 data = results[4]['data']
 line = col = 0
