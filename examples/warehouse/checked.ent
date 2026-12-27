@@ -1,0 +1,28 @@
+// The warehouse as warehouse.ent runs it, looked over after every frame:
+// where a contract (contracts.ent) does not hold, the program stops there,
+// says which one and exits with 3.
+//
+//   tools/ent run examples/warehouse/checked.ent -- robots=2000 frames=300
+//
+// It is given what warehouse.ent is (`say=`, `keep=` and `dump=` do nothing
+// here) and ends in the same digest.
+import hall
+import given
+import contracts
+import console
+
+system sum_up() {
+  put("{Hall.robots} robots, {Clock.tick} frames, every one looked over: digest {Frame.digest}")
+}
+
+schedule turn() run_if Clock.tick < Run.frames {
+  frame()
+  one_to_a_tile()
+}
+schedule done() { sum_up() }
+
+main {
+  start()
+  loop { turn() } until Clock.tick >= Run.frames
+  done()
+}

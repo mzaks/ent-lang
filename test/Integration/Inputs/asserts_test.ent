@@ -1,0 +1,17 @@
+// A module's assert in a system that a test runs: it stops the case.
+import asserts_counter
+
+schedule once() { up() small() }
+
+test "holds" {
+  when { run once() }
+  then { assert Counter.n == 1 }
+}
+test "does not hold" {
+  when { run once() run once() }
+  then { assert Counter.n == 2 }
+}
+test "has none of its own" {
+  when { run once() }
+  then { }
+}

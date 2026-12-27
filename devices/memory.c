@@ -208,7 +208,17 @@ void ent_index_duplicate(int64_t key, int64_t has_key, int64_t a, int64_t b) {
 // Where a check the compiler made fails (no room for another row, ...;
 // see --ent-stops): what the program wrote before, then why, and the
 // program stops, as at a unique index's duplicate.
+// (On many threads several may fail at once: the first says so and stops
+// the program, the others wait for that.)
 void ent_stop(const char *message) {
+  static char stopping;
+  if (__atomic_test_and_set(&stopping, __ATOMIC_ACQ_REL))
+    for (;;)
+#ifdef _WIN32
+      Sleep(1000);
+#else
+      sleep(1);
+#endif
   fflush(stdout);
   fprintf(stderr, "%s\n", message);
   exit(3);

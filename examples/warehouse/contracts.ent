@@ -1,0 +1,15 @@
+// What must hold of the hall after every frame: systems that look and
+// change nothing, for a program to run while the hall is worked on
+// (checked.ent does; warehouse.ent and show.ent go without).
+import hall
+
+// A tile holds one robot. Two on a tile are there because one of them went
+// where the other was, so to ask those that went is enough. (A tile's
+// `who` is the sum of the numbers of the robots on it: `step` in hall.ent.)
+system one_to_a_tile() {
+  let width = 3 * (Hall.aisles - 1) + 1
+  for r: Robot where r.go {
+    assert let who = Spot(Tiles[r.y * width + r.x].tile).who
+    assert who == r.n + 1
+  }
+}

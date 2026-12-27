@@ -1,0 +1,58 @@
+// Asserts in a program: in a `for`, outside one, in a proc. Which of them
+// fails is the argument (0: none), see ../asserts.test.
+import console
+import text
+
+component Health { hp: i32, full: i32, near: f64 } capacity 100000
+unique Which: i32
+unique Total: i32
+unique Someone { who: entity }
+
+proc positive(n: i32) {
+  assert n > 0
+}
+
+system fill() {
+  Which = 0
+  if argument_count() > 0 { Which = number(argument(0)) as i32 }
+  for i in 0..100000 {
+    let e = spawn { Health { hp: 10, full: 10, near: 0.5 } }
+    if i == 7 { Someone.who = e }
+  }
+}
+
+system hit() {
+  if Which == 1 { for h: mut Health { h.hp += 1 } }
+  if Which == 2 { Total = 5 }
+  if Which == 4 { for h: mut Health { h.near = 0.0 / 0.0 } }
+}
+
+// Every row fails at once: said once, whatever the threads.
+system no_more_than_full() {
+  for h: Health {
+    assert h.hp <= h.full  // more than it can have
+  }
+}
+
+system totals() {
+  assert Total == 0 ||
+         // a comment is not part of it
+         Total == 1
+  positive(1 - (if Which == 3 { 1 } else { 0 }))
+}
+
+system fractions() {
+  for h: Health { assert near(h.near, 0.5, 0.001) }
+}
+
+system there() {
+  if Which == 5 { for e with Health { if e == Someone.who { e.destroy() } } }
+}
+
+system found() {
+  assert let hp = Health(Someone.who).hp
+  put("all hold, {hp}")
+}
+
+schedule all() { fill() hit() no_more_than_full() totals() fractions() there() found() }
+main { all() }

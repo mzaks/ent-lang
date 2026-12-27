@@ -1341,6 +1341,9 @@ static std::optional<std::string> whyNotEntityLocal(QueryOp query) {
             ApplyOp, AccumulateOp, RunningOp, YieldOp, EdgesOp, ConnectOp,
             DisconnectOp, AppendOp, BufferSetOp, RowsCheckOp, BufferClaimOp,
             BufferRowsOp>(op) ||
+        // (An `assert`: it reads what the entity may, and the first
+        // thread where one fails stops the program, see ent_stop.)
+        op->hasAttr("ent.assert") ||
         // (An entity into a set, or out: its bit, atomically where the
         // loop runs on many threads; and reading another set's bits.)
         isa<SetAddOp, SetHasOp, SetCountOp>(op) || !hasOwnEffects(op))

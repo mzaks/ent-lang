@@ -1,0 +1,34 @@
+// examples/warehouse/checked.ent: the hall looked over after every frame
+// (contracts.ent) says the digest warehouse.ent says (warehouse.test), on
+// one thread and on many; and a fault put in is caught.
+// RUN: %ent build %S/../../examples/warehouse/checked.ent -o %t.one
+// RUN: %t.one robots=2000 frames=300 seed=7 | FileCheck %s
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/../../examples/warehouse/checked.ent -o %t.all
+// RUN: env OMP_NUM_THREADS=8 %t.all robots=2000 frames=300 seed=7 | FileCheck %s
+// CHECK: 2000 robots, 300 frames, every one looked over: digest 14970622479806173509
+
+// RUN: rm -rf %t.dir && split-file %s %t.dir
+// RUN: %ent build -I %S/../../examples/warehouse %t.dir/two.ent -o %t.two
+// RUN: %t.two robots=2000 frames=199 seed=7
+// RUN: not %t.two robots=2000 frames=300 seed=7 2>&1 | FileCheck %s --check-prefix=TWO
+// TWO: contracts.ent:{{[0-9]+}}:5: does not hold: assert
+
+//--- two.ent
+// checked.ent's run with a fault: after frame 200 the robots that went
+// are all put on the floor's first tile.
+import hall
+import given
+import contracts
+
+system fault() {
+  for r: mut Robot where r.go { r.x = 0  r.y = 0 }
+}
+schedule turn() {
+  frame()
+  fault() run_if Clock.tick == 200
+  one_to_a_tile()
+}
+main {
+  start()
+  loop { turn() } until Clock.tick >= Run.frames
+}

@@ -40,7 +40,8 @@ first lines say what it may be given (`name=number`, in any order;
 `given.ent` reads them). `show.ent` is the same hall in a window,
 `env.ent` with `env.c` the library that `hall_env.py` gives to Python,
 `policy.py` what compares and learns policies on it, `ppo.py` a network
-trained by PPO.
+trained by PPO. `contracts.ent` has what must hold of the hall after every
+frame, and `checked.ent` runs the hall with that looked at.
 
 ## A run that got stuck, found and gone back in
 
@@ -135,6 +136,22 @@ What this is and is not:
   found, in 96 seeds of 1,000 robots.
 - `when.py` knows what it is looking for (a ring); `diff.py` compares the
   robots alone, not the tiles or the tallies.
+
+## A run that is looked over
+
+```
+tools/ent run examples/warehouse/checked.ent -- robots=2000 frames=300
+```
+
+A contract is a system that looks and changes nothing: `one_to_a_tile`
+(`contracts.ent`) asks after every frame, of each robot that went, that
+the tile it is on holds it and nobody else, with an `assert`. Where one
+does not hold the program stops in that frame, says which `assert` it was
+and exits with 3. `checked.ent` is `warehouse.ent`'s run with that system
+after `frame()`, for when the hall is worked on; the other programs do
+without, and the digest is the same
+(`test/Integration/warehouse_checked.test`, which also puts two robots on
+a tile, to see it caught).
 
 ## In a window
 

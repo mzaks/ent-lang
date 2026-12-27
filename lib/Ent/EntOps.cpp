@@ -1430,6 +1430,13 @@ LogicalResult SystemOp::verify() {
   return verifyAccessLists(*this, getReadsAttr(), getWritesAttr());
 }
 
+/// An `assert` of the program: a `cf.assert` the parser made and marked
+/// (the lowering makes others, for its own checks).
+static bool isAssert(Operation *op) { return op->hasAttr("ent.assert"); }
+static constexpr const char *kAssertNotForGpu =
+    "has an 'assert', which stops the program: the GPU cannot do that. Put "
+    "it in a system of its own, not 'gpu'";
+
 /// Why the function `callee` (and what it calls) cannot run on the GPU,
 /// or nothing if it can.
 static std::optional<std::string>
@@ -1452,6 +1459,11 @@ notForGpu(SymbolTableCollection &symbolTable, Operation *from,
            "functions would not round as the machine's library does";
   std::optional<std::string> why;
   function.getBody().walk([&](Operation *op) {
+    if (isAssert(op)) {
+      why = "calls '" + function.getSymName().str() + "', which " +
+            kAssertNotForGpu;
+      return WalkResult::interrupt();
+    }
     if (auto invoke = dyn_cast<InvokeOp>(op))
       if (std::optional<std::string> inner = notForGpu(
               symbolTable, function, invoke.getCalleeAttr(), seen)) {
@@ -1505,6 +1517,8 @@ notForGpu(SymbolTableCollection &symbolTable, Operation *op) {
     // (From a loop of the body too: combined where it is sent, a value
     // needs no place of its own.)
   }
+  if (isAssert(op))
+    return std::string(kAssertNotForGpu);
   // (Rows given to a buffer, once for an entity at most: each row's in
   // its places, put in the order of the rows on the GPU when the `for`
   // ends, see placeAppendedOnGpu; of a `for` that goes by a field, at the

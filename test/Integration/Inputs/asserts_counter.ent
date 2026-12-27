@@ -1,0 +1,3 @@
+unique Counter { n: i32 }
+system up() { Counter.n += 1 }
+system small() { assert Counter.n < 2 }

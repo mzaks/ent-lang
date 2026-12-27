@@ -5,6 +5,7 @@
 #include "Ent/World.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Dialect/Math/IR/Math.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
@@ -1463,7 +1464,8 @@ int main(int argc, char **argv) {
       [](llvm::SourceMgr &sourceMgr, MLIRContext *context)
           -> OwningOpRef<Operation *> { return importEnt(sourceMgr, context); },
       [](DialectRegistry &registry) {
-        registry.insert<EntDialect, arith::ArithDialect, math::MathDialect,
+        registry.insert<EntDialect, arith::ArithDialect,
+                        cf::ControlFlowDialect, math::MathDialect,
                         memref::MemRefDialect, scf::SCFDialect>();
       });
   // What a program is made of, for what builds it: one line for each
@@ -1497,7 +1499,8 @@ int main(int argc, char **argv) {
         return emitHeader(module, os);
       },
       [](DialectRegistry &registry) {
-        registry.insert<EntDialect, arith::ArithDialect, func::FuncDialect,
+        registry.insert<EntDialect, arith::ArithDialect,
+                        cf::ControlFlowDialect, func::FuncDialect,
                         math::MathDialect, memref::MemRefDialect,
                         scf::SCFDialect>();
       });
@@ -1511,7 +1514,8 @@ int main(int argc, char **argv) {
         return emitExternHeader(module, os);
       },
       [](DialectRegistry &registry) {
-        registry.insert<EntDialect, arith::ArithDialect, func::FuncDialect,
+        registry.insert<EntDialect, arith::ArithDialect,
+                        cf::ControlFlowDialect, func::FuncDialect,
                         math::MathDialect, memref::MemRefDialect,
                         scf::SCFDialect>();
       });
@@ -1525,7 +1529,8 @@ int main(int argc, char **argv) {
         return emitExternChecks(module, os);
       },
       [](DialectRegistry &registry) {
-        registry.insert<EntDialect, arith::ArithDialect, func::FuncDialect,
+        registry.insert<EntDialect, arith::ArithDialect,
+                        cf::ControlFlowDialect, func::FuncDialect,
                         math::MathDialect, memref::MemRefDialect,
                         scf::SCFDialect>();
       });

@@ -15,6 +15,7 @@
 #include "Ent/World.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
 #include "mlir/Dialect/Math/IR/Math.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
@@ -798,6 +799,8 @@ private:
   std::set<std::pair<unsigned, unsigned>> debugLines;
   void emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args);
   LogicalResult parseAssert(llvm::SMLoc at);
+  std::string nameInProgram(StringRef file);
+  void emitProgramCheck(llvm::SMLoc at, Value ok);
   LogicalResult parseSystem(bool isExtern, bool gpu = false);
   LogicalResult parseFunction(bool proc, bool isExtern);
   LogicalResult parseEnum();
@@ -7675,6 +7678,61 @@ void Parser::emitTestCheck(llvm::SMLoc at, StringRef helper, ValueRange args) {
   check->setAttr("ent.assertion", builder.getUnitAttr());
 }
 
+// What a message of the built program calls one of its files: from the
+// folder of the program's own file, or, from elsewhere (a library's
+// module), only its name. So it is the same wherever it was built.
+std::string Parser::nameInProgram(StringRef file) {
+  SmallString<256> path, folder;
+  if (!llvm::sys::fs::real_path(file, path) &&
+      !llvm::sys::fs::real_path(
+          sourceMgr.getMemoryBuffer(sourceMgr.getMainFileID())
+              ->getBufferIdentifier(),
+          folder)) {
+    llvm::sys::path::remove_filename(folder);
+    StringRef rest = path;
+    if (rest.consume_front(folder) && !rest.empty() &&
+        llvm::sys::path::is_separator(rest.front()))
+      return llvm::sys::path::convert_to_slash(rest.drop_front());
+  }
+  return llvm::sys::path::filename(file).str();
+}
+
+// An `assert` in a system or proc, not in a test: where it does not hold the
+// program stops, as at the checks the lowering makes itself (--ent-stops),
+// and says where the assert is and what it asked, as it is written.
+void Parser::emitProgramCheck(llvm::SMLoc at, Value ok) {
+  auto place = cast<FileLineColLoc>(loc(at));
+  std::string message;
+  llvm::raw_string_ostream said(message);
+  said << nameInProgram(place.getFilename().getValue()) << ":"
+       << place.getLine() << ":"
+       << place.getColumn() << ": does not hold: ";
+  // (On one line, without its comments.)
+  bool quoted = false, space = false;
+  for (const char *c = at.getPointer(); c < previousEnd; ++c) {
+    if (!quoted && c[0] == '/' && c + 1 < previousEnd && c[1] == '/') {
+      while (c < previousEnd && *c != '\n')
+        ++c;
+      space = true;
+      continue;
+    }
+    if (!quoted && llvm::isSpace(*c)) {
+      space = true;
+      continue;
+    }
+    if (space)
+      said << ' ';
+    space = false;
+    said << *c;
+    if (quoted && *c == '\\' && c + 1 < previousEnd)
+      said << *++c;
+    else if (*c == '"')
+      quoted = !quoted;
+  }
+  auto check = cf::AssertOp::create(builder, loc(at), ok, message);
+  check->setAttr("ent.assert", builder.getUnitAttr());
+}
+
 LogicalResult Parser::parseAssert(llvm::SMLoc at) {
   if (consumeKeyword("let"))
     return parseIfLet(at, /*assertion=*/true);
@@ -7705,7 +7763,24 @@ LogicalResult Parser::parseAssert(llvm::SMLoc at) {
     }
     if (failed(expect(Token::RParen, "')'")))
       return failure();
-    emitTestCheck(at, "__test_near", args);
+    if (inTest) {
+      emitTestCheck(at, "__test_near", args);
+      return success();
+    }
+    // (As ent___test_near: a NaN is near nothing, and a tolerance is
+    // finite and not negative.)
+    Value apart = math::AbsFOp::create(
+        builder, loc(at),
+        arith::SubFOp::create(builder, loc(at), args[0], args[1]));
+    Value near = arith::CmpFOp::create(
+        builder, loc(at), arith::CmpFPredicate::OLE, apart, args[2]);
+    Value finite = arith::CmpFOp::create(
+        builder, loc(at), arith::CmpFPredicate::OLT, args[2],
+        arith::ConstantFloatOp::create(
+            builder, loc(at), builder.getF64Type(),
+            llvm::APFloat::getInf(llvm::APFloat::IEEEdouble())));
+    emitProgramCheck(
+        at, arith::AndIOp::create(builder, loc(at), near, finite));
     return success();
   }
 
@@ -7722,6 +7797,10 @@ LogicalResult Parser::parseAssert(llvm::SMLoc at) {
     return failure();
   if (!value->getType().isInteger(1))
     return error(at, "an assertion requires a bool");
+  if (!inTest) {
+    emitProgramCheck(at, *value);
+    return success();
+  }
   if (operands.empty()) {
     emitTestCheck(at, "__test_assert", *value);
     return success();
@@ -8837,7 +8916,7 @@ LogicalResult Parser::parseStatementImpl() {
     return error("'run' belongs directly inside 'when'");
   if (inScenario && !inThen && token.isKeyword("assert"))
     return error("put assertions in 'then'");
-  if (inTest && consumeKeyword("assert"))
+  if (consumeKeyword("assert"))
     return parseAssert(at);
   if (consumeKeyword("let")) {
     if (atRunning())
@@ -13552,7 +13631,10 @@ LogicalResult Parser::parseIfLet(llvm::SMLoc at, bool assertion) {
     if (editorTypes)
       noteType(editorTypes->bindings, nameAt, value.getType());
     if (assertion) {
-      emitTestCheck(at, "__test_found", there);
+      if (inTest)
+        emitTestCheck(at, "__test_found", there);
+      else
+        emitProgramCheck(at, there);
       bind(*name, Variable::ofValue(value));
       return success();
     }
@@ -16005,6 +16087,9 @@ FailureOr<mlir::Value> Parser::emitRaw(const Expr &expr, Type expected) {
                                  "parameter says what it takes and gives "
                                  "('fn(f32) -> f32', 'proc(i32)')");
     }
+    if (expr.name == "assert" && inFunction && !inProc)
+      return error(expr.loc, "a fn only computes, and an 'assert' may stop "
+                             "the program: it goes in a system or a proc");
     return error(expr.loc, "unknown name '" + expr.name + "'");
   }
   case Expr::Field: {
@@ -18252,7 +18337,8 @@ OwningOpRef<ModuleOp>
 mlir::ent::importEnt(llvm::SourceMgr &sourceMgr, MLIRContext *context,
                      ArrayRef<std::string> directories, ImportedFiles *files,
                      ModuleFinder find, int64_t moduleCapacity, SourceTypes *types) {
-  context->loadDialect<EntDialect, arith::ArithDialect, math::MathDialect,
+  context->loadDialect<EntDialect, arith::ArithDialect,
+                       cf::ControlFlowDialect, math::MathDialect,
                        memref::MemRefDialect, scf::SCFDialect>();
   Parser parser(sourceMgr, context, directories);
   parser.files = files;

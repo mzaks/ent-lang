@@ -1,0 +1,98 @@
+// `assert` in a program (docs/syntax.md, Assertions in a program): where
+// one does not hold the program says where and what, on stderr, and exits
+// with 3; on many threads, where every row fails at once, it says so once.
+// RUN: rm -rf %t && split-file %s %t
+// RUN: %ent build %S/Inputs/asserts.ent -o %t/one
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/Inputs/asserts.ent -o %t/all
+// RUN: %python %t/run.py %t/one | FileCheck %s
+// RUN: %python %t/run.py %t/all | FileCheck %s
+// CHECK: 0: exit 0, out 'all hold, 10', err ''
+// CHECK: 1: exit 3, out '', err 'ent: asserts.ent:33:5: does not hold: assert h.hp <= h.full'
+// CHECK: 2: exit 3, out '', err 'ent: asserts.ent:38:3: does not hold: assert Total == 0 || Total == 1'
+// CHECK: 3: exit 3, out '', err 'ent: asserts.ent:12:3: does not hold: assert n > 0'
+// CHECK: 4: exit 3, out '', err 'ent: asserts.ent:45:19: does not hold: assert near(h.near, 0.5, 0.001)'
+// CHECK: 5: exit 3, out '', err 'ent: asserts.ent:53:3: does not hold: assert let hp = Health(Someone.who).hp'
+// CHECK: 1, fifty times: said once every time
+
+// A file is named from the program's own, and one from elsewhere by its name
+// alone, wherever they lay when it was built.
+// RUN: %ent build -I %t/app/parts -I %t/away %t/app/main.ent -o %t/named
+// RUN: not %t/named 1 2>&1 | FileCheck %s --check-prefix=NEXT
+// RUN: not %t/named 2 2>&1 | FileCheck %s --check-prefix=AWAY
+// NEXT: {{^}}ent: parts/near.ent:1:24: does not hold: assert n != 1
+// AWAY: {{^}}ent: far.ent:1:24: does not hold: assert n != 2
+// RUN: %python -c "import sys; b = open(sys.argv[1], 'rb').read(); sys.exit(any(p.encode() in b for p in sys.argv[2:]))" %t/named %t/app/parts/near.ent %t/away/far.ent
+
+// In a test, an assert of a system stops the case, and counts for none of
+// the test's own.
+// RUN: not %cached-ent test --no-cache %S/Inputs/asserts_test.ent 2>&1 | FileCheck %s --check-prefix=TEST
+// TEST: PASS {{.*}} holds
+// TEST: asserts_counter.ent:3:18: does not hold: assert Counter.n < 2
+// TEST: FAIL {{.*}} does not hold
+// TEST: status 3
+// TEST: FAIL {{.*}} has none of its own
+// TEST: No assertions were executed
+// TEST: 1 passed, 2 failed
+
+// RUN: not %ent check %t/fn.ent 2>&1 | FileCheck %s --check-prefix=FN
+// FN: fn.ent:1:23: error: a fn only computes, and an 'assert' may stop the program: it goes in a system or a proc
+// RUN: not %ent check %t/bool.ent 2>&1 | FileCheck %s --check-prefix=BOOL
+// BOOL: bool.ent:2:14: error: an assertion requires a bool
+// RUN: not %ent check %t/gpu.ent 2>&1 | FileCheck %s --check-prefix=GPU
+// GPU: gpu.ent:3:20: error: {{.*}}has an 'assert', which stops the program: the GPU cannot do that. Put it in a system of its own, not 'gpu'
+// RUN: not %ent check %t/gpu_proc.ent 2>&1 | FileCheck %s --check-prefix=PROC
+// PROC: gpu_proc.ent:4:20: error: {{.*}}calls 'above', which has an 'assert'
+
+//--- run.py
+import subprocess, sys
+
+def run(case):
+    r = subprocess.run([sys.argv[1], str(case)], capture_output=True,
+                       text=True, timeout=60)
+    return r.returncode, r.stdout.strip(), r.stderr.strip()
+
+for case in range(6):
+    code, out, err = run(case)
+    print(f"{case}: exit {code}, out '{out}', err '{err}'")
+again = {run(1) for _ in range(50)}
+print("1, fifty times:", "said once every time" if len(again) == 1 else again)
+
+//--- app/main.ent
+import console
+import text
+import near
+import far
+system f() {
+  let n = number(argument(0)) as i32
+  near_by(n)
+  far_off(n)
+  put("fine")
+}
+schedule all() { f() }
+main { all() }
+
+//--- app/parts/near.ent
+proc near_by(n: i32) { assert n != 1 }
+
+//--- away/far.ent
+proc far_off(n: i32) { assert n != 2 }
+
+//--- fn.ent
+fn f(n: i32) -> i32 { assert n > 0  n }
+
+//--- bool.ent
+unique U { n: i32 }
+system f() { assert U.n }
+
+//--- gpu.ent
+component H { hp: i32 } capacity 8
+gpu system f() {
+  for h: mut H {   assert h.hp > 0 }
+}
+
+//--- gpu_proc.ent
+component H { hp: i32 } capacity 8
+proc above(n: i32) { assert n > 0 }
+gpu system f() {
+  for h: mut H {   above(h.hp) }
+}

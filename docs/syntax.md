@@ -1400,6 +1400,40 @@ component is removed or its entity destroyed.
   module that has a `text` says `import text`. A program run with
   `ENT_TEXT_REPORT` set says at its end how many texts fields held.
 
+### Assertions in a program
+
+`assert expression`, `assert near(actual, expected, tolerance)` and
+`assert let name = Component(entity).field` stand in a system or a proc
+too, outside a `for` or in one:
+
+```ent
+system no_more_than_full() {
+  for h: Health { assert h.hp <= h.full }
+}
+```
+
+- Where it does not hold the program stops, as at the checks the compiler
+  makes itself: after what it wrote, on stderr, where the `assert` is and
+  how it is written, `ent: fight.ent:12:18: does not hold: assert h.hp <=
+  h.full`, and exit status 3. It does not say the values.
+- The file is named from the folder of the program's own file, and one
+  from elsewhere (a library's module) by its name alone, so the message is
+  the same wherever the program was built.
+- It is there in every build: there is no switch that leaves asserts out.
+  What is asked only while a program is worked on goes in a system of its
+  own, which that program's `main` runs and the others' do not.
+- It does not keep a `for` from many threads (`--parallel`). Where it
+  fails for several entities at once it is said once; of different
+  asserts in one `for`, which one is said may differ from run to run.
+- In a test, an `assert` in a system or proc that is run stops the case,
+  which fails and says where; only the test's own asserts count as
+  executed.
+- Not in a `fn`, which only computes, nor in a `for` of a `gpu system` or
+  a proc called there: the GPU cannot stop the program.
+
+`assert` begins a statement, so nothing a program declares can be called
+so there.
+
 ## Tests
 
 `test` declares a named case in a file run by `ent test`. Its name is a
@@ -1915,6 +1949,8 @@ run `ent mutate --rebuild` with the same options. This compiles the baseline
 and each change separately without runtime selection.
 
 ### Assertions and execution
+
+(In a system or a proc: Assertions in a program, above.)
 
 `assert expression` evaluates a boolean expression once. The first false
 assertion stops that case and reports its source location. The runner

@@ -6,6 +6,7 @@ add_mlir_library(MLIREntImport
   LINK_LIBS PUBLIC
   MLIREnt
   MLIRArithDialect
+  MLIRControlFlowDialect
   MLIRMathDialect
   MLIRMemRefDialect
   MLIRSCFDialect
