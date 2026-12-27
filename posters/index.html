@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One-page designs of ent-lang</title>
+<meta name="description" content="Parts of ent-lang, each explained on one page. Every part of a poster opens a closer look.">
+<link rel="icon" href="ent-lang.svg">
+<link rel="stylesheet" href="poster.css">
+<style>
+main { max-width: 1240px; margin: 0 auto; padding: 16px max(16px, 3vw) 64px; }
+h1 { font: 700 clamp(44px, 7vw, 66px)/1.03 var(--head); margin: 8px 0 10px; }
+.lead { font-size: 20px; line-height: 28px; max-width: 62ch; margin: 0 0 28px; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { border-top: 3px solid var(--ink); padding: 20px 0 32px; display: grid; gap: 16px 32px; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); }
+li img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+li a:hover img { border-color: var(--hot); }
+li h2 { font: 700 34px/38px var(--head); margin: 0 0 8px; }
+li p { margin: 0 0 10px; }
+@media (max-width: 760px) { li { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">ent-lang demos</a><a href="https://github.com/mzaks/ent-lang">The repository</a></nav>
+<main>
+<h1>One-page designs</h1>
+<p class="lead">Parts of ent-lang, each on one sheet: a picture of how it works, with the words around it. Read the sheet for the whole. Click a part of it for a closer look, and go on from there to the documentation and the source.</p>
+<ol>
+<li><a href="memory/"><img src="memory/poster.webp" width="1587" height="1123" alt="The poster: a world drawn to scale in the middle, how it is laid out above it, and why there is no garbage collector below"></a>
+<div><h2><a href="memory/">Memory in ent-lang</a></h2><p>One block, laid out by the compiler and reserved once at the start. Why there is no garbage collector, and what a destroyed entity leaves behind.</p><p>27 December 2026. Prints on A3.</p></div></li>
+</ol>
+</main>
+</body>
+</html>

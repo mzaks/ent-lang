@@ -1,0 +1,76 @@
+/* What every one-page design shares: the fonts, the sheet that fits the
+   window, the places on it that open, and the page a place opens. */
+@font-face { font-family: Barlow; font-weight: 400; src: url(fonts/barlow-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-600.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 700; src: url(fonts/barlow-700.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url(fonts/barlow-condensed-600.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-700.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(fonts/jetbrains-mono-500.woff2) format("woff2"); font-display: swap; }
+:root { color-scheme: light; --ink: #15191c; --mut: #50595f; --ram: #0a6b86; --pale: #e3f0f3; --hot: #d1431c; --line: #aab4b9;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.5 Barlow, "Segoe UI", sans-serif; overflow-x: clip; }
+a { color: var(--ram); }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+code, pre { font-family: var(--mono); font-weight: 500; font-variant-ligatures: none; }
+code { font-size: .88em; overflow-wrap: anywhere; }
+pre { margin: 14px 0; padding: 12px 14px; background: var(--pale); font-size: 14px; line-height: 21px; overflow-x: auto; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; padding: 6px max(16px, 2.77vw); font-size: 15px; }
+.bar a { padding: 8px 0; }
+.bar span { color: var(--mut); }
+
+/* The sheet: drawn at its size on paper, scaled to the window. */
+.stage { position: relative; overflow: hidden; margin: 0 auto; }
+.sheet { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.hot { position: absolute; border-radius: 6px; }
+.hot::after { content: "+"; position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--ink); color: #fff; font: 700 19px/23px Barlow, sans-serif; text-align: center; }
+.hot:hover, .hot:focus-visible { box-shadow: 0 0 0 3px var(--hot); outline: 0; }
+.hot:hover::after, .hot:focus-visible::after { background: var(--hot); }
+
+/* The list of the same places, under the sheet. */
+.places { padding: 24px max(16px, 2.77vw) 64px; }
+.places h2, .topic h2 { font: 700 34px/38px var(--head); margin: 0 0 12px; }
+.places ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 32px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.places li a { display: block; padding: 12px 0; border-top: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.places li a b { display: block; font: 600 22px/26px var(--head); color: var(--ram); }
+.places li a:hover b { color: var(--hot); }
+
+/* What a place opens. Without the script the topics follow the sheet. */
+.topic { max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+.topic h3 { font: 600 23px/27px var(--head); margin: 28px 0 6px; }
+.topic p, .topic ul { margin: 8px 0; max-width: 68ch; }
+.topic .on { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 15px; }
+.js .topics { display: none; }
+dialog { width: min(920px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: #fff; color: inherit; overflow-y: auto; }
+dialog::backdrop { background: rgb(21 25 28 / .55); }
+dialog .topic { padding: 8px max(16px, 4vw) 40px; }
+.turn { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; gap: 8px; padding: 10px max(16px, 4vw); background: #fff; border-bottom: 1px solid var(--line); }
+button, select { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 0; background: #fff; color: var(--ink); font: 600 16px/1.2 Barlow, sans-serif; cursor: pointer; }
+button:hover { background: var(--pale); }
+button[aria-pressed=true] { background: var(--ink); color: #fff; }
+button:disabled { border-color: var(--line); color: var(--mut); cursor: default; }
+
+/* The things to try. */
+.try { margin: 18px 0; padding: 16px; border: 3px solid var(--ink); }
+.try .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.try output, .try .say { display: block; margin: 10px 0 0; min-height: 1.5em; }
+.try label { font-weight: 600; }
+.try input[type=range] { width: 100%; height: 44px; accent-color: var(--ram); }
+.cells { display: grid; gap: 4px; margin: 10px 0; }
+.cell { min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); font: 500 14px/18px var(--mono); padding: 2px; text-align: center; color: var(--mut); }
+.cell.full { background: var(--ram); color: #fff; border: 0; }
+.cell.old { background: var(--hot); color: #fff; border: 0; }
+.cell.dark { background: var(--ink); color: #fff; border: 0; }
+.hatch { background: repeating-linear-gradient(135deg, #fff 0 7px, var(--pale) 7px 9px); }
+.bars { display: grid; grid-template-columns: minmax(84px, 130px) minmax(0, 1fr); gap: 10px 12px; align-items: center; margin-top: 14px; }
+.track { position: relative; height: 44px; }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; }
+.track i.hatch { border: 1px solid var(--line); }
+.bars small { display: block; color: var(--mut); font-size: 14px; line-height: 18px; }
+.ids { display: flex; min-height: 48px; margin-top: 12px; }
+@media (max-width: 700px) { .hot::after { display: none; } }
+@media print {
+  @page { size: A3 landscape; margin: 0; }
+  .bar, .places, .topics, .hot, dialog { display: none !important; }
+}

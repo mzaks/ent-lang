@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory in ent-lang: a one-page design</title>
+<meta name="description" content="How memory works in ent-lang on one page: one block laid out by the compiler, no garbage collector. Every part of the poster opens a closer look.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css">
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #ffffff; color: #15191c; font-family: Barlow, 'Segoe UI', sans-serif; font-variant-ligatures: none">
+<h1 style="position: absolute; left: 44px; top: 34px; width: 620px; margin: 0; font: 700 66px/68px 'Barlow Condensed', 'Arial Narrow', sans-serif">Memory in ent-lang</h1>
+<p style="position: absolute; left: 700px; top: 40px; width: 843px; margin: 0; font-size: 20px; line-height: 28px">One block of memory, <b>the world</b>, laid out by the compiler and reserved once at the start. After that a program only reuses its rows: there is <b>no garbage collector</b> and no heap for entities.</p>
+<div style="position: absolute; left: 44px; top: 124px; width: 1499px; height: 3px; margin: 0; background: #15191c; box-sizing: border-box"></div>
+<h2 style="position: absolute; left: 44px; top: 142px; width: 320px; margin: 0; font: 600 25px/28px 'Barlow Condensed', 'Arial Narrow', sans-serif">You say the most there can be</h2>
+<div style="position: absolute; left: 44px; top: 180px; width: 330px; margin: 0; box-sizing: border-box; padding: 10px 14px; background: #e3f0f3; font: 500 14px/20px 'JetBrains Mono', monospace; font-variant-ligatures: none">component Person {<br>&nbsp;&nbsp;age: i32, home: entity<br>} capacity 1000000<br>buffer Order { who: entity }<br>&nbsp;&nbsp;capacity 8000008</div>
+<p style="position: absolute; left: 44px; top: 308px; width: 330px; margin: 0; font-size: 15px; line-height: 20px; "><b>Full means stop:</b> one row more ends the program with a message, exit code 3. For more:<br><code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">ent build --capacity Order=9000000</code></p>
+<svg role="img" aria-label="From the declared capacities to the columns the compiler lays out" width="42" height="8" viewBox="0 0 42 8" preserveAspectRatio="none" style="position: absolute; left: 386px; top: 244px; width: 42px; height: 8px; overflow: visible; fill: none; stroke: #15191c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="arrow-1" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#15191c" stroke="none" style="stroke: none; fill: #15191c; fill: context-stroke"/></marker></defs><path d="M 0 4 L 38 4" marker-end="url(#arrow-1)"></path></svg>
+<h2 style="position: absolute; left: 440px; top: 142px; width: 330px; margin: 0; font: 600 25px/28px 'Barlow Condensed', 'Arial Narrow', sans-serif">The compiler lays out columns</h2>
+<div style="position: absolute; left: 440px; top: 180px; width: 76px; margin: 0; font-size: 13px; line-height: 16px; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; text-align: center">age</div>
+<div style="position: absolute; left: 440px; top: 200px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">34</div>
+<div style="position: absolute; left: 440px; top: 222px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">61</div>
+<div style="position: absolute; left: 440px; top: 244px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">8</div>
+<div style="position: absolute; left: 440px; top: 266px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #fff; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 440px; top: 288px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #fff; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 524px; top: 180px; width: 76px; margin: 0; font-size: 13px; line-height: 16px; font-family: 'JetBrains Mono', monospace; font-variant-ligatures: none; text-align: center">home</div>
+<div style="position: absolute; left: 524px; top: 200px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">7</div>
+<div style="position: absolute; left: 524px; top: 222px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">7</div>
+<div style="position: absolute; left: 524px; top: 244px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">9</div>
+<div style="position: absolute; left: 524px; top: 266px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #fff; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 524px; top: 288px; width: 76px; height: 20px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #fff; border: 1px dashed #aab4b9"></div>
+<p style="position: absolute; left: 622px; top: 182px; width: 162px; margin: 0; font-size: 15px; line-height: 20px; ">Entities with the same components are one <b>archetype</b>. Each field is its own array, so a <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> reads only the fields it uses.</p>
+<p style="position: absolute; left: 440px; top: 328px; width: 344px; margin: 0; font-size: 15px; line-height: 20px; ">Every place is known at compile time.</p>
+<svg role="img" aria-label="From the laid out columns to the start of the program" width="42" height="8" viewBox="0 0 42 8" preserveAspectRatio="none" style="position: absolute; left: 796px; top: 244px; width: 42px; height: 8px; overflow: visible; fill: none; stroke: #15191c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="arrow-2" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#15191c" stroke="none" style="stroke: none; fill: #15191c; fill: context-stroke"/></marker></defs><path d="M 0 4 L 38 4" marker-end="url(#arrow-2)"></path></svg>
+<h2 style="position: absolute; left: 850px; top: 142px; width: 330px; margin: 0; font: 600 25px/28px 'Barlow Condensed', 'Arial Narrow', sans-serif">Starting reserves addresses</h2>
+<p style="position: absolute; left: 850px; top: 180px; width: 320px; margin: 0; font-size: 15px; line-height: 20px; ">The system is asked for the whole block at once, but hands out memory a page at a time, when a row in it is first written.</p>
+<div style="position: absolute; left: 850px; top: 270px; width: 18px; height: 26px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 870px; top: 270px; width: 18px; height: 26px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 890px; top: 270px; width: 18px; height: 26px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 910px; top: 270px; width: 18px; height: 26px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 930px; top: 270px; width: 18px; height: 26px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 950px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 970px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 990px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1010px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1030px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1050px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1070px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1090px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1110px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1130px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1150px; top: 270px; width: 18px; height: 26px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 850px; top: 302px; width: 120px; margin: 0; font-size: 13px; line-height: 16px; color: #0a6b86; font-weight: 600">pages written</div>
+<div style="position: absolute; left: 960px; top: 302px; width: 210px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f">only addresses, no RAM</div>
+<p style="position: absolute; left: 850px; top: 328px; width: 330px; margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Room you never use costs no RAM.</p>
+<h2 style="position: absolute; left: 1216px; top: 142px; width: 327px; margin: 0; font: 600 25px/28px 'Barlow Condensed', 'Arial Narrow', sans-serif">Where the block can live</h2>
+<div style="position: absolute; left: 1216px; top: 184px; width: 100px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; font-size: 14px; line-height: 18px">Linux, macOS</div>
+<div style="position: absolute; left: 1322px; top: 184px; width: 221px; margin: 0; font-size: 13px; line-height: 16px; font-size: 14px; line-height: 18px">memory, mapped page by page</div>
+<div style="position: absolute; left: 1216px; top: 230px; width: 100px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; font-size: 14px; line-height: 18px">A file</div>
+<div style="position: absolute; left: 1322px; top: 230px; width: 221px; margin: 0; font-size: 13px; line-height: 16px; font-size: 14px; line-height: 18px"><code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">ENT_WORLD_DIR</code>, for worlds larger than RAM</div>
+<div style="position: absolute; left: 1216px; top: 276px; width: 100px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; font-size: 14px; line-height: 18px">Windows</div>
+<div style="position: absolute; left: 1322px; top: 276px; width: 221px; margin: 0; font-size: 13px; line-height: 16px; font-size: 14px; line-height: 18px">all promised at the start, RAM when written</div>
+<div style="position: absolute; left: 1216px; top: 322px; width: 100px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; font-size: 14px; line-height: 18px">Web page</div>
+<div style="position: absolute; left: 1322px; top: 322px; width: 221px; margin: 0; font-size: 13px; line-height: 16px; font-size: 14px; line-height: 18px">all of it counts toward the 4 GB limit</div>
+<h2 style="position: absolute; left: 44px; top: 384px; width: 1000px; margin: 0; font: 700 32px/36px 'Barlow Condensed', 'Arial Narrow', sans-serif">One real world, to scale: an epidemic among a million people</h2>
+<div style="position: absolute; left: 1010px; top: 384px; width: 533px; margin: 0; font: 700 32px/36px 'Barlow Condensed', 'Arial Narrow', sans-serif; text-align: right">2.7 GiB reserved, <span style="color: #0a6b86">550 MiB in RAM</span></div>
+<svg role="img" aria-label="From the reserved addresses to a real world" width="8" height="28" viewBox="0 0 8 28" preserveAspectRatio="none" style="position: absolute; left: 1006px; top: 354px; width: 8px; height: 28px; overflow: visible; fill: none; stroke: #15191c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="arrow-3" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#15191c" stroke="none" style="stroke: none; fill: #15191c; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 24" marker-end="url(#arrow-3)"></path></svg>
+<div style="position: absolute; left: 44px; top: 462px; width: 81px; height: 152px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 44px; top: 493px; width: 81px; height: 121px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 125px; top: 462px; width: 602px; height: 152px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 125px; top: 558px; width: 602px; height: 56px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 727px; top: 462px; width: 40px; height: 152px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 727px; top: 589px; width: 40px; height: 25px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 767px; top: 462px; width: 776px; height: 152px; margin: 0; background: repeating-linear-gradient(135deg, #ffffff 0 7px, #e3f0f3 7px 9px); border: 1px solid #aab4b9; box-sizing: border-box"></div>
+<div style="position: absolute; left: 767px; top: 612px; width: 776px; height: 2px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 125px; top: 558px; width: 602px; height: 23px; margin: 0; background: #d1431c; box-sizing: border-box"></div>
+<div style="position: absolute; left: 44px; top: 462px; width: 1499px; height: 152px; margin: 0; border: 3px solid #15191c; box-sizing: border-box"></div>
+<div style="position: absolute; left: 44px; top: 434px; width: 84px; margin: 0; font-size: 13px; line-height: 16px; font-size: 16px; line-height: 20px; font-weight: 600">Archetypes</div>
+<div style="position: absolute; left: 135px; top: 434px; width: 300px; margin: 0; font-size: 13px; line-height: 16px; font-size: 16px; line-height: 20px; font-weight: 600">Relations</div>
+<div style="position: absolute; left: 560px; top: 434px; width: 204px; margin: 0; font-size: 13px; line-height: 16px; font-size: 16px; line-height: 20px; font-weight: 600; text-align: right">Buffers</div>
+<div style="position: absolute; left: 779px; top: 434px; width: 500px; margin: 0; font-size: 13px; line-height: 16px; font-size: 16px; line-height: 20px; font-weight: 600">Lists: room for what each <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> sends and spawns</div>
+<div style="position: absolute; left: 48px; top: 538px; width: 73px; margin: 0; font-size: 13px; line-height: 16px; color: #fff; text-align: center; font-weight: 600">118 of<br>148 MiB</div>
+<div style="position: absolute; left: 139px; top: 585px; width: 560px; margin: 0; font-size: 13px; line-height: 16px; color: #fff; font-weight: 600; font-size: 15px; line-height: 20px">407 of 1,099 MiB in RAM: the edges, sorted by where they start or end</div>
+<div style="position: absolute; left: 139px; top: 559px; width: 570px; margin: 0; font-size: 13px; line-height: 16px; color: #fff; font-weight: 600; font-size: 15px; line-height: 20px">165 of the 407 MiB: room for sorting, used once in the setup, then kept</div>
+<p style="position: absolute; left: 139px; top: 476px; width: 430px; margin: 0; font-size: 15px; line-height: 20px; background: #fff; padding: 4px 8px; box-sizing: border-box; ">Hatched is reserved but not written: room for more edges, and for contact tracing, which this run leaves off.</p>
+<p style="position: absolute; left: 791px; top: 476px; width: 470px; margin: 0; font-size: 15px; line-height: 20px; background: #fff; padding: 4px 8px; box-sizing: border-box; ">Half of all the addresses, but 5 MiB of RAM on one core. Each <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> has lists of its own, as long as the most entities it can visit. With many threads more of them fill up.</p>
+<div style="position: absolute; left: 600px; top: 476px; width: 118px; margin: 0; font-size: 13px; line-height: 16px; text-align: right; font-weight: 600; background: #fff; padding: 4px 8px; box-sizing: border-box; ">12 of 73 MiB</div>
+<div style="position: absolute; left: 766px; top: 614px; width: 3px; height: 22px; margin: 0; background: #15191c; box-sizing: border-box"></div>
+<div style="position: absolute; left: 440px; top: 622px; width: 318px; margin: 0; font-size: 13px; line-height: 16px; text-align: right; font-weight: 600">A saved world ends here</div>
+<div style="position: absolute; left: 779px; top: 622px; width: 764px; margin: 0; font-size: 13px; line-height: 16px; ">Not saved: these lists, and whatever is marked <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">transient</code></div>
+<div style="position: absolute; left: 44px; top: 622px; width: 400px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f">Width: reserved. Fill: the share of it in RAM.</div>
+<div style="position: absolute; left: 44px; top: 654px; width: 1499px; height: 3px; margin: 0; background: #15191c; box-sizing: border-box"></div>
+<h2 style="position: absolute; left: 44px; top: 664px; width: 560px; margin: 0; font: 700 50px/54px 'Barlow Condensed', 'Arial Narrow', sans-serif">No garbage collector</h2>
+<p style="position: absolute; left: 620px; top: 670px; width: 923px; margin: 0; font-size: 15px; line-height: 20px; font-size: 17px; line-height: 23px">A collector finds objects that nothing points to any more. In ent-lang an entity is a row, not an object kept alive by pointers: every <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> over its components finds it, whether or not anything refers to it. No entity can become unreachable, so there is nothing for a collector to find.</p>
+<h3 style="position: absolute; left: 44px; top: 756px; width: 360px; margin: 0; font: 600 23px/26px 'Barlow Condensed', 'Arial Narrow', sans-serif">Nobody has to look</h3>
+<p style="position: absolute; left: 44px; top: 790px; width: 366px; margin: 0; font-size: 15px; line-height: 20px; ">Something in the program decides that an entity ends, and the <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> that sees it says so.</p>
+<div style="position: absolute; left: 44px; top: 838px; width: 376px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: #50595f">Its time is up</div>
+<div style="position: absolute; left: 44px; top: 856px; width: 376px; margin: 0; box-sizing: border-box; padding: 6px 10px; background: #e3f0f3; font: 500 12px/19px 'JetBrains Mono', monospace; font-variant-ligatures: none">for e, s: Shot where s.life &lt;= 0 { e.destroy() }</div>
+<div style="position: absolute; left: 44px; top: 894px; width: 376px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: #50595f">It has no health left</div>
+<div style="position: absolute; left: 44px; top: 912px; width: 376px; margin: 0; box-sizing: border-box; padding: 6px 10px; background: #e3f0f3; font: 500 12px/19px 'JetBrains Mono', monospace; font-variant-ligatures: none">for e, f: Foe, h: Health where h.hp &lt;= 0<br>{ e.destroy() }</div>
+<div style="position: absolute; left: 44px; top: 969px; width: 376px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600; color: #50595f">It was eaten</div>
+<div style="position: absolute; left: 44px; top: 987px; width: 376px; margin: 0; box-sizing: border-box; padding: 6px 10px; background: #e3f0f3; font: 500 12px/19px 'JetBrains Mono', monospace; font-variant-ligatures: none">for e, p: Pellet where p.col == Pac.col<br>&nbsp;&nbsp;&amp;&amp; p.row == Pac.row { e.destroy() }</div>
+<p style="position: absolute; left: 44px; top: 1042px; width: 376px; margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Dead is a fact about the thing, not about who points to it.</p>
+<h3 style="position: absolute; left: 440px; top: 756px; width: 330px; margin: 0; font: 600 23px/26px 'Barlow Condensed', 'Arial Narrow', sans-serif">“Isn’t destroy just free?”</h3>
+<p style="position: absolute; left: 440px; top: 790px; width: 330px; margin: 0; font-size: 15px; line-height: 20px; ">For the entity, yes: it is gone. For the memory, no: nothing goes back to an allocator. The last row moves into the hole, the count drops by one.</p>
+<div style="position: absolute; left: 440px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">A</div>
+<div style="position: absolute; left: 492px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #d1431c; border: 2px solid #d1431c; text-decoration: line-through">B</div>
+<div style="position: absolute; left: 544px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">C</div>
+<div style="position: absolute; left: 596px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">D</div>
+<div style="position: absolute; left: 648px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #50595f; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 700px; top: 882px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #50595f; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 440px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">A</div>
+<div style="position: absolute; left: 492px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #15191c; color: #fff; ">D</div>
+<div style="position: absolute; left: 544px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">C</div>
+<div style="position: absolute; left: 596px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #50595f; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 648px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #50595f; border: 1px dashed #aab4b9"></div>
+<div style="position: absolute; left: 700px; top: 942px; width: 48px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #fff; color: #50595f; border: 1px dashed #aab4b9"></div>
+<svg role="img" aria-label="From the rows before the destroy to the rows after it" width="8" height="26" viewBox="0 0 8 26" preserveAspectRatio="none" style="position: absolute; left: 564px; top: 914px; width: 8px; height: 26px; overflow: visible; fill: none; stroke: #15191c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="arrow-4" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#15191c" stroke="none" style="stroke: none; fill: #15191c; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 22" marker-end="url(#arrow-4)"></path></svg>
+<div style="position: absolute; left: 584px; top: 919px; width: 170px; margin: 0; font-size: 13px; line-height: 16px; ">when the <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code> ends</div>
+<p style="position: absolute; left: 440px; top: 982px; width: 330px; margin: 0; font-size: 15px; line-height: 20px; ">The next <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">spawn</code> writes the next free row. No search for room and no fragments: rows are packed, and the block was reserved once.</p>
+<h3 style="position: absolute; left: 806px; top: 756px; width: 340px; margin: 0; font: 600 23px/26px 'Barlow Condensed', 'Arial Narrow', sans-serif">“What of ids that still point to it?”</h3>
+<p style="position: absolute; left: 806px; top: 790px; width: 340px; margin: 0; font-size: 15px; line-height: 20px; ">They find nothing. An id is a slot and a generation; destroying the entity raises the generation in the table, and the old id no longer matches.</p>
+<div style="position: absolute; left: 806px; top: 882px; width: 112px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #d1431c; color: #fff; ">gen 4</div>
+<div style="position: absolute; left: 920px; top: 882px; width: 112px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #15191c; color: #fff; ">slot 17</div>
+<div style="position: absolute; left: 1044px; top: 889px; width: 100px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600">an old id</div>
+<div style="position: absolute; left: 806px; top: 942px; width: 112px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">gen 5</div>
+<div style="position: absolute; left: 920px; top: 942px; width: 112px; height: 30px; margin: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font: 500 13px/16px 'JetBrains Mono', monospace; font-variant-ligatures: none; background: #0a6b86; color: #fff; ">type, row</div>
+<div style="position: absolute; left: 1044px; top: 941px; width: 104px; margin: 0; font-size: 13px; line-height: 16px; font-weight: 600">slot 17 in the entity table</div>
+<svg role="img" aria-label="From the slot in the old id to its line in the entity table" width="8" height="26" viewBox="0 0 8 26" preserveAspectRatio="none" style="position: absolute; left: 972px; top: 914px; width: 8px; height: 26px; overflow: visible; fill: none; stroke: #15191c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><defs><marker id="arrow-5" orient="auto" markerWidth="5" markerHeight="5" refX="2" refY="2" overflow="visible"><path d="M0 0 L4 2 L0 4 Z" fill="#15191c" stroke="none" style="stroke: none; fill: #15191c; fill: context-stroke"/></marker></defs><path d="M 4 0 L 4 22" marker-end="url(#arrow-5)"></path></svg>
+<div style="position: absolute; left: 806px; top: 919px; width: 150px; margin: 0; font-size: 13px; line-height: 16px; color: #d1431c; font-weight: 600">4 is not 5: nobody</div>
+<div style="position: absolute; left: 806px; top: 984px; width: 340px; margin: 0; box-sizing: border-box; padding: 9px 12px; background: #e3f0f3; font: 500 13px/19px 'JetBrains Mono', monospace; font-variant-ligatures: none">if let hp = Hull(target).hp { .. }<br>else { .. &nbsp;} &nbsp;// it is gone</div>
+<h3 style="position: absolute; left: 1182px; top: 756px; width: 361px; margin: 0; font: 600 23px/26px 'Barlow Condensed', 'Arial Narrow', sans-serif">“And everything else?”</h3>
+<p style="position: absolute; left: 1182px; top: 790px; width: 361px; margin: 0; font-size: 15px; line-height: 20px; ">Its end is known too, without tracing anything:</p>
+<div style="position: absolute; left: 1314px; top: 822px; width: 50px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f; text-align: left">start</div>
+<div style="position: absolute; left: 1380px; top: 822px; width: 94px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f; text-align: center">a schedule</div>
+<div style="position: absolute; left: 1493px; top: 822px; width: 50px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f; text-align: right">end</div>
+<div style="position: absolute; left: 1380px; top: 842px; width: 94px; height: 148px; margin: 0; background: #e3f0f3; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1182px; top: 851px; width: 130px; margin: 0; font-size: 13px; line-height: 16px; ">rows, buffers, edges</div>
+<div style="position: absolute; left: 1314px; top: 851px; width: 229px; height: 16px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1182px; top: 879px; width: 130px; margin: 0; font-size: 13px; line-height: 16px; ">a <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">text</code> in a field</div>
+<div style="position: absolute; left: 1354px; top: 879px; width: 150px; height: 16px; margin: 0; background: #0a6b86; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1182px; top: 907px; width: 130px; margin: 0; font-size: 13px; line-height: 16px; ">text joined</div>
+<div style="position: absolute; left: 1398px; top: 907px; width: 76px; height: 16px; margin: 0; background: #d1431c; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1182px; top: 935px; width: 130px; margin: 0; font-size: 13px; line-height: 16px; ">lists of a <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">for</code></div>
+<div style="position: absolute; left: 1412px; top: 935px; width: 34px; height: 16px; margin: 0; background: #d1431c; box-sizing: border-box"></div>
+<div style="position: absolute; left: 1182px; top: 963px; width: 130px; margin: 0; font-size: 13px; line-height: 16px; "><code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">let</code> and <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">var</code></div>
+<div style="position: absolute; left: 1422px; top: 963px; width: 14px; height: 16px; margin: 0; background: #d1431c; box-sizing: border-box"></div>
+<p style="position: absolute; left: 1182px; top: 996px; width: 361px; margin: 0; font-size: 15px; line-height: 20px; ">A field’s text is freed when it is replaced or its entity goes, joined text when the schedule is done. Texts live <b>outside the world</b>, as does what devices allocate.</p>
+<p style="position: absolute; left: 44px; top: 1078px; width: 1499px; margin: 0; font-size: 13px; line-height: 16px; color: #50595f">Many simulations never destroy anything: examples/epidemic, drawn above, has no <code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">destroy</code> at all. Measured on 27 December 2026: 1,000,000 people, 100 days, one core, Linux.</p>
+<a class="hot" href="#capacity" aria-label="More on: You say the most there can be" style="left: 34px; top: 136px; width: 350px; height: 240px"></a>
+<a class="hot" href="#columns" aria-label="More on: The compiler lays out columns" style="left: 430px; top: 136px; width: 362px; height: 240px"></a>
+<a class="hot" href="#start" aria-label="More on: Starting reserves addresses" style="left: 840px; top: 136px; width: 346px; height: 222px"></a>
+<a class="hot" href="#home" aria-label="More on: Where the block can live" style="left: 1206px; top: 136px; width: 347px; height: 222px"></a>
+<a class="hot" href="#world" aria-label="More on: One real world, to scale" style="left: 34px; top: 432px; width: 1519px; height: 210px"></a>
+<a class="hot" href="#collector" aria-label="More on: No garbage collector" style="left: 34px; top: 664px; width: 1519px; height: 82px"></a>
+<a class="hot" href="#ends" aria-label="More on: Nobody has to look" style="left: 34px; top: 752px; width: 392px; height: 316px"></a>
+<a class="hot" href="#destroy" aria-label="More on: Isn’t destroy just free?" style="left: 430px; top: 752px; width: 352px; height: 316px"></a>
+<a class="hot" href="#ids" aria-label="More on: What of ids that still point to it?" style="left: 796px; top: 752px; width: 360px; height: 316px"></a>
+<a class="hot" href="#lifetimes" aria-label="More on: And everything else?" style="left: 1172px; top: 752px; width: 381px; height: 316px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-capacity" data-about="Capacities: who sets them, and what happens at the limit.">
+<h2>You say the most there can be</h2>
+<p>Every component, relation and buffer has a capacity: the most rows it may ever have. That is what lets the compiler lay out the whole world before the program runs.</p>
+<pre>component Person { age: i32, home: entity } capacity 1000000
+buffer Order { who: entity } capacity 8000008</pre>
+<h3>A module can leave it to the program</h3>
+<p>A module cannot know how much the program that imports it needs. So a capacity can be said again, and the last one holds, the program’s over the module’s:</p>
+<pre>import city
+capacity Person 5000000</pre>
+<p>Or at build time, without touching the code: <code>ent build --capacity Person=5000000</code>.</p>
+<h3>Full means stop</h3>
+<p>A spawn beyond the capacity ends the program with exit code 3, and says which one it was:</p>
+<pre>no room for another entity: ent.spawn exceeds the capacity of
+@Person_archetype (1000000); 'capacity' gives more</pre>
+<p>What you give up is a world that grows as it needs. What you get is that nothing is ever copied to a bigger block, and an address, once worked out, stays right.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md#world-storage">world storage</a></p>
+</section>
+<section class="topic" id="topic-columns" data-about="Archetypes, one array for each field, and why.">
+<h2>The compiler lays out columns</h2>
+<p>Entities with the same components are stored together, as one archetype. In it each field is an array of its own, and an entity is the same row in all of them. There are no object headers and no pointers from one part of an entity to another.</p>
+<div class="try"><div class="row" id="reads"><b>This <code>for</code> uses</b></div>
+<div class="cells" id="fields" style="grid-template-columns: 52px repeat(8, minmax(0, 1fr))"></div><output id="readsay"></output></div>
+<p>A <code>for</code> reads only the fields it uses, so what comes through the cache is what it needs, and the processor can work on several rows at a time.</p>
+<h3>A little distance between arrays</h3>
+<p>Each array starts at a multiple of 64 bytes, a cache line, and 17 lines after the one before it ends, so that the same row of several fields does not always compete for the same places in the cache.</p>
+<h3>Optional components</h3>
+<p>A component an entity may gain or lose can be stored as optional: its fields, and a byte a row that says whether it is there. Adding it then writes the row where it is. Otherwise the entity moves to the archetype with the other set of components.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md#world-storage">world storage</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/Ent/World.cpp">the layout’s source</a></p>
+</section>
+<section class="topic" id="topic-start" data-about="Write rows and watch pages come in.">
+<h2>Starting reserves addresses</h2>
+<p>When the program starts it asks the system for the whole block in one call. The system only notes that these addresses are taken. It finds memory for a page of 4 KB when something in it is first written.</p>
+<div class="try"><label for="rows">Rows written in <code>Person</code>, of 1,000,000</label><input type="range" id="rows" min="0" max="1000000" step="1000" value="180000">
+<div class="cells" id="pages" style="grid-template-columns: repeat(auto-fill, minmax(18px, 1fr))"></div><output id="pagesay"></output></div>
+<h3>What is set at the start</h3>
+<p>The counts, the uniques and a few tables that must begin as nought. The columns are left as they are: nothing reads a row past the count.</p>
+<h3>Bigger pages for big arrays</h3>
+<p>On Linux the first 4 MB of every array keep small pages, and what comes after may get pages of 2 MB. An array hardly used then costs what is written of it, and one used a lot is found in fewer steps.</p>
+<h3>Emptying gives nothing back</h3>
+<p><code>Order = []</code> sets the count to 0. The pages stay, ready for the next rows.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/memory.c">devices/memory.c</a></p>
+</section>
+<section class="topic" id="topic-home" data-about="Memory, a file, Windows, a web page.">
+<h2>Where the block can live</h2>
+<h3>Linux and macOS</h3><p>Memory mapped with <code>mmap</code>, without the system promising all of it up front. Room that is never written costs addresses only.</p>
+<h3>A file</h3><p>With <code>ENT_WORLD_DIR</code> set where the program runs, the world is a file in that folder, gone when the program ends. The system keeps the pages in use in memory and writes the others to the file, so a world larger than the machine’s memory runs, slowly where it goes to much of it at once. Texts live there too.</p>
+<pre>ENT_WORLD_DIR=/mnt/fast ./epidemic</pre>
+<h3>Windows</h3><p>The system promises the whole block at the start, so it must fit in memory and paging file together. RAM is still used only for pages the program goes to.</p>
+<h3>A web page</h3><p>WebAssembly’s memory holds at most 4 GB, and the whole world counts toward it, used or not. A program made for a big machine is built with smaller capacities there.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/memory.c">devices/memory.c</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md">worlds on many machines</a></p>
+</section>
+<section class="topic" id="topic-world" data-about="Six runs: what they reserve and what they use.">
+<h2>Real worlds, measured</h2>
+<p>Reserved is what the capacities ask for. In RAM is what a run had really written, counted page by page while it ran.</p>
+<div class="try"><label for="run">The run</label> <select id="run"></select><div class="bars" id="bars"></div><output id="runsay"></output></div>
+<h3>What the parts are</h3>
+<ul><li><b>Archetypes</b>: the entities’ columns.</li><li><b>Relations</b>: edges with their fields, sorted by the end a <code>for</code> starts from, and room to sort them in.</li><li><b>Buffers</b>: rows the program fills itself, and indexes made of them.</li><li><b>Lists</b>: what each <code>for</code> sends to other entities, spawns and connects, kept until it ends. Each has its own, as long as the most entities it can visit.</li></ul>
+<h3>What could be smaller</h3>
+<p>The room for sorting in the epidemic is used once, while the city is built, and then stays in RAM. The lists of two <code>for</code>s that never run together could share their room. Neither is done yet.</p>
+<h3>See your own</h3>
+<p><code>ent map program.ent</code> shows the layout of any program’s world, without running it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md">the ent command</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/epidemic">the epidemic</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/beecs">the bee colonies</a></p>
+</section>
+<section class="topic" id="topic-collector" data-about="The short argument, and what it does not claim.">
+<h2>No garbage collector</h2>
+<p>A garbage collector answers one question: which objects can no longer be reached? It has to be asked where objects are reached by following pointers, and where one that nobody points to is lost for good.</p>
+<p>In ent-lang nothing is reached that way. A <code>for</code> names components, and it visits every row that has them:</p>
+<pre>for m: Monster { .. }</pre>
+<p>A monster no one refers to is visited like any other. So it is not garbage, and nothing has to go looking for it. It is there until the program says it is not.</p>
+<h3>What this does not claim</h3>
+<ul><li>Entities do not end by themselves. A program that forgets to destroy its spent shots runs into their capacity, and stops.</li><li>A program can have a rule such as “gone when nobody uses it”. It writes it as a <code>for</code>, like its other rules. The language does not do it behind its back.</li><li>Texts of any length do live on a heap. They are not collected either: each has one owner, or goes with the schedule that made it.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">systems and queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#text-of-any-length">text of any length</a></p>
+</section>
+<section class="topic" id="topic-ends" data-about="How entities end in the example programs.">
+<h2>Nobody has to look</h2>
+<p>These are the ends entities come to in the example programs and games. In each, something in the simulation decides it.</p>
+<h3>Its time is up</h3><pre>for e, s: mut Spark {
+  s.left -= dt
+  if s.left &lt;= 0.0 { e.destroy() }
+}</pre>
+<h3>It has no health left</h3><pre>for e, f: Foe, h: Health where h.hp &lt;= 0.0 {
+  Gold += f.breed.bounty
+  e.destroy()
+}</pre>
+<h3>It left</h3><pre>for e, p: Position with Hull where p.x &gt; edge { e.destroy() }</pre>
+<h3>The level starts over</h3><pre>for e with Pellet { e.destroy() }</pre>
+<p>If a monster dies while three others are after it, it is dead all the same. With a collector those three references would keep it until each was cleared; here they find nothing the next time they look.</p>
+<p>And many programs never destroy anything. The epidemic has no <code>destroy</code> at all.</p>
+<h3>The one exception</h3>
+<p>The port of Doom keeps the body of a monster that came back for as long as something still refers to it. The game does not need it: the original goes on reading memory it has freed, and the port has to match the original’s recorded games tic by tic.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/swarm/swarm.ent">swarm</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pacman.ent">the maze game</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/doom/enemy.ent">Doom’s monsters</a></p>
+</section>
+<section class="topic" id="topic-destroy" data-about="Try it: spawn, destroy, and keep an old id.">
+<h2>Isn’t destroy just free?</h2>
+<p>For the entity it is the same: after it, the entity is gone. For the memory it is not. No allocator takes the row back, and none is asked for the next one.</p>
+<div class="try"><div class="row"><button type="button" id="spawn">Spawn</button><button type="button" id="hold">Hold an id</button><button type="button" id="again">Start over</button></div>
+<p id="how">Click a row to destroy its entity.</p>
+<b>Rows</b><div class="cells" id="simrows" style="grid-template-columns: repeat(6, minmax(0, 1fr))"></div>
+<b>Entity table</b><div class="cells" id="simtable" style="grid-template-columns: repeat(6, minmax(0, 1fr))"></div>
+<output id="simsay" aria-live="polite"></output></div>
+<h3>What happens</h3>
+<ul><li>The last row moves into the hole, and the count drops by one. Rows stay packed, so a <code>for</code> goes over them without asking which are in use.</li><li>The table’s line for the moved entity is updated, so ids of it stay right.</li><li>The destroyed entity’s slot gets the next generation and is given out again, the last one freed first.</li></ul>
+<h3>When</h3>
+<p>At the end of the <code>for</code> that destroys, not in the middle of it. The <code>for</code> still visits every entity it would have, in whatever order or on however many threads it runs.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md">when effects become visible</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md#fusion-and-entity-parallelism">how the compiler does it</a></p>
+</section>
+<section class="topic" id="topic-ids" data-about="What an id is made of, for your program.">
+<h2>An id says who, not where</h2>
+<p>A field of type <code>entity</code> holds an id. If the entity is destroyed the field is left as it is, and the id finds nothing from then on.</p>
+<pre>if let hp = Hull(target).hp { .. }
+else { .. }           // gone, or has no Hull
+Hull(target).hp -= 5  // gone: does nothing</pre>
+<p><code>target == none</code> asks something else: whether the field was ever given an entity. It stays false after the entity is destroyed.</p>
+<h3>As small as the program allows</h3>
+<div class="try"><div class="row" id="kinds"></div><label for="most">Room for entities</label><input type="range" id="most" min="10" max="30" value="20">
+<div class="ids" id="bits"></div><output id="bitsay"></output></div>
+<h3>Can an old id come alive again?</h3>
+<p>In principle. The generation has a fixed number of bits and starts over when they are used up, so an id kept while its slot is reused that many times could match again. The compiler keeps at least 8 bits for it, and takes ids of 64 bits where 32 would leave fewer.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md#entity-ids">entity ids</a></p>
+</section>
+<section class="topic" id="topic-lifetimes" data-about="When each kind of data ends.">
+<h2>And everything else?</h2>
+<h3>In the world</h3>
+<ul><li><b>Rows</b> are there from their spawn to their destroy; their place is there from start to end.</li><li><b>Buffers</b> until the program empties or replaces them.</li><li><b>Uniques</b> from start to end.</li><li><b>Edges</b> until they are disconnected or one of their ends is destroyed. A tree drops them when that <code>for</code> ends, other relations when they are next sorted.</li><li><b>The lists of a <code>for</code></b> until it ends.</li></ul>
+<h3>Text</h3>
+<p>A <code>text[30]</code> is stored in the row like a number. A <code>text</code> of any length is a block outside the world, and the field owns it. What is assigned is copied, and what the field held is freed then, or when its entity goes.</p>
+<pre>component Page { words: text }
+p.words = "a longer text"      // copied; the old one is freed</pre>
+<p>Text made by joining has no owner. It is kept until the schedule that runs is done, and then all of it goes at once.</p>
+<h3>Outside the world</h3>
+<p>Devices, such as the window or the sound, are written in C, C++, Rust or Mojo, and keep what they need for themselves.</p>
+<h3>What a saved world holds</h3>
+<p>The rows in use, the relations, the buffers and the uniques. Not the lists, and not what is marked <code>transient</code>: the window, the keys, a menu. The compiler places all that is transient after the rest, so it can change without making old files unreadable.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#text-of-any-length">text of any length</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
+</section>
+</main>
+<script src="../poster.js"></script>
+<script src="memory.js"></script>
+</body>
+</html>
