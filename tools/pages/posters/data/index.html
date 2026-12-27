@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The data is the API: a one-page design</title>
+<meta name="description" content="In ent-lang the parts of a program share open data and do not call each other. Why hidden state is water in the pipes, and what it costs to have none.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css">
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<div style="position: absolute; left: 44px; top: 34px; width: 640px; font: 700 66px/72px 'Barlow Condensed'; white-space: nowrap">The data is the API</div>
+<div style="position: absolute; left: 700px; top: 41px; width: 843px; font: 400 20px/28px Barlow">The systems of an ent-lang program do not call each other. They read and write the same components, and <b>nothing in a component is hidden</b>.</div>
+<div style="position: absolute; left: 44px; top: 124px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 142px; width: 600px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Hidden state is water in the pipes</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 520px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">You can turn the taps. You cannot see what stands in the pipe, or for how long. It rots, and you find out when it smells.</div>
+<svg style="position: absolute; left: 44px; top: 300px" width="540" height="210" viewBox="0 0 540 210" role="img" aria-label="A closed pipe with two taps, hit and heal. Old brown water drips from it">
+<path d="M0 118 H540" stroke="#15191c" stroke-width="84"/><path d="M0 118 H540" stroke="#c9d0d4" stroke-width="76"/><path d="M0 94 H540" stroke="#e6eaec" stroke-width="9"/>
+<g fill="#15191c"><rect x="113" y="38" width="34" height="42"/><rect x="88" y="24" width="84" height="15" rx="7"/><rect x="393" y="38" width="34" height="42"/><rect x="368" y="24" width="84" height="15" rx="7"/><rect x="258" y="72" width="24" height="92"/></g>
+<g fill="#8a6d3b"><path d="M270 168 q-11 16 0 22 q11 -6 0 -22"/><ellipse cx="270" cy="204" rx="62" ry="6"/></g>
+<g fill="none" stroke="#d1431c" stroke-width="3" stroke-linecap="round"><path d="M352 202 q-9 -10 0 -20 t0 -18"/><path d="M370 202 q-9 -10 0 -20 t0 -18"/></g>
+</svg>
+<div style="position: absolute; left: 74px; top: 292px; width: 200px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 18px; line-height: 26px; text-align: center">foe.hit(16)</div>
+<div style="position: absolute; left: 354px; top: 292px; width: 200px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 18px; line-height: 26px; text-align: center">foe.heal(1)</div>
+<div style="position: absolute; left: 84px; top: 394px; width: 180px; font: 700 44px/48px 'Barlow Condensed'; text-align: center; color: #50595f">?</div>
+<div style="position: absolute; left: 364px; top: 394px; width: 180px; font: 700 44px/48px 'Barlow Condensed'; text-align: center; color: #50595f">?</div>
+<div style="position: absolute; left: 640px; top: 142px; width: 800px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">In ent-lang the water is open</div>
+<div style="position: absolute; left: 640px; top: 186px; width: 840px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">A foe’s health is a number in a table. Anyone can look at it, and any system can use it. The systems do not know of each other.</div>
+<div style="position: absolute; left: 640px; top: 262px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 18px; line-height: 58px">Health.hp</div>
+<div style="position: absolute; left: 766px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">20</div>
+<div style="position: absolute; left: 864px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">4</div>
+<div style="position: absolute; left: 962px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">11</div>
+<div style="position: absolute; left: 1060px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #d1431c">0</div>
+<div style="position: absolute; left: 1158px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">20</div>
+<div style="position: absolute; left: 1256px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">7</div>
+<div style="position: absolute; left: 1354px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">16</div>
+<div style="position: absolute; left: 1452px; top: 262px; width: 92px; height: 58px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 22px; line-height: 58px; text-align: center; color: #fff; background: #0a6b86">2</div>
+<div style="position: absolute; left: 640px; top: 344px; width: 140px; font: 600 24px/44px 'Barlow Condensed'">shoot</div>
+<div style="position: absolute; left: 766px; top: 344px; width: 372px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 26px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Health(target).<b style="color: #d1431c">hp</b> -= ..</div>
+<div style="position: absolute; left: 1160px; top: 354px; width: 323px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">takes some away</div>
+<div style="position: absolute; left: 640px; top: 406px; width: 140px; font: 600 24px/44px 'Barlow Condensed'">falls</div>
+<div style="position: absolute; left: 766px; top: 406px; width: 372px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 26px; white-space: pre; padding: 9px 12px; background: #e3f0f3">.. where h.<b style="color: #d1431c">hp</b> &lt;= 0.0 { .. }</div>
+<div style="position: absolute; left: 1160px; top: 416px; width: 323px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">removes who has none left</div>
+<div style="position: absolute; left: 640px; top: 468px; width: 140px; font: 600 24px/44px 'Barlow Condensed'">draw_board</div>
+<div style="position: absolute; left: 766px; top: 468px; width: 372px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 26px; white-space: pre; padding: 9px 12px; background: #e3f0f3">h.<b style="color: #d1431c">hp</b> / h.full</div>
+<div style="position: absolute; left: 1160px; top: 478px; width: 323px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">shows how much there is</div>
+<div style="position: absolute; left: 640px; top: 528px; width: 843px; font: 400 13px/17px Barlow; color: #50595f">Three of the systems of examples/towers.ent, a tower defence game</div>
+<div style="position: absolute; left: 44px; top: 556px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 572px; width: 800px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Even the window is just fields</div>
+<div style="position: absolute; left: 44px; top: 609px; width: 900px; font: 400 15px/20px Barlow; font-size: 17px; line-height: 23px">No setTitle(), no key listener, nothing to register. You write what you want and read what is there.</div>
+<div style="position: absolute; left: 44px; top: 658px; width: 220px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px; font-weight: 600">Name the window</div>
+<div style="position: absolute; left: 264px; top: 650px; width: 520px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 22px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Window.title = "ent-lang: snake"</div>
+<div style="position: absolute; left: 44px; top: 704px; width: 220px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px; font-weight: 600">Is the key down?</div>
+<div style="position: absolute; left: 264px; top: 696px; width: 520px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 22px; white-space: pre; padding: 9px 12px; background: #e3f0f3">if Keys.left { .. }</div>
+<div style="position: absolute; left: 44px; top: 750px; width: 220px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px; font-weight: 600">Where is the mouse?</div>
+<div style="position: absolute; left: 264px; top: 742px; width: 520px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 16px; line-height: 22px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Mouse.x</div>
+<div style="position: absolute; left: 1022px; top: 576px; width: 1px; height: 210px; background: #aab4b9"></div>
+<div style="position: absolute; left: 1046px; top: 572px; width: 497px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">What open data gives you</div>
+<div style="position: absolute; left: 1046px; top: 612px; width: 497px; font: 400 15px/20px Barlow; "><b>Save it all.</b><br><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">save_world()</span> writes every entity. No class has to help.</div>
+<div style="position: absolute; left: 1046px; top: 656px; width: 497px; font: 400 15px/20px Barlow; "><b>Test any state.</b><br>A test spawns the case it is about, and looks at the result.</div>
+<div style="position: absolute; left: 1046px; top: 700px; width: 497px; font: 400 15px/20px Barlow; "><b>Ask anything.</b><br><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for h: Health where h.hp < h.full / 4.0</span></div>
+<div style="position: absolute; left: 1046px; top: 744px; width: 497px; font: 400 15px/20px Barlow; "><b>See who touches what.</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent map</span> shows it. The compiler uses the same to run systems at the same time.</div>
+<div style="position: absolute; left: 44px; top: 802px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“Isn’t a component an API?”</div>
+<div style="position: absolute; left: 430px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“Then who protects the data?”</div>
+<div style="position: absolute; left: 806px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“Doesn’t FP solve this?”</div>
+<div style="position: absolute; left: 1182px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“No calls at all?”</div>
+<div style="position: absolute; left: 44px; top: 852px; width: 361px; font: 400 15px/20px Barlow; ">Yes, and that is the point: its names and types are what others build on. But it is the only one. There is no second, made of methods, to keep in step with it. Rename <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">hp</span> and the compiler names every place in the program:</div>
+<div style="position: absolute; left: 44px; top: 957px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">towers.ent:462: error: component
+  'Health' has no field 'hp'
+.. and at 365, 485, 503 and 574</div>
+<div style="position: absolute; left: 430px; top: 852px; width: 352px; font: 400 15px/20px Barlow; ">Rules do, and a rule is a system. It looks for what must not be, only where something has changed:</div>
+<div style="position: absolute; left: 430px; top: 917px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for h: Health
+    where h.hp > h.full
+    on changed h { Broken += 1 }</div>
+<div style="position: absolute; left: 430px; top: 997px; width: 352px; font: 400 15px/20px Barlow; ">Run such contracts while you develop, and leave them out of the program you ship. Nothing else has to change.</div>
+<div style="position: absolute; left: 806px; top: 852px; width: 352px; font: 400 15px/20px Barlow; ">A pure function has no water in it, and <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">fn</span> is one. But a closure over something that changes is a pipe again. This is JavaScript:</div>
+<div style="position: absolute; left: 806px; top: 917px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">const counter = () => {
+  let n = 0        // who can see n?
+  return () => ++n
+}</div>
+<div style="position: absolute; left: 806px; top: 1015px; width: 352px; font: 400 15px/20px Barlow; ">In ent-lang <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">n</span> would be a field.</div>
+<div style="position: absolute; left: 1182px; top: 852px; width: 361px; font: 400 15px/20px Barlow; ">Yes, there are, at the edge. The network, files and menus are the outside world, and the devices for them are functions:</div>
+<div style="position: absolute; left: 1182px; top: 917px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">extern proc http_start(session: i64,
+  method: text, url: text, ..) -> i64</div>
+<div style="position: absolute; left: 1182px; top: 979px; width: 361px; font: 400 15px/20px Barlow; ">Behind that number is C, with state of its own that you cannot see and a saved world does not hold. Those are pipes. We keep them short.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Code from examples/towers.ent, examples/snake.ent and devices/http.ent, shortened where it says “..”. Checked on 27 December 2026.</div>
+<a class="hot" href="#pipes" aria-label="More on: Hidden state is water in the pipes" style="left: 34px; top: 134px; width: 570px; height: 412px"></a>
+<a class="hot" href="#open" aria-label="More on: In ent-lang the water is open" style="left: 630px; top: 134px; width: 923px; height: 412px"></a>
+<a class="hot" href="#window" aria-label="More on: Even the window is just fields" style="left: 34px; top: 566px; width: 974px; height: 228px"></a>
+<a class="hot" href="#gains" aria-label="More on: What open data gives you" style="left: 1036px; top: 566px; width: 517px; height: 228px"></a>
+<a class="hot" href="#api" aria-label="More on: Isn’t a component an API?" style="left: 34px; top: 812px; width: 381px; height: 262px"></a>
+<a class="hot" href="#protect" aria-label="More on: Then who protects the data?" style="left: 420px; top: 812px; width: 372px; height: 262px"></a>
+<a class="hot" href="#fp" aria-label="More on: Doesn’t FP solve this?" style="left: 796px; top: 812px; width: 372px; height: 262px"></a>
+<a class="hot" href="#edge" aria-label="More on: No calls at all?" style="left: 1172px; top: 812px; width: 381px; height: 262px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-pipes" data-about="One foe in a pipe, one in the open.">
+<h2>Hidden state is water in the pipes</h2>
+<p>Hit both foes a few times. Then try to find out how each of them is doing.</p>
+<div class="try"><div class="row"><button type="button" id="hit">Hit both</button><button type="button" id="ask1">How much health is left?</button><button type="button" id="new">New foes</button></div>
+<div class="cells" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px"><div><b>The object</b><div class="cell hatch" id="objbar">?</div></div><div><b>The component</b><div class="cell full" id="databar"></div></div></div>
+<output id="pipesay" aria-live="polite"></output></div>
+<h3>What is wrong with not seeing it</h3>
+<p>State that nobody can see is state that nobody checks. When it is wrong, it is wrong quietly, and what you notice is something else, somewhere else. That is the smell. Then you open the pipe with a debugger.</p>
+<h3>To be fair</h3>
+<p>Hiding has a use: what nobody sees can be changed without asking anybody. And open data can be wrong as well. But you can look at it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers</a></p>
+</section>
+<section class="topic" id="topic-open" data-about="Pick a field of a real game, and see which systems use it.">
+<h2>In ent-lang the water is open</h2>
+<p>This is what the compiler knows of <code>examples/towers.ent</code>, a tower defence game of 635 lines. Nobody wrote the table down: it follows from what the systems say.</p>
+<div class="try"><label for="field">The field</label> <select id="field"></select><div class="cells" id="who" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr))"></div><output id="whosay" aria-live="polite"></output></div>
+<p>To write a field also counts a spawn that fills it, and a destroy, which moves another row into the hole.</p>
+<h3>Adding something</h3>
+<p>Poison that hurts a little every frame is one more system. <code>shoot</code>, <code>falls</code> and the drawing stay as they are, and a poisoned foe falls and pays as any other:</p>
+<pre>component Poison { harm: f32 }
+system poison() {
+  for h: mut Health, p: Poison { h.hp -= p.harm }
+}</pre>
+<h3>What the compiler does with it</h3>
+<p>Two systems that do not touch the same data can run at the same time, and the compiler can see which those are. A call into an object it cannot see through would hide it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md#access-analysis-and-scheduling">access analysis</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">systems and queries</a></p>
+</section>
+<section class="topic" id="topic-window" data-about="Reading keys, and a bigger example.">
+<h2>Even the window is just fields</h2>
+<p>The window, the keys and the mouse are uniques: one of each, with fields. The module <code>window</code> fills them in at the start of a frame.</p>
+<pre>Window.title = "ent-lang: snake"
+Window.width = 960
+if Keys.left { .. }
+if Window.closed { .. }</pre>
+<p>There is no listener to register and none to forget to take away again. A test can press a key by writing <code>Keys.left = true</code>.</p>
+<h3>Not everything about the window</h3>
+<p>Some of it is still functions: <code>key_down(key)</code> for any key there is, the clipboard, and the menus. See “No calls at all?”.</p>
+<h3>A bigger example: layout</h3>
+<p><code>lib/layout.ent</code> places boxes in boxes, as an app needs. You spawn a <code>Box</code>, say how big it wants to be with <code>Size</code>, and connect it <code>Inside</code> another. Its schedule runs, and you read where the box is.</p>
+<p>A box also needs a <code>Stack</code>, even with nothing inside it. Leave that out and its width stays 0. No signature tells you, but a contract does, see “Then who protects the data?”.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/window.ent">window</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/snake.ent">snake</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">layout</a></p>
+</section>
+<section class="topic" id="topic-gains" data-about="Saving, testing, asking and seeing, with no help from the author.">
+<h2>What open data gives you</h2>
+<h3>Save it all</h3>
+<pre>schedule slots() {
+  choose()
+  save_world() run_if Slot.save
+  load_world() run_if Slot.load
+}</pre>
+<p>Every entity with all it has, the relations, the buffers and the uniques. Nobody wrote a method to turn an object into a file. Doom saves its games so. What should not be saved is marked <code>transient</code>.</p>
+<h3>Test any state</h3>
+<pre>test "a dead foe pays" {
+  given { spawn { Foe { kind: 1 }, Health { hp: 0.0, full: 9.0 } } }
+  when { run falls }
+  then { assert Gold == 5 }
+}</pre>
+<p>To get to a dead foe you do not have to play until one dies. There is nothing to replace with a mock either: the system reads data, and the test writes it.</p>
+<h3>Ask anything</h3>
+<pre>for f: Foe, h: Health where h.hp &lt; h.full / 4.0 { Weak += 1 }</pre>
+<p>Nobody had to foresee the question and write a getter for it.</p>
+<h3>See it</h3>
+<p><code>ent map program.ent</code> draws which systems read and write what. <code>ent run --debug</code> stops the program, and <code>world</code> then prints what is in it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tests">tests</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#debugging">debugging</a></p>
+</section>
+<section class="topic" id="topic-api" data-about="Rename a field, and see what the compiler says.">
+<h2>Isn’t a component an API?</h2>
+<p>Yes. An API is what others rely on, and they rely on the names of components, on their fields, and on what the values mean. Saying “there is no API” would be wrong.</p>
+<p>What is missing is the second one. With objects there is the data, and there are the methods made to stand in front of it. Both have to be designed, kept in step and explained.</p>
+<div class="try"><p><b><code>examples/towers.ent</code>, line 41</b></p><div class="row"><code id="decl">component Health { hp: f32, full: f32 }</code></div><div class="row" style="margin-top: 12px"><button type="button" id="rename">Rename hp to life</button></div><pre id="errors" hidden></pre><output id="apisay" aria-live="polite">The program compiles.</output></div>
+<h3>What it does not catch</h3>
+<ul><li><b>A new meaning.</b> If <code>hp</code> becomes a share from 0 to 1, everything still compiles, and is wrong.</li><li><b>Programs elsewhere.</b> Who uses your module finds out when they next build with it.</li></ul>
+<p>With a getter you could keep the old name alive and work out its value. A field cannot do that. So a component that others use needs the care any API needs: small, named well, and seldom changed.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#modules">modules</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+<section class="topic" id="topic-protect" data-about="Contracts: systems that look for what must not be.">
+<h2>Then who protects the data?</h2>
+<p>With objects, only the methods can break a rule about private data. Here any system can write any field. So the rule is not hidden in methods either. It is written down as a system of its own, a contract.</p>
+<h3>A value that is wrong</h3>
+<pre>system health_right() {
+  for h: Health where h.hp &gt; h.full on changed h { Broken += 1 }
+}</pre>
+<h3>A constellation that is wrong</h3>
+<p>In the library <code>layout</code> a box that has a size needs a <code>Stack</code> too, or its width stays 0:</p>
+<pre>system boxes_right() {
+  for b: Box, s: Size without Stack on added Box { Broken += 1 }
+}</pre>
+<p>A method checks its own object. A contract can ask about any number of entities and what connects them, whoever made them.</p>
+<h3>Only where something changed</h3>
+<p>With <code>on changed</code> or <code>on added</code> the <code>for</code> runs only for entities that had such an event since it last ran. In a test with 1,000 foes the contract looked at 1,000 the first time, at none when nothing had changed, and at one after one was hit.</p>
+<p>The trigger has to name all that can break the rule. If a program also takes a <code>Stack</code> away from a box, that is <code>on removed Stack</code>, a second contract.</p>
+<h3>In development, not in the product</h3>
+<p>Contracts live in a module of their own, and a second main file runs them:</p>
+<pre>// app.ent, the one you ship
+import ui
+main { loop { frame() } until Window.closed }
+
+// app_dev.ent
+import ui
+import contracts
+schedule checked() {
+  frame()
+  boxes_right()
+}
+main { loop { checked() } until Broken &gt; 0 || Window.closed }</pre>
+<p>What a contract does is up to you: print a line, end the program, stop the game and show the entity. The systems it watches know nothing of it.</p>
+<h3>Before it runs</h3>
+<p>A property test tries the same rule with many values:</p>
+<pre>property "healing never goes past full" {
+  given {
+    let full = any(f32, 1.0, 100.0)
+    let hp = any(f32, 0.0, full)
+    spawn { Foe { kind: 1 }, Health { hp: hp, full: full } }
+  }
+  when { run heal }
+  then { for h: Health { assert h.hp &lt;= h.full } }
+}</pre>
+<h3>What is left</h3>
+<p>A contract finds a wrong state after it was written, it does not prevent the write. The compiler knows every system that writes the field, so the list of those to look at is short.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">reactive queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">property tests</a></p>
+</section>
+<section class="topic" id="topic-fp" data-about="Pure functions yes, closures no.">
+<h2>Doesn’t FP solve this?</h2>
+<p>Half of it. A pure function gives the same answer for the same arguments and keeps nothing. No water, no smell. ent-lang has those: a <code>fn</code> cannot change the world.</p>
+<pre>fn part(hp: f32, full: f32) -> f32 { max(0.0, hp / full) }</pre>
+<h3>Where the water comes back</h3>
+<p>Programs have state, and it has to be somewhere. In many functional programs some of it ends up in closures:</p>
+<div class="try"><pre>const counter = () => { let n = 0; return () => ++n }
+const next = counter()</pre><div class="row"><button type="button" id="next">next()</button><button type="button" id="ask">What is n?</button></div><output id="fpsay" aria-live="polite">Call it a few times, then ask.</output></div>
+<p>You can only find out what <code>n</code> is by changing it. It cannot be saved, listed or set for a test, unless the author thought of it.</p>
+<h3>To be fair</h3>
+<p>A closure over a value that never changes is harmless. And there is a functional style that keeps the whole state in one open value and passes it on. That is close to what ent-lang does, with the world as the value, changed in place.</p>
+<h3>In ent-lang</h3>
+<pre>unique Counter { n: i32 }
+system count() { Counter.n += 1 }</pre>
+<p>What a function works out for itself in a <code>let</code> or a <code>var</code> is gone when it is done. What stays is in the world.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#fns">fns</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">uniques</a></p>
+</section>
+<section class="topic" id="topic-edge" data-about="Where ent-lang still has pipes.">
+<h2>No calls at all?</h2>
+<p>There are plenty. At the time of writing the modules in <code>devices/</code> declare 399 functions, and 26 components, uniques, buffers and relations. In <code>lib/</code> it is 115 to 91.</p>
+<p>Many are pure helpers, such as <code>trimmed</code> or <code>lower</code>, with nothing in them to go stale. Others talk to the world outside the program:</p>
+<pre>extern proc http_start(session: i64, method: text, url: text, ..) -> i64
+extern proc http_body(handle: i64) -> text
+extern proc http_forget(handle: i64)</pre>
+<p>The number stands for something in C: a connection, a half-read answer. You cannot query it, a saved world does not hold it, and if you forget <code>http_forget</code> it stays. All that is said on this poster against pipes holds for these.</p>
+<h3>Making them short</h3>
+<ul><li><b>Fields where it can be</b>, as for the window.</li><li><b>Turn answers into data at once.</b> <code>http_poll</code> fills a buffer, <code>Done</code>, with the requests that are ready. From there a <code>for</code> takes over.</li></ul>
+<h3>Between systems there are none</h3>
+<p>Systems call functions, and a schedule lists systems. But a system never calls another system. What one has to tell another is in the world.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/http.ent">http</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices/window.ent">window</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#extern-fns-and-procs">extern fns and procs</a></p>
+</section>
+</main>
+<script src="../poster.js"></script>
+<script src="data.js"></script>
+</body>
+</html>
