@@ -70,8 +70,8 @@
   run_if Clock.tick % 100 == 0</div>
 <div style="position: absolute; left: 1183px; top: 672px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Check it</div>
 <div style="position: absolute; left: 1183px; top: 704px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for r: Robot where r.go { ..
-  if who != r.n + 1 {
-    Broken += 1 } }</div>
+  assert who == r.n + 1
+}</div>
 <div style="position: absolute; left: 44px; top: 802px; width: 1499px; height: 3px; background: #15191c"></div>
 <div style="position: absolute; left: 44px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“How do I switch them on?”</div>
 <div style="position: absolute; left: 430px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“Does watching change it?”</div>
@@ -89,23 +89,23 @@
 <div style="position: absolute; left: 724px; top: 920px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.60 s</div>
 <div style="position: absolute; left: 430px; top: 944px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with a log</div>
 <div style="position: absolute; left: 584px; top: 944px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
-<div style="position: absolute; left: 724px; top: 944px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.58 s</div>
+<div style="position: absolute; left: 724px; top: 944px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.57 s</div>
 <div style="position: absolute; left: 430px; top: 968px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with a contract</div>
 <div style="position: absolute; left: 584px; top: 968px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
-<div style="position: absolute; left: 724px; top: 968px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.59 s</div>
+<div style="position: absolute; left: 724px; top: 968px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.62 s</div>
 <div style="position: absolute; left: 430px; top: 992px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with both, and saving</div>
 <div style="position: absolute; left: 584px; top: 992px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
 <div style="position: absolute; left: 724px; top: 992px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.62 s</div>
-<div style="position: absolute; left: 430px; top: 1020px; width: 352px; font: 400 15px/20px Barlow; ">The differences in time are mostly noise.</div>
+<div style="position: absolute; left: 430px; top: 1020px; width: 352px; font: 400 15px/20px Barlow; ">The contract takes about 0.02 s. The rest is noise.</div>
 <div style="position: absolute; left: 806px; top: 852px; width: 352px; font: 400 15px/20px Barlow; ">A system that looks for what must not be. It can wait for a change, so it costs little:</div>
-<div style="position: absolute; left: 806px; top: 897px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for h: Health
-    where h.hp > h.full
-    on changed h { Broken += 1 }</div>
-<div style="position: absolute; left: 806px; top: 977px; width: 352px; font: 400 15px/20px Barlow; ">It can print, or stop the program. It runs while you develop. The program you ship does not import it.</div>
+<div style="position: absolute; left: 806px; top: 897px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for h: Health on changed h {
+  assert h.hp &lt;= h.full
+}</div>
+<div style="position: absolute; left: 806px; top: 977px; width: 352px; font: 400 15px/20px Barlow; ">Where it does not hold, the program stops and says which one. It runs while you develop. The program you ship does not import it.</div>
 <div style="position: absolute; left: 1182px; top: 852px; width: 361px; font: 400 15px/20px Barlow; ">Three things to know. <b>Place counts:</b> a log at the end of a frame sees the result, not the steps.</div>
 <div style="position: absolute; left: 1182px; top: 902px; width: 361px; font: 400 15px/20px Barlow; "><b>Reading is harmless, writing is not:</b> a system that changes robots is part of the simulation.</div>
 <div style="position: absolute; left: 1182px; top: 952px; width: 361px; font: 400 15px/20px Barlow; "><b>Not on the GPU yet:</b> what a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">gpu</span> system writes cannot wake an <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">on changed</span>.</div>
-<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Programs from examples/warehouse. The log, the contract and the runs were made for this poster, on 27 December 2026. Code is shortened where it says “..”.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Programs from examples/warehouse. The log and the runs were made for this poster, on 27 December 2026. Code is shortened where it says “..”.</div>
 <a class="hot" href="#programs" aria-label="More on: One warehouse, four programs" style="left: 34px; top: 134px; width: 1519px; height: 440px"></a>
 <a class="hot" href="#system" aria-label="More on: Everything else is one more system" style="left: 34px; top: 596px; width: 1519px; height: 196px"></a>
 <a class="hot" href="#switch" aria-label="More on: How do I switch them on?" style="left: 34px; top: 812px; width: 381px; height: 262px"></a>
@@ -172,7 +172,7 @@ system say() { put(&quot;frame {Clock.tick}: {Tally.brought} brought&quot;) }</p
 <section class="topic" id="topic-watching" data-about="What was measured, and how.">
 <h2>Does watching change it?</h2>
 <p>Every frame the hall makes one number of all its robots: where each is, what it is doing and what it has left. The digest is made of those of all frames. If one robot had stood one tile off in one frame, it would almost certainly be another.</p>
-<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; min-width: 440px; text-align: left"><tr><th>Program</th><th>Digest after 1,000 frames</th><th>Time</th></tr><tr><td>frame() alone</td><td><code>9097276711724061534</code></td><td>0.58 to 0.61 s</td></tr><tr><td>with a log of every frame</td><td><code>9097276711724061534</code></td><td>0.56 to 0.58 s</td></tr><tr><td>with a contract</td><td><code>9097276711724061534</code></td><td>0.58 to 0.59 s</td></tr><tr><td>with both, saving every 100</td><td><code>9097276711724061534</code></td><td>0.61 to 0.63 s</td></tr></table></div>
+<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; min-width: 440px; text-align: left"><tr><th>Program</th><th>Digest after 1,000 frames</th><th>Time</th></tr><tr><td>frame() alone</td><td><code>9097276711724061534</code></td><td>0.58 to 0.62 s</td></tr><tr><td>with a log of every frame</td><td><code>9097276711724061534</code></td><td>0.56 to 0.58 s</td></tr><tr><td>with a contract</td><td><code>9097276711724061534</code></td><td>0.62 to 0.63 s</td></tr><tr><td>with both, saving every 100</td><td><code>9097276711724061534</code></td><td>0.61 to 0.63 s</td></tr></table></div>
 <p>10,000 robots, seed 1, one thread, three runs of each on a Ryzen AI 9 HX 370. The log went to a file.</p>
 <h3>Why it holds</h3>
 <p>The log and the contract read robots and write only what is theirs. The compiler knows which systems write a field, so it can be looked up: <code>ent map</code> shows it.</p>
@@ -182,37 +182,33 @@ system say() { put(&quot;frame {Clock.tick}: {Tally.brought} brought&quot;) }</p
 </section>
 <section class="topic" id="topic-contracts" data-about="Rules that are checked while you develop.">
 <h2>What is a contract?</h2>
-<p>The hall has a rule: a tile holds one robot. Nothing in the language knows that. This module checks it:</p>
+<p>The hall has a rule: a tile holds one robot. Nothing in the language knows that. The module <code>contracts.ent</code> checks it:</p>
 <pre>import hall
-import console
-unique Broken: i32
 
-// A tile knows who stands on it. A robot that moved must be that one.
+// A tile holds one robot. Two on a tile are there because one of them went
+// where the other was, so to ask those that went is enough. (A tile's
+// `who` is the sum of the numbers of the robots on it: `step` in hall.ent.)
 system one_to_a_tile() {
   let width = 3 * (Hall.aisles - 1) + 1
   for r: Robot where r.go {
-    if let who = Spot(Tiles[r.y * width + r.x].tile).who {
-      if who != r.n + 1 { Broken += 1 }
-    }
-  }
-  if Broken &gt; 0 {
-    put_error(&quot;frame {Clock.tick}: {Broken} robots not alone on their tile&quot;)
-    exit_status(1)
+    assert let who = Spot(Tiles[r.y * width + r.x].tile).who
+    assert who == r.n + 1
   }
 }</pre>
 <p>To see it work, a system was added that puts robots in one corner at frame 300. The program stopped there:</p>
-<pre>frame 300: 8191 robots not alone on their tile</pre>
+<pre>ent: contracts.ent:13:5: does not hold: assert who == r.n + 1</pre>
+<p>An <code>assert</code> that does not hold ends the program with exit code 3, and says where it is written.</p>
 <h3>What a contract can look at</h3>
 <ul><li><b>A value</b>, such as health above its maximum.</li><li><b>What an entity is made of</b>: a box with a size, but without a <code>Stack</code>.</li><li><b>Several entities</b>: a robot, the tile it is on, and who the tile thinks is there.</li></ul>
 <h3>Only on a change</h3>
-<pre>for h: Health where h.hp &gt; h.full on changed h { Broken += 1 }
-for b: Box, s: Size without Stack on added Box { Broken += 1 }</pre>
+<pre>for h: Health on changed h { assert h.hp &lt;= h.full }
+for e, b: Box, s: Size on added Box { assert e.has(Stack) }</pre>
 <p>In a test with 1,000 foes the first of these looked at 1,000 of them once, at none while nothing changed, and at one after one was hit. The trigger must name all that can break the rule.</p>
 <h3>What to do when it is broken</h3>
-<p>Print it, stop, save the world to look at it later, or draw the entity in red. That is up to the program, not the contract’s module.</p>
+<p>An <code>assert</code> stops the program. A contract is a system like any other, so it can also print a line and go on, save the world to look at it later, or draw the entity in red.</p>
 <h3>What it cannot do</h3>
 <p>It finds a wrong state after it was written. It does not prevent it.</p>
-<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">reactive queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tests">tests</a></p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">reactive queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#assertions-in-a-program">assert</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/contracts.ent">contracts.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/checked.ent">checked.ent</a></p>
 </section>
 <section class="topic" id="topic-cost" data-about="Where adding a system does make a difference.">
 <h2>So it is all free?</h2>

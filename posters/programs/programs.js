@@ -19,7 +19,7 @@ schedule done() { result() }
 
 main {
   start()
-  loop { turn() } until Clock.tick >= Run.frames${on.check ? ' || Broken > 0' : ''}
+  loop { turn() } until Clock.tick >= Run.frames
   done()
 }`
 }
