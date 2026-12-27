@@ -87,6 +87,9 @@ else
   echo "warehouse: no film (build/warehouse/film/warehouse.mp4), the page's video is empty"
 fi
 cp "$here/index.html" "$out/index.html"
+# (The one-page designs: a poster each, whose parts open a closer look.)
+mkdir -p "$out/posters"
+cp -r "$here"/posters/. "$out/posters/"
 python3 tools/ent doc --html "$out/api.html"
 mkdir -p "$out/shots"
 cp "$here"/shots/*.webp "$out/shots/"
