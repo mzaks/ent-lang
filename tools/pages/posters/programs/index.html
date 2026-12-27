@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One world, many programs: a one-page design</title>
+<meta name="description" content="In ent-lang drawing, logging, saving and checking are systems like any other. One simulation becomes many programs, each put together in its main file.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<div style="position: absolute; left: 44px; top: 34px; width: 760px; font: 700 66px/72px 'Barlow Condensed'; white-space: nowrap">One world, many programs</div>
+<div style="position: absolute; left: 740px; top: 41px; width: 803px; font: 400 20px/28px Barlow">Components and systems are the building blocks of ent-lang. <b>What they add up to is decided last</b>, in the file with <b>main</b>.</div>
+<div style="position: absolute; left: 44px; top: 124px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 140px; width: 900px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">One warehouse, four programs</div>
+<div style="position: absolute; left: 44px; top: 180px; width: 1499px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">All four run the same hall of robots, <b>hall.ent</b>. It knows of none of them. A turn of each, from top to bottom:</div>
+<div style="position: absolute; left: 44px; top: 218px; width: 360px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">In the terminal</div>
+<div style="position: absolute; left: 44px; top: 249px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">warehouse.ent</div>
+<div style="position: absolute; left: 44px; top: 434px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">say()</div>
+<div style="position: absolute; left: 44px; top: 463px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">save_world()</div>
+<div style="position: absolute; left: 424px; top: 218px; width: 360px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">In a window</div>
+<div style="position: absolute; left: 424px; top: 249px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">show.ent</div>
+<div style="position: absolute; left: 424px; top: 286px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">begin()</div>
+<div style="position: absolute; left: 424px; top: 315px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">look()</div>
+<div style="position: absolute; left: 424px; top: 434px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">save_world()</div>
+<div style="position: absolute; left: 424px; top: 463px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">shelves()</div>
+<div style="position: absolute; left: 424px; top: 492px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">fleet()</div>
+<div style="position: absolute; left: 424px; top: 521px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">words()</div>
+<div style="position: absolute; left: 424px; top: 550px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">present()</div>
+<div style="position: absolute; left: 803px; top: 218px; width: 360px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">On a web page</div>
+<div style="position: absolute; left: 803px; top: 249px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">show.ent, built with <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--web</span></div>
+<div style="position: absolute; left: 803px; top: 286px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">begin()</div>
+<div style="position: absolute; left: 803px; top: 315px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">look()</div>
+<div style="position: absolute; left: 803px; top: 434px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">save_world()</div>
+<div style="position: absolute; left: 803px; top: 463px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">shelves()</div>
+<div style="position: absolute; left: 803px; top: 492px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">fleet()</div>
+<div style="position: absolute; left: 803px; top: 521px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">words()</div>
+<div style="position: absolute; left: 803px; top: 550px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">present()</div>
+<div style="position: absolute; left: 1183px; top: 218px; width: 360px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">In Python</div>
+<div style="position: absolute; left: 1183px; top: 249px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">env.ent, one line: <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">import hall</span></div>
+<div style="position: absolute; left: 1183px; top: 315px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">Python gives orders</div>
+<div style="position: absolute; left: 1183px; top: 434px; width: 360px; height: 26px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 26px; text-align: center; background: #e3f0f3; color: #15191c; ">Python reads the robots</div>
+<div style="position: absolute; left: 44px; top: 348px; width: 1499px; height: 82px; background: #0a6b86"></div>
+<div style="position: absolute; left: 60px; top: 354px; width: 600px; font: 700 32px/38px 'Barlow Condensed'; color: #fff">frame()</div>
+<div style="position: absolute; left: 60px; top: 392px; width: 300px; font: 400 16px/24px Barlow; color: #fff">hall.ent, in all four</div>
+<div style="position: absolute; left: 330px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">plan</div>
+<div style="position: absolute; left: 480px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">rings</div>
+<div style="position: absolute; left: 630px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">clear</div>
+<div style="position: absolute; left: 780px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">claim</div>
+<div style="position: absolute; left: 930px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">settle</div>
+<div style="position: absolute; left: 1080px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">step</div>
+<div style="position: absolute; left: 1230px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">hash</div>
+<div style="position: absolute; left: 1380px; top: 366px; width: 140px; height: 46px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 46px; text-align: center; background: #fff; color: #15191c; ">count</div>
+<div style="position: absolute; left: 44px; top: 586px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 602px; width: 900px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Everything else is one more system</div>
+<div style="position: absolute; left: 44px; top: 639px; width: 1499px; font: 400 15px/20px Barlow; font-size: 17px; line-height: 23px">No decorator, no injected logger, no aspects. The data is open, so a system can simply read it.</div>
+<div style="position: absolute; left: 44px; top: 672px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Draw it</div>
+<div style="position: absolute; left: 44px; top: 704px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for r: Robot {
+  .. Shapes += { x: x, y: y, .. }
+}</div>
+<div style="position: absolute; left: 424px; top: 672px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Log it</div>
+<div style="position: absolute; left: 424px; top: 704px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">put("frame {Clock.tick}: "
+  + "{Tally.brought} brought")</div>
+<div style="position: absolute; left: 803px; top: 672px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Save it</div>
+<div style="position: absolute; left: 803px; top: 704px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">save_world()
+  run_if Clock.tick % 100 == 0</div>
+<div style="position: absolute; left: 1183px; top: 672px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Check it</div>
+<div style="position: absolute; left: 1183px; top: 704px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for r: Robot where r.go { ..
+  if who != r.n + 1 {
+    Broken += 1 } }</div>
+<div style="position: absolute; left: 44px; top: 802px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“How do I switch them on?”</div>
+<div style="position: absolute; left: 430px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“Does watching change it?”</div>
+<div style="position: absolute; left: 806px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“What is a contract?”</div>
+<div style="position: absolute; left: 1182px; top: 818px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“So it is all free?”</div>
+<div style="position: absolute; left: 44px; top: 852px; width: 361px; font: 400 15px/20px Barlow; ">Write another main file, and name the systems you want in its schedule. Or ask while it runs:</div>
+<div style="position: absolute; left: 44px; top: 917px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">schedule turn() {
+  frame()
+  say() run_if Run.say > 0 && ..
+}</div>
+<div style="position: absolute; left: 44px; top: 1015px; width: 361px; font: 400 15px/20px Barlow; ">A system that no schedule names never runs.</div>
+<div style="position: absolute; left: 430px; top: 852px; width: 352px; font: 400 15px/20px Barlow; ">No. 10,000 robots, 1,000 frames, one thread. The number stands for where every robot was in every frame.</div>
+<div style="position: absolute; left: 430px; top: 920px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">frame() alone</div>
+<div style="position: absolute; left: 584px; top: 920px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
+<div style="position: absolute; left: 724px; top: 920px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.60 s</div>
+<div style="position: absolute; left: 430px; top: 944px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with a log</div>
+<div style="position: absolute; left: 584px; top: 944px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
+<div style="position: absolute; left: 724px; top: 944px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.58 s</div>
+<div style="position: absolute; left: 430px; top: 968px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with a contract</div>
+<div style="position: absolute; left: 584px; top: 968px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
+<div style="position: absolute; left: 724px; top: 968px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.59 s</div>
+<div style="position: absolute; left: 430px; top: 992px; width: 150px; font: 400 13px/17px Barlow; font-size: 14px">with both, and saving</div>
+<div style="position: absolute; left: 584px; top: 992px; width: 130px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; color: #0a6b86">909727..1534</div>
+<div style="position: absolute; left: 724px; top: 992px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">0.62 s</div>
+<div style="position: absolute; left: 430px; top: 1020px; width: 352px; font: 400 15px/20px Barlow; ">The differences in time are mostly noise.</div>
+<div style="position: absolute; left: 806px; top: 852px; width: 352px; font: 400 15px/20px Barlow; ">A system that looks for what must not be. It can wait for a change, so it costs little:</div>
+<div style="position: absolute; left: 806px; top: 897px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for h: Health
+    where h.hp > h.full
+    on changed h { Broken += 1 }</div>
+<div style="position: absolute; left: 806px; top: 977px; width: 352px; font: 400 15px/20px Barlow; ">It can print, or stop the program. It runs while you develop. The program you ship does not import it.</div>
+<div style="position: absolute; left: 1182px; top: 852px; width: 361px; font: 400 15px/20px Barlow; ">Three things to know. <b>Place counts:</b> a log at the end of a frame sees the result, not the steps.</div>
+<div style="position: absolute; left: 1182px; top: 902px; width: 361px; font: 400 15px/20px Barlow; "><b>Reading is harmless, writing is not:</b> a system that changes robots is part of the simulation.</div>
+<div style="position: absolute; left: 1182px; top: 952px; width: 361px; font: 400 15px/20px Barlow; "><b>Not on the GPU yet:</b> what a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">gpu</span> system writes cannot wake an <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">on changed</span>.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Programs from examples/warehouse. The log, the contract and the runs were made for this poster, on 27 December 2026. Code is shortened where it says “..”.</div>
+<a class="hot" href="#programs" aria-label="More on: One warehouse, four programs" style="left: 34px; top: 134px; width: 1519px; height: 440px"></a>
+<a class="hot" href="#system" aria-label="More on: Everything else is one more system" style="left: 34px; top: 596px; width: 1519px; height: 196px"></a>
+<a class="hot" href="#switch" aria-label="More on: How do I switch them on?" style="left: 34px; top: 812px; width: 381px; height: 262px"></a>
+<a class="hot" href="#watching" aria-label="More on: Does watching change it?" style="left: 420px; top: 812px; width: 372px; height: 262px"></a>
+<a class="hot" href="#contracts" aria-label="More on: What is a contract?" style="left: 796px; top: 812px; width: 372px; height: 262px"></a>
+<a class="hot" href="#cost" aria-label="More on: So it is all free?" style="left: 1172px; top: 812px; width: 381px; height: 262px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-programs" data-about="Put a program together, and see its main file.">
+<h2>One warehouse, four programs</h2>
+<p>Choose what the program should do besides running the hall. This is all that has to be written for it:</p>
+<div class="try"><div class="row"><button type="button" data-part="log">Log it</button><button type="button" data-part="check">Check it</button><button type="button" data-part="save">Save it</button></div><pre id="main"></pre><output id="mainsay" aria-live="polite"></output></div>
+<p>All eight combinations were built and run, and gave the same result.</p>
+<h3>The four there are</h3>
+<ul><li><b>Terminal.</b> <code>warehouse.ent</code> runs so many frames and prints numbers. It is for measuring.</li><li><b>Window.</b> <code>show.ent</code> draws the hall, takes keys, and goes back in time by loading saved worlds.</li><li><b>Web page.</b> The same file, built with <code>ent build --web</code>. <a href="https://mzaks.github.io/ent-lang/warehouse/hall/">See it run</a>.</li><li><b>Python.</b> <code>env.ent</code> has one line, <code>import hall</code>. Built with <code>--shared</code> it is a library, and a policy written in Python tells the robots which station to go to.</li></ul>
+<h3>Who decides what belongs together</h3>
+<p>A class decides early: its data and what can be done with it are one thing from then on. Here the parts stay apart, and the main file picks among them. You start from small pieces that work and put them together, not from a plan of the whole that you fill in.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/README.md">the warehouse</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/warehouse.ent">warehouse.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/show.ent">show.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/env.ent">env.ent</a></p>
+</section>
+<section class="topic" id="topic-system" data-about="Drawing, logging, saving, checking.">
+<h2>Everything else is one more system</h2>
+<p>Some concerns touch every part of a program. With objects they are awkward: to log what happens, the logger has to get into the methods. That is what decorators, dependency injection and aspects are for.</p>
+<p>Here nobody has to let the logger in. This is the whole module:</p>
+<pre>import hall
+import console
+system say() { put(&quot;frame {Clock.tick}: {Tally.brought} brought&quot;) }</pre>
+<h3>Even drawing</h3>
+<p>The robots do not draw themselves. The system <code>fleet</code> goes over all of them and says where a shape goes. Without it the simulation is the same, only nobody sees it.</p>
+<pre>system fleet() {
+  ..
+  for r: Robot {
+    let x = (r.x as f32 - View.ox) * s + pad
+    let y = TOP + (r.y as f32 - View.oy) * s + pad
+    .. Shapes += { x: x, y: y, w: size, h: size, .. }
+  }
+}</pre>
+<h3>Only when something happened</h3>
+<p>Such systems can be reactive. With <code>on changed</code> or <code>on added</code> a <code>for</code> visits only what changed since it last ran. The library <code>layout</code> works that way: it places again only the boxes that need it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/show.ent">show.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">reactive queries</a></p>
+</section>
+<section class="topic" id="topic-switch" data-about="Another main file, or a condition.">
+<h2>How do I switch them on?</h2>
+<h3>When you build: another main file</h3>
+<p>A schedule is a list of systems, in order. A second program imports the same modules and has another list. What it does not import is not in it.</p>
+<pre>schedule turn() {
+  frame()
+  one_to_a_tile()   // only in the development program
+}</pre>
+<h3>While it runs: a condition</h3>
+<p>This is from <code>warehouse.ent</code>. Started with <code>say=0</code> it prints nothing:</p>
+<pre>schedule turn() run_if Clock.tick &lt; Run.frames {
+  frame()
+  say() run_if Run.say &gt; 0 &amp;&amp; Clock.tick % Run.say == 0
+  saving() run_if Run.keep &gt; 0 &amp;&amp; Clock.tick % Run.keep == 0
+  save_world() run_if Run.keep &gt; 0 &amp;&amp; Clock.tick % Run.keep == 0
+}</pre>
+<h3>Which one</h3>
+<p>A condition if the person running the program should choose. Another main file if what is left out should not be in the program at all.</p>
+<p>In <code>examples/parking</code> twelve programs share the module <code>park</code>. Ten of them are checks.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#schedules">schedules</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/given.ent">given.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/parking">parking</a></p>
+</section>
+<section class="topic" id="topic-watching" data-about="What was measured, and how.">
+<h2>Does watching change it?</h2>
+<p>Every frame the hall makes one number of all its robots: where each is, what it is doing and what it has left. The digest is made of those of all frames. If one robot had stood one tile off in one frame, it would almost certainly be another.</p>
+<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; min-width: 440px; text-align: left"><tr><th>Program</th><th>Digest after 1,000 frames</th><th>Time</th></tr><tr><td>frame() alone</td><td><code>9097276711724061534</code></td><td>0.58 to 0.61 s</td></tr><tr><td>with a log of every frame</td><td><code>9097276711724061534</code></td><td>0.56 to 0.58 s</td></tr><tr><td>with a contract</td><td><code>9097276711724061534</code></td><td>0.58 to 0.59 s</td></tr><tr><td>with both, saving every 100</td><td><code>9097276711724061534</code></td><td>0.61 to 0.63 s</td></tr></table></div>
+<p>10,000 robots, seed 1, one thread, three runs of each on a Ryzen AI 9 HX 370. The log went to a file.</p>
+<h3>Why it holds</h3>
+<p>The log and the contract read robots and write only what is theirs. The compiler knows which systems write a field, so it can be looked up: <code>ent map</code> shows it.</p>
+<h3>What it does not say</h3>
+<p>That watching never costs time. A system that goes over all robots every frame has to do that work. Here it is small next to what the hall does.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/hall.ent">hall.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md">ent map</a></p>
+</section>
+<section class="topic" id="topic-contracts" data-about="Rules that are checked while you develop.">
+<h2>What is a contract?</h2>
+<p>The hall has a rule: a tile holds one robot. Nothing in the language knows that. This module checks it:</p>
+<pre>import hall
+import console
+unique Broken: i32
+
+// A tile knows who stands on it. A robot that moved must be that one.
+system one_to_a_tile() {
+  let width = 3 * (Hall.aisles - 1) + 1
+  for r: Robot where r.go {
+    if let who = Spot(Tiles[r.y * width + r.x].tile).who {
+      if who != r.n + 1 { Broken += 1 }
+    }
+  }
+  if Broken &gt; 0 {
+    put_error(&quot;frame {Clock.tick}: {Broken} robots not alone on their tile&quot;)
+    exit_status(1)
+  }
+}</pre>
+<p>To see it work, a system was added that puts robots in one corner at frame 300. The program stopped there:</p>
+<pre>frame 300: 8191 robots not alone on their tile</pre>
+<h3>What a contract can look at</h3>
+<ul><li><b>A value</b>, such as health above its maximum.</li><li><b>What an entity is made of</b>: a box with a size, but without a <code>Stack</code>.</li><li><b>Several entities</b>: a robot, the tile it is on, and who the tile thinks is there.</li></ul>
+<h3>Only on a change</h3>
+<pre>for h: Health where h.hp &gt; h.full on changed h { Broken += 1 }
+for b: Box, s: Size without Stack on added Box { Broken += 1 }</pre>
+<p>In a test with 1,000 foes the first of these looked at 1,000 of them once, at none while nothing changed, and at one after one was hit. The trigger must name all that can break the rule.</p>
+<h3>What to do when it is broken</h3>
+<p>Print it, stop, save the world to look at it later, or draw the entity in red. That is up to the program, not the contract’s module.</p>
+<h3>What it cannot do</h3>
+<p>It finds a wrong state after it was written. It does not prevent it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">reactive queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tests">tests</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="Where adding a system does make a difference.">
+<h2>So it is all free?</h2>
+<h3>Place counts</h3>
+<p>Systems run in the order of the schedule, or as if they did. A log after <code>frame()</code> sees what the frame came to. If a robot’s battery falls and is charged within one frame, that log does not see it fall. Put it between two systems, and it sees what is there at that moment.</p>
+<h3>Reading and writing</h3>
+<p>Systems that only read can come and go. One that writes to a robot is part of the simulation, even if it is called <code>debug</code>. Going back in time in <code>show.ent</code> replaces the world, so it too does more than watch.</p>
+<h3>Reactive systems have a price elsewhere</h3>
+<p>For <code>on changed</code> the program keeps a note of what was changed. The systems that write pay for that, but only in programs that have such a reader.</p>
+<h3>Not on the GPU yet</h3>
+<p>These notes are kept on the CPU. A <code>gpu</code> system may not write what an <code>on changed</code> waits for: the program does not compile, even if it is built for the CPU. The hall’s systems are of that kind. This is why the contract here goes over the robots that moved, <code>where r.go</code>, and is not reactive.</p>
+<h3>Everything shares one world</h3>
+<p>Names and capacities are shared as well. Two modules with a component of the same name need the module’s name in front.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md">when effects become visible</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-on-the-gpu">systems on the GPU</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#modules">modules</a></p>
+</section>
+</main>
+<script src="../poster.js"></script>
+<script src="programs.js"></script>
+</body>
+</html>
