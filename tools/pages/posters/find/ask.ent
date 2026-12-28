@@ -1,0 +1,90 @@
+// The program behind "Does it always pay?" on the poster: 100,000 people,
+// 100 of them change each frame, and each question is asked 50 times.
+// Without the lines that end in //I there are no indexes, and the answer is
+// the same.
+//
+//   tools/ent build tools/pages/posters/find/ask.ent -o ask
+import console
+import clock
+import wyhash
+
+enum Mood { Well, Ill, Over }
+component Person { number: i64, score: i32, mood: Mood, n: i64 } capacity 100000
+component Met { hub: i32 } capacity 100000
+relation (Person)-[Knows { weight: i32 }]->(Person) capacity 2000000
+
+index ByNumber of Person by number hash      //I
+index ByScore of Person by score             //I
+index ByMood of Person by mood partition     //I
+index Close of Knows by weight                //I
+
+unique T { at: f64, sum: i64, round: i32, hub: entity, who: f64, top: f64, ill: f64, ends: f64 }
+buffer All { who: entity } capacity 100000
+
+proc now() -> f64 { wait_until(0.0) }
+fn number_of(n: i64) -> i64 { (wyrand(17, n) >> 1) as i64 }
+
+system people() {
+  for i in 0..100000 {
+    let n = i as i64
+    let e = spawn { Person { number: number_of(n), score: wyrand_below(18, n, 1000000) as i32,
+                     mood: if wyrand_below(19, n, 100) == 0 { Mood.Ill } else { Mood.Well }, n: n }, Met { hub: 0 } }
+    All += { who: e }
+  }
+  T.hub = All[0].who
+}
+system friends() {
+  for e, p: Person {
+    let many = if p.n % 1000 == 0 { 1000 } else { 15 }
+    for i in 0..many {
+      let o = All[wyrand_below(20 + p.n as u64, i as i64, 100000)].who
+      connect (e)-[Knows { weight: wyrand_below(21 + p.n as u64, i as i64, 1000000) as i32 }]->(o)
+    }
+    if p.n % 7 == 0 { connect (e)-[Knows { weight: 0 }]->(All[0].who) }
+  }
+}
+system change() {
+  T.round += 1
+  let r = T.round as u64 * 1000
+  for i in 0..100 {
+    let at = wyrand_below(r, i as i64, 100000) as i64
+    let score = wyrand_below(r + 1, i as i64, 1000000) as i32
+    for p: mut Person where p.n == at {
+      p.score = score
+      p.mood = if p.mood == Mood.Ill { Mood.Over } else { Mood.Ill }
+    }
+  }
+}
+system start() { T.at = now() }
+system who(i: i64) {
+  let n = number_of((i * 7919 + T.round as i64) % 100000)
+  for p: Person where p.number == n { T.sum += p.score as i64 }
+}
+system who_done() { T.who += now() - T.at }
+system top(i: i64) {
+  T.sum += 0 * len(ByScore) as i64             //I
+  let below = 1000000 - i as i32 * 1000
+  for p: Person by p.score to below last 10 { T.sum += p.n * 3 }
+}
+system top_done() { T.top += now() - T.at }
+system ill(i: i64) {
+  for p: Person where p.mood == Mood.Ill { T.sum += p.n * (5 + i) }
+}
+system ill_done() { T.ill += now() - T.at }
+system ends(i: i64) {
+  for e, p: Person, m: mut Met where p.n % 100 == i {
+    var c = 0
+    for (e)-[k: Knows]->(v) by k.weight last 3 { c += k.weight }
+    m.hub += c
+  }
+}
+system ends_done() { T.ends += now() - T.at for m: Met { T.sum += m.hub as i64 * 7 } }
+system say() {
+  let r = 1000000.0 / T.round as f64
+  put("50: who {T.who * r} us, top {T.top * r} us, ill {T.ill * r} us, edges {T.ends * r} us")
+  put("answer {T.sum}")
+}
+schedule setup() { people() friends() }
+schedule round() { change() start() who(0) who(1) who(2) who(3) who(4) who(5) who(6) who(7) who(8) who(9) who(10) who(11) who(12) who(13) who(14) who(15) who(16) who(17) who(18) who(19) who(20) who(21) who(22) who(23) who(24) who(25) who(26) who(27) who(28) who(29) who(30) who(31) who(32) who(33) who(34) who(35) who(36) who(37) who(38) who(39) who(40) who(41) who(42) who(43) who(44) who(45) who(46) who(47) who(48) who(49) who_done() start() top(0) top(1) top(2) top(3) top(4) top(5) top(6) top(7) top(8) top(9) top(10) top(11) top(12) top(13) top(14) top(15) top(16) top(17) top(18) top(19) top(20) top(21) top(22) top(23) top(24) top(25) top(26) top(27) top(28) top(29) top(30) top(31) top(32) top(33) top(34) top(35) top(36) top(37) top(38) top(39) top(40) top(41) top(42) top(43) top(44) top(45) top(46) top(47) top(48) top(49) top_done() start() ill(0) ill(1) ill(2) ill(3) ill(4) ill(5) ill(6) ill(7) ill(8) ill(9) ill(10) ill(11) ill(12) ill(13) ill(14) ill(15) ill(16) ill(17) ill(18) ill(19) ill(20) ill(21) ill(22) ill(23) ill(24) ill(25) ill(26) ill(27) ill(28) ill(29) ill(30) ill(31) ill(32) ill(33) ill(34) ill(35) ill(36) ill(37) ill(38) ill(39) ill(40) ill(41) ill(42) ill(43) ill(44) ill(45) ill(46) ill(47) ill(48) ill(49) ill_done() start() ends(0) ends(1) ends(2) ends(3) ends(4) ends(5) ends(6) ends(7) ends(8) ends(9) ends(10) ends(11) ends(12) ends(13) ends(14) ends(15) ends(16) ends(17) ends(18) ends(19) ends(20) ends(21) ends(22) ends(23) ends(24) ends(25) ends(26) ends(27) ends(28) ends(29) ends(30) ends(31) ends(32) ends(33) ends(34) ends(35) ends(36) ends(37) ends(38) ends(39) ends(40) ends(41) ends(42) ends(43) ends(44) ends(45) ends(46) ends(47) ends(48) ends(49) ends_done() }
+schedule done() { say() }
+main { setup() loop { round() } until T.round >= 40 done() }
