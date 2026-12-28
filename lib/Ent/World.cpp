@@ -1187,9 +1187,9 @@ FailureOr<WorldLayout> WorldLayout::compute(ModuleOp module) {
           relation.slotOffset = place(offsetBytes, edges);
       }
       // (Edges changed since the last sort anew, why the last mending did
-      // not mend, what mending moved, and the keys the runs are given up to:
-      // see devices/edges.c's SPEC_MENDS.)
-      relation.mendsOffset = place(8, 4);
+      // not mend, what mending moved, the keys the runs are given up to, and
+      // whether the room in them pays: see devices/edges.c's SPEC_MENDS.)
+      relation.mendsOffset = place(8, 7);
     }
     // The orders an index of the relation keeps, where loops read them:
     // by its field (`by s.field`) or by the other end (`where v == b`), in

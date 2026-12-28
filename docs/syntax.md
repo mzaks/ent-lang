@@ -3258,9 +3258,17 @@ has some (every entity has room, also one with no edges yet: in a graph
 that grows, the new entities' runs). All of them are sorted anew where
 more than a sixteenth of the edges changed since that was last done, or
 where taking room from other runs since has moved about as much as a
-sort anew would (every entity and edge); `ENT_EDGES_ANEW=1` in the environment sorts anew every time, to
-hold the two against each other. (A program run by a C host keeps its
-edges side by side, as its header says.)
+sort anew would (every entity and edge); `ENT_EDGES_ANEW=1` in the
+environment sorts anew every time, to hold the two against each other. (A
+program run by a C host keeps its edges side by side, as its header says.)
+
+The room comes out of the relation's `capacity`: half of what it has
+beyond its edges. So give a relation that changes more than it holds. Of
+100,000 people with a home each, 100 move, and the next loop over their
+homes takes 0.72 ms with a capacity of 100,200, 0.44 with 110,000 and
+0.25 with 125,000; sorted anew every time it is 0.53. Where the room is
+used up again after a few changes, as in a table that is nearly full,
+ent-lang stops giving it and sorts anew, and tries again ever more seldom.
 
 When this is done: where a `for` that connects or disconnects ends (and
 when a schedule starts, for what the host connected). But a relation

@@ -27,6 +27,14 @@
 // partition, gives none; ent_edges_squeeze takes it out where the table is
 // full while edges are connected.
 //
+// Giving the runs room costs several sorts, and pays only where some
+// mendings hold before the room is used up. In a table that is nearly full
+// there is little to give. So where a run was without room again before
+// HELD_ENOUGH held, the next sorts give none, and the mendings between them
+// are not tried: PAUSE_FIRST of them, twice as many each time it did not
+// pay again, up to PAUSE_MOST.
+// (The order is the same either way.)
+//
 // With ENT_EDGES_ANEW=1 in the environment it is always sorted anew.
 //
 // The spec: what the generated code knows of the relation, byte offsets in
@@ -57,8 +65,9 @@ enum {
   SPEC_TARGET_COPY, // capacity ids
   SPEC_MENDS,       // i64s: edges changed since the last sort anew, why
                     // the last mending did not mend (WHY_*), how much
-                    // mending moved since to make room, and the keys the
-                    // runs are given up to (see SPEC_NEXT_SLOT)
+                    // mending moved since to make room, the keys the
+                    // runs are given up to (see SPEC_NEXT_SLOT), and what
+                    // the room given was worth (MENDS_HELD and on)
   SPEC_NEXT_SLOT,   // 0, or where the i64 is that says how many slots
                     // were handed out: the runs are then the keys' of
                     // those alone (lib/Ent/Transforms/LowerToLoops.cpp,
@@ -73,6 +82,13 @@ enum {
 // had no room; or why it is to be: room was taken from far runs
 // (crowded), which a sort that gives room again spares the next ones.
 enum { WHY_NONE, WHY_MANY, WHY_ROOM, WHY_CROWDED };
+
+// Of the i64s at SPEC_MENDS, those that say whether room pays: 0 where the
+// runs were given none, else one more than the mendings that held since;
+// how many sorts anew are still to come without trying to mend; and how
+// many it were the last time.
+enum { MENDS_HELD = 4, MENDS_PAUSE, MENDS_PAUSED };
+enum { HELD_ENOUGH = 8, PAUSE_FIRST = 8, PAUSE_MOST = 512 };
 
 typedef struct {
   char *arena;
@@ -266,7 +282,7 @@ void ent_edges_dense(char *arena, const int64_t *spec) {
     slots_from(&e, 0, off(&e, SPEC_INDEX, e.keys));
   }
   int64_t *mends = (int64_t *)(arena + spec[SPEC_MENDS]);
-  mends[0] = mends[2] = 0;
+  mends[0] = mends[2] = mends[MENDS_HELD] = 0;
 }
 
 // ent_edges_dense for the keys from `from` to `to` (not in) alone: built
@@ -288,7 +304,7 @@ void ent_edges_dense_window(char *arena, const int64_t *spec, int32_t index,
     slots_from(&e, off(&e, SPEC_INDEX, from), off(&e, SPEC_INDEX, to));
   }
   int64_t *mends = (int64_t *)(arena + spec[SPEC_MENDS]);
-  mends[0] = mends[2] = 0;
+  mends[0] = mends[2] = mends[MENDS_HELD] = 0;
 }
 
 // New starts for runs of `lengths` (keys of them) with room after each:
@@ -388,6 +404,7 @@ void ent_edges_spread(char *arena, const int64_t *spec) {
   free(starts);
   free(lengths);
   mends[0] = mends[2] = 0;
+  mends[MENDS_HELD] = 1;
 }
 
 // Where in its target's run of the index the edge at `p` of the table is:
@@ -546,21 +563,13 @@ static int room_in_index(const Edges *e, int64_t t, int64_t *moved,
   }
 }
 
-int32_t ent_edges_mend(char *arena, const int64_t *spec) {
-  // (ENT_EDGES_ANEW=1: always sorted anew, to hold mending against.)
-  static int anew = -1;
-  if (anew < 0) {
-    const char *said = getenv("ENT_EDGES_ANEW");
-    anew = said && said[0] == '1';
-  }
-  int64_t *mends = (int64_t *)(arena + spec[SPEC_MENDS]);
+// Mends the table: 0, or 1 where it is to be sorted anew (mends[1] why).
+static int32_t mend(char *arena, const int64_t *spec, int64_t *mends) {
   if (mends[1] == WHY_CROWDED) {
     mends[1] = WHY_ROOM;
     return 1;
   }
   mends[1] = WHY_MANY;
-  if (anew)
-    return 1;
   Edges e = edges_of(arena, spec);
   int64_t *count = (int64_t *)(arena + spec[SPEC_COUNT]);
   int64_t used = off(&e, SPEC_SORTED, e.keys);
@@ -664,6 +673,41 @@ int32_t ent_edges_mend(char *arena, const int64_t *spec) {
   mends[2] += borrowed;
   mends[1] = mends[2] > cost / 2 ? WHY_CROWDED : WHY_NONE;
   return 0;
+}
+
+int32_t ent_edges_mend(char *arena, const int64_t *spec) {
+  // (ENT_EDGES_ANEW=1: always sorted anew, to hold mending against.)
+  static int anew = -1;
+  if (anew < 0) {
+    const char *said = getenv("ENT_EDGES_ANEW");
+    anew = said && said[0] == '1';
+  }
+  int64_t *mends = (int64_t *)(arena + spec[SPEC_MENDS]);
+  if (anew || mends[MENDS_PAUSE] > 0) {
+    if (!anew)
+      mends[MENDS_PAUSE]--;
+    mends[1] = WHY_MANY;
+    return 1;
+  }
+  int32_t failed = mend(arena, spec, mends);
+  if (!mends[MENDS_HELD]) // (No room was given that could pay.)
+    return failed;
+  if (!failed) {
+    mends[MENDS_HELD]++;
+    return 0;
+  }
+  if (mends[MENDS_HELD] > HELD_ENOUGH)
+    mends[MENDS_PAUSED] = 0;
+  // (Enough held, or it was not for want of room: too much changed.)
+  if (mends[MENDS_HELD] > HELD_ENOUGH || mends[1] != WHY_ROOM)
+    return 1;
+  // The room did not pay: this sort gives none, and the next ones neither.
+  int64_t pause = mends[MENDS_PAUSED] ? 2 * mends[MENDS_PAUSED] : PAUSE_FIRST;
+  if (pause > PAUSE_MOST)
+    pause = PAUSE_MOST;
+  mends[MENDS_PAUSE] = mends[MENDS_PAUSED] = pause;
+  mends[1] = WHY_MANY;
+  return 1;
 }
 
 // The table full while edges are connected: the room taken out of the

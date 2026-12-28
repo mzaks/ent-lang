@@ -1,0 +1,20 @@
+// A relation that changes every step while its table is nearly full. To
+// mend it in place every entity's edges need room after them
+// (devices/edges.c); there is little to give, and giving it costs more
+// than a sort. So that is given up soon and tried again ever more seldom
+// (before: 311 times in 1000 rounds), where a table with some room is
+// mended as ever. The order is the same.
+// RUN: clang -O1 -Wall -Werror %S/Inputs/edges_room.c -o %t && %t | FileCheck %s
+
+// CHECK: nearly full: 1000 rounds, mended 20, room given 7, wrong 0
+// CHECK-NEXT: some room: 1000 rounds, mended 872, room given 64, wrong 0
+// CHECK-NEXT: plenty: 1000 rounds, mended 892, room given 54, wrong 0
+
+// The same in a program: what its loops find, with the table nearly full,
+// is what they find where there is plenty of room.
+// RUN: sed 's/capacity 40000/capacity 12400/' %S/Inputs/edges_mend.ent > %t.ent
+// RUN: %ent run %S/Inputs/edges_mend.ent 2>/dev/null > %t.plenty
+// RUN: %ent run %t.ent 2>/dev/null > %t.full
+// RUN: %ent run --parallel %t.ent 2>/dev/null > %t.all
+// RUN: cmp %t.full %t.plenty
+// RUN: cmp %t.all %t.plenty
