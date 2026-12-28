@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who does the work?: a one-page design</title>
+<meta name="description" content="How an ent-lang loop is shared among the cores: with OpenMP, with threads of our own, or not at all. What is different, what was measured, and when to use which.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+#runs h3 { margin: 16px 0 6px; }
+.best { color: var(--ram); }
+.lane { position: relative; height: 18px; margin: 3px 0; background: #f1f5f6; }
+.lane * { position: absolute; top: 0; height: 18px; }
+.lane b { background: var(--ram); border-right: 2px solid #fff; box-sizing: border-box; }
+.lane i { background: var(--line); }
+.lane u { width: 3px; background: var(--hot); }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 12</small>Who does the work?</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A big loop can be shared among all cores. There are two ways to do it: OpenMP, and threads of our own. <b>The result is the same. The time is not.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 700px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A loop is cut into stretches</div>
+<svg role="img" aria-label="A million entities in four stretches" width="700" height="34" viewBox="0 0 700 34" style="position: absolute; left: 44px; top: 186px; display: block; overflow: visible"><rect x="0" y="0" width="172" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="86" y="23" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the first 250,000</text><rect x="176" y="0" width="172" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="262" y="23" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the next</text><rect x="352" y="0" width="172" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="438" y="23" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the next</text><rect x="528" y="0" width="172" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="614" y="23" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the last</text></svg>
+<div style="position: absolute; left: 44px; top: 232px; width: 700px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A million entities, four threads: each does a stretch. That is allowed because in a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for</span> nobody sees what the others are doing. So nothing has to be locked.</div>
+<div style="position: absolute; left: 790px; top: 136px; width: 753px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">You write nothing for it</div>
+<div style="position: absolute; left: 790px; top: 186px; width: 753px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --parallel game.ent                  <b style="color: #d1431c">OpenMP</b>
+ent build --parallel --threads=ent game.ent    <b style="color: #d1431c">our own threads</b></div>
+<div style="position: absolute; left: 790px; top: 250px; width: 753px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The program stays as it is. The compiler cuts the loops in both cases. Only who takes a stretch, and when, is different.</div>
+<div style="position: absolute; left: 44px; top: 302px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 312px; width: 737px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">OpenMP: everyone has a share</div>
+<svg role="img" aria-label="OpenMP: everyone has a share" width="737" height="126" viewBox="0 0 737 126" style="position: absolute; left: 44px; top: 366px; display: block; overflow: visible"><text x="0" y="16" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 1</text><rect x="92" y="0" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="43" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 2</text><rect x="92" y="27" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="70" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 3</text><rect x="92" y="54" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="97" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 4</text><rect x="92" y="81" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><rect x="92.0" y="0" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="162.5" y="16" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="110.8" y="27" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="181.3" y="43" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="110.8" y="54" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="181.3" y="70" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="92" y="81" width="392.8" height="22" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="289.4" y="97" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">held up by another program</text><rect x="486.8" y="81" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="557.3" y="97" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><text x="370.5" y="16" fill="#d1431c" text-anchor="middle" style="font: 600 13px Barlow">waits</text><text x="379.90000000000003" y="43" fill="#d1431c" text-anchor="middle" style="font: 600 13px Barlow">waits</text><text x="379.90000000000003" y="70" fill="#d1431c" text-anchor="middle" style="font: 600 13px Barlow">waits</text><rect x="625.8000000000001" y="-6" width="5" height="118" fill="#15191c" stroke="none" stroke-width="2"/><text x="619.8000000000001" y="122" fill="#15191c" text-anchor="end" style="font: 600 14px Barlow">done</text></svg>
+<div style="position: absolute; left: 44px; top: 500px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Who gets what?</b></div>
+<div style="position: absolute; left: 194px; top: 500px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Each thread always the same stretch. Its rows are still in its cache.</div>
+<div style="position: absolute; left: 44px; top: 524px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>How many threads?</b></div>
+<div style="position: absolute; left: 194px; top: 524px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">All of them, once the loop is big enough.</div>
+<div style="position: absolute; left: 44px; top: 548px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>When is it done?</b></div>
+<div style="position: absolute; left: 194px; top: 548px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">When the last one has come and done its share.</div>
+<div style="position: absolute; left: 806px; top: 312px; width: 737px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Ours: who is free takes what is left</div>
+<svg role="img" aria-label="Ours: who is free takes what is left" width="737" height="126" viewBox="0 0 737 126" style="position: absolute; left: 806px; top: 366px; display: block; overflow: visible"><text x="0" y="16" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 1</text><rect x="92" y="0" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="43" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 2</text><rect x="92" y="27" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="70" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 3</text><rect x="92" y="54" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><text x="0" y="97" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">thread 4</text><rect x="92" y="81" width="600" height="22" fill="#f1f5f6" stroke="none" stroke-width="2"/><rect x="92.0" y="0" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="162.5" y="16" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="110.8" y="27" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="181.3" y="43" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="110.8" y="54" width="139.0" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="181.3" y="70" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">its own</text><rect x="233.0" y="0" width="139.0" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="303.5" y="16" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">that of 4</text><rect x="92" y="81" width="392.8" height="22" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="289.4" y="97" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">held up by another program</text><rect x="372.0" y="-6" width="5" height="118" fill="#15191c" stroke="none" stroke-width="2"/><text x="382.0" y="122" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">done</text></svg>
+<div style="position: absolute; left: 806px; top: 500px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Who gets what?</b></div>
+<div style="position: absolute; left: 956px; top: 500px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Its own stretch first, if still there. Then whatever is left.</div>
+<div style="position: absolute; left: 806px; top: 524px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>How many threads?</b></div>
+<div style="position: absolute; left: 956px; top: 524px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It tries: all, 8, 4, 2, 1. And keeps what was fastest.</div>
+<div style="position: absolute; left: 806px; top: 548px; width: 160px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>When is it done?</b></div>
+<div style="position: absolute; left: 956px; top: 548px; width: 587px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">When no piece is left. Nobody waits for a late one.</div>
+<div style="position: absolute; left: 792px; top: 320px; width: 2px; height: 246px; background: #aab4b9"></div>
+<div style="position: absolute; left: 44px; top: 584px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 594px; width: 700px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">One small loop, five times</div>
+<div style="position: absolute; left: 44px; top: 636px; width: 740px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Gravity and movement for each entity. Microseconds for one time through.</div>
+<div style="position: absolute; left: 424px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">one core</div>
+<div style="position: absolute; left: 544px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">OpenMP</div>
+<div style="position: absolute; left: 664px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">ours</div>
+<div style="position: absolute; left: 44px; top: 687px; width: 380px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">10,000 entities</div>
+<div style="position: absolute; left: 424px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">0.7</div>
+<div style="position: absolute; left: 544px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">2.1</div>
+<div style="position: absolute; left: 664px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">0.8</div>
+<div style="position: absolute; left: 44px; top: 716px; width: 380px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">100,000</div>
+<div style="position: absolute; left: 424px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">12</div>
+<div style="position: absolute; left: 544px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">3.6</div>
+<div style="position: absolute; left: 664px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">4</div>
+<div style="position: absolute; left: 44px; top: 745px; width: 380px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">1,000,000</div>
+<div style="position: absolute; left: 424px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">209</div>
+<div style="position: absolute; left: 544px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">26</div>
+<div style="position: absolute; left: 664px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">25</div>
+<div style="position: absolute; left: 44px; top: 774px; width: 380px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">1,000,000, four cores are busy with something else</div>
+<div style="position: absolute; left: 424px; top: 771px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">200</div>
+<div style="position: absolute; left: 544px; top: 771px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">2,240</div>
+<div style="position: absolute; left: 664px; top: 771px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">128</div>
+<div style="position: absolute; left: 44px; top: 803px; width: 380px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">100,000, four programs at once, each</div>
+<div style="position: absolute; left: 424px; top: 800px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">12</div>
+<div style="position: absolute; left: 544px; top: 800px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">128</div>
+<div style="position: absolute; left: 664px; top: 800px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">24</div>
+<div style="position: absolute; left: 840px; top: 594px; width: 700px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">And whole programs</div>
+<div style="position: absolute; left: 840px; top: 636px; width: 700px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Seconds for a run. Here loops are only a part of the work.</div>
+<div style="position: absolute; left: 1183px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">one core</div>
+<div style="position: absolute; left: 1303px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">OpenMP</div>
+<div style="position: absolute; left: 1423px; top: 662px; width: 112px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: center">ours</div>
+<div style="position: absolute; left: 840px; top: 687px; width: 343px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">32,000 atoms, 100 steps</div>
+<div style="position: absolute; left: 1183px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">0.83</div>
+<div style="position: absolute; left: 1303px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">0.18</div>
+<div style="position: absolute; left: 1423px; top: 684px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">0.19</div>
+<div style="position: absolute; left: 840px; top: 716px; width: 343px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">An epidemic, a million people, 100 days</div>
+<div style="position: absolute; left: 1183px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">11.5</div>
+<div style="position: absolute; left: 1303px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">3.5</div>
+<div style="position: absolute; left: 1423px; top: 713px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">3.6</div>
+<div style="position: absolute; left: 840px; top: 745px; width: 343px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">A maze of 39,600 memristors, 3.1 ms</div>
+<div style="position: absolute; left: 1183px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">39.5</div>
+<div style="position: absolute; left: 1303px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #e3f0f3; color: #15191c">41</div>
+<div style="position: absolute; left: 1423px; top: 742px; width: 112px; height: 24px; font: 600 15px/24px Barlow; text-align: center; background: #0a6b86; color: #fff">18.3</div>
+<div style="position: absolute; left: 840px; top: 778px; width: 703px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The maze has many loops, and most are small. There it pays to try how many threads each should have.</div>
+<div style="position: absolute; left: 44px; top: 836px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 846px; width: 361px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">When one core?</div>
+<div style="position: absolute; left: 44px; top: 884px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Up to some ten thousand entities</b> a loop is over before the others have come.</div>
+<div style="position: absolute; left: 44px; top: 950px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>When you start many runs at once.</b> Then every run has a core, and all are busy.</div>
+<div style="position: absolute; left: 44px; top: 1004px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build game.ent</div>
+<div style="position: absolute; left: 430px; top: 846px; width: 361px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">When OpenMP?</div>
+<div style="position: absolute; left: 430px; top: 884px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Few loops, all of them big, and nothing else on the machine.</b> Then there is nothing to find out.</div>
+<div style="position: absolute; left: 430px; top: 950px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It is what you get if you say nothing else.</div>
+<div style="position: absolute; left: 430px; top: 1004px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --parallel game.ent</div>
+<div style="position: absolute; left: 806px; top: 846px; width: 361px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">When ours?</div>
+<div style="position: absolute; left: 806px; top: 884px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Many loops of all sizes.</b> Each gets the number of threads that suits it.</div>
+<div style="position: absolute; left: 806px; top: 930px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Not alone on the machine:</b> a browser, a build, another program next to it.</div>
+<div style="position: absolute; left: 806px; top: 1004px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --parallel --threads=ent game.ent</div>
+<div style="position: absolute; left: 1182px; top: 846px; width: 361px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">And if I don’t know?</div>
+<div style="position: absolute; left: 1182px; top: 884px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Try all three.</b> The program and its result are the same, so there is nothing to lose.</div>
+<div style="position: absolute; left: 1182px; top: 950px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--trace</span> shows how long each thread worked and how long it waited.</div>
+<div style="position: absolute; left: 1182px; top: 1004px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --parallel --trace game.ent</div>
+<div style="position: absolute; left: 44px; top: 1062px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Measured on 28 December 2026 on a Ryzen AI 9 HX 370 with 23 threads. The four cores were kept busy by an endless loop each. OpenMP was made to share the smaller loops too; by itself it does so from room for a million entities on.</div>
+<a class="hot" href="#cut" aria-label="More on: A loop is cut into stretches" style="left: 34px; top: 130px; width: 1519px; height: 166px"></a>
+<a class="hot" href="#omp" aria-label="More on: OpenMP: everyone has a share" style="left: 34px; top: 308px; width: 750px; height: 270px"></a>
+<a class="hot" href="#ours" aria-label="More on: Ours: who is free takes what is left" style="left: 800px; top: 308px; width: 753px; height: 270px"></a>
+<a class="hot" href="#loop" aria-label="More on: One small loop, five times" style="left: 34px; top: 590px; width: 780px; height: 240px"></a>
+<a class="hot" href="#programs" aria-label="More on: And whole programs" style="left: 830px; top: 590px; width: 723px; height: 240px"></a>
+<a class="hot" href="#one" aria-label="More on: When one core?" style="left: 34px; top: 842px; width: 372px; height: 212px"></a>
+<a class="hot" href="#when" aria-label="More on: When OpenMP, when ours?" style="left: 420px; top: 842px; width: 748px; height: 212px"></a>
+<a class="hot" href="#how" aria-label="More on: And if I don’t know?" style="left: 1172px; top: 842px; width: 381px; height: 212px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-cut" data-about="Why that is allowed, and what happens at the end.">
+<h2>A loop is cut into stretches</h2>
+<pre>system fly() {
+  for p: mut Pos, v: mut Vel {
+    v.y = (v.y + 0.01) * 0.999
+    p.x += v.x
+    p.y += v.y
+  }
+}</pre>
+<p>The entities lie in rows, one after another. A thread gets a stretch of rows, and works through it from the first to the last.</p>
+<h3>Nothing is locked</h3>
+<p>Two threads never write the same row. What a <code>for</code> does to others is kept until it ends. So a thread never has to ask whether another one is just there.</p>
+<h3>What is sent to others</h3>
+<p>If each entity sends something, as in <code>Hull(foe).hp -= 1</code>, the rows are cut into up to 256 slices. What a slice sends goes on its own list. When all are done, the lists are read from the first slice to the last. That is the order of the rows, whoever did which slice. So sums of fractions come out the same too.</p>
+<h3>From the loop to the threads</h3>
+<p>The compiler turns the <code>for</code> into a loop for many threads, and in the finished program this becomes a call: “run this on all threads”. The call is OpenMP’s. With <code>--threads=ent</code> the same call is answered by a file of ours, some 700 lines of C.</p>
+<h3>Whole systems side by side</h3>
+<p>Two systems that do not touch the same things can run at the same time as well. That is about systems, this page is about one loop.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices/sends.c">the lists</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">the compiler</a></p>
+</section>
+<section class="topic" id="topic-omp" data-about="A team that starts together and ends together.">
+<h2>OpenMP: everyone has a share</h2>
+<p>OpenMP is a standard for sharing loops, almost thirty years old. Compilers for C and Fortran bring it along. ent-lang uses the one that comes with LLVM.</p>
+<h3>What happens in a loop</h3>
+<ul><li>The team is called: 23 threads on this machine.</li><li>Each works out its own share from its number: thread 5 always gets the same stretch.</li><li>At the end they meet. Only when the last one is there does the program go on.</li></ul>
+<h3>What is good about it</h3>
+<p>Nobody has to agree on anything. And since thread 5 had the same rows the last time, they are often still in its cache.</p>
+<h3>What it cannot do</h3>
+<p>If one of them does not come, all wait. When four cores were busy with something else, the same loop took 2,240 microseconds, eleven times as long as on one free core.</p>
+<h3>What we set</h3>
+<ul><li><b>A thread for each hardware thread</b>, bound to its place. One is left out: the neighbour of the first, which works alone between the loops and would lose half its core.</li><li><b>They stay awake for 5 milliseconds</b> after a loop, then sleep. Waking one can take up to a millisecond. Programs with a window let them sleep at once.</li><li><b>Only from room for a million entities on.</b> Smaller loops stay on one core.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">the compiler</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#many-threads---parallel">many threads</a> · <a href="https://www.openmp.org/">OpenMP</a></p>
+</section>
+<section class="topic" id="topic-ours" data-about="Try it: what if one comes late?">
+<h2>Ours: who is free takes what is left</h2>
+<div class="try"><p style="margin-top: 0">One loop, four threads. The first begins it, the others need a moment to come.</p>
+<div class="row"><b>The loop</b><button type="button" data-size="tiny">tiny</button><button type="button" data-size="middle">middle</button><button type="button" data-size="big">big</button></div>
+<div class="row" style="margin-top: 8px"><b>The fourth</b><button type="button" data-held="no">comes like the others</button><button type="button" data-held="yes">is held up</button></div>
+<div id="runs"></div></div>
+<p>This is a small model written for this page, the numbers have no unit. It leaves out the cache.</p>
+<h3>What happens in a loop</h3>
+<ul><li>The loop is cut into as many pieces as threads are asked.</li><li>The thread that began it starts at once with the first piece.</li><li>Whoever comes takes the piece it had the last time, if it is still there.</li><li>Whoever is done takes one that is left.</li><li>When none is left, the first waits only for pieces that somebody is working on.</li></ul>
+<p>If the loop is tiny, the first has done it all before anybody else has come. If a thread is held up, the others take its piece.</p>
+<h3>How many threads?</h3>
+<p>Every loop is tried on all threads, then on 8, 4, 2 and 1, as long as fewer are not much slower. The time counts until the next loop begins. That is because sharing a loop can make the code after it slower, whose data now lies in other caches. The fastest number stays, and now and then another one is tried again. Loops from 2,048 entities on take part.</p>
+<h3>Why its own piece first?</h3>
+<p>Until 28 December everyone simply took the next piece. While measuring for this page we found that this made big loops almost three times as slow: 66 microseconds for a million entities instead of 25. The rows a thread got lay in the cache of another one.</p>
+<h3>What is not so good</h3>
+<ul><li><b>Trying costs time.</b> A program with few loops hardly gets it back.</li><li><b>One loop at a time.</b> A loop within a loop runs on one thread.</li><li><b>It does not balance everything.</b> There are only as many pieces as threads. If one piece has much more to do than the others, the end waits for it, as with OpenMP.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/threads.c">the file</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#many-threads---parallel">many threads</a></p>
+</section>
+<section class="topic" id="topic-loop" data-about="What was measured, and how.">
+<h2>One small loop, five times</h2>
+<p>The loop is <code>fly</code>: three lines of arithmetic for each entity. Middle one of five runs, microseconds for one time through. The last two rows are of three runs.</p>
+<div style="overflow-x: auto"><table style="min-width: 480px"><tr><th></th><th>one core</th><th>OpenMP</th><th>ours</th></tr>
+<tr><td>1,000 entities</td><td>0.11</td><td>1.42</td><td>0.11</td></tr>
+<tr><td>10,000</td><td><b>0.72</b></td><td>2.05</td><td>0.76</td></tr>
+<tr><td>100,000</td><td>11.9</td><td><b>3.58</b></td><td>3.98</td></tr>
+<tr><td>1,000,000</td><td>209</td><td>26.1</td><td><b>25.0</b></td></tr>
+<tr><td>4,000,000</td><td>1,720</td><td><b>1,300</b></td><td>1,430</td></tr>
+<tr><td>1,000,000, four cores busy</td><td>200</td><td>2,240</td><td><b>128</b></td></tr>
+<tr><td>100,000, four programs at once</td><td><b>11.7</b></td><td>128</td><td>24.3</td></tr></table></div>
+<p>The sum over all places was the same in every run.</p>
+<h3>Four millions, and hardly a gain?</h3>
+<p>That much no longer fits in the caches. Then all wait for the memory, and more threads do not make it faster.</p>
+<h3>Four programs at once</h3>
+<p>Each of them believes it has the machine to itself. With OpenMP there are 92 threads for 24 places, and each loop waits until all of its own have had a turn.</p>
+<h3>1,000 entities</h3>
+<p>That is one core in both cases: for so few entities our threads do not even try.</p>
+<p class="on">Read on: <a href="loop.ent">loop.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/bench/RESULTS.md">more measurements</a></p>
+</section>
+<section class="topic" id="topic-programs" data-about="Three that are not made for this.">
+<h2>And whole programs</h2>
+<div style="overflow-x: auto"><table style="min-width: 480px"><tr><th>seconds</th><th>one core</th><th>OpenMP</th><th>ours</th></tr>
+<tr><td>atoms</td><td>0.83</td><td><b>0.18</b></td><td>0.19</td></tr>
+<tr><td>epidemic</td><td>11.5</td><td><b>3.5</b></td><td>3.6</td></tr>
+<tr><td>maze</td><td>39.5</td><td>41.0</td><td><b>18.3</b></td></tr></table></div>
+<ul><li><b>Atoms:</b> 32,000 that push each other, 100 steps. Few loops with much to do in each. Hardly a difference.</li><li><b>Epidemic:</b> a million people for 100 days, some 5,500 loops. OpenMP is a little ahead, because ours have to try first.</li><li><b>Maze:</b> a circuit of 100 by 100 tiles and 39,600 memristors, with food in 100 places, for 3.1 milliseconds of its time. Very many loops, most of them small. OpenMP is slower than one core, ours twice as fast.</li></ul>
+<h3>Why not 23 times as fast?</h3>
+<p>Between the loops there is work for one thread only, and the memory is shared by all. The cores are not equal either: this processor has four fast ones and eight slower ones. The epidemic is three times as fast, and that is a good deal already.</p>
+<h3>Write down what was found</h3>
+<p>Our threads can note which number suited each loop. The next build uses that from the start:</p>
+<pre>ENT_THREADS_PROFILE=found ./game
+ent build --parallel --threads=ent --tune found game.ent</pre>
+<p>On 9 December that took the epidemic from 3.73 to 3.53 seconds, as fast as OpenMP. But it only fits runs of the same kind.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/lj/README.md">the atoms</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/epidemic/README.md">the epidemic</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/analog/README.md">the maze</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#many-threads---parallel">many threads</a></p>
+</section>
+<section class="topic" id="topic-one" data-about="More often than one would think.">
+<h2>When one core?</h2>
+<h3>Small worlds</h3>
+<p>One core goes through 10,000 entities in less than a microsecond, if there is little to do for each. To tell another thread about it takes about as long.</p>
+<p>What counts is not the number of entities but the time for the loop. If each has much to do, a few hundred can be worth sharing. If you want a rule: below some ten microseconds, do not expect much.</p>
+<h3>Many runs at once</h3>
+<p>You want to try a hundred settings? Then start as many programs as there are cores, each on one. No thread waits for another, and there is nothing to share. With threads in each of them they would get in each other’s way.</p>
+<pre>OMP_NUM_THREADS=1 ./game</pre>
+<p>This holds for a program that is already built for many threads, of either kind.</p>
+<h3>First make it fast</h3>
+<p>Often there is more to gain by not asking everyone, or by looking only at what has changed. An index made one of our examples 37 times as fast, on one core.</p>
+<p class="on">Read on: <a href="../find/">Don’t ask everyone</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-when" data-about="Two questions decide it.">
+<h2>When OpenMP, when ours?</h2>
+<h3>Does the program have the machine to itself?</h3>
+<p>A long simulation on a server: yes, and then both do well. A game on somebody’s laptop, with a browser next to it: no. If not, take ours. OpenMP then becomes much slower than one core, again and again and not always in the same place.</p>
+<h3>Are the loops big?</h3>
+<div style="overflow-x: auto"><table style="min-width: 420px"><tr><th></th><th>alone</th><th>not alone</th></tr><tr><td>few, all big</td><td>OpenMP, by a little</td><td><b>ours</b></td></tr><tr><td>all sizes</td><td><b>ours</b></td><td><b>ours</b></td></tr><tr><td>only small ones</td><td>one core</td><td>one core</td></tr></table></div>
+<h3>What stays the same</h3>
+<p>The program, and its result to the last byte. All tests of ent-lang pass with both. So the choice can be made late, and changed at any time.</p>
+<h3>Why do we have our own at all?</h3>
+<p>The maze. On OpenMP’s threads it was slower than on one core, with everything we tried. A team that has to meet after every loop does not suit a program of very many small loops.</p>
+<h3>And the graphics card?</h3>
+<p>For loops over very many entities with the same simple work, it can beat both. A system is then called <code>gpu system</code>. That is a topic of its own.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#many-threads---parallel">many threads</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/gpu.md">the graphics card</a></p>
+</section>
+<section class="topic" id="topic-how" data-about="Measure it.">
+<h2>And if I don’t know?</h2>
+<pre>ent build                          game.ent -o one
+ent build --parallel               game.ent -o openmp
+ent build --parallel --threads=ent game.ent -o own</pre>
+<p>Run each a few times, and the way it will be used later: with the same number of entities, and with what else is running then.</p>
+<h3>Look at the threads</h3>
+<pre>ent build --parallel --trace game.ent</pre>
+<p>When this program ends, it says how much of each loop’s time its threads worked. It also writes a file for <a href="https://ui.perfetto.dev">ui.perfetto.dev</a>, where you see every thread as a line, with its gaps.</p>
+<h3>Look at the choice</h3>
+<pre>ENT_THREADS_SAY=1 ./own
+ent threads: loops begun on 1: 38846, on 2: 20, on 4: 21, on 8: 979, on 23: 134</pre>
+<p>This is the loop with 10,000 entities. Our threads tried them all and settled on one core. (The times are left out here.)</p>
+<h3>Hold it</h3>
+<p><code>ENT_THREADS_ARM=8</code> puts every loop on 8 threads, <code>OMP_NUM_THREADS=8</code> lets there be only 8, with either kind.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">making a program fast</a> · <a href="loop.ent">loop.ent</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="threads.js"></script>
+</body>
+</html>
