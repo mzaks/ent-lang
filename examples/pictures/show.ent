@@ -1,0 +1,240 @@
+// A folder of pictures in a window, however many and however big they are,
+// in a fixed amount of memory (gallery.ent, README.md).
+//
+//   tools/ent build --parallel examples/pictures/show.ent -o show
+//   ./show folder=photos
+//
+//   folder=many   the pictures
+//   keep=kept     where the list of them and the levels of less detail
+//                 are kept (nothing is written to the folder itself)
+//   n=17          goes to picture 17
+//   picture=file  the window as it is when all is there, as a .png, and
+//                 the program ends
+//
+//   the wheel     nearer and farther, where the mouse is
+//   the mouse     held down moves the pictures; two clicks go to one
+//   arrows        a picture on, back, up, down, when one is looked at
+//   F             all of them
+//   Tab           how much there is of everything, and room for how much
+import window
+import console
+import text
+import math
+import clock
+import files
+import pictures
+import gallery
+
+capacity Pixels 8847360
+
+const FRAME: f64 = 0.010       // so many seconds of a frame are for work
+
+// Where the view is going: it is there in a few frames.
+transient unique Going { on: bool, x: f64, y: f64, scale: f64 }
+transient unique Show {
+  until: f64, over: bool, panel: bool, done: bool, redraw: bool, wide: i32, high: i32,
+  x: f64, y: f64, scale: f64, n: i64, picture: text[100], dense: f32,
+  own: bool, fit_wide: i32, fit_high: i32, refit: bool
+}
+
+world {
+  Window.width = 1280
+  Window.height = 800
+  Window.title = "ent-lang: pictures"
+  Window.background = PAPER
+  Window.fps = 60
+  Window.resizable = true
+  Show.panel = true
+  Show.n = -1
+}
+
+fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
+fn after(a: text) -> text { slice(a, find(a, "=", 0) + 1, len(a)) }
+
+system asked() {
+  Folder.path = "many"
+  Folder.keep = "kept"
+  for i in 0..argument_count() {
+    let a = argument(i)
+    if given(a, "folder=") { Folder.path = after(a) }
+    if given(a, "keep=") { Folder.keep = after(a) }
+    if given(a, "n=") { Show.n = number(after(a)) }
+    if given(a, "picture=") { Show.picture = after(a) }
+  }
+}
+system there() {
+  if Folder.count <= 0 {
+    put_error("no pictures in {Folder.path}")
+    exit_status(1)
+    Show.done = true
+  }
+}
+
+// ---- The view ----
+
+system sized() {
+  // (In the screen's own pixels, of which a point may be several: `dense`.)
+  Show.dense = max(window_scale(), 1.0)
+  View.wide = min((Window.width as f32 * Show.dense) as i32, 4096)
+  View.high = min((Window.height as f32 * Show.dense) as i32, 2160)
+  // (Till the viewer goes somewhere all of it is shown, whatever size the
+  // window gets.)
+  Show.refit = !Show.own && (View.wide != Show.fit_wide || View.high != Show.fit_high)
+  Show.fit_wide = View.wide
+  Show.fit_high = View.high
+}
+// To picture `n`, as big as fits.
+proc to_picture(n: i64, wide: i64, across: i32, high: i32) -> (f64, f64, f64) {
+  let scale = min(across, high) as f64 / 0.98
+  ((n % wide) as f64 + 0.5 - across as f64 * 0.5 / scale,
+   (n / wide) as f64 + 0.5 - high as f64 * 0.5 / scale, scale)
+}
+system look() {
+  let mouse_x = (Mouse.x * Show.dense) as f64
+  let mouse_y = (Mouse.y * Show.dense) as f64
+  let mid_x = floor_of(View.x + View.wide as f64 * 0.5 / View.scale)
+  let mid_y = floor_of(View.y + View.high as f64 * 0.5 / View.scale)
+  let least = 0.5 * min(View.wide, View.high) as f64 / Folder.wide as f64
+  if Mouse.wheel_y != 0.0 {
+    // (What is under the mouse stays under it.)
+    let new = min(max(View.scale * (if Mouse.wheel_y > 0.0 { 1.25 } else { 0.8 }), least), 32768.0)
+    View.x += mouse_x / View.scale - mouse_x / new
+    View.y += mouse_y / View.scale - mouse_y / new
+    View.scale = new
+    Going.on = false
+    Show.own = true
+  }
+  if Mouse.left && (Mouse.dx != 0.0 || Mouse.dy != 0.0) {
+    View.x -= (Mouse.dx * Show.dense) as f64 / View.scale
+    View.y -= (Mouse.dy * Show.dense) as f64 / View.scale
+    Going.on = false
+    Show.own = true
+  }
+  var n = Show.n
+  Show.n = -1
+  if mouse_clicks() == 2 {
+    let x = floor_of(View.x + mouse_x / View.scale)
+    let y = floor_of(View.y + mouse_y / View.scale)
+    if x >= 0 && x < Folder.wide && y >= 0 { n = y * Folder.wide + x }
+  }
+  let here = mid_y * Folder.wide + mid_x
+  if key_pressed(262) { n = here + 1 }
+  if key_pressed(263) { n = here - 1 }
+  if key_pressed(264) { n = here + Folder.wide }
+  if key_pressed(265) { n = here - Folder.wide }
+  if n >= 0 && n < Folder.count {
+    let (x, y, scale) = to_picture(n, Folder.wide, View.wide, View.high)
+    Show.own = true
+    Going.on = true
+    Going.x = x
+    Going.y = y
+    Going.scale = scale
+  }
+  if key_pressed('F' as i32) {
+    let rows = ((Folder.count + Folder.wide - 1) / Folder.wide) as f64
+    Going.on = true
+    Going.scale = min(View.wide as f64 / Folder.wide as f64, View.high as f64 / rows)
+    Going.x = (Folder.wide as f64 - View.wide as f64 / Going.scale) * 0.5
+    Going.y = (rows - View.high as f64 / Going.scale) * 0.5
+  }
+  if key_pressed(258) { Show.panel = !Show.panel }
+}
+// A part of the way: the scale by a factor, and the point that stays
+// where it is on the screen on the way there.
+system go() {
+  if Going.on {
+    let by = Going.scale / View.scale
+    let near = by < 1.02 && by > 0.98
+    if near {
+      let dx = Going.x - View.x
+      let dy = Going.y - View.y
+      View.scale = Going.scale
+      View.x += dx * 0.35
+      View.y += dy * 0.35
+      if (dx * dx + dy * dy) * View.scale * View.scale < 1.0 {
+        View.x = Going.x
+        View.y = Going.y
+        Going.on = false
+      }
+    } else {
+      let new = View.scale * exp(log(by as f32) * 0.25) as f64
+      let part = (1.0 / View.scale - 1.0 / new) / (1.0 / View.scale - 1.0 / Going.scale)
+      View.x += (Going.x - View.x) * part
+      View.y += (Going.y - View.y) * part
+      View.scale = new
+    }
+  }
+}
+
+// ---- A frame ----
+
+system start_work() {
+  Show.until = wall_time() + FRAME
+  Show.over = false
+}
+system time_left() { Show.over = wall_time() >= Show.until }
+
+// (Drawn anew only where there is something new.)
+system anew() {
+  Show.redraw = Stats.changed || Show.x != View.x || Show.y != View.y || Show.scale != View.scale ||
+                Show.wide != View.wide || Show.high != View.high
+  Show.x = View.x
+  Show.y = View.y
+  Show.scale = View.scale
+  Show.wide = View.wide
+  Show.high = View.high
+  Stats.changed = false
+}
+system shoot() {
+  if Show.picture != "" && !Going.on && !Want.some && !Build.on && Window.frame > 3 {
+    screenshot(Show.picture)
+    Show.done = true
+  }
+}
+system hand_over() { Pixels = Screen }
+system draw() {
+  let dense = Show.dense
+  draw_pixels(Pixels, View.wide, View.high, 0.0, 0.0, View.wide as f32 / dense, View.high as f32 / dense)
+  for m: Name {
+    let x = (((m.n % Folder.wide) as f64 - View.x) * View.scale) as f32 / dense
+    let y = (((m.n / Folder.wide) as f64 - View.y) * View.scale) as f32 / dense
+    label(m.name, x + View.scale as f32 / dense * 0.03 + 1.0, y + 3.0, 12.0, 0xaab2b8)
+  }
+}
+proc told(line: i32, bottom: f32, what: text[126], much: text[126]) {
+  let y = bottom - 114.0 + line as f32 * 19.0
+  label(what, 24.0, y, 14.0, 0x98a2a9)
+  label(much, 116.0, y, 14.0, 0xe8ecef)
+}
+system panel() {
+  if Show.panel {
+    let named = for m: Name { }
+    let bottom = Window.height as f32
+    rect(12.0, bottom - 124.0, 336.0, 112.0, 0xe6101316)
+    let part = if Build.end > 0 { (Build.at * 100 / Build.end) as i32 } else { 100 }
+    told(0, bottom, "folder", "{Folder.count} pictures")
+    told(1, bottom, "names", "{named} of 1024")
+    told(2, bottom, "tiles", "{len(Texels) / TEXELS} of {TILES}, level {View.level}, {Stats.missing} to come")
+    told(3, bottom, "open", if Open.n < 0 { "none" } else { "{Open.width} x {Open.height}, room for 100 megapixels" })
+    told(4, bottom, "less detail", if Folder.least > -2 { "none needed" } else { "{part}% made" })
+  }
+}
+
+schedule begin_all() { asked() list() there() }
+schedule opening() run_if !Show.done { begin() sized() fit() see() lay() }
+schedule finding() run_if !Show.done && Build.found { build() }
+schedule turn() run_if !Show.done { begin() sized() fit() run_if Show.refit look() go() see() lay() names() start_work() }
+schedule working() run_if Want.some && !Show.over { work() time_left() }
+schedule making() run_if !Want.some && Build.on && !Show.over { build() time_left() }
+schedule screen() run_if !Show.done { anew() compose() run_if Show.redraw hand_over() run_if Show.redraw draw() panel() shoot() present() }
+
+main {
+  begin_all()
+  opening()
+  loop { finding() } until Show.done || !Build.on || !Build.found
+  loop {
+    turn()
+    loop { working() making() } until Show.over || !Want.some && !Build.on || Show.done
+    screen()
+  } until Window.closed || Show.done
+}

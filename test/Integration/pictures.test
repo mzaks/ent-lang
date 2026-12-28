@@ -1,0 +1,40 @@
+// examples/pictures: a folder of pictures looked at without a window. What
+// is seen does not depend on what was looked at before, though the tiles
+// had to make room for one another many times; nor on the threads. The
+// levels of less detail are made once, and the next run finds them.
+// RUN: rm -rf %t && mkdir -p %t/some && cd %t
+// RUN: %ent build %S/../../examples/pictures/make_pictures.ent -o make
+// RUN: %ent build %S/../../examples/pictures/look.ent -o look
+// RUN: env ENT_PARALLEL_MIN=1 %ent build --parallel %S/../../examples/pictures/look.ent -o all
+// RUN: ./make folder=some count=300 width=60 height=48
+// (Neither a picture, one by its name alone; the others are.)
+// RUN: echo no > some/notes.txt && echo no > some/99.jpg
+
+// RUN: ./look folder=some keep=kept n=130 scale=300 wide=640 high=400 picture=one.png | FileCheck %s --check-prefix=ONE
+// ONE: 301 pictures, 32 in a row, level 0
+// ONE: {{[0-9]+}} of 1024 tiles, {{[0-9]+}} names, opened {{[0-9]+}}, read 0 tiles
+// ONE: 0 times a tile made room for another
+// RUN: ./look folder=some keep=kept n=130 scale=300 wide=640 high=400 tour=400 picture=toured.png | FileCheck %s --check-prefix=TOUR
+// TOUR: 1024 of 1024 tiles
+// TOUR: {{[1-9][0-9]+}} times a tile made room for another
+// RUN: cmp one.png toured.png
+// RUN: env OMP_NUM_THREADS=4 ./all folder=some keep=kept n=130 scale=300 wide=640 high=400 picture=threads.png
+// RUN: cmp one.png threads.png
+
+// RUN: ./look folder=some keep=kept build=1 wide=300 high=200 | FileCheck %s --check-prefix=MADE
+// MADE: level -5
+// MADE: opened 30{{[0-9]}}, read
+// RUN: ./look folder=some keep=kept wide=300 high=200 picture=again.png | FileCheck %s --check-prefix=AGAIN
+// AGAIN: opened 0, read
+// RUN: ./look folder=some keep=kept wide=300 high=200 tour=50 picture=later.png
+// RUN: cmp again.png later.png
+
+// RUN: not ./look folder=none 2>&1 | FileCheck %s --check-prefix=NONE
+// NONE: no pictures in none
+
+// The window's program compiles (running it needs a display and raylib).
+// RUN: ent-translate --import-ent %S/../../examples/pictures/show.ent \
+// RUN:     -I %S/../../devices -I %S/../../examples/pictures -o %t/show.mlir
+// RUN: ent-opt %t/show.mlir --ent-indexes --ent-lower-to-loops=fuse-systems=1 \
+// RUN:     --symbol-dce --convert-scf-to-cf --convert-to-llvm \
+// RUN:     --reconcile-unrealized-casts -o /dev/null

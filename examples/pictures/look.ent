@@ -1,0 +1,98 @@
+// One look at a folder of pictures (gallery.ent), without a window: what
+// the viewer (show.ent) would show, written as a .png, and what it took.
+//
+//   tools/ent run examples/pictures/look.ent -- folder=many picture=all.png
+//
+//   folder=many      the pictures
+//   keep=kept        where the viewer keeps its lists and tiles
+//   wide=1280 high=800   the screen
+//   n=17 scale=900   picture 17 in the middle, 900 pixels its cell (else
+//                    all of them)
+//   build=1          the levels of less detail first, all of them
+//   tour=100         so many looks at places and from distances picked at
+//                    random before it
+//   picture=file     what is seen
+import console
+import text
+import math
+import pictures
+import gallery
+
+unique Look { n: i64, scale: f64, build: bool, picture: text, done: bool, tour: i64 }
+
+fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
+fn after(a: text) -> text { slice(a, find(a, "=", 0) + 1, len(a)) }
+
+system asked() {
+  Folder.path = "many"
+  Folder.keep = "kept"
+  View.wide = 1280
+  View.high = 800
+  Look.n = -1
+  Look.scale = 900.0
+  for i in 0..argument_count() {
+    let a = argument(i)
+    if given(a, "folder=") { Folder.path = after(a) }
+    if given(a, "keep=") { Folder.keep = after(a) }
+    if given(a, "wide=") { View.wide = iclamp(number(after(a)) as i32, 16, 4096) }
+    if given(a, "high=") { View.high = iclamp(number(after(a)) as i32, 16, 2160) }
+    if given(a, "n=") { Look.n = number(after(a)) }
+    if given(a, "scale=") { Look.scale = max(number(after(a)), 1) as f64 }
+    if given(a, "build=") { Look.build = number(after(a)) != 0 }
+    if given(a, "tour=") { Look.tour = number(after(a)) }
+    if given(a, "picture=") { Look.picture = after(a) }
+  }
+}
+system there() {
+  if Folder.count <= 0 {
+    put_error("no pictures in {Folder.path}")
+    exit_status(1)
+    Look.done = true
+  }
+}
+system aim() {
+  var n = Look.n
+  var scale = Look.scale
+  if Look.tour > 0 {
+    n = (hash_of(Look.tour, 1) % Folder.count as u64) as i64
+    // (From a picture as big as four of the screen to one of 20 pixels.)
+    let times = 1 << (hash_of(Look.tour, 2) % 9) as i32
+    scale = 20.0 * times as f64
+  }
+  if n >= 0 {
+    View.scale = scale
+    View.x = (n % Folder.wide) as f64 + 0.5 - View.wide as f64 * 0.5 / View.scale
+    View.y = (n / Folder.wide) as f64 + 0.5 - View.high as f64 * 0.5 / View.scale
+  }
+  Look.tour -= 1
+}
+system say() {
+  var tiles = len(Texels) / TEXELS
+  let named = for m: Name { }
+  put("{Folder.count} pictures, {Folder.wide} in a row, level {View.level}")
+  put("{tiles} of {TILES} tiles, {named} names, opened {Stats.opened}, read {Stats.fetched} tiles")
+  put("{Stats.reused} times a tile made room for another")
+  if Look.picture != "" {
+    Pixmap = [{ color: 0 }; len(Screen)]
+    for i in 0..len(Screen) { Pixmap[i].color = Screen[i].color }
+    write_png(Look.picture, Pixmap, View.wide, View.high)
+  }
+}
+
+schedule begin() { asked() list() there() }
+schedule next_look() run_if !Look.done { fit() aim() see() lay() names() }
+// (What a run before made is found at once, whatever `build` says.)
+schedule making() run_if !Look.done && Build.on && (Look.build || Build.found) { build() }
+schedule working() run_if !Look.done && Want.some { work() }
+schedule last() run_if !Look.done { names() compose() say() }
+
+main {
+  begin()
+  next_look()
+  loop { making() } until Look.done || !Build.on || !Look.build && !Build.found
+  loop {
+    loop { working() } until Look.done || !Want.some
+    next_look()
+  } until Look.done || Look.tour < -1 && !Want.some
+  last()
+}

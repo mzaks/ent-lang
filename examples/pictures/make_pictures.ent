@@ -1,0 +1,114 @@
+// Makes a folder of pictures to try the viewer (show.ent) with: no two
+// alike, and together, from far away, one picture more.
+//
+//   tools/ent run examples/pictures/make_pictures.ent -- folder=many count=10000
+//
+//   folder=many   where to (made where it is not there)
+//   count=10000   how many the folder is to have
+//   from=0 to=N   only these of them, so that several can work at once
+//   width=640 height=480   how big each is
+import console
+import text
+import files
+import math
+import pictures
+
+capacity Pixmap 100000000
+
+unique Make {
+  folder: text, count: i64, from: i64, to: i64, width: i32, height: i32
+}
+
+fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
+fn after(a: text) -> text { slice(a, find(a, "=", 0) + 1, len(a)) }
+
+system asked() {
+  Make.folder = "many"
+  Make.count = 10000
+  Make.to = -1
+  Make.width = 640
+  Make.height = 480
+  for i in 0..argument_count() {
+    let a = argument(i)
+    if given(a, "folder=") { Make.folder = after(a) }
+    if given(a, "count=") { Make.count = max(number(after(a)), 1) }
+    if given(a, "from=") { Make.from = max(number(after(a)), 0) }
+    if given(a, "to=") { Make.to = number(after(a)) }
+    if given(a, "width=") { Make.width = min(max(number(after(a)) as i32, 16), 10000) }
+    if given(a, "height=") { Make.height = min(max(number(after(a)) as i32, 16), 10000) }
+  }
+  if Make.to < 0 || Make.to > Make.count { Make.to = Make.count }
+  make_folder(Make.folder)
+}
+
+fn mixed(a: f32, b: f32, part: f32) -> f32 { a + (b - a) * clamp(part, 0.0, 1.0) }
+fn packed(r: f32, g: f32, b: f32) -> i32 {
+  (clamp(r, 0.0, 255.0) as i32) << 16 | (clamp(g, 0.0, 255.0) as i32) << 8 |
+  clamp(b, 0.0, 255.0) as i32
+}
+
+// How many pictures a row has where they are shown (as in gallery.ent).
+fn across(count: i64) -> i64 {
+  var wide = 1 as i64
+  while wide * wide < count { wide = wide * 2 }
+  wide
+}
+
+// The big picture at (x, y), each from 0 to 1: the sun going down over
+// the sea.
+fn evening(x: f32, y: f32) -> (f32, f32, f32) {
+  let dx = x - 0.62
+  let dy = (y - 0.47) * 0.9
+  let far = sqrt(dx * dx + dy * dy)
+  let glow = clamp(1.0 - far * 1.7, 0.0, 1.0)
+  if y < 0.6 {
+    if far < 0.1 { (255.0, 226.0, 150.0) }
+    else { (mixed(38.0, 250.0, glow * 0.75 + y * 0.45), mixed(44.0, 140.0, glow * 0.8 + y * 0.3),
+            mixed(98.0, 92.0, y * 1.4)) }
+  } else {
+    let wave = sin(y * 260.0 + sin(x * 21.0) * 2.0) * 0.5 + 0.5
+    let path = clamp(1.0 - abs(dx) * (9.0 - (y - 0.6) * 12.0), 0.0, 1.0) * wave
+    (mixed(16.0, 250.0, path), mixed(52.0, 170.0, path), mixed(84.0, 100.0, path))
+  }
+}
+
+system make() {
+  let wide = across(Make.count)
+  let high = (Make.count + wide - 1) / wide
+  for n in Make.from..Make.to {
+    let (r, g, b) = evening((n % wide) as f32 / wide as f32, (n / wide) as f32 / high as f32)
+    // Its own: hills, a light in the sky, both by its number.
+    let h = hash_of(n, 7)
+    let a = (h & 1023) as f32 * 0.00614
+    let c = (h >> 10 & 1023) as f32 * 0.00614
+    let lx = (h >> 20 & 1023) as f32 / 1023.0
+    let ly = (h >> 30 & 1023) as f32 / 1023.0 * 0.45
+    let w = Make.width
+    let t = Make.height
+    Pixmap = [{ color: 0 }; w * t]
+    for x in 0..w {
+      let u = x as f32 / w as f32
+      let hill = 0.62 + 0.10 * sin(u * 5.0 + a) + 0.05 * sin(u * 13.0 + c)
+      let near = 0.80 + 0.07 * sin(u * 7.0 + c)
+      for y in 0..t {
+        let v = y as f32 / t as f32
+        let grain = ((x * 7 ^ y * 13) & 7) as f32
+        let du = (u - lx) * w as f32 / t as f32
+        let light = if du * du + (v - ly) * (v - ly) < 0.006 { 1.0 } else { 0.0 }
+        let shade = if v > near { 0.62 } else if v > hill { 0.82 } else { 1.06 + 0.16 * (0.5 - v) }
+        Pixmap[y * w + x].color =
+          packed(mixed(r * shade, 255.0, light) + grain, mixed(g * shade, 250.0, light) + grain,
+                 mixed(b * shade, 225.0, light) + grain)
+      }
+    }
+    let name = "{Make.folder}/{10000000 + n}.jpg"
+    if !write_jpg(name, Pixmap, w, t, 85) {
+      put_error("cannot write {name}")
+      exit_status(1)
+      break
+    }
+  }
+}
+
+schedule all() { asked() make() }
+main { all() }

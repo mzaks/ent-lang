@@ -1,0 +1,27 @@
+// A folder's pictures, listed on disk: their names in the order of their
+// bytes, however many there are, in as much memory as a few need. The list
+// is a file, and a program reads from it the names it wants.
+//
+//   let count = list_pictures("photos", "kept")
+//   let first = listed("kept", 0)
+//
+// (`folder_text` of the module `files` gives all the names at once, which
+// is simpler where they are some thousands.)
+//
+// Implemented in listing.c: it sorts four megabytes of names at a time,
+// writes each part to a file of its own and merges those.
+import text
+
+// Lists the pictures of `folder` (.png, .jpg, .jpeg, .bmp, .tga, .gif, by
+// their names) in the folder `keep`, which is there, and gives how many
+// they are; -1 where there is no such folder, -2 where `keep` cannot be
+// written.
+extern proc list_pictures(folder: text, keep: text) -> i64
+
+// The name of picture `n`, from 0 on, in the list in `keep`; none (no
+// bytes) where the list has no such.
+extern proc listed(keep: text, n: i64) -> text
+
+// A number made of all the names in the list, how big each file was and
+// when it was changed last: another where the folder is another.
+extern proc listed_hash(keep: text) -> u64
