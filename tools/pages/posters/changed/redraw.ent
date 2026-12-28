@@ -1,0 +1,74 @@
+// Does reacting pay? (tools/pages/posters/changed.) 100,000 ships; in
+// every frame `Run.hits` of them are hit, and then their bars are worked
+// out again. As it stands `draw` reacts. Without `on changed Hull.hp` it
+// goes through all ships. The runs with more work for each ship have in
+// place of its line, with `p: mut Paint`:
+//
+//   var w = h.hp as f32
+//   for i in 0..32 { w = w * 0.999 + 0.001 }
+//   p.width = w
+//
+//   tools/ent build tools/pages/posters/changed/redraw.ent -o redraw
+import console
+import clock
+
+component Hull { hp: i32 }
+component Bar { width: f32 }
+component Paint { width: f32 }
+buffer Ships { who: entity } capacity 100000
+buffer Hits { who: entity } capacity 100000
+unique Run { hits: i32, frame: i32, at: f64, hit: f64, draw: f64, sum: f64, next: i32 }
+archetype Ship { Hull, Bar, Paint } capacity 100000
+
+proc now() -> f64 { wait_until(0.0) }
+
+system launch() {
+  for i in 0..100000 {
+    let e = spawn { Hull { hp: 1000 + i % 1000 }, Bar { width: 0.0 }, Paint { width: 0.0 } }
+    Ships += { who: e }
+  }
+}
+
+system aim() {
+  Hits = []
+  for i in 0..Run.hits {
+    Hits += { who: Ships[(i * 7919 + Run.next) % 100000].who }
+  }
+  Run.next = (Run.next + Run.hits * 7919 % 100000) % 100000
+}
+
+system start() { Run.at = now() }
+system strike() { for h: mut Hull in Hits { h.hp += 1 } }
+system struck() { let t = now()  Run.hit += t - Run.at  Run.at = t }
+system drawn() { Run.draw += now() - Run.at  Run.frame += 1 }
+
+system draw() {
+  for h: Hull, b: mut Bar on changed Hull.hp {
+    b.width = h.hp as f32 * 0.01
+  }
+}
+
+system total() {
+  for b: Bar, p: Paint { Run.sum += b.width as f64 + p.width as f64 }
+}
+
+system say() {
+  let r = 1000000.0 / Run.frame as f64
+  put("{Run.hits} hit: hitting {Run.hit * r} drawing {Run.draw * r} sum {Run.sum}")
+  Run.frame = 0
+  Run.hit = 0.0
+  Run.draw = 0.0
+  Run.sum = 0.0
+}
+
+schedule setup() { launch() draw() }
+schedule frame() { aim() start() strike() struck() draw() drawn() }
+schedule done() { total() say() }
+
+system next() { Run.hits = if Run.hits == 0 { 10 } else { Run.hits * 10 } }
+schedule on() { next() }
+
+main {
+  setup()
+  loop { loop { frame() } until Run.frame >= 1000 done() on() } until Run.hits > 100000
+}
