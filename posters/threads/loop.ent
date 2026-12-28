@@ -1,0 +1,26 @@
+// One small loop over many entities, timed (tools/pages/posters/threads):
+// on one core, with OpenMP's threads and with ent-lang's own. For other
+// sizes change the capacity and the count in `make`. (OpenMP is asked for a
+// loop from a million entities on, unless ENT_PARALLEL_MIN=1 as it is built.)
+//
+//   export ENT_CFLAGS=-march=native
+//   tools/ent build tools/pages/posters/threads/loop.ent -o one
+//   tools/ent build --parallel --threads=openmp tools/pages/posters/threads/loop.ent -o openmp
+//   tools/ent build --parallel --threads=ent tools/pages/posters/threads/loop.ent -o own
+import console
+import clock
+component Pos { x: f32, y: f32 }
+component Vel { x: f32, y: f32 }
+archetype Dust { Pos, Vel } capacity 1000000
+unique Run { frame: i32, at: f64, sum: f64 }
+proc now() -> f64 { wait_until(0.0) }
+system make() { for i in 0..1000000 { spawn { Pos { x: i as f32, y: 0.0 }, Vel { x: 1.0, y: 0.0 } } } }
+system fly() { for p: mut Pos, v: mut Vel { v.y = (v.y + 0.01) * 0.999  p.x += v.x  p.y += v.y } }
+system start() { Run.at = now() }
+system stop() { Run.frame += 1 }
+system done() { let t = now() - Run.at  for p: Pos { Run.sum += p.x as f64 + p.y as f64 }  put("us a frame and the sum: {t * 1000000.0 / 900.0} {Run.sum}") }
+schedule setup() { make() }
+schedule frame() { fly() stop() }
+schedule begin() { start() }
+schedule end() { done() }
+main { setup() loop { frame() } until Run.frame >= 300 begin() loop { frame() } until Run.frame >= 1200 end() }
