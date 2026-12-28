@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 124">
+  <defs>
+    <pattern id="lines" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0V6" stroke="#78d4ce" stroke-width="3"/>
+    </pattern>
+    <g id="layer" stroke="#102b37" stroke-width="2">
+      <path fill="#78d4ce" d="M26 0l82-36 82 36-82 36z"/>
+      <path fill="url(#lines)" d="M26 0v12l82 36V36z"/>
+      <path fill="#fff5da" d="M108 36v12l82-36V0z"/>
+    </g>
+  </defs>
+  <g transform="translate(9 6) scale(.91)">
+    <use href="#layer" y="79"/>
+    <use href="#layer" y="56"/>
+    <use href="#layer" y="33"/>
+    <path d="M46 24l82 36M67 15l82 36M87 6l82 36M67 51l82-36" stroke="#102b37" stroke-width="2"/>
+    <path d="M89 42l39-17 18 8-39 17z" fill="#ff774c"/>
+  </g>
+</svg>

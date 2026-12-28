@@ -12,9 +12,11 @@
 <nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #ffffff; color: #15191c; font-family: Barlow, 'Segoe UI', sans-serif; font-variant-ligatures: none">
-<h1 style="position: absolute; left: 44px; top: 34px; width: 620px; margin: 0; font: 700 66px/68px 'Barlow Condensed', 'Arial Narrow', sans-serif">Memory in ent-lang</h1>
-<p style="position: absolute; left: 700px; top: 40px; width: 843px; margin: 0; font-size: 20px; line-height: 28px">One block of memory, <b>the world</b>, laid out by the compiler and reserved once at the start. After that a program only reuses its rows: there is <b>no garbage collector</b> and no heap for entities.</p>
-<div style="position: absolute; left: 44px; top: 124px; width: 1499px; height: 3px; margin: 0; background: #15191c; box-sizing: border-box"></div>
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 03</small>Memory in ent-lang</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>One block of memory, <b>the world</b>, laid out by the compiler and reserved once at the start. After that a program only reuses its rows: there is <b>no garbage collector</b> and no heap for entities.</p>
+</header>
 <h2 style="position: absolute; left: 44px; top: 142px; width: 320px; margin: 0; font: 600 25px/28px 'Barlow Condensed', 'Arial Narrow', sans-serif">You say the most there can be</h2>
 <div style="position: absolute; left: 44px; top: 180px; width: 330px; margin: 0; box-sizing: border-box; padding: 10px 14px; background: #e3f0f3; font: 500 14px/20px 'JetBrains Mono', monospace; font-variant-ligatures: none">component Person {<br>&nbsp;&nbsp;age: i32, home: entity<br>} capacity 1000000<br>buffer Order { who: entity }<br>&nbsp;&nbsp;capacity 8000008</div>
 <p style="position: absolute; left: 44px; top: 308px; width: 330px; margin: 0; font-size: 15px; line-height: 20px; "><b>Full means stop:</b> one row more ends the program with a message, exit code 3. For more:<br><code style="font: 500 0.88em 'JetBrains Mono', monospace; font-variant-ligatures: none">ent build --capacity Order=9000000</code></p>
