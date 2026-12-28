@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Endless data, fixed memory: a one-page design</title>
+<meta name="description" content="A picture viewer in ent-lang that needs as much memory for a million pictures as for ten thousand: unfold only what you look at, and merge what was done.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }.two { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.two h3 { margin-top: 14px; }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<div style="position: absolute; left: 44px; top: 34px; width: 760px; font: 700 66px/72px 'Barlow Condensed'; white-space: nowrap">Endless data, fixed memory</div>
+<div style="position: absolute; left: 790px; top: 41px; width: 753px; font: 400 20px/28px Barlow">Memory use can always have a limit. <b>Start at a small root, unfold only the part you look at</b>, and say what happens to the rest.</div>
+<div style="position: absolute; left: 44px; top: 124px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 138px; width: 1200px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Space: unfold only what you look at</div>
+<div style="position: absolute; left: 44px; top: 177px; width: 1499px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">A picture viewer for a folder of any size. The folder is cut into tiles of 256 by 256 pixels, anew for every level of detail. The screen never needs many.</div>
+<div style="position: absolute; left: 44px; top: 212px; width: 360px; "><img src="all.webp" width="360" height="225" alt="Ten thousand small pictures that together look like a sunset over the sea" style="display: block"></div>
+<div style="position: absolute; left: 44px; top: 442px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">All 10,000 pictures</div>
+<div style="position: absolute; left: 44px; top: 471px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">12 tiles, 1,024 pictures in each</div>
+<div style="position: absolute; left: 424px; top: 212px; width: 360px; "><img src="some.webp" width="360" height="225" alt="Rows of small pictures of hills" style="display: block"></div>
+<div style="position: absolute; left: 424px; top: 442px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Some of them</div>
+<div style="position: absolute; left: 424px; top: 471px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">20 tiles, 16 pictures in each</div>
+<div style="position: absolute; left: 803px; top: 212px; width: 360px; "><img src="one.webp" width="360" height="225" alt="One picture of hills with a moon" style="display: block"></div>
+<div style="position: absolute; left: 803px; top: 442px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">One picture</div>
+<div style="position: absolute; left: 803px; top: 471px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">24 tiles, 16 for each picture</div>
+<div style="position: absolute; left: 1183px; top: 212px; width: 360px; "><img src="part.webp" width="360" height="225" alt="The edge of a hill, so near that its pixels can be seen" style="display: block"></div>
+<div style="position: absolute; left: 1183px; top: 442px; width: 360px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">A corner of it</div>
+<div style="position: absolute; left: 1183px; top: 471px; width: 360px; font: 400 13px/17px Barlow; color: #50595f; font-size: 14px">48 tiles, 1,024 for each picture</div>
+<div style="position: absolute; left: 44px; top: 502px; width: 1499px; height: 72px; background: #0a6b86"></div>
+<div style="position: absolute; left: 60px; top: 506px; width: 270px; font: 700 26px/32px 'Barlow Condensed'; color: #fff">The folder</div>
+<div style="position: absolute; left: 60px; top: 538px; width: 270px; font: 400 16px/24px Barlow; color: #fff">Holds: its path</div>
+<div style="position: absolute; left: 60px; top: 580px; width: 275px; font: 400 13px/17px Barlow; font-size: 14px">Names, pictures and tiles come from here.</div>
+<div style="position: absolute; left: 360px; top: 506px; width: 270px; font: 700 26px/32px 'Barlow Condensed'; color: #fff">Names</div>
+<div style="position: absolute; left: 360px; top: 538px; width: 270px; font: 400 16px/24px Barlow; color: #fff">Room for: 1,024</div>
+<div style="position: absolute; left: 322px; top: 512px; width: 30px; font: 700 28px/48px Barlow; color: #fff">→</div>
+<div style="position: absolute; left: 360px; top: 580px; width: 275px; font: 400 13px/17px Barlow; font-size: 14px">What does not fit: the others stay in a list on disk</div>
+<div style="position: absolute; left: 660px; top: 506px; width: 270px; font: 700 26px/32px 'Barlow Condensed'; color: #fff">Pictures</div>
+<div style="position: absolute; left: 660px; top: 538px; width: 270px; font: 400 16px/24px Barlow; color: #fff">Room for: 1 open, 100 megapixels</div>
+<div style="position: absolute; left: 622px; top: 512px; width: 30px; font: 700 28px/48px Barlow; color: #fff">→</div>
+<div style="position: absolute; left: 660px; top: 580px; width: 275px; font: 400 13px/17px Barlow; font-size: 14px">What does not fit: a bigger one is shown as unreadable</div>
+<div style="position: absolute; left: 959px; top: 506px; width: 270px; font: 700 26px/32px 'Barlow Condensed'; color: #fff">Tiles</div>
+<div style="position: absolute; left: 959px; top: 538px; width: 270px; font: 400 16px/24px Barlow; color: #fff">Room for: 1,024</div>
+<div style="position: absolute; left: 921px; top: 512px; width: 30px; font: 700 28px/48px Barlow; color: #fff">→</div>
+<div style="position: absolute; left: 959px; top: 580px; width: 275px; font: 400 13px/17px Barlow; font-size: 14px">What does not fit: the one unseen the longest makes room</div>
+<div style="position: absolute; left: 1259px; top: 506px; width: 270px; font: 700 26px/32px 'Barlow Condensed'; color: #fff">The screen</div>
+<div style="position: absolute; left: 1259px; top: 538px; width: 270px; font: 400 16px/24px Barlow; color: #fff">Holds: its pixels</div>
+<div style="position: absolute; left: 1221px; top: 512px; width: 30px; font: 700 28px/48px Barlow; color: #fff">→</div>
+<div style="position: absolute; left: 44px; top: 624px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 638px; width: 900px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Time: merge what was done</div>
+<div style="position: absolute; left: 44px; top: 677px; width: 1499px; font: 400 15px/20px Barlow; font-size: 18px; line-height: 25px">Pictures can be moved and tagged. Every action goes into a log, and the state is what the log comes to. The log has a limit too.</div>
+<div style="position: absolute; left: 44px; top: 716px; width: 92px; height: 44px; font: 600 16px/44px Barlow; text-align: center; background: #e3f0f3; color: #15191c; ">chapter</div>
+<div style="position: absolute; left: 140px; top: 716px; width: 92px; height: 44px; font: 600 16px/44px Barlow; text-align: center; background: #e3f0f3; color: #15191c; ">chapter</div>
+<div style="position: absolute; left: 236px; top: 716px; width: 92px; height: 44px; font: 600 16px/44px Barlow; text-align: center; background: #e3f0f3; color: #15191c; ">chapter</div>
+<div style="position: absolute; left: 350px; top: 716px; width: 170px; height: 44px; font: 600 16px/44px Barlow; text-align: center; background: #fff; color: #0a6b86; border: 2px solid #0a6b86; line-height: 40px">older actions</div>
+<div style="position: absolute; left: 524px; top: 716px; width: 240px; height: 44px; font: 600 16px/44px Barlow; text-align: center; background: #0a6b86; color: #fff; ">the last 1,000 actions</div>
+<div style="position: absolute; left: 44px; top: 765px; width: 284px; font: 400 13px/17px Barlow; font-size: 14px"><b>On disk.</b> Undo goes back a chapter at a time.</div>
+<div style="position: absolute; left: 350px; top: 765px; width: 170px; font: 400 13px/17px Barlow; font-size: 14px">When the log is full they become a chapter.</div>
+<div style="position: absolute; left: 524px; top: 765px; width: 240px; font: 400 13px/17px Barlow; font-size: 14px"><b>One by one.</b> Undo is exact.</div>
+<div style="position: absolute; left: 806px; top: 716px; width: 470px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">fn merged(kind: Kind, a: i64, b: i64) -> i64 {
+  if kind == Kind.Tag { a ^ b } else { b }
+}</div>
+<div style="position: absolute; left: 1296px; top: 716px; width: 247px; font: 400 15px/20px Barlow; "><b>A place shows a picture:</b><br>the last one counts.</div>
+<div style="position: absolute; left: 1296px; top: 762px; width: 247px; font: 400 15px/20px Barlow; "><b>A tag is switched:</b><br>twice cancels out.</div>
+<div style="position: absolute; left: 44px; top: 812px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 826px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“How much memory is it?”</div>
+<div style="position: absolute; left: 430px; top: 826px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“When can two become one?”</div>
+<div style="position: absolute; left: 806px; top: 826px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“What if it does not fit?”</div>
+<div style="position: absolute; left: 1182px; top: 826px; width: 361px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">“What does it cost?”</div>
+<div style="position: absolute; left: 44px; top: 860px; width: 352px; font: 400 15px/20px Barlow; ">It does not depend on the folder. 400 looks at random places, or as many actions as pictures:</div>
+<div style="position: absolute; left: 44px; top: 912px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; ">Pictures</div>
+<div style="position: absolute; left: 184px; top: 912px; width: 96px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: right">10,000</div>
+<div style="position: absolute; left: 290px; top: 912px; width: 106px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: right">1,000,000</div>
+<div style="position: absolute; left: 44px; top: 936px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; ">Their pixels</div>
+<div style="position: absolute; left: 184px; top: 936px; width: 96px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">11.4 GiB</div>
+<div style="position: absolute; left: 290px; top: 936px; width: 106px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">34.3 GiB</div>
+<div style="position: absolute; left: 44px; top: 960px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; ">Looking</div>
+<div style="position: absolute; left: 184px; top: 960px; width: 96px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: right">284 MiB</div>
+<div style="position: absolute; left: 290px; top: 960px; width: 106px; font: 400 13px/17px Barlow; font-size: 14px; font-weight: 600; text-align: right">284 MiB</div>
+<div style="position: absolute; left: 44px; top: 984px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; ">Changing</div>
+<div style="position: absolute; left: 184px; top: 984px; width: 96px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right"></div>
+<div style="position: absolute; left: 290px; top: 984px; width: 106px; font: 400 13px/17px Barlow; font-size: 14px; text-align: right">19 MiB</div>
+<div style="position: absolute; left: 44px; top: 1016px; width: 352px; font: 400 15px/20px Barlow; ">256 of the 284 MiB are the tiles.</div>
+<div style="position: absolute; left: 430px; top: 860px; width: 352px; font: 400 15px/20px Barlow; ">When you can write down a rule that holds: doing the merged action leaves what doing both leaves.</div>
+<div style="position: absolute; left: 430px; top: 910px; width: 352px; font: 400 15px/20px Barlow; ">The rule belongs to the program, not to the language. A property test tries it on random actions.</div>
+<div style="position: absolute; left: 430px; top: 960px; width: 352px; font: 400 15px/20px Barlow; ">Where some loss is fine, that is a rule too. Decide it, and write it down.</div>
+<div style="position: absolute; left: 806px; top: 860px; width: 352px; font: 400 15px/20px Barlow; ">There are three answers, and the viewer uses all of them:</div>
+<div style="position: absolute; left: 806px; top: 906px; width: 352px; font: 400 15px/20px Barlow; "><b>Show less detail.</b> From far away nobody sees the pixels.</div>
+<div style="position: absolute; left: 806px; top: 952px; width: 352px; font: 400 15px/20px Barlow; "><b>Work it out again.</b> A tile is made from its picture when it is next looked at.</div>
+<div style="position: absolute; left: 806px; top: 998px; width: 352px; font: 400 15px/20px Barlow; "><b>Leave it on disk.</b> The list of names, the coarse tiles, the chapters.</div>
+<div style="position: absolute; left: 1182px; top: 860px; width: 361px; font: 400 15px/20px Barlow; "><b>Time.</b> To show all, each picture is read once: 331 s for a million, in the background.</div>
+<div style="position: absolute; left: 1182px; top: 910px; width: 361px; font: 400 15px/20px Barlow; "><b>Disk.</b> The coarse tiles of the million take 2.2 GB.</div>
+<div style="position: absolute; left: 1182px; top: 940px; width: 361px; font: 400 15px/20px Barlow; "><b>The way there.</b> Merging keeps the result, not the steps.</div>
+<div style="position: absolute; left: 1182px; top: 970px; width: 361px; font: 400 15px/20px Barlow; "><b>One whole thing.</b> A picture is still opened all at once, so one has to fit.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The viewer is examples/pictures. Measured on 28 December 2026 on a Ryzen AI 9 HX 370, one thread, with a screen of 1280 by 800. The four views are from it.</div>
+<a class="hot" href="#space" aria-label="More on: Unfold only what you look at" style="left: 34px; top: 134px; width: 1519px; height: 362px"></a>
+<a class="hot" href="#steps" aria-label="More on: Room for how much" style="left: 34px; top: 498px; width: 1519px; height: 120px"></a>
+<a class="hot" href="#time" aria-label="More on: Merge what was done" style="left: 34px; top: 634px; width: 1519px; height: 172px"></a>
+<a class="hot" href="#memory" aria-label="More on: How much memory is it?" style="left: 34px; top: 820px; width: 372px; height: 244px"></a>
+<a class="hot" href="#rule" aria-label="More on: When can two become one?" style="left: 420px; top: 820px; width: 372px; height: 244px"></a>
+<a class="hot" href="#fit" aria-label="More on: What if it does not fit?" style="left: 796px; top: 820px; width: 372px; height: 244px"></a>
+<a class="hot" href="#cost" aria-label="More on: What does it cost?" style="left: 1172px; top: 820px; width: 381px; height: 244px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-space" data-about="Go nearer and farther, and count the tiles.">
+<h2>Unfold only what you look at</h2>
+<p>All pictures lie side by side, like one picture that nobody has room for. A tile always has 256 by 256 pixels. Far away it holds many pictures, near by it holds a piece of one.</p>
+<div class="try"><div class="row"><label for="many">Folder</label><select id="many"><option value="10000">10,000 pictures</option><option value="1000000">1,000,000 pictures</option></select></div>
+<label for="near">From far away to near</label><input type="range" id="near" min="0" max="100" value="0"><div class="track hatch"><i id="need" style="background: var(--ram)"></i></div><output id="zoomsay" aria-live="polite"></output></div>
+<p>The bar is the pool of 1,024 tiles. The filled part is what a screen of 1280 by 800 needs. The numbers come from the viewer’s own rule, written again for this page.</p>
+<h3>Why it stays small</h3>
+<p>The screen has a fixed number of pixels. The viewer picks the level whose pixels come closest to the screen’s own, so the tiles on the screen always add up to about a screen, however many pictures there are.</p>
+<h3>The rest of the pool</h3>
+<p>It holds the tiles looked at before. Going back to them costs nothing until something else needed the room.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/README.md">the viewer</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/gallery.ent">gallery.ent</a></p>
+</section>
+<section class="topic" id="topic-steps" data-about="Every step has a capacity and a rule.">
+<h2>Room for how much</h2>
+<p>From the folder to the screen each step has a capacity, which is part of the program:</p>
+<pre>component Name { n: i64, .. } capacity 1024
+component Tile { key: i64, level: i32, .. } capacity 1024
+buffer Texels { color: i32 } capacity 67108864
+capacity Pixmap 100000000</pre>
+<p>The root is tiny. It is the path of the folder. Names, pictures and tiles can be found from there again, so they may be dropped. What you changed cannot, so it is never dropped, only merged: that is what the log is for.</p>
+<h3>Who makes room</h3>
+<p>Each tile knows the frame it was last on the screen. When all 1,024 are taken, a system looks for the lowest:</p>
+<pre>for t: Tile { Pool.oldest min= t.seen &lt;&lt; 12 | (t.at / TEXELS) as i64 }</pre>
+<p>The tile is not freed. It gets a new place in the folder and is painted over.</p>
+<h3>The names</h3>
+<p>A million file names are sorted into a list on disk, four megabytes at a time. In memory are only the names that can be read on the screen.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/gallery.ent">gallery.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/listing.ent">listing.ent</a> · <a href="../memory/">Memory in ent-lang</a></p>
+</section>
+<section class="topic" id="topic-time" data-about="Move and tag four pictures, and see what the log comes to.">
+<h2>Merge what was done</h2>
+<div class="try"><div class="cells" id="state" style="grid-template-columns: repeat(4, 1fr)"></div>
+<div class="row"><button type="button" data-swap="0">Swap 1 and 2</button><button type="button" data-swap="1">Swap 2 and 3</button><button type="button" data-swap="2">Swap 3 and 4</button><button type="button" data-tag="0">Tag A</button><button type="button" data-tag="1">Tag B</button><button type="button" id="again">Start again</button></div>
+<div class="two"><div><h3>The log</h3><pre id="log"></pre></div><div><h3>Merged</h3><pre id="less"></pre></div></div><output id="mergesay" aria-live="polite"></output></div>
+<p>Do the same swap twice: the merged log is empty again.</p>
+<h3>In the viewer</h3>
+<p>A swap writes two entries: this place shows that picture, and the other way round. When the log reaches 6,000 entries, everything but the last 1,000 actions is merged and written to disk as a chapter.</p>
+<h3>Undo</h3>
+<p>Each entry also keeps what was there before. So <code>Z</code> goes back action by action as far as the log reaches, which is at least 1,000. Before that it goes back a chapter at a time, down to the folder as it was.</p>
+<p>In a test, 9,000 random actions were made and all undone. The picture on the screen was the same as before, bit for bit.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/changes.ent">changes.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/show.ent">show.ent</a></p>
+</section>
+<section class="topic" id="topic-memory" data-about="What was measured, and how.">
+<h2>How much memory is it?</h2>
+<div style="overflow-x: auto"><table style="border-collapse: collapse; width: 100%; min-width: 440px; text-align: left"><tr><th>What was done</th><th>Peak memory</th><th>Whole run</th></tr>
+<tr><td>10,000 pictures, 400 looks</td><td>284 MiB</td><td>10.8 s</td></tr>
+<tr><td>1,000,000 pictures, 400 looks</td><td>284 MiB</td><td>10.9 s</td></tr>
+<tr><td>1,000,000 pictures, the coarse tiles, once</td><td>32 MiB</td><td>331 s</td></tr>
+<tr><td>1,000,000 pictures, 1,000,000 actions</td><td>19 MiB</td><td>5.6 s</td></tr>
+<tr><td>16 pictures of 100 megapixels, all of them</td><td>822 MiB</td><td>8.6 s</td></tr></table></div>
+<p>A look is a jump to a random place at a random distance. It is over when every tile is there. In the 400 looks a tile made room for another more than 4,500 times. The last view was the same, bit for bit, as one without the others before it.</p>
+<p>The ten thousand pictures have 640 by 480 pixels, the million 96 by 96. So the memory of the two can be compared, but not the time.</p>
+<h3>What it would be otherwise</h3>
+<p>Four bytes a pixel, all pictures open at once: 11.4 GiB for the ten thousand, 34.3 GiB for the million.</p>
+<h3>The last line</h3>
+<p>Most of the 822 MiB is the one picture that is open. This is a limit too, only a higher one.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/README.md">the viewer</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/look.ent">look.ent</a></p>
+</section>
+<section class="topic" id="topic-rule" data-about="A promise, and a test that tries to break it.">
+<h2>When can two become one?</h2>
+<p>Merging needs a rule for each kind of action. In the viewer there are two kinds:</p>
+<pre>enum Kind { Show, Tag }
+
+fn merged(kind: Kind, a: i64, b: i64) -> i64 {
+  if kind == Kind.Tag { a ^ b } else { b }
+}</pre>
+<p>The promise is that doing <code>a</code> and then <code>b</code> leaves what doing <code>merged(a, b)</code> leaves. Nothing about the result is lost.</p>
+<h3>The language does not know it</h3>
+<p>Whether two actions can be one depends on what they mean. Somebody has to say so. A property test then picks random actions, does them one by one and merged, and compares:</p>
+<pre>property "merged entries do what the actions did" { .. }</pre>
+<p>It passes. With a wrong rule put in on purpose, <code>a | b</code> for the tags, it fails and shows three actions that are enough to see it.</p>
+<h3>What makes it easy</h3>
+<ul><li><b>The actions are data.</b> A row in a buffer can be compared, merged and written to disk.</li><li><b>Replaying gives the same.</b> The state depends on the log and nothing else.</li><li><b>Different places do not disturb each other.</b> So only entries for the same place or the same picture have to be merged.</li></ul>
+<h3>If some loss is fine</h3>
+<p>Then the rule may lose something, as the coarse tiles lose pixels. It should be a decision, not an accident.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/changes_test.ent">changes_test.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">property tests</a></p>
+</section>
+<section class="topic" id="topic-fit" data-about="Three answers, and where the viewer uses them.">
+<h2>What if it does not fit?</h2>
+<h3>Show less detail</h3>
+<p>A tile that is not there yet is not a hole. Until it is made, the viewer draws the same place from a coarser tile, a bit blurred.</p>
+<h3>Work it out again</h3>
+<p>A tile is only the result of a picture and a place. Dropping it loses nothing but the time to make it again.</p>
+<h3>Leave it on disk</h3>
+<p>Coarse tiles take long to make, because each needs many pictures. So they are made once and kept as files. Tiles near by come from one picture each and are not kept.</p>
+<h3>Choosing</h3>
+<p>Ask what is lost and how long it takes to come back. If it can be made again quickly, drop it. If it takes long, keep it on disk. If nobody can see it, do not make it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/gallery.ent">gallery.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/README.md">the viewer</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="A limit on memory is paid for with something else.">
+<h2>What does it cost?</h2>
+<h3>Time</h3>
+<p>To show all pictures from far away, each has to be read once. For the million that took 331 s. The viewer does it in the background, shows how far it is, and goes on where it stopped when it is started again. After that, showing all of them takes a second.</p>
+<h3>Disk</h3>
+<p>The coarse tiles of the million are 83,569 files, 2.2 GB. The pictures themselves are 1.5 GB, but they are very small ones.</p>
+<h3>The way there</h3>
+<p>A chapter says what a thousand and more actions came to. It no longer says in which order they were made.</p>
+<h3>One whole thing</h3>
+<p>The window onto the data can only be as small as the parts it can be read in. The picture reader used here unpacks a whole picture at once. So one picture has to fit, and a picture above 100 megapixels is shown as one that cannot be read. A reader that gives a few rows at a time would remove that.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/README.md">the viewer</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">performance</a></p>
+</section>
+</main>
+<script src="../poster.js"></script>
+<script src="unfold.js"></script>
+</body>
+</html>
