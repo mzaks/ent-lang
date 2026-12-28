@@ -1,0 +1,12 @@
+// A potion heals (tools/pages/posters/break). heal_test.ent looks after it.
+//
+// To see a test fail, write one of these in its place:
+//   h.hp += by                       forgets that there is a full
+//   for h: mut Health where h.hp >= 0    heals the dead as well
+component Health { hp: i32, full: i32 } capacity 64
+
+system heal(by: i32) {
+  for h: mut Health where h.hp > 0 {
+    h.hp = min(h.hp + by, h.full)
+  }
+}

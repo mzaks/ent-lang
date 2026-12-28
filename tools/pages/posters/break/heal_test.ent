@@ -1,0 +1,32 @@
+// Three tests for one rule (tools/pages/posters/break). The second makes up
+// its worlds.
+//
+//   tools/ent test tools/pages/posters/break
+//   tools/ent mutate tools/pages/posters/break
+import heal
+
+test "a potion heals" {
+  given { spawn { Health { hp: 50, full: 100 } } }
+  when { run heal(20) }
+  then { for h: Health { assert h.hp == 70 } }
+}
+
+property "nobody gets more than full" {
+  given {
+    let count = any(i32, 1, 8)
+    let by = any(i32, 0, 50)
+    for i in 0..count {
+      let full = any(i32, 1, 100)
+      let hp = any(i32, 0, full)
+      spawn { Health { hp: hp, full: full } }
+    }
+  }
+  when { run heal(by) }
+  then { for h: Health { assert h.hp <= h.full } }
+}
+
+test "the dead stay dead" {
+  given { spawn { Health { hp: 0, full: 100 } } }
+  when { run heal(20) }
+  then { for h: Health { assert h.hp == 0 } }
+}
