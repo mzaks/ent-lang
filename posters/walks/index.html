@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Up, down and sideways: a one-page design</title>
+<meta name="description" content="Trees in ent-lang: how to ask for a parent, a sibling or the children, the four ways to walk a tree (breadth first and depth first, top down and bottom up), what you may read on the way, and what it costs.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+.stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.stores th, .stores td { padding: 4px 8px 4px 4px; }
+td code { white-space: nowrap; }
+.stores .hit td { background: #0a6b86; color: #fff; }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 08</small>Up, down and sideways</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>In a tree everyone has relatives: a parent, siblings, children. <b>An arrow finds each of them, and a few words say in which order you walk past them all.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 138px; width: 470px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Who is E?</div>
+<svg role="img" aria-label="A tree of nine: A on top, below it B and C, under B the children D, E and F, under C G, under E H and I" width="400" height="262" viewBox="0 0 400 262" style="position: absolute; left: 76px; top: 184px; display: block; overflow: visible"><line x1="130" y1="98" x2="200" y2="28" stroke="#aab4b9" stroke-width="2"/><line x1="310" y1="98" x2="200" y2="28" stroke="#aab4b9" stroke-width="2"/><line x1="50" y1="168" x2="130" y2="98" stroke="#aab4b9" stroke-width="2"/><line x1="130" y1="168" x2="130" y2="98" stroke="#aab4b9" stroke-width="2"/><line x1="210" y1="168" x2="130" y2="98" stroke="#aab4b9" stroke-width="2"/><line x1="310" y1="168" x2="310" y2="98" stroke="#aab4b9" stroke-width="2"/><line x1="95" y1="238" x2="130" y2="168" stroke="#aab4b9" stroke-width="2"/><line x1="165" y1="238" x2="130" y2="168" stroke="#aab4b9" stroke-width="2"/><circle cx="200" cy="28" r="19" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="200" y="34.27" fill="#fff" text-anchor="middle" style="font: 600 18px Barlow">A</text><circle cx="130" cy="98" r="19" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="130" y="104.27" fill="#fff" text-anchor="middle" style="font: 600 18px Barlow">B</text><circle cx="310" cy="98" r="19" fill="#aab4b9" stroke="#aab4b9" stroke-width="2"/><text x="310" y="104.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">C</text><circle cx="50" cy="168" r="19" fill="#5b9db0" stroke="#5b9db0" stroke-width="2"/><text x="50" y="174.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">D</text><circle cx="130" cy="168" r="19" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><text x="130" y="174.27" fill="#fff" text-anchor="middle" style="font: 600 18px Barlow">E</text><circle cx="210" cy="168" r="19" fill="#5b9db0" stroke="#5b9db0" stroke-width="2"/><text x="210" y="174.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">F</text><circle cx="310" cy="168" r="19" fill="#fff" stroke="#15191c" stroke-width="2"/><text x="310" y="174.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">G</text><circle cx="95" cy="238" r="19" fill="#e3f0f3" stroke="#e3f0f3" stroke-width="2"/><text x="95" y="244.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">H</text><circle cx="165" cy="238" r="19" fill="#e3f0f3" stroke="#e3f0f3" stroke-width="2"/><text x="165" y="244.27" fill="#15191c" text-anchor="middle" style="font: 600 18px Barlow">I</text><text x="228" y="24" fill="#50595f" text-anchor="start" style="font: 500 14px Barlow">grandparent</text><text x="104" y="90" fill="#50595f" text-anchor="end" style="font: 500 14px Barlow">parent</text><text x="336" y="103" fill="#50595f" text-anchor="start" style="font: 500 14px Barlow">parent’s sibling</text><text x="24" y="173" fill="#50595f" text-anchor="end" style="font: 500 14px Barlow">before</text><text x="236" y="173" fill="#50595f" text-anchor="start" style="font: 500 14px Barlow">after</text><text x="190" y="243" fill="#50595f" text-anchor="start" style="font: 500 14px Barlow">children</text></svg>
+<div style="position: absolute; left: 530px; top: 138px; width: 1013px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Every relative has an arrow</div>
+<div style="position: absolute; left: 530px; top: 184px; width: 240px; font: 400 13px/17px Barlow; color: #50595f">For E you want</div>
+<div style="position: absolute; left: 786px; top: 184px; width: 400px; font: 400 13px/17px Barlow; color: #50595f">you write</div>
+<div style="position: absolute; left: 1200px; top: 184px; width: 90px; font: 400 13px/17px Barlow; color: #50595f">and get</div>
+<div style="position: absolute; left: 530px; top: 210px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the parent</div>
+<div style="position: absolute; left: 776px; top: 206px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box)-[Inside]->(outer: Box)</div>
+<div style="position: absolute; left: 1200px; top: 210px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">B</div>
+<div style="position: absolute; left: 530px; top: 241px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the parent’s parent</div>
+<div style="position: absolute; left: 776px; top: 237px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box)-[Inside]->()-[Inside]->(far: Box)</div>
+<div style="position: absolute; left: 1200px; top: 241px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">A</div>
+<div style="position: absolute; left: 530px; top: 272px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the nearest above with a Tint</div>
+<div style="position: absolute; left: 776px; top: 268px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box)-[Inside*]->(t: Tint)</div>
+<div style="position: absolute; left: 1200px; top: 272px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">A</div>
+<div style="position: absolute; left: 530px; top: 303px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the sibling before</div>
+<div style="position: absolute; left: 776px; top: 299px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box), (prev: Box)~[Inside]~>(b)</div>
+<div style="position: absolute; left: 1200px; top: 303px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">D</div>
+<div style="position: absolute; left: 530px; top: 334px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the sibling after</div>
+<div style="position: absolute; left: 776px; top: 330px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box)~[Inside]~>(next: Box)</div>
+<div style="position: absolute; left: 1200px; top: 334px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">F</div>
+<div style="position: absolute; left: 530px; top: 365px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the parent’s next sibling</div>
+<div style="position: absolute; left: 776px; top: 361px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">(b: Box)-[Inside]->()~[Inside]~>(aunt: Box)</div>
+<div style="position: absolute; left: 1200px; top: 365px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">C</div>
+<div style="position: absolute; left: 530px; top: 396px; width: 250px; font: 400 15px/20px Barlow; font-size: 16px">the children</div>
+<div style="position: absolute; left: 776px; top: 392px; width: 412px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 17px; white-space: pre; padding: 5px 12px; background: #e3f0f3">for (child: Box)-[Inside]->(b) { .. }</div>
+<div style="position: absolute; left: 1200px; top: 396px; width: 60px; font: 400 15px/20px Barlow; font-size: 17px; font-weight: 700; color: #0a6b86">H, I</div>
+<div style="position: absolute; left: 1280px; top: 184px; width: 263px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">-></span> goes up.</b> The star goes up until somebody has what you ask for.</div>
+<div style="position: absolute; left: 1280px; top: 252px; width: 263px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">~></span> goes sideways,</b> among the children of one parent. For that the tree needs an order:</div>
+<div style="position: absolute; left: 1280px; top: 320px; width: 263px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Box)-[Inside]->(Box)
+  tree ordered by Slot.at ..</div>
+<div style="position: absolute; left: 1280px; top: 382px; width: 263px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Down</b> there can be many, so the children are a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for</span> of their own.</div>
+<div style="position: absolute; left: 44px; top: 452px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 464px; width: 1300px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Four ways to walk past everyone</div>
+<div style="position: absolute; left: 44px; top: 508px; width: 360px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Level by level</div>
+<svg role="img" aria-label="top down bfs: A B C D E F G H I" width="212" height="160" viewBox="0 0 212 160" style="position: absolute; left: 44px; top: 544px; display: block; overflow: visible"><line x1="78.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="30.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="78.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="126.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="100.8" x2="186.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="57.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><line x1="99.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><circle cx="120.0" cy="16.8" r="14" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><text x="120.0" y="21.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="78.0" cy="58.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><circle cx="186.0" cy="58.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="186.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><circle cx="30.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="30.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">4</text><circle cx="78.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">5</text><circle cx="126.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="126.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">6</text><circle cx="186.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">7</text><circle cx="57.0" cy="142.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="57.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">8</text><circle cx="99.0" cy="142.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="99.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">9</text></svg>
+<div style="position: absolute; left: 260px; top: 548px; width: 144px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px">From the top. First all of one level, then all of the next.</div>
+<div style="position: absolute; left: 44px; top: 712px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for b: Box top down bfs Inside { .. }</div>
+<div style="position: absolute; left: 44px; top: 754px; width: 360px; font: 400 13px/17px Barlow; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; letter-spacing: 2px; color: #0a6b86">A B C D E F G H I</div>
+<div style="position: absolute; left: 424px; top: 508px; width: 360px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Into the depth</div>
+<svg role="img" aria-label="top down dfs: A B D E H I F C G" width="212" height="160" viewBox="0 0 212 160" style="position: absolute; left: 424px; top: 544px; display: block; overflow: visible"><line x1="78.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="30.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="78.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="126.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="100.8" x2="186.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="57.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><line x1="99.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><circle cx="120.0" cy="16.8" r="14" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><text x="120.0" y="21.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="78.0" cy="58.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><circle cx="186.0" cy="58.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">8</text><circle cx="30.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="30.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><circle cx="78.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">4</text><circle cx="126.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="126.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">7</text><circle cx="186.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">9</text><circle cx="57.0" cy="142.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="57.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">5</text><circle cx="99.0" cy="142.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="99.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">6</text></svg>
+<div style="position: absolute; left: 640px; top: 548px; width: 144px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px">One, then all that is in it, then the next. This is how boxes are drawn: what lies inside comes on top.</div>
+<div style="position: absolute; left: 424px; top: 712px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for b: Box top down dfs Inside { .. }</div>
+<div style="position: absolute; left: 424px; top: 754px; width: 360px; font: 400 13px/17px Barlow; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; letter-spacing: 2px; color: #0a6b86">A B D E H I F C G</div>
+<div style="position: absolute; left: 803px; top: 508px; width: 360px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Inside first</div>
+<svg role="img" aria-label="bottom up dfs: D H I E F B G C A" width="212" height="160" viewBox="0 0 212 160" style="position: absolute; left: 803px; top: 544px; display: block; overflow: visible"><line x1="78.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="30.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="78.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="126.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="100.8" x2="186.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="57.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><line x1="99.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><circle cx="120.0" cy="16.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="120.0" y="21.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">9</text><circle cx="78.0" cy="58.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="78.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">6</text><circle cx="186.0" cy="58.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">8</text><circle cx="30.0" cy="100.8" r="14" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><text x="30.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="78.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">4</text><circle cx="126.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="126.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">5</text><circle cx="186.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">7</text><circle cx="57.0" cy="142.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="57.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><circle cx="99.0" cy="142.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="99.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text></svg>
+<div style="position: absolute; left: 1019px; top: 548px; width: 144px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px">All that is in it, then the one itself. Like closing brackets, or adding up folders.</div>
+<div style="position: absolute; left: 803px; top: 712px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for b: Box bottom up dfs Inside { .. }</div>
+<div style="position: absolute; left: 803px; top: 754px; width: 360px; font: 400 13px/17px Barlow; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; letter-spacing: 2px; color: #0a6b86">D H I E F B G C A</div>
+<div style="position: absolute; left: 1183px; top: 508px; width: 360px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Deepest first</div>
+<svg role="img" aria-label="bottom up bfs: I H G F E D C B A" width="212" height="160" viewBox="0 0 212 160" style="position: absolute; left: 1183px; top: 544px; display: block; overflow: visible"><line x1="78.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="58.8" x2="120.0" y2="16.8" stroke="#aab4b9" stroke-width="2"/><line x1="30.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="78.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="126.0" y1="100.8" x2="78.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="186.0" y1="100.8" x2="186.0" y2="58.8" stroke="#aab4b9" stroke-width="2"/><line x1="57.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><line x1="99.0" y1="142.8" x2="78.0" y2="100.8" stroke="#aab4b9" stroke-width="2"/><circle cx="120.0" cy="16.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="120.0" y="21.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">9</text><circle cx="78.0" cy="58.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="78.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">8</text><circle cx="186.0" cy="58.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="186.0" y="63.419999999999995" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">7</text><circle cx="30.0" cy="100.8" r="14" fill="#15191c" stroke="#15191c" stroke-width="2"/><text x="30.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">6</text><circle cx="78.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="78.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">5</text><circle cx="126.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="126.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">4</text><circle cx="186.0" cy="100.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="186.0" y="105.42" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><circle cx="57.0" cy="142.8" r="14" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><text x="57.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><circle cx="99.0" cy="142.8" r="14" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><text x="99.0" y="147.42000000000002" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text></svg>
+<div style="position: absolute; left: 1399px; top: 548px; width: 144px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px">The lowest level first, the top last. The first way, backwards.</div>
+<div style="position: absolute; left: 1183px; top: 712px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for b: Box bottom up bfs Inside { .. }</div>
+<div style="position: absolute; left: 1183px; top: 754px; width: 360px; font: 400 13px/17px Barlow; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; letter-spacing: 2px; color: #0a6b86">I H G F E D C B A</div>
+<div style="position: absolute; left: 44px; top: 784px; width: 1499px; font: 400 16px/22px Barlow; color: #fff; background: #0a6b86; padding: 8px 12px; box-sizing: border-box"><b>If you do not mind, say less.</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">top down Inside</span> only promises that parents come before their children, <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up Inside</span> that they come after. For most programs that is all they need.</div>
+<div style="position: absolute; left: 44px; top: 836px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 848px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">What may I read on the way?</div>
+<div style="position: absolute; left: 430px; top: 848px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">“And who has no sibling?”</div>
+<div style="position: absolute; left: 806px; top: 848px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Only where something changed</div>
+<div style="position: absolute; left: 1182px; top: 848px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">What does the order cost?</div>
+<div style="position: absolute; left: 44px; top: 884px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">Those you have passed are done, and you see what they are <b>now</b>.</div>
+<div style="position: absolute; left: 44px; top: 930px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">top down</span>:</b> the parent, and the sibling before.</div>
+<div style="position: absolute; left: 44px; top: 954px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up</span>:</b> the children.</div>
+<div style="position: absolute; left: 44px; top: 982px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">b.x = outer.x
+if let x = prev.x, let w = prev.w {
+  b.x = x + w
+}</div>
+<div style="position: absolute; left: 430px; top: 884px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">D has none before it. Then the <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for</span> does not visit D. If you want D all the same, say <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">optional</span>:</div>
+<div style="position: absolute; left: 430px; top: 948px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (b: mut Box)-[Inside]->(outer: Box),
+  optional (prev: Box)~[Inside]~>(b)
+  top down Inside { .. }</div>
+<div style="position: absolute; left: 430px; top: 1028px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">Then <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">if let</span> asks whether there is one.</div>
+<div style="position: absolute; left: 806px; top: 884px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">One moves, and all below it have to follow. Nobody else.</div>
+<div style="position: absolute; left: 806px; top: 930px; width: 352px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (l: Local, w: mut World)
+    -[Under]->(above: World) top down Under
+    on changed l.dx, changed above.x {
+  w.x = above.x + l.dx
+}</div>
+<div style="position: absolute; left: 806px; top: 1038px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">One leaf of a million: <b style="color: #0a6b86">4 µs</b>. Everyone: <b style="color: #d1431c">860 µs</b>.</div>
+<div style="position: absolute; left: 1182px; top: 886px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; ">ms, a million nodes</div>
+<div style="position: absolute; left: 1330px; top: 886px; width: 70px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">a walk</div>
+<div style="position: absolute; left: 1420px; top: 886px; width: 110px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">after a change</div>
+<div style="position: absolute; left: 1182px; top: 910px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; "><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up</span></div>
+<div style="position: absolute; left: 1330px; top: 910px; width: 70px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">1.9</div>
+<div style="position: absolute; left: 1420px; top: 910px; width: 110px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">1.9</div>
+<div style="position: absolute; left: 1182px; top: 934px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; "><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up bfs</span></div>
+<div style="position: absolute; left: 1330px; top: 934px; width: 70px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">1.1</div>
+<div style="position: absolute; left: 1420px; top: 934px; width: 110px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">31</div>
+<div style="position: absolute; left: 1182px; top: 958px; width: 140px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; "><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up dfs</span></div>
+<div style="position: absolute; left: 1330px; top: 958px; width: 70px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">0.9</div>
+<div style="position: absolute; left: 1420px; top: 958px; width: 110px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">20</div>
+<div style="position: absolute; left: 1182px; top: 992px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px">An exact order is worked out once and then kept, until somebody gets another parent. After that it is worked out again, for all.</div>
+<div style="position: absolute; left: 44px; top: 1092px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">All orders and relatives are what ent-lang printed for this tree. Measured on 28 December 2026 on one core of a Ryzen AI 9 HX 370.</div>
+<a class="hot" href="#who" aria-label="More on: Who is E?" style="left: 34px; top: 132px; width: 476px; height: 312px"></a>
+<a class="hot" href="#arrows" aria-label="More on: Every relative has an arrow" style="left: 520px; top: 132px; width: 1033px; height: 312px"></a>
+<a class="hot" href="#walks" aria-label="More on: Four ways to walk past everyone" style="left: 34px; top: 498px; width: 1519px; height: 276px"></a>
+<a class="hot" href="#less" aria-label="More on: If you do not mind, say less" style="left: 34px; top: 778px; width: 1519px; height: 50px"></a>
+<a class="hot" href="#read" aria-label="More on: What may I read on the way?" style="left: 34px; top: 844px; width: 372px; height: 236px"></a>
+<a class="hot" href="#missing" aria-label="More on: And who has no sibling?" style="left: 420px; top: 844px; width: 372px; height: 236px"></a>
+<a class="hot" href="#changed" aria-label="More on: Only where something changed" style="left: 796px; top: 844px; width: 372px; height: 236px"></a>
+<a class="hot" href="#cost" aria-label="More on: What does the order cost?" style="left: 1172px; top: 844px; width: 381px; height: 236px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-who" data-about="Click someone, and ask for a relative.">
+<h2>Who is E?</h2>
+<div class="try"><div class="row"><button type="button" data-what="parent">parent</button><button type="button" data-what="grandparent">grandparent</button><button type="button" data-what="tint">nearest with a Tint</button><button type="button" data-what="before">before</button><button type="button" data-what="after">after</button><button type="button" data-what="parent’s next">parent’s next</button><button type="button" data-what="children">children</button></div>
+<svg id="who-map" viewBox="0 0 370 268" role="img" aria-label="The tree. Click one of the nine to ask from there" style="display: block; width: 100%; max-width: 520px"></svg><output id="who-says" aria-live="polite"></output></div>
+<p>Only A has a <code>Tint</code>. The page follows a small model of its own. Its answers are the same as those of the ent-lang program below.</p>
+<h3>Up there is one, down there are many</h3>
+<p>Everyone has at most one parent, one sibling before and one after. So a name for it can stand in the head of the <code>for</code>. But a parent can have a hundred children. So they are a <code>for</code> inside.</p>
+<p class="on">Read on: <a href="family.ent">the program</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">trees</a> · <a href="../arrows/">Everything is connected</a></p>
+</section>
+<section class="topic" id="topic-arrows" data-about="Up, sideways, and further along.">
+<h2>Every relative has an arrow</h2>
+<h3>Up</h3>
+<pre>for (b: Box)-[Inside]-&gt;(outer: Box) { .. }               // the parent
+for (b: Box)-[Inside]-&gt;()-[Inside]-&gt;(far: Box) { .. }    // the parent's parent
+for (b: Box)-[Inside*]-&gt;(t: Tint) { .. }                 // the nearest above with a Tint</pre>
+<p>Empty brackets mean: go through here, I need nothing from it. The star skips everyone who lacks what you ask for. That is how a moon without a colour gets the colour of its planet.</p>
+<h3>Sideways</h3>
+<pre>for (b: Box), (prev: Box)~[Inside]~&gt;(b) { .. }   // the one before
+for (b: Box)~[Inside]~&gt;(next: Box) { .. }        // the one after</pre>
+<p>The wave leads from one sibling to the next. Which is next is in the data: a field of the child, named in <code>tree ordered by Slot.at</code>. To swap two siblings, swap their numbers.</p>
+<p>It is always the one directly beside. If that one does not have what you ask for, no further one is looked for.</p>
+<h3>Up and then sideways</h3>
+<pre>for (b: Box)-[Inside]-&gt;()~[Inside]~&gt;(aunt: Box) { .. }    // the parent's next sibling
+for (b: Box)-[Inside]-&gt;()&lt;~[Inside]~(uncle: Box) { .. }   // and the one before the parent</pre>
+<h3>Into another tree</h3>
+<pre>for (room)-[Inside]-&gt;(home)-[Feeds]-&gt;(p: Power) { .. }</pre>
+<p>Each arrow names its relation, so a path may change trees on the way.</p>
+<h3>Down</h3>
+<pre>for b: mut Box bottom up Inside {
+  b.total = b.w
+  for (child: Box)-[Inside]-&gt;(b) { b.total += child.total }
+}</pre>
+<p>The children come in the order of the tree. It is the same arrow as above. This time you stand at its other end.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">the arrows</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">trees</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/orrery.ent">the orrery</a></p>
+</section>
+<section class="topic" id="topic-walks" data-about="Watch each of them go.">
+<h2>Four ways to walk past everyone</h2>
+<div class="try"><div class="row"><button type="button" data-walk="top down bfs">top down bfs</button><button type="button" data-walk="top down dfs">top down dfs</button><button type="button" data-walk="bottom up dfs">bottom up dfs</button><button type="button" data-walk="bottom up bfs">bottom up bfs</button></div>
+<svg id="walk-map" viewBox="0 0 370 268" role="img" aria-label="The tree, numbered in the order of the walk" style="display: block; width: 100%; max-width: 520px"></svg>
+<div class="row"><button type="button" id="walk-play">Play</button><label for="walk-step">Step</label><input id="walk-step" type="range" min="0" max="9" value="4"></div><output id="walk-says"></output></div>
+<p>Two questions make four ways: who comes first, the parent or the child? And do you finish a level or a branch?</p>
+<h3><code>bfs</code>: breadth first</h3>
+<p>Level by level. The children of one parent stand next to each other. <code>bottom up bfs</code> is the same walk from its end.</p>
+<h3><code>dfs</code>: depth first</h3>
+<p>Branch by branch. <code>top down dfs</code> takes the parent before its branch, <code>bottom up dfs</code> after it. Here the two are not each other backwards: in both, the siblings go from first to last.</p>
+<h3>Where we use it</h3>
+<p>The layout library draws with <code>top down dfs</code>: a box, then all that is in it, then the next. Whatever lies inside is painted later, and so on top.</p>
+<p>In a <code>dfs</code> walk you can also number the lines of a list, since each sees what those before it counted:</p>
+<pre>for b: Box, l: mut Lines top down dfs Inside {
+  l.n = Next
+  Next += 1
+}</pre>
+<p class="on">Read on: <a href="family.ent">the program</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout_window.ent">drawing boxes</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">an order asked for exactly</a></p>
+</section>
+<section class="topic" id="topic-less" data-about="Without bfs and dfs.">
+<h2>If you do not mind, say less</h2>
+<p>Most programs only need one promise: my parent is done before me, or my children are.</p>
+<pre>for (b: mut Body, o: Orbit)-[Orbits]-&gt;(center: Body) top down Orbits { .. }
+for (n: Node)-[Flows]-&gt;(down: mut Node) bottom up Flows { .. }</pre>
+<p>A moon needs its planet to be in place. Which of two planets came first does not matter to it.</p>
+<p>So ent-lang takes the order in which the tree is stored. That needs no preparation, and when somebody moves, there is nothing to work out again.</p>
+<h3>When do you need more?</h3>
+<p>When the order can be seen from outside: if you draw, print or send something, or if you add up fractions, where the last digits depend on the order.</p>
+<h3>And without any of it?</h3>
+<p>A <code>for</code> may use the arrows without walking along the tree. Then everyone sees the others as they were at the start:</p>
+<pre>for (b: Body)-[Orbits*]-&gt;(t: Tint) without Tint { .. }</pre>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/orrery.ent">the orrery</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/river.ent">the river</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-read" data-about="Who is done, and who is not.">
+<h2>What may I read on the way?</h2>
+<p>In a normal <code>for</code> nobody sees what the others are writing. Along a tree it is different: those you have passed are done, and you may read what they wrote.</p>
+<div style="overflow-x: auto"><table><tr><th></th><th>done</th><th>still to come</th></tr><tr><td><code>top down</code></td><td>the parent, the sibling before</td><td>the children, the sibling after</td></tr><tr><td><code>bottom up</code></td><td>the children</td><td>the parent</td></tr></table></div>
+<p>From those still to come you may read whatever this <code>for</code> does not write. If you try more, the compiler refuses the program.</p>
+<h3>Boxes in a row</h3>
+<pre>for (b: mut Box)-[Inside]-&gt;(outer: Box), optional (prev: Box)~[Inside]~&gt;(b)
+    top down Inside {
+  b.x = outer.x
+  if let x = prev.x, let w = prev.w { b.x = x + w }
+}</pre>
+<p>Each starts where the one before it ends. The first one starts where its parent starts. One pass, for any depth.</p>
+<h3>Giving something to the parent</h3>
+<pre>for (n: Node)-[Flows]-&gt;(down: mut Node) bottom up Flows { down.flow += n.flow }</pre>
+<p>You can add to an ancestor, or give it a smaller or larger value. But you cannot simply set it, because several children would do that at once.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">the layout library</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">trees</a></p>
+</section>
+<section class="topic" id="topic-missing" data-about="What happens if a relative is not there.">
+<h2>And who has no sibling?</h2>
+<p>A <code>for</code> visits those who have everything its head asks for. That includes relatives:</p>
+<ul><li>With <code>-[Inside]-&gt;(outer: Box)</code> it leaves out whoever has no parent.</li><li>With <code>(prev: Box)~[Inside]~&gt;(b)</code> it leaves out the first child.</li><li>With <code>-[Inside*]-&gt;(t: Tint)</code> it leaves out those with no colour anywhere above them.</li></ul>
+<h3>If you want them all the same</h3>
+<pre>for (b: mut Box)-[Inside]-&gt;(outer: Box), optional (prev: Box)~[Inside]~&gt;(b)
+    top down Inside {
+  if let x = prev.x { .. } else { .. }   // the first child comes here
+}</pre>
+<p><code>optional</code> stands before the part that may be missing. The compiler then lets you read it only with <code>if let</code>, so you cannot forget the case.</p>
+<h3>If someone goes</h3>
+<p>If a parent is destroyed, its children have none from then on, and what is below them stays. If a sibling goes, the two beside it become neighbours.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">optional</a> · <a href="../arrows/#dies">And if one of them dies?</a></p>
+</section>
+<section class="topic" id="topic-changed" data-about="A walk that goes only where it has to.">
+<h2>Only where something changed</h2>
+<pre>for (l: Local, w: mut World)-[Under]-&gt;(above: World) top down Under
+    on changed l.dx, changed above.x {
+  w.x = above.x + l.dx
+}</pre>
+<p>Read it like this: run for me if I moved, or if the one above me did. When I am placed anew, that is a change for those below me. So it goes on by itself, down to the leaves, in the same pass.</p>
+<p>For a tree of a million, in which one leaf moves: 4 µs instead of 860. If much of the tree changes, placing everyone is quicker.</p>
+<h3>From every side</h3>
+<pre>on changed outer.x                          // the parent
+on changed prev.x                           // the sibling before
+on changed (: Box.total)-[Inside]-&gt;(b)      // one of the children</pre>
+<p>Getting another parent counts too, and so does getting another sibling before you. Writing the value that is already there does not count.</p>
+<h3>What it is for</h3>
+<p>Our layout library works this way. If one label in a window grows, only the boxes that this moves are worked out again.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">reactive walks</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">the layout library</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="A river of a million nodes.">
+<h2>What does the order cost?</h2>
+<p>All three add up the same river and get the same numbers. In milliseconds, on one core:</p>
+<div style="overflow-x: auto"><table><tr><th></th><th>a walk</th><th>one node moved, then a walk</th></tr>
+<tr><td><code>bottom up</code></td><td>1.9</td><td><b>1.9</b></td></tr>
+<tr><td><code>bottom up bfs</code></td><td>1.1</td><td>31</td></tr>
+<tr><td><code>bottom up dfs</code></td><td><b>0.9</b></td><td>20</td></tr></table></div>
+<h3>What it says</h3>
+<ul><li><b>An exact order has to be worked out.</b> It is then kept, until somebody gets another parent, comes or goes.</li><li><b>In this river the exact walks are even quicker,</b> as long as nothing changes. Neighbours in the tree then come one after the other. The nodes here were made in a random order.</li><li><b>Without an exact order a change costs next to nothing.</b></li></ul>
+<h3>Two things to know</h3>
+<ul><li>One order is kept for each tree. If two walks want different ones, each works its own out again.</li><li>If a tree is walked all the time and hardly changes, <code>tree sorted</code> is quicker still: 0.37 ms for the same river. It stores the entities themselves level by level.</li></ul>
+<p class="on">Read on: <a href="../arrows/walk.ent">the river of a million</a> · <a href="../arrows/#stored">How is it stored?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">an order asked for exactly</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="walks.js"></script>
+</body>
+</html>

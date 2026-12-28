@@ -1,0 +1,53 @@
+// The tree on the poster "Up, down and sideways": who is whose relative,
+// and in which order each walk visits them.
+//
+//   tools/ent run tools/pages/posters/walks/family.ent
+import console
+
+default_capacity 16
+component Box { name: text[4], at: i32 }
+component Tint { color: text[8] }
+relation (Box)-[Inside]->(Box) tree ordered by Box.at capacity 16
+
+system make() {
+  let a = spawn { Box { name: "A", at: 0 }, Tint { color: "red" } }
+  let b = spawn { Box { name: "B", at: 0 } }
+  let c = spawn { Box { name: "C", at: 1 } }
+  let d = spawn { Box { name: "D", at: 0 } }
+  let e = spawn { Box { name: "E", at: 1 } }
+  let f = spawn { Box { name: "F", at: 2 } }
+  let g = spawn { Box { name: "G", at: 0 } }
+  let h = spawn { Box { name: "H", at: 0 } }
+  let i = spawn { Box { name: "I", at: 1 } }
+  connect (b)-[Inside]->(a)
+  connect (c)-[Inside]->(a)
+  connect (d)-[Inside]->(b)
+  connect (e)-[Inside]->(b)
+  connect (f)-[Inside]->(b)
+  connect (g)-[Inside]->(c)
+  connect (h)-[Inside]->(e)
+  connect (i)-[Inside]->(e)
+}
+
+system relatives() {
+  for (b: Box)-[Inside]->(outer: Box) { put("{b.name} parent {outer.name}") }
+  for (b: Box)-[Inside]->()-[Inside]->(far: Box) { put("{b.name} grandparent {far.name}") }
+  for (b: Box)-[Inside*]->(t: Tint) { put("{b.name} nearest tint {t.color}") }
+  for (b: Box), (prev: Box)~[Inside]~>(b) { put("{b.name} before {prev.name}") }
+  for (b: Box)~[Inside]~>(next: Box) { put("{b.name} after {next.name}") }
+  for (b: Box)-[Inside]->()~[Inside]~>(aunt: Box) { put("{b.name} parent's next {aunt.name}") }
+  for (b: Box)-[Inside]->()<~[Inside]~(uncle: Box) { put("{b.name} parent's previous {uncle.name}") }
+  for b: Box { for (child: Box)-[Inside]->(b) { put("{b.name} child {child.name}") } }
+}
+
+system walks() {
+  for b: Box top down bfs Inside { put("top down bfs {b.name}") }
+  for b: Box bottom up bfs Inside { put("bottom up bfs {b.name}") }
+  for b: Box top down dfs Inside { put("top down dfs {b.name}") }
+  for b: Box bottom up dfs Inside { put("bottom up dfs {b.name}") }
+  for b: Box top down Inside { put("top down {b.name}") }
+  for b: Box bottom up Inside { put("bottom up {b.name}") }
+}
+
+schedule all() { make() relatives() walks() }
+main { all() }

@@ -1,0 +1,29 @@
+// Behind "How is it stored?" on the poster: a river of a million nodes,
+// added up from the leaves, and one node moved every round. With `tree
+// sorted` in place of `tree` its rows are in the order of the tree.
+import console
+import clock
+import wyhash
+component Node { rain: i32, flow: i32, n: i32 } capacity 1000000
+relation (Node)-[Flows]->(Node) tree capacity 1000000
+unique T { at: f64, sum: i64, round: i32, walk: f64, move: f64, two: f64 }
+buffer All { who: entity } capacity 1000000
+proc now() -> f64 { wait_until(0.0) }
+system start() { T.at = now() }
+system make() {
+  for i in 0..1000000 { let e = spawn { Node { rain: wyrand_below(1, i as i64, 10) as i32, flow: 0, n: i } } All += { who: e } }
+  for i in 1..1000000 { let j = (i as i64 * 7368787) % 1000000  let u = (wyrand_below(2, i as i64, i as u64) as i64 * 7368787) % 1000000
+    connect (All[j as i32].who)-[Flows]->(All[u as i32].who) }
+}
+system rain() { for n: mut Node { n.flow = n.rain } }
+system run() { for (n: Node)-[Flows]->(down: mut Node) bottom up Flows { down.flow += n.flow } }
+system walk_done() { T.walk += now() - T.at }
+system check() { for n: Node { T.sum += n.flow as i64 * (n.n as i64 % 9) } }
+system move() { T.round += 1  let i = 1 + wyrand_below(T.round as u64 + 50, 1, 999999)
+  connect (All[((i as i64 * 7368787) % 1000000) as i32].who)-[Flows]->(All[0].who) }
+system move_done() { T.move += now() - T.at }
+system say() { let r = 1000.0 / T.round as f64 put("tree walk {T.walk * r} ms, one moved {T.move * r} ms, answer {T.sum}") }
+schedule setup() { make() }
+schedule round() { start() move() move_done() rain() start() run() walk_done() check() }
+schedule done() { say() }
+main { setup() loop { round() } until T.round >= 50 done() }
