@@ -6,7 +6,9 @@
 // What is different from OpenMP's, and why:
 //
 // A parallel loop is cut in pieces (as many as threads are asked to it),
-// and a piece is not any thread's: whoever comes first takes the next.
+// and a piece is not any thread's: a thread takes the one of its own number
+// first, if it is still there (the rows it had the last time, which are
+// often in its cache yet), and then whichever is left.
 // The thread that began the loop takes pieces at once and never waits for
 // another to arrive; when no piece is left it waits only for those being
 // worked on. So a loop of a few microseconds is done by the one thread
@@ -91,7 +93,7 @@ typedef struct {
   int32_t pieces;
   ent_micro body;
   void *given;
-  _Alignas(64) _Atomic int32_t next;  // the next piece
+  _Alignas(64) _Atomic int32_t next;  // the next piece to look at
   _Alignas(64) _Atomic int32_t inside;
   _Atomic int64_t work;        // the pieces' time together, ns
   // (A loop that deals its turns out as they are asked for,
@@ -104,6 +106,11 @@ typedef struct {
 } ent_region;
 
 static ent_region ent_shared_region;
+// In which loop (its epoch) each piece was taken last: who puts the epoch
+// there first has the piece.
+static struct {
+  _Alignas(64) _Atomic uint64_t epoch;
+} ent_taken[ENT_THREADS_MOST];
 static pthread_mutex_t ent_pool_lock = PTHREAD_MUTEX_INITIALIZER;
 // (Where each thread sleeps: one asked to a loop is woken by itself, the
 // others are left asleep.)
@@ -180,11 +187,21 @@ static ent_site *ent_site_of(ent_micro body) {
   return 0;
 }
 
-static void ent_pieces_taken(ent_region *region) {
+// (`epoch`: that of the loop the thread counted itself in for. Not read
+// again here: the loop may be closed by now, all its pieces taken, and
+// with another epoch they would look free.)
+static void ent_pieces_taken(ent_region *region, uint64_t epoch) {
   ent_at before = ent_mine;
-  for (;;) {
-    int32_t piece = atomic_fetch_add(&region->next, 1);
-    if (piece >= region->pieces) break;
+  for (int own = 1;; own = 0) {
+    int32_t piece = own ? before.number : atomic_fetch_add(&region->next, 1);
+    if (piece >= region->pieces) {
+      if (own) continue;
+      break;
+    }
+    _Atomic uint64_t *taken = &ent_taken[piece].epoch;
+    if (atomic_load_explicit(taken, memory_order_relaxed) == epoch ||
+        atomic_exchange(taken, epoch) == epoch)
+      continue;
     ent_mine.piece = piece;
     ent_mine.pieces = region->pieces;
     ent_mine.dealt = 0;
@@ -209,7 +226,7 @@ static void *ent_worker(void *given) {
       seen = epoch;
       if (number < atomic_load(&region->asked)) {
         atomic_fetch_add(&region->inside, 1);
-        if (atomic_load(&region->epoch) == epoch) ent_pieces_taken(region);
+        if (atomic_load(&region->epoch) == epoch) ent_pieces_taken(region, epoch);
         atomic_fetch_sub(&region->inside, 1);
         idle_since = ent_now();
         turns = 0;
@@ -584,7 +601,7 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
         pthread_cond_signal(&bed->woken);
         pthread_mutex_unlock(&bed->lock);
       }
-    ent_pieces_taken(region);
+    ent_pieces_taken(region, epoch);
     atomic_store(&region->epoch, epoch + 1);
     while (atomic_load(&region->inside) > 0) ENT_PAUSE();
     work = atomic_load(&region->work);

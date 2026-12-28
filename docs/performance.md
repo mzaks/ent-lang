@@ -34,8 +34,10 @@ most loops' time.
 own (`devices/threads.c`) in place of the OpenMP runtime's
 (`--threads=openmp`, the default; `ENT_THREADS` chooses where the option
 is not given). The loops are the same ones and what the program computes
-is the same. A loop is cut in pieces and whichever thread is free takes
-the next; the thread that began it never waits for another to arrive.
+is the same. A loop is cut in pieces; a thread takes the one it had the
+last time, whose rows are often in its cache yet, and when it is free
+again whichever is left; the thread that began it never waits for another
+to arrive.
 How many threads a loop gets is found as the program runs: each loop is
 timed on all its threads, then on 8, 4, 2 and 1 while fewer are not
 slower, with what the program does on one thread after it, and runs on
