@@ -15,6 +15,8 @@
 //                   longest ago makes room for the next, which is made
 //                   again or read from disk when it is looked at again
 //   the screen      as many pixels as it has (Screen)
+//   the changes     the last actions one by one, those before merged, on
+//                   disk (changes.ent)
 //
 // A module: show.ent is the viewer in a window, look.ent one look without.
 import text
@@ -23,6 +25,7 @@ import math
 import clock
 import pictures
 import listing
+import changes
 
 const SIDE: i32 = 256          // a tile's pixels, across and down
 const TEXELS: i32 = 65536      // and all of them
@@ -45,21 +48,27 @@ unique View { x: f64, y: f64, scale: f64, wide: i32, high: i32, level: i32 }
 
 // The names of the pictures on the screen, where they are big enough to
 // be told apart.
-component Name { n: i64, name: text[126] } capacity 1024
+// (`n` is the place, `picture` the one it shows.)
+component Name { n: i64, picture: i64, tags: i64, name: text[126] } capacity 1024
 index ByNumber of Name by n hash
 
 // The pool. A tile is of a level and at a place there (`key`: both), and
 // has rows [at, at + TEXELS) of `Texels`. It is drawn a picture at a
 // time: `done` of its `parts`. `seen`: the frame it was on the screen.
+// `shown`: there is something of it to see. One of 16 pictures and more
+// (level -2 and less) is `read` first, as the folder was, where that was
+// made, and then gets the pictures that were moved.
 component Tile {
-  key: i64, level: i32, x: i64, y: i64, at: i32, done: i32, parts: i32, seen: i64
+  key: i64, level: i32, x: i64, y: i64, at: i32, done: i32, parts: i32, seen: i64,
+  shown: bool, read: bool
 } capacity 1024
 buffer Texels { color: i32 } capacity 67108864
 index ByKey of Tile by key hash
 
-// The one picture that is open: its number (-1: none), and how big it is.
+// The one picture that is open: its number (-1: none), the place it was
+// opened for, and how big it is.
 capacity Pixmap 100000000
-unique Open { n: i64, width: i32, height: i32 }
+unique Open { n: i64, place: i64, width: i32, height: i32 }
 
 // The screen, and for each place of a tile on it which rows to draw
 // there: of the tile (`shift` 0), or of one of less detail that has it.
@@ -87,7 +96,7 @@ unique Build { at: i64, end: i64, on: bool, read: bool, step: i32, found: bool }
 buffer Stair { color: i32 } capacity 1310720     // 20 levels
 
 unique Pool { now: i64, oldest: i64, who: entity, tile: entity, slot: i32 }
-unique Stats { opened: i64, painted: i64, reused: i64, fetched: i64, missing: i32, changed: bool }
+unique Stats { opened: i64, painted: i64, reused: i64, fetched: i64, missing: i32, changed: bool, version: i64 }
 
 fn key_of(level: i32, x: i64, y: i64) -> i64 { (level + 32) as i64 << 56 | y << 28 | x }
 fn floor_of(x: f64) -> i64 { floor64(x) as i64 }
@@ -150,6 +159,8 @@ system list() {
     // (What is kept is of these very files: others, another folder.)
     Folder.kept = "{Folder.keep}/{listed_hash(Folder.keep)}"
     for level in Folder.least..-1 { make_folder("{Folder.kept}/{-level}") }
+    make_folder(Folder.kept)
+    Past.count = if changes_open("{Folder.kept}/changes", Folder.count) { Folder.count } else { 0 }
     Build.end = Folder.wide * Folder.wide
     Build.on = Folder.least <= -2
     Build.found = Build.on
@@ -202,10 +213,11 @@ system lay() {
         var done = false
         let key = key_of(level, x, y)
         let t = ByKey.get(key)
-        if let has = Tile(t).at, let n = Tile(t).done, let parts = Tile(t).parts {
+        if let has = Tile(t).at, let n = Tile(t).done, let parts = Tile(t).parts,
+            let some = Tile(t).shown {
           for t: mut Tile where t.key == key { t.seen = Pool.now }
           done = n == parts
-          if n > 0 { at = has }
+          if some { at = has }
         }
         if !done { Stats.missing += 1 }
         // (Of more than 16 pictures only what was made: `build` does it.)
@@ -214,7 +226,7 @@ system lay() {
           let n = (y as f64 * cell) as i64 * Folder.wide + (x as f64 * cell) as i64
           let dx = x as f64 - mid_x
           let dy = y as f64 - mid_y
-          let far = dx * dx + dy * dy - (if level > 0 && n == Open.n { 1e9 } else { 0.0 })
+          let far = dx * dx + dy * dy - (if level > 0 && n == Open.place { 1e9 } else { 0.0 })
           if far < Want.far {
             Want.some = true
             Want.far = far
@@ -262,7 +274,7 @@ system least_seen() {
 }
 system place() {
   if Pool.tile == none {
-    let parts = if Want.level >= 0 { 1 } else { 1 << -2 * Want.level }
+    let parts = if Want.level >= 0 { 1 } else { (1 << -2 * Want.level) + (if Want.level <= -2 { 1 } else { 0 }) }
     if Pool.who != none {
       for e, t: mut Tile where e == Pool.who {
         t.key = Want.key
@@ -272,7 +284,10 @@ system place() {
         t.done = 0
         t.parts = parts
         t.seen = Pool.now
+        t.shown = false
+        t.read = false
       }
+      if let at = Tile(Pool.who).at { for i in at..at + TEXELS { Texels[i].color = PAPER } }
       Pool.tile = Pool.who
       Stats.reused += 1
     } else {
@@ -280,50 +295,75 @@ system place() {
       Texels += [{ color: PAPER }; TEXELS]
       Pool.tile = spawn { Tile {
         key: Want.key, level: Want.level, x: Want.x, y: Want.y, at: at, done: 0, parts: parts,
-        seen: Pool.now
+        seen: Pool.now, shown: false, read: false
       } }
     }
   }
 }
 
-// Opens picture `n`: into Pixmap, in place of the one before.
+// What the tile gets next: all of it read, or a picture, which is to be
+// opened for it.
 system draw_next() {
   Paint.to = Into.Nothing
-  if let at = Tile(Pool.tile).at, let done = Tile(Pool.tile).done, let parts = Tile(Pool.tile).parts {
-    if done == 0 { for i in at..at + TEXELS { Texels[i].color = PAPER } }
-    var kept = false
-    if Want.level <= -2 && made(Build.at, -Want.level, Want.x, Want.y) {
-      let width = read_picture("{Folder.kept}/{-Want.level}/{Want.x}_{Want.y}.jpg", Pixmap)
-      Open.n = -1
-      if width == SIDE && len(Pixmap) == TEXELS {
-        kept = true
-        for i in 0..TEXELS { Texels[at + i].color = Pixmap[i].color }
-        for t: mut Tile where t.key == Want.key { t.done = t.parts }
-        Stats.fetched += 1
+  Build.read = false
+  if let at = Tile(Pool.tile).at, let done = Tile(Pool.tile).done, let parts = Tile(Pool.tile).parts,
+      let was_read = Tile(Pool.tile).read {
+    let k = max(-Want.level, 0)
+    let across = 1 << k
+    if k >= 2 && done == 0 {
+      var read = false
+      if made(Build.at, k, Want.x, Want.y) {
+        let width = read_picture("{Folder.kept}/{k}/{Want.x}_{Want.y}.jpg", Pixmap)
+        Open.n = -1
+        Open.place = -1
+        if width == SIDE && len(Pixmap) == TEXELS {
+          read = true
+          for i in 0..TEXELS { Texels[at + i].color = Pixmap[i].color }
+          Stats.fetched += 1
+          Stats.changed = true
+        }
+      }
+      for t: mut Tile where t.key == Want.key {
+        t.read = read
+        t.shown = t.shown || read
+        t.done = if read && !Past.any { t.parts } else { 1 }
+      }
+    } else {
+      // (Of one that was read only the pictures that were moved, and
+      // those not where a picture is less than a pixel.)
+      let before = if k >= 2 { 1 } else { 0 }
+      var i = done - before
+      if was_read {
+        i = if k > 8 { parts - 1 } else { next_moved(Want.x << k, Want.y << k, across, Folder.wide, i) }
+      }
+      if i < parts - before {
+        let px = if Want.level >= 0 { Want.x >> Want.level } else { (Want.x << k) + (i % across) as i64 }
+        let py = if Want.level >= 0 { Want.y >> Want.level } else { (Want.y << k) + (i / across) as i64 }
+        let n = py * Folder.wide + px
+        if n < Folder.count && px < Folder.wide {
+          let picture = shows(n)
+          Build.read = picture != Open.n
+          Open.n = picture
+          Open.place = n
+          Paint.to = Into.Pool
+          Paint.at = at
+          if Want.level >= 0 {
+            let mask = (1 as i64 << Want.level) - 1
+            Paint.size = SIDE << Want.level
+            Paint.x = -((Want.x & mask) as i32) * SIDE
+            Paint.y = -((Want.y & mask) as i32) * SIDE
+          } else {
+            Paint.size = SIDE / across
+            Paint.x = i % across * Paint.size
+            Paint.y = i / across * Paint.size
+          }
+        }
         Stats.changed = true
       }
-    }
-    if !kept {
-      let across = if Want.level >= 0 { 1 } else { 1 << -Want.level }
-      let px = if Want.level >= 0 { Want.x >> Want.level } else { Want.x * across as i64 + (done % across) as i64 }
-      let py = if Want.level >= 0 { Want.y >> Want.level } else { Want.y * across as i64 + (done / across) as i64 }
-      let n = py * Folder.wide + px
-      Build.read = n < Folder.count && px < Folder.wide && n != Open.n
-      if n < Folder.count { Open.n = n }
-      Paint.to = if n < Folder.count { Into.Pool } else { Into.Nothing }
-      Paint.at = at
-      if Want.level >= 0 {
-        let mask = (1 as i64 << Want.level) - 1
-        Paint.size = SIDE << Want.level
-        Paint.x = -((Want.x & mask) as i32) * SIDE
-        Paint.y = -((Want.y & mask) as i32) * SIDE
-      } else {
-        Paint.size = SIDE / across
-        Paint.x = done % across * Paint.size
-        Paint.y = done / across * Paint.size
+      for t: mut Tile where t.key == Want.key {
+        t.done = min(i + 1 + before, t.parts)
+        t.shown = true
       }
-      for t: mut Tile where t.key == Want.key { t.done += 1 }
-      Stats.changed = true
     }
   }
 }
@@ -448,6 +488,7 @@ system next() {
       Build.read = n < Folder.count && n != Open.n
       if n < Folder.count {
         Open.n = n
+        Open.place = -1
         Paint.to = Into.Stair
         Paint.at = 2 * TEXELS
         Paint.size = SIDE / 4
@@ -502,7 +543,11 @@ system keep() {
         let t = ByKey.get(key)
         if let at = Tile(t).at {
           for i in 0..TEXELS { Texels[at + i].color = Stair[k * TEXELS + i].color }
-          for t: mut Tile where t.key == key { t.done = if complete { t.parts } else { 1 } }
+          for t: mut Tile where t.key == key {
+            t.shown = true
+            t.read = complete
+            t.done = if !complete { 0 } else if Past.any { 1 } else { t.parts }
+          }
           Stats.changed = true
         }
       }
@@ -556,7 +601,10 @@ system names() {
   let last_x = min(floor_of(View.x + View.wide as f64 / View.scale), Folder.wide - 1)
   let last_y = floor_of(View.y + View.high as f64 / View.scale)
   let on = View.scale >= 120.0
-  for e, m: Name where !on || m.n % Folder.wide < first_x || m.n % Folder.wide > last_x ||
+  // (Something was changed: all of them anew.)
+  let old = Stats.version != Past.version
+  Stats.version = Past.version
+  for e, m: Name where !on || old || m.n % Folder.wide < first_x || m.n % Folder.wide > last_x ||
       m.n / Folder.wide < first_y || m.n / Folder.wide > last_y {
     e.destroy()
   }
@@ -564,15 +612,47 @@ system names() {
     for y in first_y..last_y + 1 {
       for x in first_x..last_x + 1 {
         let n = y * Folder.wide + x
-        if n < Folder.count && ByNumber.get(n) == none {
-          spawn { Name { n: n, name: listed(Folder.keep, n) } }
+        if n < Folder.count && (old || ByNumber.get(n) == none) {
+          let picture = shows(n)
+          spawn { Name { n: n, picture: picture, tags: tags_of(picture), name: listed(Folder.keep, picture) } }
         }
       }
     }
   }
 }
 
+// ---- The changes ----
+
+// The tiles with a place that shows another picture now are done anew:
+// till then they show what they had.
+system anew_where() {
+  if len(Dirty) > 0 {
+    for t: mut Tile {
+      var hit = false
+      for i in 0..len(Dirty) {
+        let x = Dirty[i].place % Folder.wide
+        let y = Dirty[i].place / Folder.wide
+        if t.level >= 0 {
+          hit = hit || t.x >> t.level == x && t.y >> t.level == y
+        } else {
+          hit = hit || t.x == x >> -t.level && t.y == y >> -t.level
+        }
+      }
+      if hit { t.done = 0 }
+    }
+  }
+}
+
 // ---- One after the other ----
+
+// What was asked for, done.
+schedule do_it() {
+  act()
+  make_room()
+  undo()
+  redo()
+  anew_where()
+}
 
 // A tile's next picture.
 schedule work() {

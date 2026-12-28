@@ -15,6 +15,10 @@
 //   the mouse     held down moves the pictures; two clicks go to one
 //   arrows        a picture on, back, up, down, when one is looked at
 //   F             all of them
+//   M             takes the picture the mouse is on; M again, on another:
+//                 the two swap places
+//   1 2 3 4       switch the picture's tags
+//   Z, Y          a step back, and on again
 //   Tab           how much there is of everything, and room for how much
 import window
 import console
@@ -24,9 +28,11 @@ import clock
 import files
 import pictures
 import gallery
+import changes
 
 capacity Pixels 8847360
 
+table TAGS: i32 = [0xe5534b, 0xf2b33c, 0x4cc76a, 0x5aa2ee]
 const FRAME: f64 = 0.010       // so many seconds of a frame are for work
 
 // Where the view is going: it is there in a few frames.
@@ -34,7 +40,7 @@ transient unique Going { on: bool, x: f64, y: f64, scale: f64 }
 transient unique Show {
   until: f64, over: bool, panel: bool, done: bool, redraw: bool, wide: i32, high: i32,
   x: f64, y: f64, scale: f64, n: i64, picture: text[100], dense: f32,
-  own: bool, fit_wide: i32, fit_high: i32, refit: bool
+  own: bool, fit_wide: i32, fit_high: i32, refit: bool, held: i64
 }
 
 world {
@@ -46,6 +52,7 @@ world {
   Window.resizable = true
   Show.panel = true
   Show.n = -1
+  Show.held = -1
 }
 
 fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
@@ -137,6 +144,31 @@ system look() {
     Going.x = (Folder.wide as f64 - View.wide as f64 / Going.scale) * 0.5
     Going.y = (rows - View.high as f64 / Going.scale) * 0.5
   }
+  // The place the mouse is on, and what is to be done there.
+  let at_x = floor_of(View.x + mouse_x / View.scale)
+  let at_y = floor_of(View.y + mouse_y / View.scale)
+  let at = if at_x >= 0 && at_x < Folder.wide && at_y >= 0 { at_y * Folder.wide + at_x } else { -1 }
+  Ask.act = Act.Nothing
+  if at >= 0 && at < Folder.count {
+    for tag in 0..4 {
+      if key_pressed('1' as i32 + tag) {
+        Ask.act = Act.Switch
+        Ask.a = shows(at)
+        Ask.b = 1 as i64 << tag
+      }
+    }
+    if key_pressed('M' as i32) {
+      if Show.held < 0 { Show.held = at }
+      else {
+        Ask.act = Act.Swap
+        Ask.a = Show.held
+        Ask.b = at
+        Show.held = -1
+      }
+    }
+  }
+  if key_pressed('Z' as i32) { Ask.act = Act.Undo }
+  if key_pressed('Y' as i32) { Ask.act = Act.Redo }
   if key_pressed(258) { Show.panel = !Show.panel }
 }
 // A part of the way: the scale by a factor, and the point that stays
@@ -199,10 +231,21 @@ system draw() {
     let x = (((m.n % Folder.wide) as f64 - View.x) * View.scale) as f32 / dense
     let y = (((m.n / Folder.wide) as f64 - View.y) * View.scale) as f32 / dense
     label(m.name, x + View.scale as f32 / dense * 0.03 + 1.0, y + 3.0, 12.0, 0xaab2b8)
+    for tag in 0..4 {
+      if m.tags >> tag & 1 == 1 {
+        circle(x + View.scale as f32 / dense * 0.97 - 6.0 - tag as f32 * 14.0, y + 10.0, 5.0, TAGS[tag])
+      }
+    }
+  }
+  if Show.held >= 0 {
+    let x = (((Show.held % Folder.wide) as f64 - View.x) * View.scale) as f32 / dense
+    let y = (((Show.held / Folder.wide) as f64 - View.y) * View.scale) as f32 / dense
+    let side = max(View.scale as f32 / dense, 6.0)
+    edges(x, y, side, side, 2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0xffd54a)
   }
 }
 proc told(line: i32, bottom: f32, what: text[126], much: text[126]) {
-  let y = bottom - 114.0 + line as f32 * 19.0
+  let y = bottom - 133.0 + line as f32 * 19.0
   label(what, 24.0, y, 14.0, 0x98a2a9)
   label(much, 116.0, y, 14.0, 0xe8ecef)
 }
@@ -210,20 +253,22 @@ system panel() {
   if Show.panel {
     let named = for m: Name { }
     let bottom = Window.height as f32
-    rect(12.0, bottom - 124.0, 336.0, 112.0, 0xe6101316)
+    rect(12.0, bottom - 143.0, 336.0, 131.0, 0xe6101316)
     let part = if Build.end > 0 { (Build.at * 100 / Build.end) as i32 } else { 100 }
     told(0, bottom, "folder", "{Folder.count} pictures")
     told(1, bottom, "names", "{named} of 1024")
     told(2, bottom, "tiles", "{len(Texels) / TEXELS} of {TILES}, level {View.level}, {Stats.missing} to come")
     told(3, bottom, "open", if Open.n < 0 { "none" } else { "{Open.width} x {Open.height}, room for 100 megapixels" })
     told(4, bottom, "less detail", if Folder.least > -2 { "none needed" } else { "{part}% made" })
+    told(5, bottom, "changes", if !changes_mine() { "another viewer's to make" }
+                               else { "{Past.at} in the log, {Past.chapters} chapters on disk" })
   }
 }
 
-schedule begin_all() { asked() list() there() }
+schedule begin_all() { asked() list() recall() there() }
 schedule opening() run_if !Show.done { begin() sized() fit() see() lay() }
 schedule finding() run_if !Show.done && Build.found { build() }
-schedule turn() run_if !Show.done { begin() sized() fit() run_if Show.refit look() go() see() lay() names() start_work() }
+schedule turn() run_if !Show.done { begin() sized() fit() run_if Show.refit look() do_it() go() see() lay() names() start_work() }
 schedule working() run_if Want.some && !Show.over { work() time_left() }
 schedule making() run_if !Want.some && Build.on && !Show.over { build() time_left() }
 schedule screen() run_if !Show.done { anew() compose() run_if Show.redraw hand_over() run_if Show.redraw draw() panel() shoot() present() }

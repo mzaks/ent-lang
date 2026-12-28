@@ -7,10 +7,13 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 // The list is the file `names`, a line for each picture: its name, how big
 // the file is and when it was changed, with a byte 1 between them. Where
-// every 256th line starts is in the file `marks`, eight bytes each.
+// every 256th line starts is in the file `marks`, eight bytes each. Both
+// are written under other names, this program's alone, and take the place
+// of those that are there when they are done.
 #define PART (4 << 20) // so many bytes of lines are sorted at a time
 #define PARTS 512
 #define LINE 512
@@ -47,8 +50,8 @@ static int ent_listing_order(const void *a, const void *b) {
 }
 
 static FILE *ent_listing_part(const ent_text *keep, int part, bool gone) {
-  char name[32], path[4096];
-  snprintf(name, sizeof name, "part%d", part);
+  char name[64], path[4096];
+  snprintf(name, sizeof name, "part%d.%ld", part, (long)getpid());
   if (!ent_listing_path(path, keep, name))
     return NULL;
   if (gone) {
@@ -107,9 +110,12 @@ int64_t ent_listing_list_pictures(const ent_text *folder,
   free(bytes);
 
   FILE *names = NULL, *marks = NULL;
-  if (ok && ent_listing_path(path, keep, "names"))
+  char made[2][64];
+  snprintf(made[0], sizeof made[0], "names.%ld", (long)getpid());
+  snprintf(made[1], sizeof made[1], "marks.%ld", (long)getpid());
+  if (ok && ent_listing_path(path, keep, made[0]))
     names = fopen(path, "wb");
-  if (names && ent_listing_path(path, keep, "marks"))
+  if (names && ent_listing_path(path, keep, made[1]))
     marks = fopen(path, "wb");
   ok = ok && names && marks;
   for (int i = 0; i < count; i++) {
@@ -140,6 +146,11 @@ int64_t ent_listing_list_pictures(const ent_text *folder,
     ok = false;
   if (marks && fclose(marks) != 0)
     ok = false;
+  char to[4096];
+  for (int i = 0; i < 2 && ok; i++)
+    ok = ent_listing_path(path, keep, made[i]) &&
+         ent_listing_path(to, keep, i ? "marks" : "names") &&
+         rename(path, to) == 0;
   return ok ? lines : -2;
 }
 

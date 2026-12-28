@@ -1,0 +1,99 @@
+// The rules of changes.ent, asked of actions picked at random: what is
+// merged does what the actions did one by one, from any state, and undone
+// it leaves the state from before.
+//
+//   tools/ent test examples/pictures/changes_test.ent
+import changes
+
+buffer Now { shows: i64, tags: i64 } capacity 16
+buffer Then { shows: i64, tags: i64 } capacity 16
+
+proc do_one(state: mut Now, kind: Kind, key: i64, value: i64) {
+  if kind == Kind.Tag { state[key].tags ^= value } else { state[key].shows = value }
+}
+
+property "merged entries do what the actions did" {
+  given {
+    let places = any(i32, 2, 12)
+    let before = any(i32, 0, 20)
+    let after = any(i32, 0, 60)
+    Now = []
+    Log = []
+    for i in 0..places { Now += { shows: i as i64, tags: 0 } }
+    for i in 0..before + after {
+      if i == before {
+        Then = Now
+        Log = []
+      }
+      let swap = any(bool)
+      let one = any(i32, 0, places - 1)
+      let other = any(i32, 0, places - 1)
+      let bit = any(i32, 0, 3)
+      let a = one as i64
+      let b = other as i64
+      let tag = 1 as i64 << bit
+      if swap && a != b {
+        let was_a = Now[a].shows
+        let was_b = Now[b].shows
+        Log += { step: i as i64, kind: Kind.Show, key: a, value: was_b, was: was_a }
+        Log += { step: i as i64, kind: Kind.Show, key: b, value: was_a, was: was_b }
+        do_one(Now, Kind.Show, a, was_b)
+        do_one(Now, Kind.Show, b, was_a)
+      }
+      if !swap {
+        Log += { step: i as i64, kind: Kind.Tag, key: a, value: tag, was: 0 }
+        do_one(Now, Kind.Tag, a, tag)
+      }
+    }
+    if after == 0 {
+      Then = Now
+      Log = []
+    }
+  }
+  when {
+    fold(Log, len(Log), Folded)
+    var wrong = 0
+    // Done to the state from before: the state now.
+    for i in 0..places {
+      var shows = Then[i].shows
+      var tags = Then[i].tags
+      var old_shows = Now[i].shows
+      var old_tags = Now[i].tags
+      var times = 0
+      for j in 0..len(Folded) {
+        if Folded[j].key == i as i64 {
+          if Folded[j].kind == Kind.Tag {
+            tags = tags ^ Folded[j].value
+            old_tags = old_tags ^ Folded[j].value
+            times += 1
+          } else {
+            shows = Folded[j].value
+            old_shows = Folded[j].was
+            times += 100
+          }
+        }
+      }
+      if shows != Now[i].shows || tags != Now[i].tags { wrong += 1 }
+      // Undone from the state now: the state from before.
+      if old_shows != Then[i].shows || old_tags != Then[i].tags { wrong += 1 }
+      // At most one entry of each kind.
+      if times % 100 > 1 || times / 100 > 1 { wrong += 1 }
+    }
+  }
+  then {
+    assert wrong == 0
+    assert len(Folded) <= 2 * places
+  }
+}
+
+test "what cancels out leaves nothing" {
+  Log = []
+  Log += { step: 0, kind: Kind.Show, key: 3, value: 5, was: 3 }
+  Log += { step: 0, kind: Kind.Show, key: 5, value: 3, was: 5 }
+  Log += { step: 1, kind: Kind.Tag, key: 3, value: 2, was: 0 }
+  Log += { step: 2, kind: Kind.Show, key: 3, value: 3, was: 5 }
+  Log += { step: 2, kind: Kind.Show, key: 5, value: 5, was: 3 }
+  Log += { step: 3, kind: Kind.Tag, key: 3, value: 2, was: 0 }
+  fold(Log, len(Log), Folded)
+  assert len(Folded) == 0
+}

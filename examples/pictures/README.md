@@ -15,6 +15,10 @@ wheel goes nearer and farther, the mouse moves the pictures, two clicks go
 to one, the arrows to the next, `F` to all of them, `Tab` hides the panel.
 Nothing is written to the folder: what is worked out goes to `kept`.
 
+`M` takes the picture the mouse is on, and `M` again on another one lets the
+two swap places. `1` to `4` switch a picture's tags. `Z` goes a step back,
+`Y` on again.
+
 ## Room for how much
 
 Every step from the folder to the screen has room for so much and no more,
@@ -28,12 +32,33 @@ and a rule for what does not fit.
 | tiles of 256 by 256 pixels | 1,024 | are read or worked out again |
 | the levels of less detail | one tile a level, while they are made | go to disk |
 | the screen | its pixels | is not looked at |
+| what was changed | the last 1,000 actions, one by one | is merged, and goes to disk |
 
 A tile is as big on every level of detail: at level 0 it is one picture, at
 level 3 a picture is 8 by 8 tiles, at level -3 a tile has 8 by 8 pictures.
 So the screen shows some hundreds of tiles, whether they are of one picture
 or of all. Where all 1,024 are taken, the one looked at longest ago makes
 room.
+
+## What was changed
+
+An action goes into a log, and what the folder looks like is what the log
+comes to (`changes.ent`). The log has room for so much as well. When it is
+full, all but the last 1,000 actions are merged and written to disk as a
+chapter, by a rule for each kind of entry:
+
+| Entry | Merged |
+|---|---|
+| a place shows a picture | the last one counts |
+| a picture's tags are switched | those switched twice cancel out |
+
+The rule is a promise: doing one entry and then the other leaves what doing
+the merged one does. `changes_test.ent` asks that of actions picked at
+random. What was moved and moved back leaves nothing at all.
+
+What merging gives up is the way there: `Z` goes back action by action for
+the last 1,000, and before that a chapter at a time. What was undone can be
+done again until something else is changed or the viewer ends.
 
 ## What it took
 
@@ -48,6 +73,7 @@ by 800. The million pictures are of 96 by 96 pixels, the ten thousand of
 | 1,000,000: the levels of less detail, once | 32 MiB | 331 s | 0.33 ms a picture |
 | 1,000,000: all of them, after that | 32 MiB | 1 s, 4 s the first time | |
 | 16 of 100 megapixels: all of them | 822 MiB | 8.6 s | 0.5 s a picture |
+| 1,000,000: as many actions picked at random | 19 MiB | 5.6 s | 4 µs an action |
 
 The whole run is from the program's start to its end, the folder listed
 too. A look is a jump to another place and another distance, and is over
@@ -72,10 +98,16 @@ as one without the others before it.
   gives a few rows at a time would need neither.
 - A picture changed while the viewer runs is not noticed until the next
   start.
+- **The changes are of this very folder.** They say which place shows which
+  picture by number. Where a file is added, taken away or saved anew it is
+  another folder to the viewer, which starts without them; they are there
+  again when the folder is as it was.
+- One viewer at a time changes a folder. A second one shows it.
 
 ## The files
 
 `gallery.ent` is all of it but the window: `show.ent` is the viewer,
 `look.ent` one look without a window, for the test
-(`test/Integration/pictures.test`) and the measurements. `listing.ent` and
+(`test/Integration/pictures.test`) and the measurements. `changes.ent` and
+`changes.c` are the log, its chapters and what they come to. `listing.ent` and
 `listing.c` sort the names, four megabytes of them at a time.

@@ -1,0 +1,231 @@
+// What was changed in the folder: pictures that swapped places, and tags.
+// An action goes into a log, and the state is what the log comes to, from
+// the folder as it was on. The log has a fixed size too: the last actions
+// (EXACT of them) stay one by one, those before are merged by a rule that
+// each kind of entry has, and go to disk as a chapter. So `undo` goes back
+// a step at a time as far as EXACT reaches, and a chapter at a time from
+// there.
+//
+// The rule of a kind says what two entries of one key come to, one after
+// the other: doing `a` and then `b` leaves what doing `merged(a, b)` does.
+//
+//   Show    a place shows a picture     the last one
+//   Tag     a picture's tags switched   those switched by just one of them
+//
+// (changes_test.ent asks it of actions picked at random.)
+//
+// The state is on disk (changes.c), as big as the folder: what is looked
+// at is asked for.
+import text
+
+const EXACT: i64 = 1000        // steps that stay as they were made
+const FULL: i32 = 6000         // entries, before the old ones are merged
+
+enum Kind { Show, Tag }
+
+// The entries of one step have its number; those of a chapter that was
+// taken back into the log one below nought. `was` is what a place showed
+// before. (Swapping two pictures is one step of two entries.)
+buffer Log { step: i64, kind: Kind, key: i64, value: i64, was: i64 } capacity 16384
+buffer Folded { step: i64, kind: Kind, key: i64, value: i64, was: i64 } capacity 16384
+
+// `at`: how many entries of the log are done, those after it undone.
+unique Past { at: i32, step: i64, chapters: i32, version: i64, count: i64, any: bool }
+
+// What to do next, and the places that look different after it.
+enum Act { Nothing, Swap, Switch, Undo, Redo }
+unique Ask { act: Act, a: i64, b: i64 }
+buffer Dirty { place: i64 } capacity 16384
+
+// The state, in files of `folder`: empty after `changes_open`. `shows` is
+// the picture a place shows, its own where nothing was said.
+extern proc changes_open(folder: text, count: i64) -> bool
+// Whether the changes are this program's to make: another that has the
+// folder open has them, as long as it runs, and this one shows what there
+// was.
+extern proc changes_mine() -> bool
+extern proc shows(place: i64) -> i64
+extern proc set_shows(place: i64, picture: i64)
+extern proc tags_of(picture: i64) -> i64
+extern proc set_tags(picture: i64, tags: i64)
+// Of the `size` by `size` places from (x, y) on, row by row, in a folder
+// with `wide` in a row, the first from `from` on that shows another picture
+// than its own; `size * size` where none does.
+extern proc next_moved(x: i64, y: i64, size: i32, wide: i64, from: i32) -> i32
+extern proc chapter_write(n: i32, them: Folded) -> bool
+extern proc chapter_read(n: i32, them: mut Folded) -> bool
+// The log's first `count` entries, and how many chapters come before it:
+// in place of what the file had, whole or not at all.
+extern proc log_write(them: Log, count: i32, chapters: i32) -> bool
+// The entries from `first` on after those the file has.
+extern proc log_add(them: Log, first: i32) -> bool
+extern proc log_read(them: mut Log) -> i32
+
+// ---- The rules ----
+
+fn merged(kind: Kind, a: i64, b: i64) -> i64 {
+  if kind == Kind.Tag { a ^ b } else { b }
+}
+fn nothing(kind: Kind, value: i64, was: i64) -> bool {
+  if kind == Kind.Tag { value == 0 } else { value == was }
+}
+
+// The first `count` entries, those of one key merged, and none for what
+// comes to nothing.
+proc fold(from: Log, count: i32, into: mut Folded) {
+  into = []
+  for i in 0..count {
+    var at = -1
+    for j in 0..len(into) {
+      if into[j].key == from[i].key && into[j].kind == from[i].kind {
+        at = j
+        break
+      }
+    }
+    if at < 0 {
+      into += { step: from[i].step, kind: from[i].kind, key: from[i].key,
+                value: from[i].value, was: from[i].was }
+    } else {
+      into[at].value = merged(from[i].kind, into[at].value, from[i].value)
+    }
+  }
+  var kept = 0
+  for i in 0..len(into) {
+    if !nothing(into[i].kind, into[i].value, into[i].was) {
+      into[kept].step = into[i].step
+      into[kept].kind = into[i].kind
+      into[kept].key = into[i].key
+      into[kept].value = into[i].value
+      into[kept].was = into[i].was
+      kept += 1
+    }
+  }
+  into = into[..kept]
+}
+
+// ---- Doing them ----
+
+proc done(kind: Kind, key: i64, value: i64) {
+  if kind == Kind.Tag { set_tags(key, tags_of(key) ^ value) } else { set_shows(key, value) }
+}
+proc undone(kind: Kind, key: i64, value: i64, was: i64) {
+  if kind == Kind.Tag { set_tags(key, tags_of(key) ^ value) } else { set_shows(key, was) }
+}
+
+// All of it from the start: the chapters, and the log after them. (Where
+// `changes_open` could not, there are none: `count` is nought.)
+system recall() {
+  Past.any = false
+  if Past.count > 0 {
+    Past.chapters = log_read(Log)
+    for c in 0..Past.chapters {
+      if chapter_read(c, Folded) {
+        for i in 0..len(Folded) { done(Folded[i].kind, Folded[i].key, Folded[i].value) }
+      }
+    }
+    for i in 0..len(Log) { done(Log[i].kind, Log[i].key, Log[i].value) }
+    Past.at = len(Log)
+    Past.any = Past.at > 0 || Past.chapters > 0
+    if Past.at > 0 { Past.step = max(Log[Past.at - 1].step, 0) + 1 }
+  }
+}
+
+// (These four, one after the other, do what is asked.)
+system act() {
+  Dirty = []
+  if !changes_mine() { Ask.act = Act.Nothing }
+  let swap = Ask.act == Act.Swap && Ask.a != Ask.b && min(Ask.a, Ask.b) >= 0 && max(Ask.a, Ask.b) < Past.count
+  let tag = Ask.act == Act.Switch && Ask.a >= 0 && Ask.a < Past.count && Ask.b != 0
+  if swap || tag {
+    let first = Past.at
+    let cut = first < len(Log)
+    Log = Log[..first]
+    if first > 0 && Log[first - 1].step >= 0 { Past.step = Log[first - 1].step + 1 }
+    if swap {
+      let a = shows(Ask.a)
+      let b = shows(Ask.b)
+      Log += { step: Past.step, kind: Kind.Show, key: Ask.a, value: b, was: a }
+      Log += { step: Past.step, kind: Kind.Show, key: Ask.b, value: a, was: b }
+    } else {
+      Log += { step: Past.step, kind: Kind.Tag, key: Ask.a, value: Ask.b, was: 0 }
+    }
+    for i in first..len(Log) {
+      done(Log[i].kind, Log[i].key, Log[i].value)
+      if Log[i].kind == Kind.Show { Dirty += { place: Log[i].key } }
+    }
+    Past.step += 1
+    Past.at = len(Log)
+    Past.any = true
+    Past.version += 1
+    if cut { log_write(Log, Past.at, Past.chapters) } else { log_add(Log, first) }
+  }
+}
+
+// Where the log is full: what is older than the last EXACT steps becomes a
+// chapter.
+system make_room() {
+  if Past.at >= FULL {
+    var old = 0
+    while old < Past.at && Log[old].step < Past.step - EXACT { old += 1 }
+    fold(Log, old, Folded)
+    // (The chapter first: until the log is written it is not counted.)
+    if len(Folded) == 0 || chapter_write(Past.chapters, Folded) {
+      if len(Folded) > 0 { Past.chapters += 1 }
+      for i in old..len(Log) {
+        Log[i - old].step = Log[i].step
+        Log[i - old].kind = Log[i].kind
+        Log[i - old].key = Log[i].key
+        Log[i - old].value = Log[i].value
+        Log[i - old].was = Log[i].was
+      }
+      Log = Log[..len(Log) - old]
+      Past.at -= old
+      log_write(Log, Past.at, Past.chapters)
+    }
+  }
+}
+
+system undo() {
+  if Ask.act == Act.Undo {
+    // None left in the log: the last chapter comes before it, as one step.
+    if Past.at == 0 && Past.chapters > 0 && chapter_read(Past.chapters - 1, Folded) {
+      Past.chapters -= 1
+      Past.at = len(Folded)
+      for i in 0..len(Folded) { Folded[i].step = -1 - Past.chapters as i64 }
+      // (What was undone stays to be done again, as far as there is room:
+      // whole steps.)
+      var end = min(len(Log), 16384 - len(Folded))
+      while end > 0 && end < len(Log) && Log[end].step == Log[end - 1].step { end -= 1 }
+      for i in 0..end {
+        Folded += { step: Log[i].step, kind: Log[i].kind, key: Log[i].key,
+                    value: Log[i].value, was: Log[i].was }
+      }
+      Log = Folded
+    }
+    if Past.at > 0 {
+      let step = Log[Past.at - 1].step
+      while Past.at > 0 && Log[Past.at - 1].step == step {
+        let i = Past.at - 1
+        undone(Log[i].kind, Log[i].key, Log[i].value, Log[i].was)
+        if Log[i].kind == Kind.Show { Dirty += { place: Log[i].key } }
+        Past.at = i
+      }
+      Past.version += 1
+      log_write(Log, Past.at, Past.chapters)
+    }
+  }
+}
+system redo() {
+  if Ask.act == Act.Redo && Past.at < len(Log) {
+    let step = Log[Past.at].step
+    while Past.at < len(Log) && Log[Past.at].step == step {
+      let i = Past.at
+      done(Log[i].kind, Log[i].key, Log[i].value)
+      if Log[i].kind == Kind.Show { Dirty += { place: Log[i].key } }
+      Past.at = i + 1
+    }
+    Past.version += 1
+    log_write(Log, Past.at, Past.chapters)
+  }
+  Ask.act = Act.Nothing
+}

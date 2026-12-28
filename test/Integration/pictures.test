@@ -29,6 +29,25 @@
 // RUN: ./look folder=some keep=kept wide=300 high=200 tour=50 picture=later.png
 // RUN: cmp again.png later.png
 
+// What was changed (changes.ent). The state is what the actions come to,
+// made in one go or by one run after another, though the older of them
+// were merged and are on disk; and undone it is as if they had never been
+// made, a step at a time or a chapter.
+// RUN: %cached-ent test --no-cache --seed 7 --cases 100 %S/../../examples/pictures/changes_test.ent
+// RUN: ./look folder=some keep=one n=130 scale=300 wide=640 high=400 do=9000 | FileCheck %s --check-prefix=DONE
+// RUN: ./look folder=some keep=two do=5000
+// RUN: ./look folder=some keep=two n=130 scale=300 wide=640 high=400 do=4000 seed=5000 picture=changed.png | FileCheck %s --check-prefix=DONE
+// DONE: 3 chapters, digest 200711264745188814
+// RUN: ./look folder=some keep=two n=130 scale=300 wide=640 high=400 tour=100 picture=tour2.png
+// RUN: cmp changed.png tour2.png && not cmp one.png changed.png
+// RUN: ./look folder=some keep=one undo=300 redo=100 | FileCheck %s --check-prefix=BACK
+// RUN: ./look folder=some keep=three do=8800 | FileCheck %s --check-prefix=BACK
+// BACK: digest 1663436131049605024
+// RUN: ./look folder=some keep=two n=130 scale=300 wide=640 high=400 undo=100000 picture=undone.png | FileCheck %s --check-prefix=NEVER
+// RUN: ./look folder=some keep=four | FileCheck %s --check-prefix=NEVER
+// NEVER: 0 chapters, digest 17858958048367404204
+// RUN: cmp one.png undone.png
+
 // RUN: not ./look folder=none 2>&1 | FileCheck %s --check-prefix=NONE
 // NONE: no pictures in none
 

@@ -11,14 +11,20 @@
 //   build=1          the levels of less detail first, all of them
 //   tour=100         so many looks at places and from distances picked at
 //                    random before it
+//   do=1000 seed=0   so many actions picked at random (from the seed-th
+//                    on): pictures swapped, tags switched
+//   undo=5 redo=2    so many steps back, and on again
 //   picture=file     what is seen
 import console
 import text
 import math
 import pictures
 import gallery
+import changes
 
 unique Look { n: i64, scale: f64, build: bool, picture: text, done: bool, tour: i64 }
+// How many are left to do, and what all of it came to.
+unique Doing { act: i64, seed: i64, undo: i64, redo: i64, digest: u64 }
 
 fn given(a: text, name: text) -> bool { find(a, name, 0) == 0 }
 fn after(a: text) -> text { slice(a, find(a, "=", 0) + 1, len(a)) }
@@ -40,6 +46,10 @@ system asked() {
     if given(a, "scale=") { Look.scale = max(number(after(a)), 1) as f64 }
     if given(a, "build=") { Look.build = number(after(a)) != 0 }
     if given(a, "tour=") { Look.tour = number(after(a)) }
+    if given(a, "do=") { Doing.act = number(after(a)) }
+    if given(a, "seed=") { Doing.seed = number(after(a)) }
+    if given(a, "undo=") { Doing.undo = number(after(a)) }
+    if given(a, "redo=") { Doing.redo = number(after(a)) }
     if given(a, "picture=") { Look.picture = after(a) }
   }
 }
@@ -66,12 +76,43 @@ system aim() {
   }
   Look.tour -= 1
 }
+system pick() {
+  Ask.act = Act.Nothing
+  if Doing.act > 0 {
+    let h = hash_of(Doing.seed, 3)
+    Ask.a = (hash_of(Doing.seed, 4) % Folder.count as u64) as i64
+    if h % 3 == 0 {
+      Ask.act = Act.Switch
+      Ask.b = 1 as i64 << (h >> 8 & 3) as i64
+    } else {
+      Ask.act = Act.Swap
+      Ask.b = (hash_of(Doing.seed, 5) % Folder.count as u64) as i64
+    }
+    Doing.seed += 1
+    Doing.act -= 1
+  } else if Doing.undo > 0 {
+    Ask.act = Act.Undo
+    Doing.undo -= 1
+  } else if Doing.redo > 0 {
+    Ask.act = Act.Redo
+    Doing.redo -= 1
+  }
+}
+system sum_up() {
+  Doing.digest = 0
+  if Past.count > 0 {
+    for i in 0..Folder.count {
+      Doing.digest = hash_of(Doing.digest ^ shows(i) as u64 << 8 ^ tags_of(i) as u64, 11)
+    }
+  }
+}
 system say() {
   var tiles = len(Texels) / TEXELS
   let named = for m: Name { }
   put("{Folder.count} pictures, {Folder.wide} in a row, level {View.level}")
   put("{tiles} of {TILES} tiles, {named} names, opened {Stats.opened}, read {Stats.fetched} tiles")
   put("{Stats.reused} times a tile made room for another")
+  if Past.count > 0 { put("{Past.at} of {len(Log)} entries done, {Past.chapters} chapters, digest {Doing.digest}") }
   if Look.picture != "" {
     Pixmap = [{ color: 0 }; len(Screen)]
     for i in 0..len(Screen) { Pixmap[i].color = Screen[i].color }
@@ -79,15 +120,17 @@ system say() {
   }
 }
 
-schedule begin() { asked() list() there() }
+schedule begin() { asked() list() recall() there() }
 schedule next_look() run_if !Look.done { fit() aim() see() lay() names() }
 // (What a run before made is found at once, whatever `build` says.)
 schedule making() run_if !Look.done && Build.on && (Look.build || Build.found) { build() }
 schedule working() run_if !Look.done && Want.some { work() }
-schedule last() run_if !Look.done { names() compose() say() }
+schedule doing() run_if !Look.done && Doing.act + Doing.undo + Doing.redo > 0 { pick() do_it() }
+schedule last() run_if !Look.done { sum_up() names() compose() say() }
 
 main {
   begin()
+  loop { doing() } until Look.done || Doing.act + Doing.undo + Doing.redo == 0
   next_look()
   loop { making() } until Look.done || !Build.on || !Look.build && !Build.found
   loop {
