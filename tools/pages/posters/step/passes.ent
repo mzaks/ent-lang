@@ -1,0 +1,25 @@
+// Several systems in one pass (tools/pages/posters/step): four that only
+// touch their own entity. As it stands each entity goes through all four
+// before the next. A line with `run_if Run.on` after each of them in
+// `frame` keeps them apart: a pass for each.
+//
+//   tools/ent build tools/pages/posters/step/passes.ent -o passes
+import console
+import clock
+component Pos { x: f32, y: f32 }
+component Vel { x: f32, y: f32 }
+archetype Dust { Pos, Vel } capacity 100000
+unique Run { frame: i32, at: f64, sum: f64, on: bool }
+proc now() -> f64 { wait_until(0.0) }
+system make() { Run.on = true  for i in 0..100000 { spawn { Pos { x: i as f32, y: 0.0 }, Vel { x: 1.0, y: 0.0 } } } }
+system fall() { for v: mut Vel { v.y += 0.01 } }
+system wind() { for v: mut Vel { v.x += 0.001 } }
+system slow() { for v: mut Vel { v.x *= 0.999  v.y *= 0.999 } }
+system fly() { for p: mut Pos, v: Vel { p.x += v.x  p.y += v.y } }
+system start() { Run.at = now() }
+system stop() { Run.frame += 1 }
+system done() { let t = now() - Run.at  for p: Pos { Run.sum += p.x as f64 + p.y as f64 }  put("{t * 1000000.0 / Run.frame as f64} us a frame, sum {Run.sum}") }
+schedule setup() { make() start() }
+schedule frame() { fall() wind() slow() fly() stop() }
+schedule end() { done() }
+main { setup() loop { frame() } until Run.frame >= 300 end() }

@@ -1,0 +1,72 @@
+// Who falls? (tools/pages/posters/step.) First two who shoot at each
+// other, then eight in a row, each shooting the next. Who has been hit
+// does not shoot. Once all at the same moment, and then one after
+// another, in three orders.
+//
+//   tools/ent run tools/pages/posters/step/duel.ent
+import console
+
+// `at`: who it aims at, a row of `Row` (-1: nobody).
+component Man { n: i32, at: i32, hp: i32, back: i32, mixed: i32 } capacity 8
+buffer Row { who: entity } capacity 8
+
+system pair() {
+  for i in 0..2 {
+    Row += { who: spawn { Man { n: i, at: 1 - i, hp: 1, back: 1 - i, mixed: i } } }
+  }
+}
+
+system line_up() {
+  for i in 0..8 {
+    let at = if i < 7 { i + 1 } else { -1 }
+    Row += { who: spawn { Man { n: i, at: at, hp: 1, back: 7 - i, mixed: (i * 3 + 1) % 8 } } }
+  }
+}
+
+system together() {
+  for m: Man where m.hp > 0 && m.at >= 0 { Man(Row[m.at].who).hp -= 1 }
+}
+
+system from_the_front() {
+  for m: Man in turn by m.n {
+    if m.hp > 0 && m.at >= 0 { Man(Row[m.at].who).hp -= 1 }
+  }
+}
+
+system from_the_back() {
+  for m: Man in turn by m.back {
+    if m.hp > 0 && m.at >= 0 { Man(Row[m.at].who).hp -= 1 }
+  }
+}
+
+system mixed() {
+  for m: Man in turn by m.mixed {
+    if m.hp > 0 && m.at >= 0 { Man(Row[m.at].who).hp -= 1 }
+  }
+}
+
+system say(how: i32) {
+  if how == 0 { put("at the same moment, still standing:") }
+  if how == 1 { put("from the front, still standing:") }
+  if how == 2 { put("from the back, still standing:") }
+  if how == 3 { put("in a mixed order, still standing:") }
+  for m: Man where m.hp > 0 { put("  {m.n + 1}") }
+}
+
+system leave() {
+  for me with Man { me.destroy() }
+  Row = []
+}
+
+schedule two_together() { pair() together() say(0) leave() }
+schedule two_front() { pair() from_the_front() say(1) leave() }
+schedule two_back() { pair() from_the_back() say(2) leave() }
+schedule row_together() { line_up() together() say(0) leave() }
+schedule row_front() { line_up() from_the_front() say(1) leave() }
+schedule row_back() { line_up() from_the_back() say(2) leave() }
+schedule row_mixed() { line_up() mixed() say(3) leave() }
+
+main {
+  two_together() two_front() two_back()
+  row_together() row_front() row_back() row_mixed()
+}
