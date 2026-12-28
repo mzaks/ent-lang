@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try to break it: a one-page design</title>
+<meta name="description" content="How an ent-lang program is tested: small worlds, made-up worlds, a failure cut down to its smallest case, and mistakes made on purpose to see whether the tests would notice.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+#men { display: grid; grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; margin: 14px 0 8px; }
+.man { text-align: center; max-width: 90px; }
+.man small { display: block; font-size: 13px; line-height: 17px; }
+.tube { position: relative; height: 96px; width: 34px; margin: 0 auto 4px; }
+.tube i, .tube u, .tube s { position: absolute; left: 0; right: 0; bottom: 0; background: var(--ram); }
+.tube u { background: var(--hot); }
+.tube s { background: none; border: 2px solid var(--ink); }
+.bad { color: var(--hot); font-weight: 600; }
+#rule { white-space: pre-wrap; }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 07</small>Try to break it</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A test is a small world and a few steps. <b>Say what must always hold, and ent-lang looks for a world in which it does not.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 470px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A potion heals</div>
+<div style="position: absolute; left: 44px; top: 184px; width: 470px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system heal(by: i32) {
+  for h: mut Health where h.hp > 0 {
+    <b style="color: #d1431c">h.hp += by</b>
+  }
+}</div>
+<div style="position: absolute; left: 44px; top: 312px; width: 470px; font: 400 15px/20px Barlow; font-size: 16px">Who is alive gets more health. Is that right?</div>
+<div style="position: absolute; left: 560px; top: 136px; width: 600px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A test is a small world</div>
+<div style="position: absolute; left: 560px; top: 184px; width: 570px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">test "a potion heals" {
+  given { spawn { Health { hp: 50, full: 100 } } }
+  when  { run heal(20) }
+  then  { for h: Health { assert h.hp == 70 } }
+}</div>
+<div style="position: absolute; left: 560px; top: 312px; width: 570px; font: 400 15px/20px Barlow; font-size: 16px">What there is, what happens, what must be true after.</div>
+<div style="position: absolute; left: 1176px; top: 180px; width: 367px; font: 600 46px/50px 'Barlow Condensed'; color: #0a6b86">passes</div>
+<div style="position: absolute; left: 1176px; top: 234px; width: 367px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 22px">And the rule is wrong all the same. Who has 90 of 100 and drinks has 110. <b>We did not think of that one.</b></div>
+<div style="position: absolute; left: 44px; top: 348px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 358px; width: 900px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Don’t think of examples. Say what must always hold</div>
+<div style="position: absolute; left: 44px; top: 406px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 16.6px; white-space: pre; padding: 9px 12px; background: #e3f0f3">property "nobody gets more than full" {
+  given {
+    let count = <b style="color: #d1431c">any(i32, 1, 8)</b>
+    let by = <b style="color: #d1431c">any(i32, 0, 50)</b>
+    for i in 0..count {
+      let full = <b style="color: #d1431c">any(i32, 1, 100)</b>
+      let hp = <b style="color: #d1431c">any(i32, 0, full)</b>
+      spawn { Health { hp: hp, full: full } }
+    }
+  }
+  when { run heal(by) }
+  then { for h: Health { assert h.hp &lt;= h.full } }
+}</div>
+<svg role="img" aria-label="A hundred worlds as squares: the first is fine, the second fails, the others are not needed any more" width="500" height="124" viewBox="0 0 500 124" style="position: absolute; left: 730px; top: 410px; display: block; overflow: visible"><rect x="1" y="1" width="21" height="21" fill="#0a6b86" stroke="#0a6b86" stroke-width="2"/><rect x="26" y="1" width="21" height="21" fill="#d1431c" stroke="#d1431c" stroke-width="2"/><rect x="51" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="76" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="101" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="126" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="151" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="176" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="201" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="226" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="251" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="276" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="301" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="326" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="351" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="376" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="401" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="426" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="451" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="476" y="1" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="1" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="26" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="51" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="76" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="101" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="126" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="151" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="176" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="201" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="226" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="251" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="276" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="301" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="326" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="351" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="376" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="401" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="426" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="451" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="476" y="26" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="1" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="26" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="51" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="76" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="101" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="126" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="151" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="176" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="201" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="226" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="251" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="276" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="301" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="326" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="351" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="376" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="401" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="426" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="451" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="476" y="51" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="1" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="26" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="51" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="76" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="101" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="126" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="151" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="176" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="201" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="226" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="251" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="276" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="301" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="326" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="351" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="376" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="401" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="426" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="451" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="476" y="76" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="1" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="26" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="51" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="76" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="101" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="126" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="151" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="176" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="201" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="226" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="251" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="276" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="301" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="326" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="351" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="376" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="401" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="426" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="451" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><rect x="476" y="101" width="21" height="21" fill="#fff" stroke="#aab4b9" stroke-width="2"/><text x="12" y="17" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><text x="37" y="17" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text></svg>
+<div style="position: absolute; left: 730px; top: 546px; width: 500px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">any</span></b> makes something up. The first world gets the smallest numbers, the second the largest, a third as many zeros as it can. After that, anything.</div>
+<div style="position: absolute; left: 1262px; top: 404px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b style="color: #d1431c">World 2 fails.</b> Eight fighters, all with 100 of 100, and a potion of 50.</div>
+<div style="position: absolute; left: 1262px; top: 478px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">If the rule were right, all hundred would pass. Do you want a thousand?</div>
+<div style="position: absolute; left: 1262px; top: 532px; width: 281px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent test --cases 1000</div>
+<div style="position: absolute; left: 1262px; top: 580px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">All that takes 0.4 seconds.</div>
+<div style="position: absolute; left: 44px; top: 652px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 662px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What is the smallest world that goes wrong?</div>
+<svg role="img" aria-label="Eight fighters, each with 150 of 100" width="340" height="80" viewBox="0 0 340 80" style="position: absolute; left: 44px; top: 706px; display: block; overflow: visible"><rect x="4" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="4" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="0" x2="34" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="46" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="46" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="42" x2="76" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="88" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="88" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="84" x2="118" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="130" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="130" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="126" x2="160" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="172" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="172" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="168" x2="202" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="214" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="214" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="210" x2="244" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="256" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="256" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="252" x2="286" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/><rect x="298" y="28.0" width="26" height="50.0" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="298" y="3.0" width="26" height="25.0" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="294" x2="328" y1="28.0" y2="28.0" stroke="#15191c" stroke-width="2"/></svg>
+<div style="position: absolute; left: 44px; top: 790px; width: 340px; font: 400 13px/17px Barlow; font-size: 15px">8 fighters, each 150 of 100: <b>18 numbers</b></div>
+<svg role="img" aria-label="gets smaller" width="150" height="80" viewBox="0 0 150 80" style="position: absolute; left: 404px; top: 706px; display: block; overflow: visible"><line x1="4" y1="48" x2="141.0" y2="48.0" stroke="#15191c" stroke-width="3"/><polygon points="146,48 138.8,44.5 138.8,51.5" fill="#15191c"/></svg>
+<div style="position: absolute; left: 404px; top: 728px; width: 146px; font: 400 13px/17px Barlow; font-size: 15px; text-align: center">12 attempts</div>
+<svg role="img" aria-label="One fighter with 2 of 1" width="60" height="80" viewBox="0 0 60 80" style="position: absolute; left: 584px; top: 706px; display: block; overflow: visible"><rect x="10" y="52" width="40" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="10" y="26" width="40" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="6" x2="54" y1="52" y2="52" stroke="#15191c" stroke-width="2"/></svg>
+<div style="position: absolute; left: 584px; top: 790px; width: 240px; font: 400 13px/17px Barlow; font-size: 15px">1 fighter, 2 of 1: <b>4 numbers</b></div>
+<div style="position: absolute; left: 690px; top: 712px; width: 330px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Fewer fighters, a smaller potion, less health. What still fails is kept, until nothing can be left out.</div>
+<div style="position: absolute; left: 1060px; top: 664px; width: 483px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>So that is the mistake:</b> who is full must not get more. It stands there without anything else around it.</div>
+<div style="position: absolute; left: 1060px; top: 712px; width: 483px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">h.hp = min(h.hp + by, h.full)</div>
+<div style="position: absolute; left: 1060px; top: 756px; width: 483px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The report names the <b>seed</b> and the number of the world. With them you get <b>the same world again</b>, today or next year.</div>
+<div style="position: absolute; left: 44px; top: 824px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 834px; width: 560px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">And would your tests notice?</div>
+<div style="position: absolute; left: 44px; top: 872px; width: 560px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent mutate</span> makes small mistakes on purpose and runs your tests. A mistake that nobody notices shows you which test is missing.</div>
+<div style="position: absolute; left: 194px; top: 918px; width: 136px; font: 400 13px/17px Barlow; font-size: 14px; line-height: 17px; text-align: center; font-weight: 600">a potion<br>heals</div>
+<div style="position: absolute; left: 332px; top: 918px; width: 136px; font: 400 13px/17px Barlow; font-size: 14px; line-height: 17px; text-align: center; font-weight: 600">nobody over<br>full</div>
+<div style="position: absolute; left: 470px; top: 918px; width: 136px; font: 400 13px/17px Barlow; font-size: 14px; line-height: 17px; text-align: center; font-weight: 600">the dead<br>stay dead</div>
+<div style="position: absolute; left: 44px; top: 964px; width: 150px; font: 400 13px/17px Barlow; font-size: 14.5px; ">forgets full</div>
+<div style="position: absolute; left: 194px; top: 962px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 332px; top: 962px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #0a6b86; color: #fff">notices</div>
+<div style="position: absolute; left: 470px; top: 962px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 44px; top: 990px; width: 150px; font: 400 13px/17px Barlow; font-size: 14.5px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none">- instead of +</div>
+<div style="position: absolute; left: 194px; top: 988px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #0a6b86; color: #fff">notices</div>
+<div style="position: absolute; left: 332px; top: 988px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 470px; top: 988px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 44px; top: 1016px; width: 150px; font: 400 13px/17px Barlow; font-size: 14.5px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none">&gt;= instead of &gt;</div>
+<div style="position: absolute; left: 194px; top: 1014px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 332px; top: 1014px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #e3f0f3; color: #50595f">–</div>
+<div style="position: absolute; left: 470px; top: 1014px; width: 130px; height: 22px; font: 600 14px/22px Barlow; text-align: center; background: #0a6b86; color: #fff">notices</div>
+<div style="position: absolute; left: 44px; top: 1048px; width: 560px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Without the third test the first two still pass, and potions wake the dead.</div>
+<div style="position: absolute; left: 650px; top: 834px; width: 281px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Can I look inside?</div>
+<div style="position: absolute; left: 650px; top: 872px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">With <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--debug</span> it stops where a test fails, and you can ask the world:</div>
+<div style="position: absolute; left: 650px; top: 938px; width: 281px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent> entities
+#0 Health hp=99 full=78
+#1 Health hp=52 full=27
+#2 Health hp=66 full=92</div>
+<div style="position: absolute; left: 650px; top: 1038px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--break</span> stops at any line.</div>
+<div style="position: absolute; left: 956px; top: 834px; width: 281px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Why is that so easy?</div>
+<div style="position: absolute; left: 956px; top: 872px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>There is nothing to replace.</b> A system reads data, and a test writes it.</div>
+<div style="position: absolute; left: 956px; top: 938px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Every test has its own world.</b> Nothing is left from the one before.</div>
+<div style="position: absolute; left: 956px; top: 1004px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>The same start, the same end.</b> So a failure can be had again, and be made smaller.</div>
+<div style="position: absolute; left: 1262px; top: 834px; width: 281px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">What does it not find?</div>
+<div style="position: absolute; left: 1262px; top: 872px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>What nobody said.</b> A rule that is not written down is not checked.</div>
+<div style="position: absolute; left: 1262px; top: 938px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>The rare case.</b> A hundred worlds are not all worlds.</div>
+<div style="position: absolute; left: 1262px; top: 1004px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>The outside.</b> Files and the network can answer differently each time.</div>
+<div style="position: absolute; left: 44px; top: 1092px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">What is shown is what ent-lang printed, shortened. The third test is in heal_test.ent. Measured on 28 December 2026 on a Ryzen AI 9 HX 370.</div>
+<a class="hot" href="#test" aria-label="More on: A test is a small world" style="left: 34px; top: 130px; width: 1519px; height: 214px"></a>
+<a class="hot" href="#always" aria-label="More on: Don’t think of examples. Say what must always hold" style="left: 34px; top: 354px; width: 1519px; height: 294px"></a>
+<a class="hot" href="#smaller" aria-label="More on: What is the smallest world that goes wrong?" style="left: 34px; top: 658px; width: 1519px; height: 162px"></a>
+<a class="hot" href="#notice" aria-label="More on: And would your tests notice?" style="left: 34px; top: 830px; width: 590px; height: 256px"></a>
+<a class="hot" href="#inside" aria-label="More on: Can I look inside?" style="left: 640px; top: 830px; width: 300px; height: 256px"></a>
+<a class="hot" href="#easy" aria-label="More on: Why is that so easy?" style="left: 946px; top: 830px; width: 300px; height: 256px"></a>
+<a class="hot" href="#limits" aria-label="More on: What does it not find?" style="left: 1252px; top: 830px; width: 301px; height: 256px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-test" data-about="Given, when, then.">
+<h2>A test is a small world</h2>
+<pre>test "a potion heals" {
+  given { spawn { Health { hp: 50, full: 100 } } }
+  when { run heal(20) }
+  then { for h: Health { assert h.hp == 70 } }
+}</pre>
+<ul><li><b>given</b> makes the world: only what this test needs.</li><li><b>when</b> runs systems, or a whole schedule, one after another.</li><li><b>then</b> looks at the world. It cannot change it any more.</li></ul>
+<p>The test does not call the potion, and it does not need a game around it. It writes down a state, lets one system run, and reads what has become of it.</p>
+<h3>Run them</h3>
+<pre>ent test                 every file that ends in _test.ent
+ent test --watch         again, whenever you save
+ent test --filter dead   only some of them</pre>
+<p>Each test runs as a program of its own. If one crashes, the others go on.</p>
+<h3>A test that checks nothing fails</h3>
+<p>If the <code>for</code> in <code>then</code> finds nobody, no <code>assert</code> is reached. Then the test fails and says so. It does not pass by accident.</p>
+<h3>Very small ones</h3>
+<p>For a function one line is enough:</p>
+<pre>test "distance scales with time" {
+  assert distance(6.0, 0.5) == 3.0
+}</pre>
+<p class="on">Read on: <a href="heal.ent">heal.ent</a> · <a href="heal_test.ent">heal_test.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tests">tests</a></p>
+</section>
+<section class="topic" id="topic-always" data-about="Let the numbers be made up.">
+<h2>Don’t think of examples. Say what must always hold</h2>
+<p>An example says: with these numbers, that comes out. A <code>property</code> says what is true for all numbers, and leaves the numbers open:</p>
+<pre>let full = any(i32, 1, 100)
+let hp = any(i32, 0, full)</pre>
+<p>The second line uses the first. So <code>hp</code> is never more than <code>full</code> at the start, as it should be in the game.</p>
+<h3>What can be made up</h3>
+<ul><li>numbers between two bounds, and yes or no,</li><li>one of several entities: <code>any(entity, red, blue)</code>,</li><li>how many there are, with a <code>for</code> that spawns them,</li><li>links between them, with <code>connect</code>,</li><li>whole entities, by a <code>generator proc</code> of your own.</li></ul>
+<h3>What always holds?</h3>
+<p>These questions help to find something:</p>
+<ul><li><b>What must never happen?</b> Nobody has more than full.</li><li><b>What stays the same?</b> Money that changes hands does not become more.</li><li><b>What undoes what?</b> A ball that moves forward and back is where it was.</li><li><b>Is there a slow way to the same result?</b> Then compare the two.</li></ul>
+<p>Our picture viewer uses the last two. It makes up a list of actions and merges them. The merged list has to do what the actions did one by one, and to undo it as well.</p>
+<h3>Does it take long?</h3>
+<p>The three tests of this page, a hundred worlds among them, take 0.85 seconds with building. With a thousand worlds, already built, it is 0.4. Every world runs in a process of its own.</p>
+<p class="on">Read on: <a href="heal_test.ent">heal_test.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/changes_test.ent">the test of the viewer</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/testing/reversal_test.ent">forward and back</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">properties</a></p>
+</section>
+<section class="topic" id="topic-smaller" data-about="Break the rule, and make the world smaller.">
+<h2>What is the smallest world that goes wrong?</h2>
+<div class="try"><p style="margin-top: 0">Choose a rule. The tests are run at once.</p>
+<div class="row"><button type="button" data-rule="right">Right</button><button type="button" data-rule="full">Forgets full</button><button type="button" data-rule="minus">- instead of +</button><button type="button" data-rule="dead">&gt;= instead of &gt;</button></div>
+<pre id="rule"></pre>
+<table><tr><td>a potion heals</td><td id="test0"></td></tr><tr><td>nobody gets more than full</td><td id="test1"></td></tr><tr><td>the dead stay dead</td><td id="test2"></td></tr></table>
+<div id="men"></div>
+<output id="told" aria-live="polite"></output>
+<div class="row" style="margin-top: 10px"><button type="button" id="less">Make it smaller</button><button type="button" id="other">Another world that fails</button></div></div>
+<p>This is a small model written for this page. It goes about it as ent-lang does, but makes up other numbers.</p>
+<h3>How it gets smaller</h3>
+<p>One number after the other: first the smallest it may be, and if that passes, by halves. Each time the test is run again. A change is kept only if the same <code>assert</code> fails at the same place, so it does not wander off to another mistake.</p>
+<pre>reduced inputs (8 reductions in 12 attempts):
+count = 1
+by = 1
+full = 1
+hp = 1</pre>
+<h3>It is not always the very smallest</h3>
+<p>Fighters are left out from the end of the list. If the one who shows the mistake stands behind healthy ones, those stay, with 0 of 1. Try “Another world that fails” a few times and you will see it.</p>
+<h3>The same world again</h3>
+<pre>ent test --seed 42 --case 2 --exact "nobody gets more than full"</pre>
+<p>The report prints this line. The seed and the number of the world are enough to make it up once more. Without <code>--seed</code> every run looks at other worlds.</p>
+<p class="on">Read on: <a href="heal_test.ent">heal_test.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#shrinking-counterexamples">making it smaller</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-notice" data-about="Make a mistake on purpose, and see who complains.">
+<h2>And would your tests notice?</h2>
+<p>If all tests pass, the program may be right. Or the tests are weak. To find out, <code>ent mutate</code> runs the tests with one sign in your program changed, and then with the next one. Your file stays as it is.</p>
+<p>With the first two tests of this page:</p>
+<pre>SURVIVED  heal.ent:9:32  &gt; -&gt; &gt;=
+KILLED    heal.ent:10:21  + -&gt; -     a potion heals
+Mutation score: 50.00%</pre>
+<p>Every line of <code>heal</code> had been run by the tests, 2 of 2. Still nobody had asked what a potion does to the dead. So we wrote the third test:</p>
+<pre>test "the dead stay dead" {
+  given { spawn { Health { hp: 0, full: 100 } } }
+  when { run heal(20) }
+  then { for h: Health { assert h.hp == 0 } }
+}</pre>
+<p>Now both are noticed.</p>
+<h3>What it changes</h3>
+<p>Plus and minus, times and plus, equal and not equal, and whether a bound is included. The row “forgets full” in the table is ours, such a change it does not make.</p>
+<h3>How long does it take?</h3>
+<p>Half a second here. The program is built once with all changes in it, and each run switches on one. Only the tests that reach the change are run.</p>
+<h3>Our own viewer</h3>
+<p>We tried it on the action log of our picture viewer. In the part that its tests run, all 8 changes were noticed. The other 67 are in parts that no test runs. So that is where the next tests belong.</p>
+<h3>Not every one is a mistake</h3>
+<p>Some changes make no difference to what the program does. Then no test can notice them.</p>
+<p class="on">Read on: <a href="heal_test.ent">heal_test.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#mutation-testing">ent mutate</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#line-coverage">which lines were run</a></p>
+</section>
+<section class="topic" id="topic-inside" data-about="Stop where it fails, and ask.">
+<h2>Can I look inside?</h2>
+<pre>ent test --debug --seed 42 --case 4 heal_test.ent
+
+Failed check  nobody gets more than full
+actual: 99
+expected: &lt;= 78
+ent&gt; entities
+#0  heal.Health hp=99 full=78
+#1  heal.Health hp=52 full=27
+#2  heal.Health hp=66 full=92
+..</pre>
+<p>There is no hidden state to dig for. The world is all there is, and you can list it.</p>
+<h3>Step by step</h3>
+<ul><li><code>--step</code> stops before and after each <code>run</code>, and at each <code>assert</code>. With <code>s</code> you go into the system.</li><li><code>--break heal.ent:10</code> stops at a line.</li><li><code>current</code> shows the entity the <code>for</code> is at, <code>locals</code> the names around you.</li><li><code>inputs</code> shows what was made up.</li></ul>
+<p>The same works for a whole program: <code>ent run --debug</code>.</p>
+<h3>In the editor</h3>
+<p>Zed and VS Code run a single test from its line, stop at breakpoints, and mark the lines that no test has run.</p>
+<h3>In a running program</h3>
+<p>An <code>assert</code> can stand in a system too. If it does not hold, the program stops and says where. It stays in every build.</p>
+<pre>for h: Health { assert h.hp &lt;= h.full }</pre>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#debugging-tests">the debugger</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#assertions-in-a-program">assert in a program</a> · <a href="../programs/#contracts">contracts</a></p>
+</section>
+<section class="topic" id="topic-easy" data-about="Three things that are already there.">
+<h2>Why is that so easy?</h2>
+<h3>There is nothing to replace</h3>
+<p>Often a piece of code can only be tested if the pieces it calls are replaced by false ones. A system calls no other system. It reads data, and a test can write any data. To test what happens at the end of a long game, spawn the end of a long game.</p>
+<h3>Every test has its own world</h3>
+<p>Tests do not share anything. So it does not matter in which order they run, or whether you run only one. Entities of one test never show up in the next.</p>
+<h3>The same start, the same end</h3>
+<p>Making a world smaller only works if running it twice gives the same. If a mistake came and went with the threads, you could not say whether leaving out a fighter has helped. In ent-lang it cannot come and go like that.</p>
+<p class="on">Read on: <a href="../data/">The data is the API</a> · <a href="../step/">One step after another</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="Tests show mistakes. They do not show that there are none.">
+<h2>What does it not find?</h2>
+<h3>What nobody said</h3>
+<p>The dead who wake up were in no test, so none failed. <code>ent mutate</code> points at some of these gaps, but only around the code that is there. It cannot know what you forgot to write.</p>
+<h3>The rare case</h3>
+<p>If only one number in a million goes wrong, a hundred worlds will hardly meet it. The smallest, the largest and zero are always tried, because mistakes like to sit there. For others you can choose the bounds closer, or write that case as a <code>test</code>.</p>
+<h3>The outside</h3>
+<p>A clock, a file, the network, a device in another language: they can answer differently the next time. Then the same seed does not give the same run. Keep them at the edge, and test what lies between.</p>
+<h3>How it feels to play</h3>
+<p>Whether a potion of 20 is fun, no <code>assert</code> can tell.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">properties</a> · <a href="../data/">the edge of a program</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="break.js"></script>
+</body>
+</html>
