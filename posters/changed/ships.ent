@@ -1,0 +1,95 @@
+// What a reactive system sees (tools/pages/posters/changed): ships are
+// hit, lose their shields, are launched and sink. Three systems react,
+// and one more that runs only every third frame.
+//
+//   tools/ent run tools/pages/posters/changed/ships.ent
+import console
+
+component Hull { hp: i32 }
+component Bar { width: i32 }
+tag Shield
+unique Seen { frame: i32, arrived: i32, drawn: i32, alarms: i32, slow: i32 }
+
+archetype Ship { Hull, Bar, optional Shield } capacity 64
+
+system launch(hp: i32) {
+  spawn { Hull { hp: hp }, Bar { width: 0 }, Shield }
+}
+
+system hit(damage: i32) {
+  for h: mut Hull where h.hp > 50 { h.hp -= damage }
+}
+
+// The same number once more: that is no change.
+system touch() {
+  for h: mut Hull { h.hp = h.hp }
+}
+
+system fail() {
+  for me, h: Hull with Shield where h.hp < 60 { me.remove(Shield) }
+}
+
+system sink() {
+  for me, h: Hull where h.hp < 50 { me.destroy() }
+}
+
+system arrive() {
+  for h: Hull on added Hull { Seen.arrived += 1 }
+}
+
+system redraw() {
+  for h: Hull, b: mut Bar on changed Hull.hp {
+    b.width = h.hp / 10
+    Seen.drawn += 1
+  }
+}
+
+system alarm() {
+  for h: Hull on removed Shield { Seen.alarms += 1 }
+}
+
+// Reads the same changes as `redraw`, but not in every frame.
+system repair_list() {
+  for h: Hull on changed Hull.hp { Seen.slow += 1 }
+}
+
+system say() {
+  Seen.frame += 1
+  put("frame {Seen.frame}: arrived {Seen.arrived}, drawn {Seen.drawn}, alarms {Seen.alarms}, repair list {Seen.slow}")
+  Seen.arrived = 0
+  Seen.drawn = 0
+  Seen.alarms = 0
+  Seen.slow = 0
+}
+
+schedule watch() {
+  arrive()
+  redraw()
+  alarm()
+  say()
+}
+
+schedule watch_all() {
+  repair_list()
+  watch()
+}
+
+schedule three() { launch(100) launch(70) launch(40) }
+schedule twice() { hit(5) hit(5) fail() }
+schedule again() { touch() }
+schedule weaken() { hit(10) fail() }
+schedule last() { hit(10) sink() }
+
+main {
+  three()
+  watch()                    // three have come
+  watch()                    // nothing happened
+  twice()                    // two hit twice; the one at 40 loses its shield
+  watch_all()                // the slow one runs: all three are new to it
+  again()
+  watch()                    // the same numbers: nothing to do
+  weaken()                   // now 80 and 50; the one at 50 loses its shield
+  watch()
+  last()                     // now 70, 50 and 40; the one at 40 sinks
+  watch_all()                // the slow one: two, since its last run
+}

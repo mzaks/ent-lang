@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Only what changed: a one-page design</title>
+<meta name="description" content="Reactive systems in ent-lang: how a system runs only for the entities that changed, what it can wait for, what happens underneath, when it pays and when it does not.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+#ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; }
+.ship { padding: 4px 0; min-height: 48px; border: 1px solid var(--line); }
+.ship small { display: block; font: 400 13px/16px Barlow, sans-serif; color: var(--mut); }
+.ship.found { background: var(--hot); border-color: var(--hot); color: #fff; }
+.ship.found small { color: #fff; }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 06</small>Only what changed</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>In most frames most things stay as they were. <b>A reactive system runs only for those that something has happened to. Nobody has to call it.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 470px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Look at everyone, or at three?</div>
+<svg role="img" aria-label="A hundred ships, all of them looked at" width="196" height="150" viewBox="0 0 196 150" style="position: absolute; left: 44px; top: 184px; display: block; overflow: visible"><circle cx="8" cy="7" r="5.5" fill="#15191c"/><circle cx="28" cy="7" r="5.5" fill="#15191c"/><circle cx="48" cy="7" r="5.5" fill="#15191c"/><circle cx="68" cy="7" r="5.5" fill="#15191c"/><circle cx="88" cy="7" r="5.5" fill="#15191c"/><circle cx="108" cy="7" r="5.5" fill="#15191c"/><circle cx="128" cy="7" r="5.5" fill="#15191c"/><circle cx="148" cy="7" r="5.5" fill="#15191c"/><circle cx="168" cy="7" r="5.5" fill="#15191c"/><circle cx="188" cy="7" r="5.5" fill="#15191c"/><circle cx="8" cy="22" r="5.5" fill="#15191c"/><circle cx="28" cy="22" r="5.5" fill="#15191c"/><circle cx="48" cy="22" r="5.5" fill="#15191c"/><circle cx="68" cy="22" r="5.5" fill="#15191c"/><circle cx="88" cy="22" r="5.5" fill="#15191c"/><circle cx="108" cy="22" r="5.5" fill="#15191c"/><circle cx="128" cy="22" r="5.5" fill="#15191c"/><circle cx="148" cy="22" r="5.5" fill="#15191c"/><circle cx="168" cy="22" r="5.5" fill="#15191c"/><circle cx="188" cy="22" r="5.5" fill="#15191c"/><circle cx="8" cy="37" r="5.5" fill="#15191c"/><circle cx="28" cy="37" r="5.5" fill="#15191c"/><circle cx="48" cy="37" r="5.5" fill="#15191c"/><circle cx="68" cy="37" r="5.5" fill="#d1431c"/><circle cx="88" cy="37" r="5.5" fill="#15191c"/><circle cx="108" cy="37" r="5.5" fill="#15191c"/><circle cx="128" cy="37" r="5.5" fill="#15191c"/><circle cx="148" cy="37" r="5.5" fill="#15191c"/><circle cx="168" cy="37" r="5.5" fill="#15191c"/><circle cx="188" cy="37" r="5.5" fill="#15191c"/><circle cx="8" cy="52" r="5.5" fill="#15191c"/><circle cx="28" cy="52" r="5.5" fill="#15191c"/><circle cx="48" cy="52" r="5.5" fill="#15191c"/><circle cx="68" cy="52" r="5.5" fill="#15191c"/><circle cx="88" cy="52" r="5.5" fill="#15191c"/><circle cx="108" cy="52" r="5.5" fill="#15191c"/><circle cx="128" cy="52" r="5.5" fill="#15191c"/><circle cx="148" cy="52" r="5.5" fill="#15191c"/><circle cx="168" cy="52" r="5.5" fill="#15191c"/><circle cx="188" cy="52" r="5.5" fill="#15191c"/><circle cx="8" cy="67" r="5.5" fill="#15191c"/><circle cx="28" cy="67" r="5.5" fill="#15191c"/><circle cx="48" cy="67" r="5.5" fill="#15191c"/><circle cx="68" cy="67" r="5.5" fill="#15191c"/><circle cx="88" cy="67" r="5.5" fill="#15191c"/><circle cx="108" cy="67" r="5.5" fill="#15191c"/><circle cx="128" cy="67" r="5.5" fill="#15191c"/><circle cx="148" cy="67" r="5.5" fill="#15191c"/><circle cx="168" cy="67" r="5.5" fill="#15191c"/><circle cx="188" cy="67" r="5.5" fill="#15191c"/><circle cx="8" cy="82" r="5.5" fill="#15191c"/><circle cx="28" cy="82" r="5.5" fill="#15191c"/><circle cx="48" cy="82" r="5.5" fill="#15191c"/><circle cx="68" cy="82" r="5.5" fill="#15191c"/><circle cx="88" cy="82" r="5.5" fill="#15191c"/><circle cx="108" cy="82" r="5.5" fill="#15191c"/><circle cx="128" cy="82" r="5.5" fill="#15191c"/><circle cx="148" cy="82" r="5.5" fill="#15191c"/><circle cx="168" cy="82" r="5.5" fill="#d1431c"/><circle cx="188" cy="82" r="5.5" fill="#15191c"/><circle cx="8" cy="97" r="5.5" fill="#15191c"/><circle cx="28" cy="97" r="5.5" fill="#15191c"/><circle cx="48" cy="97" r="5.5" fill="#15191c"/><circle cx="68" cy="97" r="5.5" fill="#15191c"/><circle cx="88" cy="97" r="5.5" fill="#15191c"/><circle cx="108" cy="97" r="5.5" fill="#15191c"/><circle cx="128" cy="97" r="5.5" fill="#15191c"/><circle cx="148" cy="97" r="5.5" fill="#15191c"/><circle cx="168" cy="97" r="5.5" fill="#15191c"/><circle cx="188" cy="97" r="5.5" fill="#15191c"/><circle cx="8" cy="112" r="5.5" fill="#15191c"/><circle cx="28" cy="112" r="5.5" fill="#d1431c"/><circle cx="48" cy="112" r="5.5" fill="#15191c"/><circle cx="68" cy="112" r="5.5" fill="#15191c"/><circle cx="88" cy="112" r="5.5" fill="#15191c"/><circle cx="108" cy="112" r="5.5" fill="#15191c"/><circle cx="128" cy="112" r="5.5" fill="#15191c"/><circle cx="148" cy="112" r="5.5" fill="#15191c"/><circle cx="168" cy="112" r="5.5" fill="#15191c"/><circle cx="188" cy="112" r="5.5" fill="#15191c"/><circle cx="8" cy="127" r="5.5" fill="#15191c"/><circle cx="28" cy="127" r="5.5" fill="#15191c"/><circle cx="48" cy="127" r="5.5" fill="#15191c"/><circle cx="68" cy="127" r="5.5" fill="#15191c"/><circle cx="88" cy="127" r="5.5" fill="#15191c"/><circle cx="108" cy="127" r="5.5" fill="#15191c"/><circle cx="128" cy="127" r="5.5" fill="#15191c"/><circle cx="148" cy="127" r="5.5" fill="#15191c"/><circle cx="168" cy="127" r="5.5" fill="#15191c"/><circle cx="188" cy="127" r="5.5" fill="#15191c"/><circle cx="8" cy="142" r="5.5" fill="#15191c"/><circle cx="28" cy="142" r="5.5" fill="#15191c"/><circle cx="48" cy="142" r="5.5" fill="#15191c"/><circle cx="68" cy="142" r="5.5" fill="#15191c"/><circle cx="88" cy="142" r="5.5" fill="#15191c"/><circle cx="108" cy="142" r="5.5" fill="#15191c"/><circle cx="128" cy="142" r="5.5" fill="#15191c"/><circle cx="148" cy="142" r="5.5" fill="#15191c"/><circle cx="168" cy="142" r="5.5" fill="#15191c"/><circle cx="188" cy="142" r="5.5" fill="#15191c"/></svg>
+<svg role="img" aria-label="The same hundred ships, only the three that were hit are looked at" width="196" height="150" viewBox="0 0 196 150" style="position: absolute; left: 276px; top: 184px; display: block; overflow: visible"><circle cx="8" cy="7" r="5.5" fill="#aab4b9"/><circle cx="28" cy="7" r="5.5" fill="#aab4b9"/><circle cx="48" cy="7" r="5.5" fill="#aab4b9"/><circle cx="68" cy="7" r="5.5" fill="#aab4b9"/><circle cx="88" cy="7" r="5.5" fill="#aab4b9"/><circle cx="108" cy="7" r="5.5" fill="#aab4b9"/><circle cx="128" cy="7" r="5.5" fill="#aab4b9"/><circle cx="148" cy="7" r="5.5" fill="#aab4b9"/><circle cx="168" cy="7" r="5.5" fill="#aab4b9"/><circle cx="188" cy="7" r="5.5" fill="#aab4b9"/><circle cx="8" cy="22" r="5.5" fill="#aab4b9"/><circle cx="28" cy="22" r="5.5" fill="#aab4b9"/><circle cx="48" cy="22" r="5.5" fill="#aab4b9"/><circle cx="68" cy="22" r="5.5" fill="#aab4b9"/><circle cx="88" cy="22" r="5.5" fill="#aab4b9"/><circle cx="108" cy="22" r="5.5" fill="#aab4b9"/><circle cx="128" cy="22" r="5.5" fill="#aab4b9"/><circle cx="148" cy="22" r="5.5" fill="#aab4b9"/><circle cx="168" cy="22" r="5.5" fill="#aab4b9"/><circle cx="188" cy="22" r="5.5" fill="#aab4b9"/><circle cx="8" cy="37" r="5.5" fill="#aab4b9"/><circle cx="28" cy="37" r="5.5" fill="#aab4b9"/><circle cx="48" cy="37" r="5.5" fill="#aab4b9"/><circle cx="68" cy="37" r="5.5" fill="#d1431c"/><circle cx="88" cy="37" r="5.5" fill="#aab4b9"/><circle cx="108" cy="37" r="5.5" fill="#aab4b9"/><circle cx="128" cy="37" r="5.5" fill="#aab4b9"/><circle cx="148" cy="37" r="5.5" fill="#aab4b9"/><circle cx="168" cy="37" r="5.5" fill="#aab4b9"/><circle cx="188" cy="37" r="5.5" fill="#aab4b9"/><circle cx="8" cy="52" r="5.5" fill="#aab4b9"/><circle cx="28" cy="52" r="5.5" fill="#aab4b9"/><circle cx="48" cy="52" r="5.5" fill="#aab4b9"/><circle cx="68" cy="52" r="5.5" fill="#aab4b9"/><circle cx="88" cy="52" r="5.5" fill="#aab4b9"/><circle cx="108" cy="52" r="5.5" fill="#aab4b9"/><circle cx="128" cy="52" r="5.5" fill="#aab4b9"/><circle cx="148" cy="52" r="5.5" fill="#aab4b9"/><circle cx="168" cy="52" r="5.5" fill="#aab4b9"/><circle cx="188" cy="52" r="5.5" fill="#aab4b9"/><circle cx="8" cy="67" r="5.5" fill="#aab4b9"/><circle cx="28" cy="67" r="5.5" fill="#aab4b9"/><circle cx="48" cy="67" r="5.5" fill="#aab4b9"/><circle cx="68" cy="67" r="5.5" fill="#aab4b9"/><circle cx="88" cy="67" r="5.5" fill="#aab4b9"/><circle cx="108" cy="67" r="5.5" fill="#aab4b9"/><circle cx="128" cy="67" r="5.5" fill="#aab4b9"/><circle cx="148" cy="67" r="5.5" fill="#aab4b9"/><circle cx="168" cy="67" r="5.5" fill="#aab4b9"/><circle cx="188" cy="67" r="5.5" fill="#aab4b9"/><circle cx="8" cy="82" r="5.5" fill="#aab4b9"/><circle cx="28" cy="82" r="5.5" fill="#aab4b9"/><circle cx="48" cy="82" r="5.5" fill="#aab4b9"/><circle cx="68" cy="82" r="5.5" fill="#aab4b9"/><circle cx="88" cy="82" r="5.5" fill="#aab4b9"/><circle cx="108" cy="82" r="5.5" fill="#aab4b9"/><circle cx="128" cy="82" r="5.5" fill="#aab4b9"/><circle cx="148" cy="82" r="5.5" fill="#aab4b9"/><circle cx="168" cy="82" r="5.5" fill="#d1431c"/><circle cx="188" cy="82" r="5.5" fill="#aab4b9"/><circle cx="8" cy="97" r="5.5" fill="#aab4b9"/><circle cx="28" cy="97" r="5.5" fill="#aab4b9"/><circle cx="48" cy="97" r="5.5" fill="#aab4b9"/><circle cx="68" cy="97" r="5.5" fill="#aab4b9"/><circle cx="88" cy="97" r="5.5" fill="#aab4b9"/><circle cx="108" cy="97" r="5.5" fill="#aab4b9"/><circle cx="128" cy="97" r="5.5" fill="#aab4b9"/><circle cx="148" cy="97" r="5.5" fill="#aab4b9"/><circle cx="168" cy="97" r="5.5" fill="#aab4b9"/><circle cx="188" cy="97" r="5.5" fill="#aab4b9"/><circle cx="8" cy="112" r="5.5" fill="#aab4b9"/><circle cx="28" cy="112" r="5.5" fill="#d1431c"/><circle cx="48" cy="112" r="5.5" fill="#aab4b9"/><circle cx="68" cy="112" r="5.5" fill="#aab4b9"/><circle cx="88" cy="112" r="5.5" fill="#aab4b9"/><circle cx="108" cy="112" r="5.5" fill="#aab4b9"/><circle cx="128" cy="112" r="5.5" fill="#aab4b9"/><circle cx="148" cy="112" r="5.5" fill="#aab4b9"/><circle cx="168" cy="112" r="5.5" fill="#aab4b9"/><circle cx="188" cy="112" r="5.5" fill="#aab4b9"/><circle cx="8" cy="127" r="5.5" fill="#aab4b9"/><circle cx="28" cy="127" r="5.5" fill="#aab4b9"/><circle cx="48" cy="127" r="5.5" fill="#aab4b9"/><circle cx="68" cy="127" r="5.5" fill="#aab4b9"/><circle cx="88" cy="127" r="5.5" fill="#aab4b9"/><circle cx="108" cy="127" r="5.5" fill="#aab4b9"/><circle cx="128" cy="127" r="5.5" fill="#aab4b9"/><circle cx="148" cy="127" r="5.5" fill="#aab4b9"/><circle cx="168" cy="127" r="5.5" fill="#aab4b9"/><circle cx="188" cy="127" r="5.5" fill="#aab4b9"/><circle cx="8" cy="142" r="5.5" fill="#aab4b9"/><circle cx="28" cy="142" r="5.5" fill="#aab4b9"/><circle cx="48" cy="142" r="5.5" fill="#aab4b9"/><circle cx="68" cy="142" r="5.5" fill="#aab4b9"/><circle cx="88" cy="142" r="5.5" fill="#aab4b9"/><circle cx="108" cy="142" r="5.5" fill="#aab4b9"/><circle cx="128" cy="142" r="5.5" fill="#aab4b9"/><circle cx="148" cy="142" r="5.5" fill="#aab4b9"/><circle cx="168" cy="142" r="5.5" fill="#aab4b9"/><circle cx="188" cy="142" r="5.5" fill="#aab4b9"/></svg>
+<div style="position: absolute; left: 44px; top: 342px; width: 210px; font: 400 16px/20px Barlow">Looks at <b>100</b></div>
+<div style="position: absolute; left: 276px; top: 342px; width: 210px; font: 400 16px/20px Barlow; white-space: nowrap">Looks at <b style="color: #d1431c">3</b>, the ones that were hit</div>
+<div style="position: absolute; left: 530px; top: 136px; width: 640px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Two words make a system reactive</div>
+<div style="position: absolute; left: 530px; top: 184px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 15px; line-height: 21px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system redraw() {
+  for h: Hull, b: mut Bar <b style="color: #d1431c">on changed Hull.hp</b> {
+    b.width = h.hp as f32 * 0.01
+  }
+}</div>
+<div style="position: absolute; left: 530px; top: 318px; width: 640px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Without <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">on changed</span> the bar of every ship is worked out again in every frame. With it, only the bars of the ships whose <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">hp</span> has changed since the system last ran. Whoever does the damage just writes <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">hp</span>, as always.</div>
+<div style="position: absolute; left: 1200px; top: 134px; width: 343px; font: 700 58px/60px 'Barlow Condensed'; color: #d1431c">3.6 µs</div>
+<div style="position: absolute; left: 1200px; top: 202px; width: 343px; font: 400 16px/20px Barlow">a frame, for all 100,000 ships</div>
+<div style="position: absolute; left: 1200px; top: 228px; width: 343px; font: 700 58px/60px 'Barlow Condensed'; color: #0a6b86">0.5 µs</div>
+<div style="position: absolute; left: 1200px; top: 296px; width: 343px; font: 400 16px/20px Barlow">only for the 100 that were hit</div>
+<div style="position: absolute; left: 1200px; top: 326px; width: 343px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The time for noting the hits is included. With more work for each bar it is <b>83 and 1.6</b>. The bars come out the same.</div>
+<div style="position: absolute; left: 44px; top: 394px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 404px; width: 1300px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What can a system wait for?</div>
+<div style="position: absolute; left: 44px; top: 448px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">Something is new</div>
+<svg role="img" aria-label="A new ship" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 44px; top: 480px; display: block; overflow: visible"><path d="M13 56L24 33L35 56Z" fill="#aab4b9"/><path d="M43 56L54 33L65 56Z" fill="#aab4b9"/><path d="M75 52L86 29L97 52Z" fill="#d1431c"/><line x1="86" y1="2" x2="86.0" y2="17.0" stroke="#d1431c" stroke-width="3"/><polygon points="86,22 89.5,14.8 82.5,14.8" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 166px; top: 478px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">added</span></b>: it has just come, or was given this component. A new request gets its number.</div>
+<div style="position: absolute; left: 44px; top: 560px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for a: mut Ask on added Ask { .. }</div>
+<div style="position: absolute; left: 424px; top: 448px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">Something was taken away</div>
+<svg role="img" aria-label="A ship that loses its shield" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 424px; top: 480px; display: block; overflow: visible"><circle cx="24" cy="40" r="21" fill="none" stroke="#0a6b86" stroke-width="4"/><path d="M13 50L24 27L35 50Z" fill="#15191c"/><line x1="48" y1="40" x2="59.0" y2="40.0" stroke="#15191c" stroke-width="2"/><polygon points="64,40 56.8,36.5 56.8,43.5" fill="#15191c"/><path d="M75 50L86 27L97 50Z" fill="#d1431c"/><circle cx="86" cy="40" r="21" fill="none" stroke="#aab4b9" stroke-width="2" stroke-dasharray="4 6"/></svg>
+<div style="position: absolute; left: 546px; top: 478px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">removed</span></b>: the shield is gone, the ship is still there. Time for the alarm.</div>
+<div style="position: absolute; left: 424px; top: 560px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for h: Hull on removed Shield { .. }</div>
+<div style="position: absolute; left: 803px; top: 448px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">A value is different</div>
+<svg role="img" aria-label="A long bar and a shorter one" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 803px; top: 480px; display: block; overflow: visible"><rect x="0" y="8" width="108" height="22" fill="#e3f0f3" stroke="none" stroke-width="2"/><rect x="0" y="8" width="97" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0" y="42" width="108" height="22" fill="#e3f0f3" stroke="none" stroke-width="2"/><rect x="0" y="42" width="58" height="22" fill="#d1431c" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 925px; top: 478px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">changed</span></b>: one field, or any of the component. Writing the same number again does not count.</div>
+<div style="position: absolute; left: 803px; top: 560px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">on changed Hull.hp    // this field
+on changed Hull       // any field</div>
+<div style="position: absolute; left: 1183px; top: 448px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">It happened to a relative</div>
+<svg role="img" aria-label="A node that moved and its two children" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 1183px; top: 480px; display: block; overflow: visible"><line x1="54" y1="14" x2="24" y2="54" stroke="#d1431c" stroke-width="3"/><line x1="54" y1="14" x2="84" y2="54" stroke="#d1431c" stroke-width="3"/><circle cx="54" cy="14" r="12" fill="#d1431c"/><circle cx="24" cy="56" r="10" fill="#5b9db0"/><circle cx="84" cy="56" r="10" fill="#5b9db0"/></svg>
+<div style="position: absolute; left: 1305px; top: 478px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">In a tree also the parent, a sibling or a child. <b>One moves, and all below it follow.</b></div>
+<div style="position: absolute; left: 1183px; top: 560px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (l: Local, w: mut World)
+    -[Under]->(above: World) top down Under
+    on changed l.dx, changed above.x { .. }</div>
+<div style="position: absolute; left: 44px; top: 636px; width: 1100px; font: 400 16px/22px Barlow"><b>Several at once:</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">on changed t, changed st, added Natural</span>. One of them is enough, and each entity comes once.</div>
+<div style="position: absolute; left: 44px; top: 668px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 678px; width: 1300px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What happens underneath?</div>
+<div style="position: absolute; left: 44px; top: 722px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap"><span style="color: #d1431c">1</span>&ensp;The hit is noted</div>
+<svg role="img" aria-label="Four ships, and the number at which each was last hit" width="360" height="62" viewBox="0 0 360 62" style="position: absolute; left: 44px; top: 756px; display: block; overflow: visible"><rect x="62" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="79.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">90</text><rect x="98" y="2" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="115.0" y="20" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">80</text><rect x="134" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="151.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">70</text><rect x="170" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="187.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">90</text><rect x="62" y="32" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="79.0" y="50" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">12</text><rect x="98" y="32" width="34" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="115.0" y="50" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">41</text><rect x="134" y="32" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="151.0" y="50" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">30</text><rect x="170" y="32" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="187.0" y="50" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">7</text><text x="54" y="20" fill="#50595f" text-anchor="end" style="font: 600 14px Barlow">hp</text><text x="54" y="50" fill="#50595f" text-anchor="end" style="font: 600 14px Barlow">hit at</text></svg>
+<div style="position: absolute; left: 44px; top: 822px; width: 354px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">A number that counts up is stored next to the ship: when it was last hit. The compiler adds that to every system that writes.</div>
+<div style="position: absolute; left: 424px; top: 722px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap"><span style="color: #d1431c">2</span>&ensp;The ship goes on a list</div>
+<svg role="img" aria-label="A list with three ships on it and four free places" width="360" height="62" viewBox="0 0 360 62" style="position: absolute; left: 424px; top: 756px; display: block; overflow: visible"><rect x="0" y="16" width="34" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="17.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">9</text><rect x="36" y="16" width="34" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="53.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">31</text><rect x="72" y="16" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="89.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">2</text><rect x="109" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="145" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="181" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="217" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><line x1="89" y1="0" x2="89.0" y2="9.0" stroke="#d1431c" stroke-width="3"/><polygon points="89,14 92.5,6.8 85.5,6.8" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 424px; top: 822px; width: 354px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">A short one, with room for an eighth of the ships. It is always the same memory.</div>
+<div style="position: absolute; left: 803px; top: 722px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap"><span style="color: #d1431c">3</span>&ensp;The system reads on</div>
+<svg role="img" aria-label="The same list with the places of two systems" width="360" height="62" viewBox="0 0 360 62" style="position: absolute; left: 803px; top: 756px; display: block; overflow: visible"><rect x="0" y="16" width="34" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="17.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">9</text><rect x="36" y="16" width="34" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="53.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">31</text><rect x="72" y="16" width="34" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="89.0" y="34" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">2</text><rect x="109" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="145" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="181" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="217" y="17" width="32" height="24" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><line x1="35" y1="60" x2="35.0" y2="50.0" stroke="#15191c" stroke-width="2"/><polygon points="35,45 31.5,52.2 38.5,52.2" fill="#15191c"/><text x="42" y="60" fill="#15191c" text-anchor="start" style="font: 600 13px Barlow">alarm</text><line x1="107" y1="60" x2="107.0" y2="50.0" stroke="#15191c" stroke-width="2"/><polygon points="107,45 103.5,52.2 110.5,52.2" fill="#15191c"/><text x="114" y="60" fill="#15191c" text-anchor="start" style="font: 600 13px Barlow">redraw</text></svg>
+<div style="position: absolute; left: 803px; top: 822px; width: 354px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">Every system keeps its own place on the list. It reads from there to the end, and nothing else.</div>
+<div style="position: absolute; left: 1183px; top: 722px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap"><span style="color: #d1431c">4</span>&ensp;Too many for the list?</div>
+<svg role="img" aria-label="Seven numbers, those above forty marked" width="360" height="62" viewBox="0 0 360 62" style="position: absolute; left: 1183px; top: 756px; display: block; overflow: visible"><rect x="0" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="17.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">12</text><rect x="36" y="2" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="53.0" y="20" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">41</text><rect x="72" y="2" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="89.0" y="20" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">42</text><rect x="108" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="125.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">30</text><rect x="144" y="2" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="161.0" y="20" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">41</text><rect x="180" y="2" width="34" height="26" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="197.0" y="20" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">7</text><rect x="216" y="2" width="34" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="233.0" y="20" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">42</text><text x="0" y="52" fill="#50595f" text-anchor="start" style="font: 500 14px Barlow">All looked at. Later than 40? Then it is new.</text></svg>
+<div style="position: absolute; left: 1183px; top: 822px; width: 354px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">Then the system goes through all ships and compares the numbers. That is slower, but nobody is missed.</div>
+<div style="position: absolute; left: 44px; top: 886px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 894px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">When does it pay?</div>
+<div style="position: absolute; left: 430px; top: 894px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">When not?</div>
+<div style="position: absolute; left: 806px; top: 894px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">How do I use it?</div>
+<div style="position: absolute; left: 1182px; top: 894px; width: 361px; font: 600 25px/29px 'Barlow Condensed'; white-space: nowrap">Why not a callback?</div>
+<div style="position: absolute; left: 164px; top: 926px; width: 120px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">little work</div>
+<div style="position: absolute; left: 284px; top: 926px; width: 120px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">more work</div>
+<div style="position: absolute; left: 44px; top: 944px; width: 90px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; ">µs a frame</div>
+<div style="position: absolute; left: 164px; top: 944px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">all</div>
+<div style="position: absolute; left: 220px; top: 944px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">changed</div>
+<div style="position: absolute; left: 284px; top: 944px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">all</div>
+<div style="position: absolute; left: 340px; top: 944px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">changed</div>
+<div style="position: absolute; left: 44px; top: 963px; width: 90px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">100 hit</div>
+<div style="position: absolute; left: 164px; top: 963px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">3.6</div>
+<div style="position: absolute; left: 220px; top: 963px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">0.5</div>
+<div style="position: absolute; left: 284px; top: 963px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">83</div>
+<div style="position: absolute; left: 340px; top: 963px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">1.6</div>
+<div style="position: absolute; left: 44px; top: 982px; width: 90px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">1,000</div>
+<div style="position: absolute; left: 164px; top: 982px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">4.1</div>
+<div style="position: absolute; left: 220px; top: 982px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">3.4</div>
+<div style="position: absolute; left: 284px; top: 982px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">84</div>
+<div style="position: absolute; left: 340px; top: 982px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">15</div>
+<div style="position: absolute; left: 44px; top: 1001px; width: 90px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">10,000</div>
+<div style="position: absolute; left: 164px; top: 1001px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">9.8</div>
+<div style="position: absolute; left: 220px; top: 1001px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">35</div>
+<div style="position: absolute; left: 284px; top: 1001px; width: 50px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">88</div>
+<div style="position: absolute; left: 340px; top: 1001px; width: 64px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">150</div>
+<div style="position: absolute; left: 44px; top: 1026px; width: 352px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px">100,000 ships. <b>If fewer than one in a hundred change, it pays.</b> With more work for each, a few in a hundred may.</div>
+<div style="position: absolute; left: 430px; top: 926px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Everything moves in every frame.</b> Then a plain <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for</span> is quicker.</div>
+<div style="position: absolute; left: 430px; top: 970px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Time runs out.</b> Nobody writes anything when a deadline passes, so nothing wakes the system.</div>
+<div style="position: absolute; left: 430px; top: 1014px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Every single hit counts.</b> Ten hits come as one. If you need all ten, write them into a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">buffer</span>.</div>
+<div style="position: absolute; left: 806px; top: 926px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Put it after the systems that write.</b> The schedule decides, as always.</div>
+<div style="position: absolute; left: 806px; top: 970px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Its first run sees everyone.</b> So it also does the setting up.</div>
+<div style="position: absolute; left: 806px; top: 1014px; width: 352px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>What it changes itself</b> it sees the next time. If it waits for that, it runs again in every frame.</div>
+<div style="position: absolute; left: 1182px; top: 926px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>The writer knows nothing of it.</b> A new reaction is a new system. Nothing else is touched.</div>
+<div style="position: absolute; left: 1182px; top: 970px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>It runs in its turn,</b> never in the middle of something else.</div>
+<div style="position: absolute; left: 1182px; top: 1014px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 19px"><b>Nobody signs up or off.</b> Ten hits are one redraw, with the last number. Who is gone is not visited.</div>
+<div style="position: absolute; left: 44px; top: 1092px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Measured on 28 December 2026 on one core of a Ryzen AI 9 HX 370. The numbers in the pictures are made up, the times are from ent-lang.</div>
+<a class="hot" href="#idea" aria-label="More on: Two words make a system reactive" style="left: 34px; top: 130px; width: 1150px; height: 258px"></a>
+<a class="hot" href="#pays" aria-label="More on: When does it pay?" style="left: 1190px; top: 130px; width: 363px; height: 258px"></a>
+<a class="hot" href="#events" aria-label="More on: What can a system wait for?" style="left: 34px; top: 398px; width: 1519px; height: 264px"></a>
+<a class="hot" href="#beneath" aria-label="More on: What happens underneath?" style="left: 34px; top: 672px; width: 1519px; height: 208px"></a>
+<a class="hot" href="#pays" aria-label="More on: When does it pay?" style="left: 34px; top: 890px; width: 372px; height: 196px"></a>
+<a class="hot" href="#not" aria-label="More on: When not?" style="left: 420px; top: 890px; width: 372px; height: 196px"></a>
+<a class="hot" href="#use" aria-label="More on: How do I use it?" style="left: 796px; top: 890px; width: 372px; height: 196px"></a>
+<a class="hot" href="#why" aria-label="More on: Why not a callback?" style="left: 1172px; top: 890px; width: 381px; height: 196px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-idea" data-about="What is written, and what is not.">
+<h2>Two words make a system reactive</h2>
+<p>A ship is hit, and the bar above it gets shorter. The plain system works out every bar in every frame, just in case:</p>
+<pre>for h: Hull, b: mut Bar {
+  b.width = h.hp as f32 * 0.01
+}</pre>
+<p>The reactive one says what it is waiting for:</p>
+<pre>for h: Hull, b: mut Bar on changed Hull.hp {
+  b.width = h.hp as f32 * 0.01
+}</pre>
+<p>That is all. The body stays the same, and so does the result. No event is sent, no list is kept by hand, and there is no flag that somebody has to clear again.</p>
+<h3>Since when?</h3>
+<p>Since this <code>for</code> last started. Each one has its own “since”. If one system runs in every frame and another in every third, each gets what is new to it.</p>
+<h3>In our own programs</h3>
+<ul><li><b>The layout library</b> measures a text when it is new or says something else.</li><li><b>The web crawler</b> does what follows an answer when the answer arrives: log it, follow its redirect, try again.</li><li><b>The circuit simulator</b> has a way in which only the gates work whose inputs changed.</li></ul>
+<p class="on">Read on: <a href="ships.ent">a small program with all the rules</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout_window.ent">the layout library</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/http/pipeline.ent">the crawler’s pipeline</a> · <a href="../data/">The data is the API</a></p>
+</section>
+<section class="topic" id="topic-pays" data-about="Few changes, or much work for each.">
+<h2>When does it pay?</h2>
+<p>100,000 ships, one core, µs a frame. The time for hitting them is included, because somebody has to note who was hit. Once with a single multiplication for each bar, once with 32 rounds of a small loop:</p>
+<div style="overflow-x: auto"><table style="min-width: 480px"><tr><th></th><th colspan="2">little work</th><th colspan="2">more work</th></tr><tr><th>hit in a frame</th><th>all ships</th><th>only changed</th><th>all ships</th><th>only changed</th></tr>
+<tr><td>none</td><td>3.5</td><td><b>0.12</b></td><td>85</td><td><b>0.12</b></td></tr>
+<tr><td>10</td><td>3.5</td><td><b>0.17</b></td><td>84</td><td><b>0.28</b></td></tr>
+<tr><td>100</td><td>3.6</td><td><b>0.49</b></td><td>83</td><td><b>1.6</b></td></tr>
+<tr><td>1,000</td><td>4.1</td><td><b>3.4</b></td><td>84</td><td><b>15</b></td></tr>
+<tr><td>10,000</td><td><b>9.8</b></td><td>35</td><td><b>88</b></td><td>150</td></tr>
+<tr><td>all of them</td><td><b>56</b></td><td>148</td><td><b>134</b></td><td>301</td></tr></table></div>
+<h3>Why isn’t it always quicker?</h3>
+<p>Going through all ships in a row is what a processor does best: several at once, each next to the one before. Going from one to another by a list is one at a time, all over the memory. And noting a hit takes longer than the hit. So one changed ship costs as much as many that are only passed by.</p>
+<h3>The same in a real circuit</h3>
+<ul><li>In a processor of 30,383 gates only about 1,900 have to work in a cycle, one in sixteen. There, going by what changed is <b>2.4 times as fast</b>.</li><li>In another circuit with new inputs in every cycle nearly every gate changes. There it takes <b>nine times as long</b>: 239 µs instead of 26.</li></ul>
+<h3>And in a tree</h3>
+<p>One leaf of a tree with a million nodes is moved: 4 µs, instead of 860 for placing them all again.</p>
+<p>If you do not know how much changes, write the plain <code>for</code> first and measure. The two differ by a few words.</p>
+<p class="on">Read on: <a href="redraw.ent">the program that was measured</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/bench/logic/RESULTS.md">the circuits</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/bench/RESULTS.md">more measurements, also against C</a> · <a href="../walks/#changed">the tree</a></p>
+</section>
+<section class="topic" id="topic-events" data-about="Three words, and relatives in a tree.">
+<h2>What can a system wait for?</h2>
+<h3>added</h3>
+<p>An entity was given the component, or was born with it.</p>
+<pre>for a: mut Ask on added Ask { .. }</pre>
+<h3>removed</h3>
+<p>The component was taken away, and the entity is still there. A ship that sinks is gone, so there is nobody left to run for. If you want to say goodbye, give it a tag first and destroy it afterwards:</p>
+<pre>for h: Hull with Dead on added Dead { .. }   // the last words
+for me with Dead { me.destroy() }</pre>
+<h3>changed</h3>
+<p>A field was given <em>another</em> value. The same number once more is no change. A text always counts as changed when it is written.</p>
+<pre>on changed Hull.hp      // this field
+on changed Hull         // any field of it
+on changed h            // the same, by its name in the for</pre>
+<p>There and back counts: 9, then 2, then 9 again. The system is told that something happened, not that it is different now.</p>
+<h3>In a tree</h3>
+<p>A <code>for</code> that walks a tree can also wait for a relative:</p>
+<pre>for (l: Local, w: mut World)
+    -[Under]-&gt;(above: World) top down Under
+    on changed l.dx, changed above.x {
+  w.x = above.x + l.dx
+}</pre>
+<p>If a parent moves, its children run in the same walk, and then theirs. Everyone else stays as they are.</p>
+<h3>Several</h3>
+<p>Put commas between them. One is enough, and nobody comes twice in one run. What else stands in the <code>for</code> has to be true as well: its components, <code>without</code>, <code>where</code>.</p>
+<p class="on">Read on: <a href="ships.ent">try it: ships.ent</a> · <a href="../walks/#changed">reacting in a tree</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">the words</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#reactive-queries">the exact rules</a></p>
+</section>
+<section class="topic" id="topic-beneath" data-about="Hit some ships, and see what each system reads.">
+<h2>What happens underneath?</h2>
+<div class="try"><p style="margin-top: 0">40 ships. The small number says when each was last hit. It is now <b id="clock">1</b>.</p>
+<div id="ships"></div>
+<p style="margin-bottom: 0"><b>The list</b>, the last five of it:</p><div class="cells" id="list" style="grid-template-columns: repeat(5, 1fr); max-width: 420px"></div>
+<div class="row"><button type="button" id="bars">Draw the bars</button><span id="bars-waits"></span></div>
+<div class="row" style="margin-top: 8px"><button type="button" id="repair">Call the workshop</button><span id="repair-waits"></span></div>
+<div class="row" style="margin-top: 8px"><button type="button" id="volley">Hit twelve at once</button><button type="button" id="anew">Start again</button></div>
+<output id="found" aria-live="polite"></output></div>
+<p>This is a small model written for this page. ent-lang does it on the same principle.</p>
+<h3>Two notes for every hit</h3>
+<ul><li><b>A number next to the ship.</b> It says when the ship was last hit. It is not a clock: it goes up by one whenever a reactive system starts.</li><li><b>An entry on a list.</b> If a ship is hit twice before anybody looks, it is there only once.</li></ul>
+<p>The compiler puts both into the systems that write <code>hp</code>. It only does so for what somebody waits for. In a program without reactive systems nothing is noted.</p>
+<h3>Why both?</h3>
+<p>The list is quick to read, but it is short, so that it never grows: room for an eighth of the entities, unless you say otherwise. If more has happened than fits, the system goes through everyone and looks at the numbers. The entities it finds are the same.</p>
+<pre>on changed Hull.hp log 4096   // a list of 4,096
+on changed Hull.hp log 0      // no list, always look at all</pre>
+<h3>On many threads</h3>
+<p>The list has up to 64 parts, so that threads do not get in each other’s way. The result is the same as on one thread.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">how the compiler does it</a> · <a href="../memory/">Memory in ent-lang</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-not" data-about="Four cases for something else.">
+<h2>When not?</h2>
+<h3>Everything changes all the time</h3>
+<p>Atoms, cars in traffic, neurons: they all move in every step. Then the notes cost more than they save. A plain <code>for</code> is right.</p>
+<h3>Time runs out</h3>
+<p>A request is late when its deadline has passed. But nobody writes anything at that moment, so nothing happens that a system could wait for. The crawler asks all requests that are on their way:</p>
+<pre>for me, a: Ask, s: Sent with Going where Now &gt;= s.at + Net.timeout {
+  me.add(Failed { at: Now, kind: Failure.Timeout })
+  me.remove(Going)
+}</pre>
+<p>From then on it is reactive again: the next system waits for <code>added Failed</code>.</p>
+<h3>Every single event counts</h3>
+<p>A reactive system sees that <code>hp</code> has changed, not how often it was hit, by whom, or what it was before. If you need that, let the system that hits write a row for each:</p>
+<pre>buffer Blows { who: entity, damage: i32 } capacity 1024
+
+Blows += { who: me, damage: 3 }                       // who hits
+for i in 0..len(Blows) { .. Blows[i].damage .. }      // who reads
+Blows = []                                            // and then empties it</pre>
+<h3>The writer runs on the GPU</h3>
+<p>The notes are kept on the CPU. A <code>gpu</code> system may not write what an <code>on changed</code> waits for; the compiler says so.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/http/pipeline.ent">the crawler’s pipeline</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/gpu.md">systems on the GPU</a></p>
+</section>
+<section class="topic" id="topic-use" data-about="Where it stands, and what its first run does.">
+<h2>How do I use it?</h2>
+<h3>Put it after the systems that write</h3>
+<pre>schedule frame() {
+  hit()        // writes hp
+  redraw()     // sees it in the same frame
+}</pre>
+<p>The other way round it sees the hit one frame later. It never misses one.</p>
+<h3>The first run sees everyone</h3>
+<p>To a system that has never run, everyone is new. So no other code is needed that draws the first bars. A ship that comes later is a change too, and gets its bar in the same way.</p>
+<h3>It can sit out</h3>
+<p>If a system does not run for a while, it gets everything that has happened when it runs again, each entity once and as it is now.</p>
+<h3>What it does itself</h3>
+<p>If a system changes the very thing it waits for, it sees that on its next run, and so it goes on in every frame. The compiler warns where it can tell. It is different when a loop is what you want: the circuit simulator runs round after round until no gate changes any more.</p>
+<h3>One step after another</h3>
+<p>Each reaction can add something that the next one waits for. In the crawler an answer arrives, and then:</p>
+<pre>for a: Ask, g: Got on added Got { put("log {a.url} {g.status}") }
+
+for me, a: Ask, g: Got without Followed on added Got { .. }   // a redirect
+for me, a: mut Ask, g: Got without GaveUp on added Got { .. } // try again?</pre>
+<p>None of them knows of the others. If you leave one out, the rest still works.</p>
+<p class="on">Read on: <a href="ships.ent">ships.ent, with a system that runs only now and then</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/logic/events.ent">the circuit’s rounds</a> · <a href="../programs/">One world, many programs</a></p>
+</section>
+<section class="topic" id="topic-why" data-about="What you do not have to think about.">
+<h2>Why not a callback?</h2>
+<p>In many programs a thing that changes calls everybody who wants to know. Here nobody is called. The change is noted, and who is interested looks when it is their turn.</p>
+<ul><li><b>The writer knows nothing of it.</b> The system that hits only writes <code>hp</code>. You can add a second reaction, or take one away, without touching it.</li>
+<li><b>It runs in its turn.</b> A callback runs in the middle of whatever was changing, when half of it is done. A reactive system runs where it stands in the schedule, when the systems before it have finished.</li>
+<li><b>No chain reactions.</b> One change does not set off another, and that another, while you are still in the first. The order can be read in the schedule.</li>
+<li><b>Ten hits, one redraw.</b> With the last number. Nothing is drawn nine times for nothing.</li>
+<li><b>Nobody signs up or off.</b> There is no list of listeners, and none that is forgotten on it. An entity that is gone is not visited.</li>
+<li><b>It is as repeatable as the rest.</b> The same input gives the same bytes, with any number of threads.</li></ul>
+<h3>Also for checking</h3>
+<p>A rule that must always hold can wait for changes as well. Then it looks only at what is new, and hardly costs anything:</p>
+<pre>for h: Health on changed h { assert h.hp &lt;= h.full }</pre>
+<h3>Where the idea comes from</h3>
+<p>Reactive systems were a part of Entitas, an ECS for C#. There a program collected what changed at run time. In ent-lang the compiler knows who writes and who waits, and puts in only the notes that are needed.</p>
+<p class="on">Read on: <a href="../programs/#contracts">contracts</a> · <a href="../data/">The data is the API</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="changed.js"></script>
+</body>
+</html>
