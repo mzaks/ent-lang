@@ -289,9 +289,10 @@ is specified in [`docs/sync-points.md`](sync-points.md).
   systems: it runs only for the entities that had one of these events since
   it last started, and that match the query now. `added @C` fires when an
   entity gains `C` (`ent.add`, or spawned with it), `removed @C` when it
-  loses `C` and stays alive, `changed @C "f"` on every write to the field
-  (`ent.set`, `ent.apply`, `ent.add`, spawning), even of the same value, and
-  `changed @C` on a write to any of its fields. On its first run every
+  loses `C` and stays alive, `changed @C "f"` on a write that gives the
+  field another value than it had (`ent.set`, `ent.apply`; a write to a text
+  always is one) and when `C` comes (`ent.add`, spawning), and `changed @C`
+  on such a write to any of its fields. On its first run every
   existing entity counts as added and changed. Events a query causes itself
   count on its next run; the compiler warns where it can prove that, since
   such a system usually wants to run every frame, be split, or react to a
