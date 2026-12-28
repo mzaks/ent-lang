@@ -1,0 +1,48 @@
+// Behind "What does it cost?" on the poster: 100,000 people in 25,000
+// houses, asked both ways, and 100 of them moving house every round.
+// Here `home` is a field with an index; without the line that ends in //I
+// it is the field alone. The index is brought up to date in the first
+// question that uses it: some 32 us of `one` are that, which the poster
+// counts to the move. (homes.ent: the same as a relation.)
+import console
+import clock
+import wyhash
+component Person { age: i32, seen: i32, n: i32 , home: entity } capacity 100000
+component House { rent: i32, sum: i32, n: i32 } capacity 25000
+index ByHome of Person by home hash   //I
+buffer Ask { who: entity } capacity 1000
+unique T { at: f64, sum: i64, round: i32, up: f64, all: f64, one: f64, up2: f64, move: f64 }
+buffer People { who: entity } capacity 100000
+buffer Houses { who: entity } capacity 25000
+proc now() -> f64 { wait_until(0.0) }
+system start() { T.at = now() }
+system make() {
+  for i in 0..25000 { let h = spawn { House { rent: wyrand_below(3, i as i64, 1000) as i32, sum: 0, n: i } } Houses += { who: h } }
+  for i in 0..100000 {
+    let home = Houses[wyrand_below(4, i as i64, 25000)].who
+    let p = spawn { Person { age: wyrand_below(5, i as i64, 90) as i32, seen: 0, n: i , home: home } }
+    People += { who: p }
+    
+  }
+}
+system up() { for p: mut Person { if let r = House(p.home).rent { p.seen = r } } }
+system up2_done() { T.up2 += now() - T.at }
+system up_done() { T.up += now() - T.at }
+system check_up() { for p: Person { T.sum += (p.seen as i64) * (p.n as i64 % 7 + 1) } }
+system all() { for h: mut House { h.sum = 0 }
+ for p: Person { House(p.home).sum += p.age } }
+system all_done() { T.all += now() - T.at }
+system check_all() { for h: House { T.sum += (h.sum as i64) * (h.n as i64 % 5 + 1) } }
+system one(i: i32) { for j in 0..250 { let home = Houses[j * 97].who  for p: Person where p.home == home { T.sum += p.age as i64 } } }
+system one_done() { T.one += now() - T.at }
+system move() { T.round += 1  let r = T.round % 1000  for p: mut Person where p.n % 1000 == r { p.home = Houses[wyrand_below(T.round as u64 + 7000, p.n as i64, 25000)].who }
+}
+system move_done() { T.move += now() - T.at }
+system say() {
+  let r = 1000000.0 / T.round as f64
+  put("field up {T.up * r} again {T.up2 * r} all {T.all * r} one {T.one * r} move {T.move * r} answer {T.sum}")
+}
+schedule setup() { make() }
+schedule round() { start() move() move_done() start() up() up_done() check_up() start() all() all_done() check_all() start() one(7) one_done() start() up() up2_done() }
+schedule done() { say() }
+main { setup() loop { round() } until T.round >= 100 done() }

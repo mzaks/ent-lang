@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything is connected: a one-page design</title>
+<meta name="description" content="Relationships in ent-lang: why a link is an arrow between two entities, the eight ways to define one, how each is stored, what it costs, and what happens when one end dies.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+.stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.stores th, .stores td { padding: 4px 8px 4px 4px; }
+.stores .hit td { background: #0a6b86; color: #fff; }</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 07</small>Everything is connected</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>People live in houses, moons circle planets, neurons excite neurons. In ent-lang <b>you draw the link as an arrow, and follow it from either end.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 138px; width: 470px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Why an arrow?</div>
+<svg role="img" aria-label="Three people, and arrows from them to two houses" width="190" height="112" viewBox="0 0 190 112" style="position: absolute; left: 44px; top: 192px; display: block; overflow: visible"><circle cx="14" cy="16" r="10" fill="#15191c"/><line x1="30" y1="16" x2="133.0" y2="29.4" stroke="#d1431c" stroke-width="3"/><polygon points="138,30 131.3,25.6 130.4,32.5" fill="#d1431c"/><circle cx="14" cy="54" r="10" fill="#15191c"/><line x1="30" y1="54" x2="133.1" y2="31.1" stroke="#d1431c" stroke-width="3"/><polygon points="138,30 130.2,28.2 131.7,35.0" fill="#d1431c"/><circle cx="14" cy="92" r="10" fill="#5b9db0"/><line x1="30" y1="92" x2="133.0" y2="88.2" stroke="#aab4b9" stroke-width="2"/><polygon points="138,88 130.7,84.8 130.9,91.7" fill="#aab4b9"/><polygon points="145,32 162,16 179,32" fill="#0a6b86"/><rect x="149" y="32" width="26" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><polygon points="145,90 162,74 179,90" fill="#5b9db0"/><rect x="149" y="90" width="26" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 258px; top: 186px; width: 232px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 22px">A field in the person finds their house. <b>But the house does not know who lives there.</b></div>
+<div style="position: absolute; left: 258px; top: 264px; width: 232px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 22px">So you look at everyone, or keep a list in the house as well.</div>
+<div style="position: absolute; left: 44px; top: 336px; width: 446px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 22px">Then the same fact stands in two places, and they have to agree. An arrow stands on its own. <b>There is one fact, and both ends can ask for it.</b></div>
+<div style="position: absolute; left: 530px; top: 138px; width: 560px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Say it, draw it, follow it</div>
+<div style="position: absolute; left: 530px; top: 196px; width: 100px; font: 400 13px/17px Barlow; font-weight: 600; white-space: nowrap">Say it</div>
+<div style="position: absolute; left: 630px; top: 186px; width: 440px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Person)-[Home]->(House) capacity 100000</div>
+<div style="position: absolute; left: 530px; top: 240px; width: 100px; font: 400 13px/17px Barlow; font-weight: 600; white-space: nowrap">Draw it</div>
+<div style="position: absolute; left: 630px; top: 230px; width: 440px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">connect (ada)-[Home]->(mill)</div>
+<div style="position: absolute; left: 530px; top: 284px; width: 100px; font: 400 13px/17px Barlow; font-weight: 600; white-space: nowrap">From the person</div>
+<div style="position: absolute; left: 630px; top: 274px; width: 440px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (e)-[Home]->(h: House) { p.seen = h.rent }</div>
+<div style="position: absolute; left: 530px; top: 328px; width: 100px; font: 400 13px/17px Barlow; font-weight: 600; white-space: nowrap">From the house</div>
+<div style="position: absolute; left: 630px; top: 318px; width: 440px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (p: Person)-[Home]->(h) { h.sum += p.age }</div>
+<div style="position: absolute; left: 530px; top: 374px; width: 540px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 21px">The last two stand inside a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">for</span> over people or houses. The pattern is the same everywhere: who, along what, to whom.</div>
+<div style="position: absolute; left: 1110px; top: 138px; width: 433px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Or walk all of it</div>
+<svg role="img" aria-label="A river of six nodes: each adds its rain to the one below, six arrive at the end" width="136" height="104" viewBox="0 0 136 104" style="position: absolute; left: 1110px; top: 190px; display: block; overflow: visible"><line x1="20" y1="22" x2="34.7" y2="39.2" stroke="#0a6b86" stroke-width="2"/><polygon points="38,43 36.0,35.3 30.7,39.8" fill="#0a6b86"/><line x1="66" y1="22" x2="51.3" y2="39.2" stroke="#0a6b86" stroke-width="2"/><polygon points="48,43 55.3,39.8 50.0,35.3" fill="#0a6b86"/><line x1="112" y1="22" x2="112.0" y2="38.0" stroke="#0a6b86" stroke-width="2"/><polygon points="112,43 115.5,35.8 108.5,35.8" fill="#0a6b86"/><line x1="43" y1="60" x2="69.0" y2="80.0" stroke="#0a6b86" stroke-width="2"/><polygon points="73,83 69.4,75.9 65.2,81.4" fill="#0a6b86"/><line x1="112" y1="60" x2="86.9" y2="79.9" stroke="#0a6b86" stroke-width="2"/><polygon points="83,83 90.8,81.3 86.5,75.8" fill="#0a6b86"/><circle cx="20" cy="14" r="10" fill="#15191c"/><text x="20" y="19" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="66" cy="14" r="10" fill="#15191c"/><text x="66" y="19" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="112" cy="14" r="10" fill="#15191c"/><text x="112" y="19" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><circle cx="43" cy="52" r="10" fill="#15191c"/><text x="43" y="57" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><circle cx="112" cy="52" r="10" fill="#15191c"/><text x="112" y="57" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><circle cx="78" cy="92" r="10" fill="#d1431c"/><text x="78" y="97" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">6</text></svg>
+<div style="position: absolute; left: 1262px; top: 186px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 21px">Where each has <b>one parent</b>, the links are a tree. A river adds up from the springs to the sea:</div>
+<div style="position: absolute; left: 1262px; top: 254px; width: 281px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 21px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">bottom up</span>: children first. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">top down</span>: parents first, as moons need their planet.</div>
+<div style="position: absolute; left: 1110px; top: 328px; width: 433px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for (n: Node)-[Flows]->(down: mut Node)
+    bottom up Flows {
+  down.flow += n.flow
+}</div>
+<div style="position: absolute; left: 44px; top: 436px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 448px; width: 1200px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Eight ways to connect. It depends on what the link is like</div>
+<div style="position: absolute; left: 44px; top: 494px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">It only points one way</div>
+<svg role="img" aria-label="A field" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 44px; top: 526px; display: block; overflow: visible"><circle cx="14" cy="36" r="10" fill="#15191c"/><line x1="30" y1="36" x2="79.0" y2="36.0" stroke="#d1431c" stroke-width="3"/><polygon points="84,36 76.8,32.5 76.8,39.5" fill="#d1431c"/><circle cx="96" cy="36" r="10" fill="#0a6b86"/></svg>
+<div style="position: absolute; left: 166px; top: 524px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A field.</b> A missile and its target. The simplest, and the fastest in its direction.</div>
+<div style="position: absolute; left: 44px; top: 600px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">component Target { entity: entity }
+if let tx = Position(t.entity).x { .. }</div>
+<div style="position: absolute; left: 424px; top: 494px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">Sometimes you ask back</div>
+<svg role="img" aria-label="A field and an index" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 424px; top: 526px; display: block; overflow: visible"><circle cx="14" cy="36" r="10" fill="#15191c"/><line x1="30" y1="28" x2="79.0" y2="28.0" stroke="#d1431c" stroke-width="3"/><polygon points="84,28 76.8,24.5 76.8,31.5" fill="#d1431c"/><path d="M84 46H36" stroke="#aab4b9" stroke-width="2" stroke-dasharray="5 4"/><line x1="40" y1="46" x2="35.0" y2="46.0" stroke="#aab4b9" stroke-width="2"/><polygon points="30,46 37.2,49.5 37.2,42.5" fill="#aab4b9"/><circle cx="96" cy="36" r="10" fill="#0a6b86"/></svg>
+<div style="position: absolute; left: 546px; top: 524px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A field and an index.</b> The index finds everyone whose field names this house.</div>
+<div style="position: absolute; left: 424px; top: 600px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">component Person { home: entity, .. }
+index ByHome of Person by home hash</div>
+<div style="position: absolute; left: 803px; top: 494px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">Many have many</div>
+<svg role="img" aria-label="A relation" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 803px; top: 526px; display: block; overflow: visible"><line x1="16" y1="10" x2="92" y2="10" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="10" x2="92" y2="36" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="36" x2="92" y2="10" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="36" x2="92" y2="36" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="36" x2="92" y2="62" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="62" x2="92" y2="10" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="62" x2="92" y2="36" stroke="#aab4b9" stroke-width="2"/><line x1="16" y1="62" x2="92" y2="62" stroke="#aab4b9" stroke-width="2"/><circle cx="14" cy="10" r="8" fill="#15191c"/><circle cx="94" cy="10" r="8" fill="#0a6b86"/><circle cx="14" cy="36" r="8" fill="#15191c"/><circle cx="94" cy="36" r="8" fill="#0a6b86"/><circle cx="14" cy="62" r="8" fill="#15191c"/><circle cx="94" cy="62" r="8" fill="#0a6b86"/></svg>
+<div style="position: absolute; left: 925px; top: 524px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A relation.</b> Pages and links. Any number out of one, any number into one.</div>
+<div style="position: absolute; left: 803px; top: 600px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Ask)-[Links]->(Ask) capacity ..
+connect (page)-[Links]->(t.of)</div>
+<div style="position: absolute; left: 1183px; top: 494px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">The link knows something</div>
+<svg role="img" aria-label="A relation with fields" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 1183px; top: 526px; display: block; overflow: visible"><line x1="16" y1="36" x2="92" y2="10" stroke="#aab4b9" stroke-width="2"/><circle cx="96" cy="10" r="8" fill="#0a6b86"/><line x1="16" y1="36" x2="92" y2="36" stroke="#0a6b86" stroke-width="7"/><circle cx="96" cy="36" r="8" fill="#0a6b86"/><line x1="16" y1="36" x2="92" y2="62" stroke="#0a6b86" stroke-width="4"/><circle cx="96" cy="62" r="8" fill="#0a6b86"/><circle cx="14" cy="36" r="10" fill="#15191c"/></svg>
+<div style="position: absolute; left: 1305px; top: 524px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A relation with fields.</b> How strong a synapse is belongs to neither neuron. It belongs to the arrow.</div>
+<div style="position: absolute; left: 1183px; top: 600px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Neuron)-[Synapse {
+  weight: f32 }]->(Neuron) capacity 65536</div>
+<div style="position: absolute; left: 44px; top: 660px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">Each has one parent</div>
+<svg role="img" aria-label="A tree" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 44px; top: 692px; display: block; overflow: visible"><line x1="54" y1="10" x2="20" y2="36" stroke="#0a6b86" stroke-width="2"/><line x1="54" y1="10" x2="54" y2="36" stroke="#0a6b86" stroke-width="2"/><line x1="54" y1="10" x2="88" y2="36" stroke="#0a6b86" stroke-width="2"/><line x1="20" y1="36" x2="8" y2="62" stroke="#0a6b86" stroke-width="2"/><line x1="20" y1="36" x2="32" y2="62" stroke="#0a6b86" stroke-width="2"/><circle cx="54" cy="10" r="8" fill="#d1431c"/><circle cx="20" cy="36" r="7" fill="#15191c"/><circle cx="54" cy="36" r="7" fill="#15191c"/><circle cx="88" cy="36" r="7" fill="#15191c"/><circle cx="8" cy="62" r="6" fill="#5b9db0"/><circle cx="32" cy="62" r="6" fill="#5b9db0"/></svg>
+<div style="position: absolute; left: 166px; top: 690px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A tree.</b> Moons, planets, sun. A second <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">connect</span> replaces the first. A loop stops the program.</div>
+<div style="position: absolute; left: 44px; top: 766px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Orbit)-[Orbits]->(Body) tree
+  capacity 64</div>
+<div style="position: absolute; left: 424px; top: 660px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">The children have an order</div>
+<svg role="img" aria-label="An ordered tree" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 424px; top: 692px; display: block; overflow: visible"><line x1="54" y1="14" x2="18" y2="48" stroke="#0a6b86" stroke-width="2"/><line x1="54" y1="14" x2="54" y2="48" stroke="#0a6b86" stroke-width="2"/><line x1="54" y1="14" x2="90" y2="48" stroke="#0a6b86" stroke-width="2"/><circle cx="54" cy="12" r="8" fill="#d1431c"/><rect x="5" y="42" width="26" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="18" y="59" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">1</text><rect x="41" y="42" width="26" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="54" y="59" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">2</text><rect x="77" y="42" width="26" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="90" y="59" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">3</text></svg>
+<div style="position: absolute; left: 546px; top: 690px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>An ordered tree.</b> Boxes in a window, one after the other. A field of the child says where.</div>
+<div style="position: absolute; left: 424px; top: 766px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Box)-[Inside]->(Box) tree
+  ordered by Slot.at capacity 256</div>
+<div style="position: absolute; left: 803px; top: 660px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">It is walked, hardly changed</div>
+<svg role="img" aria-label="A sorted tree" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 803px; top: 692px; display: block; overflow: visible"><rect x="0" y="24" width="16" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="18" y="24" width="16" height="24" fill="#15191c" stroke="none" stroke-width="2"/><rect x="36" y="24" width="16" height="24" fill="#15191c" stroke="none" stroke-width="2"/><rect x="54" y="24" width="16" height="24" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="72" y="24" width="16" height="24" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="90" y="24" width="16" height="24" fill="#5b9db0" stroke="none" stroke-width="2"/><path d="M26 22Q17.0 3 8 22" fill="none" stroke="#0a6b86" stroke-width="2"/><path d="M44 22Q26.0 2 8 22" fill="none" stroke="#0a6b86" stroke-width="2"/><path d="M62 22Q44.0 2 26 22" fill="none" stroke="#0a6b86" stroke-width="2"/><path d="M80 22Q53.0 1 26 22" fill="none" stroke="#0a6b86" stroke-width="2"/><path d="M98 22Q71.0 1 44 22" fill="none" stroke="#0a6b86" stroke-width="2"/></svg>
+<div style="position: absolute; left: 925px; top: 690px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A sorted tree.</b> The entities themselves are stored in the order of the tree. Fast to walk, slow to change.</div>
+<div style="position: absolute; left: 803px; top: 766px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">relation (Node)-[Flows]->(Node) tree sorted
+  capacity 100000</div>
+<div style="position: absolute; left: 1183px; top: 660px; width: 360px; font: 600 23px/27px 'Barlow Condensed'; white-space: nowrap">It changes all the time</div>
+<svg role="img" aria-label="No link at all" width="108" height="70" viewBox="0 0 108 70" style="position: absolute; left: 1183px; top: 692px; display: block; overflow: visible"><circle cx="54" cy="36" r="32" fill="#e3f0f3" stroke="#0a6b86" stroke-width="2"/><circle cx="54" cy="36" r="7" fill="#d1431c"/><circle cx="40" cy="22" r="5" fill="#15191c"/><circle cx="70" cy="28" r="5" fill="#15191c"/><circle cx="60" cy="56" r="5" fill="#15191c"/><circle cx="8" cy="12" r="5" fill="#aab4b9"/><circle cx="100" cy="10" r="5" fill="#aab4b9"/><circle cx="98" cy="62" r="5" fill="#aab4b9"/><circle cx="10" cy="60" r="5" fill="#aab4b9"/></svg>
+<div style="position: absolute; left: 1305px; top: 690px; width: 238px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>No link at all.</b> Who is near is another one in every step. Do not store it, ask an index.</div>
+<div style="position: absolute; left: 1183px; top: 766px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12px; line-height: 17px; white-space: pre; padding: 9px 12px; background: #e3f0f3">index Cells of Atom grid (x, y, z) ..
+for o, b: Atom near (..) within reach in Cells</div>
+<div style="position: absolute; left: 44px; top: 830px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 842px; width: 640px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">How is it stored?</div>
+<svg role="img" aria-label="A relation: two rows of cells, who from and who to, sorted by who from" width="206" height="54" viewBox="0 0 206 54" style="position: absolute; left: 44px; top: 880px; display: block; overflow: visible"><rect x="0" y="2" width="32" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="16" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">a</text><rect x="34" y="2" width="32" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="50" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">a</text><rect x="68" y="2" width="32" height="24" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="84" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">b</text><rect x="102" y="2" width="32" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="118" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">c</text><rect x="136" y="2" width="32" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="152" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">c</text><rect x="170" y="2" width="32" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="186" y="19" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">c</text><rect x="0" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="16" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">x</text><rect x="34" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="50" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">y</text><rect x="68" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="84" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">x</text><rect x="102" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="118" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">x</text><rect x="136" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="152" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">y</text><rect x="170" y="28" width="32" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="186" y="45" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">z</text></svg>
+<div style="position: absolute; left: 44px; top: 948px; width: 212px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A relation</b> is a table, sorted by where the arrows start. Those of one stand side by side. If you ask from the other end too, a second order is kept.</div>
+<svg role="img" aria-label="A tree: the house points to its first child, and each child to the next" width="206" height="54" viewBox="0 0 206 54" style="position: absolute; left: 276px; top: 880px; display: block; overflow: visible"><rect x="0" y="14" width="44" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="22" y="32" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">mill</text><rect x="52" y="14" width="44" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="74" y="32" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">ada</text><rect x="104" y="14" width="44" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="126" y="32" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">ben</text><rect x="156" y="14" width="44" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="178" y="32" fill="#fff" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">cem</text><line x1="44" y1="27" x2="47.0" y2="27.0" stroke="#15191c" stroke-width="2"/><polygon points="52,27 44.8,23.5 44.8,30.5" fill="#15191c"/><line x1="96" y1="27" x2="99.0" y2="27.0" stroke="#15191c" stroke-width="2"/><polygon points="104,27 96.8,23.5 96.8,30.5" fill="#15191c"/><line x1="148" y1="27" x2="151.0" y2="27.0" stroke="#15191c" stroke-width="2"/><polygon points="156,27 148.8,23.5 148.8,30.5" fill="#15191c"/></svg>
+<div style="position: absolute; left: 276px; top: 948px; width: 212px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A tree</b> has one place for each parent, and strings the children together. One who moves changes a few numbers, no more.</div>
+<svg role="img" aria-label="A sorted tree: the rows of the entities by their depth in the tree" width="206" height="54" viewBox="0 0 206 54" style="position: absolute; left: 508px; top: 880px; display: block; overflow: visible"><rect x="0" y="14" width="32" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="16" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">1</text><rect x="34" y="14" width="32" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="50" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><rect x="68" y="14" width="32" height="26" fill="#15191c" stroke="none" stroke-width="2"/><text x="84" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">2</text><rect x="102" y="14" width="32" height="26" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="118" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><rect x="136" y="14" width="32" height="26" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="152" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text><rect x="170" y="14" width="32" height="26" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="186" y="32" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">3</text></svg>
+<div style="position: absolute; left: 508px; top: 948px; width: 212px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 18px"><b>A sorted tree</b> moves the rows of the entities: parents first. A million nodes: 0.37 ms to walk, not 1.9. But one who moves costs 34 ms, not 0.001.</div>
+<div style="position: absolute; left: 752px; top: 842px; width: 410px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">What does it cost?</div>
+<div style="position: absolute; left: 752px; top: 884px; width: 160px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; ">µs, for 100,000 people</div>
+<div style="position: absolute; left: 908px; top: 884px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">field</div>
+<div style="position: absolute; left: 972px; top: 884px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">+ index</div>
+<div style="position: absolute; left: 1036px; top: 884px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">relation</div>
+<div style="position: absolute; left: 1100px; top: 884px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; font-weight: 600; text-align: right">tree</div>
+<div style="position: absolute; left: 752px; top: 910px; width: 160px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">each one’s house</div>
+<div style="position: absolute; left: 908px; top: 910px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">26</div>
+<div style="position: absolute; left: 972px; top: 910px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">26</div>
+<div style="position: absolute; left: 1036px; top: 910px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">48</div>
+<div style="position: absolute; left: 1100px; top: 910px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">38</div>
+<div style="position: absolute; left: 752px; top: 936px; width: 160px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">who lives in 250 houses</div>
+<div style="position: absolute; left: 908px; top: 936px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">1,114</div>
+<div style="position: absolute; left: 972px; top: 936px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">35</div>
+<div style="position: absolute; left: 1036px; top: 936px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">3</div>
+<div style="position: absolute; left: 1100px; top: 936px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">3</div>
+<div style="position: absolute; left: 752px; top: 962px; width: 160px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; ">100 move, then the first</div>
+<div style="position: absolute; left: 908px; top: 962px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right; font-weight: 700; color: #0a6b86">77</div>
+<div style="position: absolute; left: 972px; top: 962px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">113</div>
+<div style="position: absolute; left: 1036px; top: 962px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">2,900</div>
+<div style="position: absolute; left: 1100px; top: 962px; width: 58px; font: 400 13px/17px Barlow; font-size: 14px; white-space: nowrap; text-align: right">116</div>
+<div style="position: absolute; left: 752px; top: 996px; width: 410px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px">Forward, nothing beats the field. Backward, it has to look at everyone. A plain relation is put in order again after a change. It pays if you ask much more often than you change.</div>
+<div style="position: absolute; left: 1200px; top: 842px; width: 343px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">And if one of them dies?</div>
+<div style="position: absolute; left: 1200px; top: 880px; width: 343px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px"><b>A field</b> keeps the old id, and it finds nobody. That is why you read it with <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">if let</span>.</div>
+<div style="position: absolute; left: 1200px; top: 926px; width: 343px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px"><b>An arrow</b> to the dead may stay for a while. Ask for a component of the other end, and it is skipped.</div>
+<div style="position: absolute; left: 1200px; top: 971px; width: 343px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px"><b>In a tree</b> the children lose their parent. They live on.</div>
+<div style="position: absolute; left: 1200px; top: 1017px; width: 343px; font: 400 15px/20px Barlow; font-size: 14px; line-height: 19px"><b>What an arrow cannot do:</b> be an end of another arrow. If a link needs links, make it an entity with two arrows.</div>
+<div style="position: absolute; left: 44px; top: 1090px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Measured on 28 December 2026 on one core of a Ryzen AI 9 HX 370. Code from the examples, shortened where it says “..”.</div>
+<a class="hot" href="#why" aria-label="More on: Why an arrow?" style="left: 34px; top: 132px; width: 466px; height: 298px"></a>
+<a class="hot" href="#follow" aria-label="More on: Say it, draw it, follow it" style="left: 520px; top: 132px; width: 560px; height: 298px"></a>
+<a class="hot" href="#walk" aria-label="More on: Or walk all of it" style="left: 1100px; top: 132px; width: 453px; height: 298px"></a>
+<a class="hot" href="#ways" aria-label="More on: Fields and relations" style="left: 34px; top: 486px; width: 1519px; height: 164px"></a>
+<a class="hot" href="#trees" aria-label="More on: Trees, and no link at all" style="left: 34px; top: 654px; width: 1519px; height: 172px"></a>
+<a class="hot" href="#stored" aria-label="More on: How is it stored?" style="left: 34px; top: 838px; width: 690px; height: 244px"></a>
+<a class="hot" href="#cost" aria-label="More on: What does it cost?" style="left: 742px; top: 838px; width: 430px; height: 244px"></a>
+<a class="hot" href="#dies" aria-label="More on: And if one of them dies?" style="left: 1190px; top: 838px; width: 363px; height: 244px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-why" data-about="What a field cannot say.">
+<h2>Why an arrow?</h2>
+<p>Ada lives in the mill. Where do you write that down?</p>
+<h3>In Ada</h3>
+<p>Then Ada has a field <code>home</code>. To find her house you read one value. To find out who lives in the mill you have to ask everyone.</p>
+<h3>In the mill</h3>
+<p>Then the mill has a list of people. How long can it get? And if Ada moves, you have to cross her off here and add her there.</p>
+<h3>In both</h3>
+<p>Now each question is quick. But the same fact is written down twice. Forget one of them once, and Ada lives in a house that does not know her.</p>
+<h3>Between them</h3>
+<p>In ent-lang the link is a fact of its own. It has a name, a start and an end, and if you like fields of its own. The compiler sees from which ends your program asks, and stores it so that each of them is quick. You write it down once.</p>
+<p class="on">Read on: <a href="../data/">The data is the API</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+<section class="topic" id="topic-follow" data-about="The whole syntax.">
+<h2>Say it, draw it, follow it</h2>
+<h3>Say it</h3>
+<pre>relation (Person)-[Home]-&gt;(House) capacity 100000
+relation (Neuron)-[Synapse { weight: f32 }]-&gt;(Neuron) capacity 65536</pre>
+<p>The brackets say which component the ends must have. Connecting checks it. You can leave one open: <code>()</code>.</p>
+<h3>Draw it</h3>
+<pre>connect (ada)-[Home]-&gt;(mill)
+connect (pre)-[Synapse { weight: 0.5 }]-&gt;(post)
+connect (side)-[Inside]-&gt;(root)&lt;-[Inside]-(rest)</pre>
+<p>Inside a <code>for</code> the arrow is there when the <code>for</code> ends. Everyone in it sees the same links.</p>
+<h3>Follow it from the start</h3>
+<pre>for e, n: Neuron where n.fired != 0.0 {
+  for (e)-[s: Synapse]-&gt;(post) {
+    Neuron(post).input += s.weight
+  }
+}</pre>
+<h3>Follow it from the end</h3>
+<pre>for h: mut House {
+  h.sum = 0
+  for (p: Person)-[Home]-&gt;(h) { h.sum += p.age }
+}</pre>
+<p>It is the same pattern. Only the end you already know has changed. The arrows come in a fixed order: by where they start, and then as they were drawn.</p>
+<h3>Change it, or cut it</h3>
+<pre>for (pre)-[mut s: Synapse]-&gt;(n) {
+  s.weight *= 0.99
+  if s.weight &lt; 0.001 { s.disconnect() }
+}</pre>
+<h3>Pick some of them</h3>
+<pre>for (e)-[s: Synapse]-&gt;(post) by s.weight last 3 { .. }
+for (e)-[s: Synapse]-&gt;(post) where post == best { .. }</pre>
+<p>That works without help. If one has very many arrows, an index of the relation makes it faster.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">systems and queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#indexes-of-a-relation">indexes of a relation</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/snn.ent">the spiking network</a></p>
+</section>
+<section class="topic" id="topic-walk" data-about="Trees, from the top or from the bottom.">
+<h2>Or walk all of it</h2>
+<p>Normally everyone in a <code>for</code> sees the world as it was at the start. In a tree you often want the opposite: the moon needs the place its planet has <em>now</em>.</p>
+<h3>From the top</h3>
+<pre>for (b: mut Body, o: Orbit)-[Orbits]-&gt;(center: Body) top down Orbits {
+  b.x = center.x + cos(o.angle) * o.distance
+  b.y = center.y + sin(o.angle) * o.distance
+}</pre>
+<p>Each sees what was written above it. It works for any depth, in whatever order the bodies were made. If you leave <code>top down</code> out, the compiler refuses the program.</p>
+<h3>From the bottom</h3>
+<pre>for (n: Node)-[Flows]-&gt;(down: mut Node) bottom up Flows {
+  down.flow += n.flow
+}</pre>
+<p>When a node passes its water on, all that flows into it has arrived.</p>
+<h3>Further than the parent</h3>
+<pre>for (b: Body)-[Orbits*]-&gt;(t: Tint) without Tint { .. }   // the nearest with a colour
+for (b: Box)-[Inside]-&gt;()-[Inside]-&gt;(far: Box) { .. }       // the parent of the parent
+for (b: mut Box)-[Inside]-&gt;(outer: Box), (prev: Box)~[Inside]~&gt;(b)
+    top down Inside { .. }                               // and the sibling before</pre>
+<h3>In an exact order</h3>
+<p><code>top down</code> only promises that parents come first. For drawing you may need more: <code>top down dfs Inside</code> takes a box, then all that is in it, then the next one. <code>bfs</code> goes level by level.</p>
+<p>Siblings, relatives of relatives and all four orders have a sheet of their own: <a href="../walks/">Up, down and sideways</a>.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">trees</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/orrery.ent">the orrery</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/river.ent">the river</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-ways" data-about="The upper four, and how one city uses them.">
+<h2>Fields and relations</h2>
+<h3>A field</h3>
+<pre>component Target { entity: entity }
+for p: Position, v: mut Velocity, t: Target {
+  if let tx = Position(t.entity).x { v.dx = (tx - p.x) * gain }
+}</pre>
+<p>Take it if each has one, and nobody asks back. The missile knows its ship. The ship does not need to know.</p>
+<h3>A field and an index</h3>
+<pre>index ByHome of Person by home hash
+for p: Person where p.home == mill { .. }</pre>
+<p>You keep writing the field, and the index follows. Two things to know: the house you ask for has to be the same for the whole <code>for</code>. Inside a <code>for</code> over all houses the index is not used, and a relation is what you want.</p>
+<h3>A relation</h3>
+<p>Take it if one can have many, or if both ends ask. There may even be several arrows between the same two.</p>
+<h3>A relation with fields</h3>
+<p>Take it if something is true of the two together: how strong, since when, how often.</p>
+<h3>One city, five kinds</h3>
+<p>The epidemic in the examples needs nearly all of them:</p>
+<ul><li><b>Who lives where:</b> <code>(Person)-[LivesIn]-&gt;(Household) tree</code>. The sick add to the pressure in their house, and the others read it.</li><li><b>Who lives with whom:</b> <code>(Person)-[Housemate]-&gt;(Person)</code>.</li><li><b>Who works with whom:</b> <code>(Person)-[WorksWith { key: i32 }]-&gt;(Person)</code>. It goes both ways, so it is two arrows, and both carry the same number.</li><li><b>Who was told about whom:</b> <code>(Person)-[ToldBy { met: i32, red: bool }]-&gt;(Person)</code>. It comes and goes every day.</li><li><b>Who meets by chance:</b> nothing is stored. It is drawn anew every day.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/homing.ent">the missiles</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#hash-indexes">hash indexes</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/epidemic/city.ent">the city</a> · <a href="../find/">Don’t ask everyone</a></p>
+</section>
+<section class="topic" id="topic-trees" data-about="The lower four.">
+<h2>Trees, and no link at all</h2>
+<h3>A tree</h3>
+<pre>relation (Orbit)-[Orbits]-&gt;(Body) tree capacity 64</pre>
+<p>One word, and the compiler knows more: each has at most one parent, and nobody is their own ancestor. So a second <code>connect</code> means moving. If you close a loop, the program stops and says so:</p>
+<pre>ent: @In is a tree, but an entity is its own ancestor</pre>
+<h3>An ordered tree</h3>
+<pre>relation (Box)-[Inside]-&gt;(Box) tree ordered by Slot.at capacity 256</pre>
+<p>The order is a plain number in the child. To swap two boxes, you change two numbers. This is how our layout library puts boxes next to each other.</p>
+<h3>A sorted tree</h3>
+<pre>relation (Node)-[Flows]-&gt;(Node) tree sorted capacity 100000</pre>
+<p>Here it is not only the links that are in order, but the entities. An entity can only stand in one place, so its rows can follow only one such tree. The rest of the program stays as it is.</p>
+<h3>No link at all</h3>
+<pre>index Cells of Atom grid (x, y, z) ..
+for o, b: Atom near (a.x, a.y, a.z) within reach in Cells { .. }</pre>
+<p>Not every relationship has to be written down. Who is near follows from where they are. If you stored it, you would have to redo it in every step.</p>
+<p>The same goes for a number that several share. Everyone with the same <code>team</code> belongs together, without a single arrow.</p>
+<p class="on">Read on: <a href="../walks/">Up, down and sideways</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#trees">trees</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">the layout library</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/lj/lj.ent">the atoms</a> · <a href="../find/">Don’t ask everyone</a></p>
+</section>
+<section class="topic" id="topic-stored" data-about="Move people, and see what each way looks at.">
+<h2>How is it stored?</h2>
+<div class="try"><div class="row"><button type="button" data-who="0">Ada</button><button type="button" data-who="1">Ben</button><button type="button" data-who="2">Cem</button><button type="button" data-who="3">Dora</button><button type="button" data-who="4">Eli</button><button type="button" data-who="5">Fay</button></div>
+<div class="row" style="margin: 8px 0"><button type="button" data-house="1">House 1</button><button type="button" data-house="2">House 2</button><button type="button" data-house="3">House 3</button><button type="button" id="move">Move in there</button></div>
+<div class="stores"><div><b>Field</b><div id="field"></div><output id="field-n"></output></div><div><b>Relation</b><div id="relation"></div><output id="relation-n"></output></div><div><b>Tree</b><div id="tree"></div><output id="tree-n"></output></div></div>
+<p id="answer" aria-live="polite"></p></div>
+<p>Marked is what has to be looked at to find who lives in the house you chose. This is a small model written for this page.</p>
+<h3>A relation</h3>
+<p>A table with a column for the start, one for the end, and one for each field. It is sorted by the start, and for each entity there is a number that says where its arrows begin. If the program only asks from the other end, it is sorted by the end instead. If it asks from both, there is a second order.</p>
+<h3>A tree</h3>
+<p>Since each has only one parent, no table is needed. Every entity has one place for its parent and one for the next child of the same parent. There is also a list with all parents before their children, for walking.</p>
+<h3>A sorted tree</h3>
+<p>That list is no longer needed, because the rows themselves are in its order. A walk is one pass through memory.</p>
+<div style="overflow-x: auto"><table><tr><th>A river of a million nodes</th><th>tree</th><th>tree sorted</th></tr><tr><td>add it all up</td><td>1.9 ms</td><td><b>0.37 ms</b></td></tr><tr><td>one node flows elsewhere</td><td><b>0.0007 ms</b></td><td>34 ms</td></tr></table></div>
+<p>So sorting pays if you walk the tree more than about 22 times for every change.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">how the compiler stores them</a> · <a href="walk.ent">the river of a million</a> · <a href="../memory/">Memory in ent-lang</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="The same question, stored in four ways.">
+<h2>What does it cost?</h2>
+<p>100,000 people in 25,000 houses. All four give the same answer. Times in µs, on one core:</p>
+<div style="overflow-x: auto"><table style="min-width: 520px"><tr><th></th><th>field</th><th>field and index</th><th>relation</th><th>tree</th></tr>
+<tr><td>every person reads the rent of their house</td><td><b>26</b></td><td>26</td><td>48</td><td>38</td></tr>
+<tr><td>every house adds up the ages in it</td><td><b>47</b></td><td>47</td><td>179</td><td>200</td></tr>
+<tr><td>250 houses ask who lives there</td><td>1,114</td><td>35</td><td><b>3</b></td><td><b>3</b></td></tr>
+<tr><td>100 people move, then the first question</td><td><b>77</b></td><td>113</td><td>2,900</td><td>116</td></tr></table></div>
+<h3>What it says</h3>
+<ul><li><b>If everyone takes part, the field wins.</b> Also for the sums of the houses: there each person adds their age to their house, <code>House(p.home).sum += p.age</code>. Nobody has to ask back.</li><li><b>If only some houses ask, the field loses.</b> For each of them it looks at all 100,000.</li><li><b>A tree is a good first choice</b> where each has one parent. It is quick from both ends and quick to change.</li><li><b>A plain relation does not like small changes.</b> In this program its whole table was put in order again before the next question. It is made for links that stay a while.</li></ul>
+<h3>Memory</h3>
+<p>A relation has a <code>capacity</code> like everything else. It says how many arrows there can be. For a tree, moving takes no extra room.</p>
+<p class="on">Read on: <a href="homes.ent">the program with a tree</a> · <a href="homes_field.ent">with a field</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#relations-that-change">relations that change</a></p>
+</section>
+<section class="topic" id="topic-dies" data-about="And what an arrow cannot do.">
+<h2>And if one of them dies?</h2>
+<h3>A field</h3>
+<p>It keeps its value. But an id carries a generation, and that no longer fits. So the old id finds nobody, not even the one who gets the place next. <code>if let</code> makes you say what happens then:</p>
+<pre>if let a = Person(f.who).age { .. } else { .. }   // gone</pre>
+<h3>A relation</h3>
+<p>Arrows <em>from</em> the dead are never followed. An arrow <em>to</em> the dead stays until the table is next put in order, and a loop still counts it. So ask for a component of the other end:</p>
+<pre>for (e)-[Knows]-&gt;(x) { n += 1 }              // may count the dead
+for (e)-[Knows]-&gt;(x: Person) { .. x.age .. }   // only the living</pre>
+<p>You do not have to clean up in either case.</p>
+<h3>A tree</h3>
+<p>If a parent goes, its children have none. What hangs below them stays as it is. If the whole branch should go too, you say so, in a system of your own.</p>
+<h3>What it cannot do</h3>
+<ul><li><b>An arrow is not an entity.</b> No arrow can lead to an arrow. In the circuit simulator a resistor links two nodes, but it is a thing with values and states. So it is an entity with two arrows, <code>(made)-[Touches]-&gt;(a)</code> and <code>(made)-[Touches]-&gt;(b)</code>.</li><li><b>There is no two-way arrow.</b> Friends are two arrows.</li><li><b>One step at a time.</b> Along a plain relation you go from one entity to its neighbours. The neighbours of the neighbours need another <code>for</code>. Only trees can be followed over several steps at once.</li><li><b>You cannot cut an arrow by naming its two ends.</b> You go along the arrows of one of them, and cut the right one.</li></ul>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/analog/circuit.ent">the circuit simulator</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#not-yet-supported">not yet supported</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="arrows.js"></script>
+</body>
+</html>
