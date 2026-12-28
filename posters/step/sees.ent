@@ -1,0 +1,51 @@
+// What a `for` sees of what it does itself, and what the next one sees
+// (tools/pages/posters/step).
+//
+//   tools/ent run tools/pages/posters/step/sees.ent
+import console
+
+component Box { n: i32, seen: i32, got: i32, next: entity } capacity 16
+tag Marked
+archetype Boxes { Box, optional Marked } capacity 16
+relation (Box)-[Ties]->(Box) capacity 16
+buffer Notes { n: i32 } capacity 64
+unique Sum { all: i32, visits: i32, ties: i32 }
+
+system make() {
+  let three = spawn { Box { n: 3, seen: 0, got: 0, next: none } }
+  let two = spawn { Box { n: 2, seen: 0, got: 0, next: three } }
+  let one = spawn { Box { n: 1, seen: 0, got: 0, next: two } }
+}
+
+system act() {
+  put("inside the for:")
+  for me, b: mut Box {
+    b.seen = 10 * b.n
+    let own = b.seen
+    Box(b.next).got += 1
+    Sum.all += 1
+    Notes += { n: b.n }
+    me.add(Marked)
+    connect (me)-[Ties]->(me)
+    let child = spawn { Box { n: 100, seen: 7, got: 0, next: none } }
+    var ties = 0
+    for (me)-[Ties]->(o) { ties += 1 }
+    put("  box {b.n}: own field {own}, marked {me.has(Marked)}, ties {ties}")
+    if b.n == 3 { me.destroy() }
+  }
+}
+
+system count() {
+  put("the next for:")
+  for me, b: Box where b.n < 100 {
+    var ties = 0
+    for (me)-[Ties]->(o: Box) { ties += 1 }
+    put("  box {b.n}: got {b.got}, marked {me.has(Marked)}, ties {ties}")
+  }
+  Sum.visits = 0
+  for b: Box where b.n == 100 { Sum.visits += 1 }
+  put("  new boxes {Sum.visits}, sum {Sum.all}, notes {len(Notes)}")
+}
+
+schedule run() { make() act() count() }
+main { run() }

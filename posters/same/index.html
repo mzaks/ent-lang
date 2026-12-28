@@ -18,7 +18,7 @@
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 05</small>Same input, same bytes</h1>
+  <h1><small>ent-lang <span>/</span> 06</small>Same input, same bytes</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>A simulation in ent-lang gives the same result on one thread or many, on the CPU or the GPU. <b>Nobody has to be careful for that. It follows from how a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .85em">for</span> works.</b></p>
 </header>
@@ -96,7 +96,7 @@
 <h3>What an atom may do</h3>
 <ul><li><b>Read others.</b> It sees them as they were when the <code>for</code> started.</li><li><b>Write itself.</b> That counts at once, for itself.</li><li><b>Send to others.</b> With <code>+=</code>, <code>-=</code>, <code>min=</code> or <code>max=</code>. That arrives when the <code>for</code> ends.</li></ul>
 <p>The next <code>for</code> sees all of it. There are no locks to take, and nothing to mark as shared.</p>
-<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md">when effects become visible</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/lj/lj.ent">lj.ent</a></p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md">when effects become visible</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/lj/lj.ent">lj.ent</a></p>
 </section>
 <section class="topic" id="topic-during" data-about="Pictures 1, 2 and 3: nobody can tell who ran when.">
 <h2>While it runs</h2>

@@ -1,0 +1,43 @@
+// Three robots, and two of them want the same tile (tools/pages/posters/
+// step). They say what they want in one step, and in the next each looks
+// whether it got it. The robots of examples/warehouse/hall.ent do so.
+//
+//   tools/ent run tools/pages/posters/step/claim.ent
+import console
+
+component Robot { n: i32, at: i32, want: i32, go: bool } capacity 8
+component Tile { n: i32, claim: i32 } capacity 8
+buffer Tiles { tile: entity } capacity 8
+
+const NOBODY = 1000
+
+system make() {
+  for i in 0..8 { Tiles += { tile: spawn { Tile { n: i, claim: NOBODY } } } }
+  spawn { Robot { n: 7, at: 4, want: 5, go: false } }
+  spawn { Robot { n: 3, at: 6, want: 5, go: false } }
+  spawn { Robot { n: 9, at: 0, want: 1, go: false } }
+}
+
+system clear() { for t: mut Tile { t.claim = NOBODY } }
+
+system claim() {
+  for r: Robot { Tile(Tiles[r.want].tile).claim min= r.n }
+}
+
+system settle() {
+  for r: mut Robot {
+    if let first = Tile(Tiles[r.want].tile).claim { r.go = first == r.n }
+  }
+}
+
+system step() {
+  for r: mut Robot where r.go { r.at = r.want }
+}
+
+system say() {
+  for r: Robot by r.n { put("robot {r.n} wants {r.want}, may go: {r.go}, is at {r.at}") }
+}
+
+schedule frame() { clear() claim() settle() step() say() }
+schedule setup() { make() }
+main { setup() frame() }
