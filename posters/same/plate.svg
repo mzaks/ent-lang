@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 124">
+  <defs>
+    <g id="orbit">
+      <ellipse rx="95" ry="24" stroke="#78d4ce" stroke-width="2" fill="none"/>
+      <circle cx="76" cy="-14.4" r="6" fill="#fff5da"/>
+    </g>
+  </defs>
+  <g transform="translate(110 62) scale(.91)">
+    <use href="#orbit"/>
+    <use href="#orbit" transform="rotate(37)"/>
+    <use href="#orbit" transform="rotate(143)"/>
+    <circle r="17" fill="#ff774c"/>
+  </g>
+</svg>

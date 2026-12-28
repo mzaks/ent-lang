@@ -71,6 +71,22 @@ button:disabled { border-color: var(--line); color: var(--mut); cursor: default;
 .ids { display: flex; min-height: 48px; margin-top: 12px; }
 @media (max-width: 700px) { .hot::after { display: none; } }
 @media print {
+  .sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A3 landscape; margin: 0; }
   .bar, .places, .topics, .hot, dialog { display: none !important; }
 }
+
+.masthead {
+  display: grid;
+  grid-template-columns: 620px 220px 1fr;
+  gap: 30px;
+  align-items: center;
+  height: 124px;
+  padding: 0 44px;
+  background: #102b37;
+  color: #fffaf0;
+}
+.masthead h1 { margin: 0; font: 700 56px/62px var(--head); white-space: nowrap; }
+.masthead small { display: block; color: #78d4ce; font: 500 16px/24px var(--mono); letter-spacing: 2px; }
+.masthead small span { color: #ff774c; }
+.masthead p { margin: 0; font: 400 19px/25px Barlow, sans-serif; }
