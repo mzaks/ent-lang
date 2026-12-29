@@ -1,0 +1,79 @@
+// Three steps in a row, each with what the one before it brought: log in,
+// fetch the list, fetch its first entry (the small server does not look at
+// the key). All in one system, `visit`, a
+// `for` a step, in order. (The one-page design "Look ma, no async/await".)
+//
+//   python3 tools/pages/posters/later/slow.py &     a server that takes its time
+//   tools/ent run tools/pages/posters/later/steps.ent
+import console
+import clock
+import http
+import text
+default_capacity 16
+
+component Ask  { url: text }
+component Sent { handle: i64 }
+component Got  { page: text }
+
+component Visitor { name: i32 }
+component Key   { key: text }
+component List  { list: text }
+component Entry { entry: text }
+unique Net { session: i64, open: i32 }
+
+system open() {
+  Net.session = http_session("steps/1", false, 8, 8, false, false, "", "")
+}
+
+system visit() {
+  for e, v: Visitor without Key, Ask, Sent, Got {
+    e.add(Ask { url: "http://127.0.0.1:9333/100/login" })
+  }
+  for e, v: Visitor, g: Got without Key {
+    put("tick {Time.frame}: {v.name} has the key")
+    e.remove(Got)
+    e.add(Key { key: g.page })
+    e.add(Ask { url: "http://127.0.0.1:9333/200/list" })
+  }
+  for e, v: Visitor, k: Key, g: Got without List {
+    put("tick {Time.frame}: {v.name} has the list")
+    e.remove(Got)
+    e.add(List { list: g.page })
+    e.add(Ask { url: "http://127.0.0.1:9333/100/first" })
+  }
+  for e, v: Visitor, l: List, g: Got without Entry {
+    put("tick {Time.frame}: {v.name} has the entry")
+    e.remove(Got)
+    e.add(Entry { entry: g.page })
+  }
+  Net.open = for with Visitor without Entry {}
+}
+
+// These two are for every request, whatever step it belongs to.
+system send() {
+  for e, a: Ask {
+    e.add(Sent { handle: http_start(Net.session, "GET", a.url, "", "", 0.0, 0, 0) })
+    e.remove(Ask)
+  }
+}
+system receive() {
+  http_poll(0.0, Done)
+  for e, s: Sent {
+    if http_status(s.handle) >= 0 {
+      e.add(Got { page: http_body(s.handle) })
+      e.remove(Sent)
+      http_forget(s.handle)
+    }
+  }
+}
+
+world {
+  FrameRate = 60.0
+  for i in 1..4 { spawn { Visitor { name: i } } }
+}
+schedule start() { open() }
+schedule frame() { tick() receive() visit() send() }
+main {
+  start()
+  loop { frame() } until Net.open == 0
+}
