@@ -13,3 +13,16 @@
 // RUN: mpirun -n 1 --bind-to none -x ENT_RUNNING=1 %t.exe > %t.in1
 // RUN: diff %t.one %t.in1
 // CHECK: day 4: 
+//
+// A lookup by the field rows are placed by needs no gathering, but only
+// where nothing writes that field later: here it is set, and given anew.
+// RUN: %ent run %S/Inputs/ranks_moved_set.ent > %t.set.one
+// RUN: %ent run %S/Inputs/ranks_moved_set.ent --ranks 3 > %t.set.three
+// RUN: diff %t.set.one %t.set.three
+// RUN: %ent run %S/Inputs/ranks_moved_set.ent --ranks 4 --partitions > %t.set.parts
+// RUN: diff %t.set.one %t.set.parts
+// RUN: %ent run %S/Inputs/ranks_moved_add.ent > %t.add.one
+// RUN: %ent run %S/Inputs/ranks_moved_add.ent --ranks 3 > %t.add.three
+// RUN: diff %t.add.one %t.add.three
+// RUN: %ent run %S/Inputs/ranks_moved_add.ent --ranks 4 --partitions > %t.add.parts
+// RUN: diff %t.add.one %t.add.parts

@@ -169,7 +169,10 @@ to the same on any number of ranks:
   `for` the fields it looks up are made whole on every rank, each rank's
   stretch given to the others (`Allgatherv`), so a lookup reads another
   rank's entity as it was when the `for` started, as on one process (a
-  `for` does not look up a field it writes). Partitions of a process that
+  `for` does not look up a field it writes). Nothing is given where
+  the lookup goes by the field the rows are placed by (`Colony(b.home)`
+  with `distribute Bee by home`) and the program never writes that field
+  of an entity it has spawned: the entity is then this rank's. Partitions of a process that
   share their rows all finish going through them before any combines what
   was sent to its own, which the others may look up. (So a system that
   looks up entities by another field than the one its rows are placed by

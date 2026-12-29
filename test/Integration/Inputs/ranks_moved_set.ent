@@ -1,0 +1,35 @@
+// On many ranks: people placed by their home, which is written once they
+// are spawned (`p.home = ..`), or by a component given anew (`add`): the
+// town they look up may then be another rank's, and its fields are
+// gathered as for any other. The same on one process, on ranks and as
+// partitions (ranks_lookups.test).
+import console
+component Town { number: i32, ill: i64, got: i64 } capacity 400
+component Person { home: entity, next: entity, number: i64, risk: i64 } capacity 8000
+distribute Town by number
+distribute Person by home
+unique Day { n: i32, all: i64 }
+buffer Map { town: entity } capacity 400
+world {
+  for t in 0..400 {
+    let town = spawn { Town { number: t, ill: (t * 7 % 31) as i64, got: 0 } }
+    Map += { town: town }
+  }
+  for t in 0..400 {
+    for i in 0..20 {
+      spawn { Person { home: Map[t].town, next: Map[(t + i * 37) % 400].town,
+                       number: (t * 20 + i) as i64, risk: 0 } }
+    }
+  }
+}
+system look() { for p: mut Person { if let i = Town(p.home).ill { p.risk += i * 3 + p.number % 5 } } }
+system age() { for p: mut Person { p.risk = p.risk % 1009 } }
+system move() { for p: mut Person where p.number % 3 == 0 { let was = p.home  p.home = p.next  p.next = was } }
+system tell() {
+  Day.all = 0
+  for p: Person { Day.all += p.risk * (p.number % 13) }
+  Day.n += 1
+  put("day {Day.n}: {Day.all}")
+}
+schedule day() { look() age() move() tell() }
+main { loop { day() } until Day.n == 4 }

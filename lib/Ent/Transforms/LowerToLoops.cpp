@@ -3406,17 +3406,68 @@ static void noteRankWrite(IRRewriter &rewriter, Location loc,
       highs, ValueRange{zero});
 }
 
+/// Of a program on many ranks: the fields written after their entity is
+/// spawned (component and field; all of a component given by `add`, with no
+/// field), known before anything is lowered (see staysOnRank).
+static llvm::DenseSet<std::pair<Attribute, Attribute>> rankRewrittenFields;
+
+static void markRewrittenFields(ModuleOp module) {
+  rankRewrittenFields.clear();
+  auto byRef = [](Value ref) -> Attribute {
+    return cast<RefType>(ref.getType()).getComponent().getAttr();
+  };
+  module.walk([&](Operation *op) {
+    if (auto set = dyn_cast<SetOp>(op))
+      rankRewrittenFields.insert({byRef(set.getRef()), set.getFieldAttr()});
+    else if (auto combine = dyn_cast<CombineOp>(op))
+      rankRewrittenFields.insert(
+          {byRef(combine.getRef()), combine.getFieldAttr()});
+    else if (auto apply = dyn_cast<ApplyOp>(op))
+      rankRewrittenFields.insert(
+          {apply.getComponentAttr().getAttr(), apply.getFieldAttr()});
+    else if (auto add = dyn_cast<AddOp>(op))
+      rankRewrittenFields.insert(
+          {add.getComponentAttr().getAttr(), Attribute()});
+  });
+}
+
+/// Whether `lookup`, in a query over distributed archetypes, finds only
+/// entities of the rank whose row it is: by the field its rows are placed
+/// by (`distribute Bee by home`, `Colony(b.home)`), which nothing in the
+/// program writes once an entity is spawned. (So such a lookup
+/// needs no ghosts, nor a check that the row is this rank's: the placement
+/// put the row where the entity it names is, devices/ranks.c.)
+static bool staysOnRank(LookupOp lookup, QueryOp query,
+                        const WorldLayout &layout) {
+  auto get = lookup.getEntity().getDefiningOp<GetOp>();
+  if (!get)
+    return false;
+  StringAttr component =
+      cast<RefType>(get.getRef().getType()).getComponent().getAttr();
+  StringAttr field = get.getFieldAttr();
+  for (const WorldArchetype &archetype : layout.archetypes)
+    if (matches(archetype, query) &&
+        (archetype.distributeComponent != component ||
+         archetype.distributeField != field))
+      return false;
+  return !rankRewrittenFields.contains({component, field}) &&
+         !rankRewrittenFields.contains({component, Attribute()});
+}
+
 /// The fields `query` looks up, of the distributed archetypes that hold
 /// them, made whole on every rank at the insertion point (after the
 /// placement): each rank's stretch given to the others (devices/ranks.c).
-/// Its lookups are marked to read them on any rank. (The query writes none
-/// of them: the verifier sees to that.)
+/// Its lookups are marked to read without a check whose they are. (The query writes none
+/// of them: the verifier sees to that.) Not those that stay on the rank.
 static void gatherGhosts(IRRewriter &rewriter, Location loc, ModuleOp module,
                          const WorldLayout &layout, WorldAccess &world,
                          QueryOp query) {
   SmallVector<std::pair<const WorldArchetype *, const WorldColumn *>> columns;
   query.getBody().walk([&](LookupOp lookup) {
+    // (Read where they lie, both: but one that stays is this rank's.)
     lookup->setAttr(kRankGhostAttr, rewriter.getUnitAttr());
+    if (staysOnRank(lookup, query, layout))
+      return;
     for (const WorldArchetype &archetype : layout.archetypes) {
       if (!archetype.isDistributed())
         continue;
@@ -3503,7 +3554,10 @@ static bool askPass(IRRewriter &rewriter, Location loc, ModuleOp module,
                     const WorldLayout &layout, WorldAccess &world,
                     QueryOp query, const LoopOptions &given) {
   SmallVector<LookupOp> lookups;
-  query.getBody().walk([&](LookupOp lookup) { lookups.push_back(lookup); });
+  query.getBody().walk([&](LookupOp lookup) {
+    if (!staysOnRank(lookup, query, layout))
+      lookups.push_back(lookup);
+  });
   // (Or reads a buffer split by rows, itself or in a fn it calls.)
   auto readsSplit = [&](Operation *root) {
     bool reads = false;
@@ -3539,6 +3593,10 @@ static bool askPass(IRRewriter &rewriter, Location loc, ModuleOp module,
     lookup->setAttr(kRankChannelAttr,
                     rewriter.getI64IntegerAttr(channelOf(lookup)));
   clone.getBody().walk([&](LookupOp lookup) {
+    if (staysOnRank(lookup, clone, layout)) {
+      lookup->setAttr(kRankGhostAttr, rewriter.getUnitAttr());
+      return;
+    }
     lookup->setAttr(kRankChannelAttr,
                     rewriter.getI64IntegerAttr(channelOf(lookup)));
     lookup->setAttr(kRankAskAttr, rewriter.getUnitAttr());
@@ -24121,6 +24179,12 @@ static void fuseRuns(IRRewriter &rewriter, MutableArrayRef<RunOp> runs,
   bool byArchetype = !options.gpu;
   if (spread) {
     checkPlaced(rewriter, loc, layout, world, module);
+    // (Systems are fused only where all they look up is this rank's, see
+    // unfusable.)
+    for (QueryOp query : spreadQueries)
+      query.getBody().walk([&](LookupOp lookup) {
+        lookup->setAttr(kRankGhostAttr, rewriter.getUnitAttr());
+      });
     noteSpreadCells(rewriter, loc, world, spreadQueries, spreadCells,
                     byArchetype);
     noteSharedBuffers(rewriter, loc, layout, world, spreadQueries,
@@ -24369,40 +24433,6 @@ static void fuseRuns(IRRewriter &rewriter, MutableArrayRef<RunOp> runs,
 
   for (RunOp run : runs)
     rewriter.eraseOp(run);
-}
-
-/// Whether `lookup`, in a query over distributed archetypes, finds only
-/// entities of the rank whose row it is: by the field its rows are placed
-/// by (`distribute Bee by home`, `Colony(b.home)`), which nothing in the
-/// program writes once an entity is spawned.
-static bool staysOnRank(LookupOp lookup, QueryOp query,
-                        const WorldLayout &layout) {
-  auto get = lookup.getEntity().getDefiningOp<GetOp>();
-  if (!get)
-    return false;
-  StringAttr component =
-      cast<RefType>(get.getRef().getType()).getComponent().getAttr();
-  StringAttr field = get.getFieldAttr();
-  for (const WorldArchetype &archetype : layout.archetypes)
-    if (matches(archetype, query) &&
-        (archetype.distributeComponent != component ||
-         archetype.distributeField != field))
-      return false;
-  return !query->getParentOfType<ModuleOp>()
-              .walk([&](Operation *op) {
-                bool writes = false;
-                if (auto set = dyn_cast<SetOp>(op))
-                  writes = set.getFieldAttr() == field &&
-                           cast<RefType>(set.getRef().getType())
-                                   .getComponent()
-                                   .getAttr() == component;
-                else if (auto apply = dyn_cast<ApplyOp>(op))
-                  writes = apply.getFieldAttr() == field &&
-                           apply.getComponentAttr().getAttr() == component;
-                return writes ? WalkResult::interrupt()
-                              : WalkResult::advance();
-              })
-              .wasInterrupted();
 }
 
 /// Why a run cannot be fused with any other ("" where it can): the run
@@ -29384,8 +29414,10 @@ struct EntLowerToLoops
         names.push_back(ArchetypeOp(archetype.op).getSymNameAttr());
       module->setAttr("ent.archetypes", rewriter.getArrayAttr(names));
     }
-    if (ranks)
+    if (ranks) {
       distributeByRows(*layout, module);
+      markRewrittenFields(module);
+    }
     markSplitBuffers(module, *layout);
     if (ranks && failed(checkRanks(module, *layout)))
       return signalPassFailure();
