@@ -68,6 +68,12 @@ static llvm::cl::opt<std::string> mutationSite(
     "ent-mutation", llvm::cl::Hidden,
     llvm::cl::desc("List or replace one source operator for ent mutate"));
 
+static llvm::cl::opt<bool> warningsSaid(
+    "ent-warnings-said", llvm::cl::Hidden,
+    llvm::cl::desc("Leave out the warnings about modules, which reading the "
+                   "same program before (--ent-to-sources) has given"),
+    llvm::cl::init(false));
+
 static llvm::cl::list<std::string> importDirs(
     "I", llvm::cl::desc("Directory to search for imported ent-lang modules, "
                         "after the importing file's own"),
@@ -999,6 +1005,7 @@ private:
   FailureOr<SmallVector<mlir::Value>> emitCallThrough(const Expr &expr,
                                                       Callable &callable);
   LogicalResult finishCallables();
+  void warnOfWorldOrder();
   void finishIndexes();
   FailureOr<Type> parseRowsType();
   RowsShape *rowsOf(Type type);
@@ -1457,6 +1464,9 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
     return nullptr;
   finishIndexes();
 
+  if (!warningsSaid && (hasMain || !testNames.empty()))
+    warnOfWorldOrder();
+
   // Every module's world is set up before `main` does anything else, a
   // module's after those it imports, wherever they were declared.
   for (MainOp main : module.getOps<MainOp>()) {
@@ -1471,6 +1481,113 @@ OwningOpRef<ModuleOp> Parser::parseModule() {
   if (failed(verify(module)))
     return nullptr;
   return owned;
+}
+
+// Two modules of which neither imports the other set up their worlds in the
+// order of the imports. Where both set the same field of a unique, the
+// later one decides, so two import lines swapped are another program: that
+// is said, unless it does not show. It does not where both set the same
+// constant or only add to the field, or where a module that imports both
+// (the program, say) sets the field in its own world after them.
+void Parser::warnOfWorldOrder() {
+  // What a module's world does to a field, in all.
+  struct Sets {
+    SourceModule *module;
+    WriteOp last;
+    /// Whether every write only adds to what is there; whether the field is
+    /// set for certain, whatever it was; and the constant it always gets.
+    bool adds = true, certain = false;
+    Attribute constant;
+  };
+  llvm::MapVector<std::pair<StringAttr, StringAttr>, SmallVector<Sets>> fields;
+  SymbolTable symbols(module);
+  for (SourceModule *source : finished) {
+    if (source->worldSchedule.empty())
+      continue;
+    auto world = symbols.lookup<SystemOp>(source->prefix + kWorldSystem.str());
+    if (!world)
+      continue;
+    world.walk([&](WriteOp write) {
+      auto &all = fields[{write.getResourceAttr().getAttr(),
+                          write.getFieldAttr()}];
+      bool first = all.empty() || all.back().module != source;
+      if (first)
+        all.push_back({source, write});
+      Sets &sets = all.back();
+      sets.last = write;
+
+      auto readsIt = [&](Value value) {
+        auto read = value.getDefiningOp<ReadOp>();
+        return read && read.getResourceAttr() == write.getResourceAttr() &&
+               read.getFieldAttr() == write.getFieldAttr();
+      };
+      Operation *made = write.getValue().getDefiningOp();
+      sets.adds &=
+          made && ((isa<arith::AddIOp, arith::AddFOp>(made) &&
+                    llvm::any_of(made->getOperands(), readsIt)) ||
+                   (isa<arith::SubIOp, arith::SubFOp>(made) &&
+                    readsIt(made->getOperand(0))));
+      // (For certain: outside any `if` or loop, and not made of what the
+      // field was.)
+      SmallVector<Value> from = {write.getValue()};
+      llvm::DenseSet<Value> seen;
+      bool madeOfIt = false;
+      while (!from.empty()) {
+        Value value = from.pop_back_val();
+        if (!seen.insert(value).second)
+          continue;
+        madeOfIt |= readsIt(value);
+        if (Operation *op = value.getDefiningOp())
+          op->walk([&](Operation *inner) {
+            from.append(inner->operand_begin(), inner->operand_end());
+          });
+      }
+      sets.certain |= !madeOfIt && write->getParentOp() == world;
+
+      Attribute constant;
+      matchPattern(write.getValue(), m_Constant(&constant));
+      sets.constant = first || sets.constant == constant ? constant
+                                                         : Attribute();
+    });
+  }
+
+  // Everything a module imports, by whatever way.
+  llvm::DenseMap<SourceModule *, llvm::DenseSet<SourceModule *>> below;
+  for (SourceModule *source : finished) {
+    llvm::DenseSet<SourceModule *> all;
+    for (SourceModule *imported : source->imports) {
+      all.insert(imported);
+      const auto &more = below[imported];
+      all.insert(more.begin(), more.end());
+    }
+    below[source] = std::move(all);
+  }
+
+  for (auto &[field, all] : fields)
+    for (size_t later = 1; later < all.size(); ++later)
+      for (size_t earlier = 0; earlier < later; ++earlier) {
+        Sets &one = all[earlier], &other = all[later];
+        if (below[other.module].contains(one.module) ||
+            (one.adds && other.adds) ||
+            (one.constant && one.constant == other.constant))
+          continue;
+        if (llvm::any_of(all, [&](const Sets &sets) {
+              return sets.certain && below[sets.module].contains(one.module) &&
+                     below[sets.module].contains(other.module);
+            }))
+          continue;
+        InFlightDiagnostic warning =
+            emitWarning(other.last.getLoc())
+            << "the worlds of '" << one.module->name << "' and '"
+            << other.module->name << "' both set '" << field.first.getValue()
+            << "." << field.second.getValue()
+            << "', and neither imports the other: which one lasts depends on "
+               "the order of the imports. Set it in the program's own world, "
+               "or let one import the other";
+        warning.attachNote(one.last.getLoc())
+            << "'" << one.module->name << "' sets it here";
+        break;
+      }
 }
 
 // The row numbers of buffers, now that every capacity is known: each
@@ -1927,6 +2044,8 @@ LogicalResult Parser::parseImport() {
       continue;
     }
     if (real != path) {
+      if (warningsSaid)
+        break;
       emitWarning(loc(at))
           << "'" << *name << ".ent' next to this file is imported, not the "
           << "module '" << *name << "' in '" << dir

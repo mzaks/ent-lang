@@ -46,8 +46,8 @@ there (`Position`, `tick()`); there is no access control yet.
   whole. In the IR and in errors a module's declaration is `clock.Time`,
   in the generated C header `ent_clock_Time_now`, `ent_clock_advance`
   (a schedule) and `ent_clock_sleep` (an extern system to define).
-- A module may have a `world`. `main` and `default_capacity` belong to
-  the program's own file.
+- A module may have a `world` (when it runs: The world, below). `main` and
+  `default_capacity` belong to the program's own file.
 - A module's `for` that matches no entity the program can have is left
   out without a word (a library has `for`s for what a program may not
   use); for one of the program's own the compiler says so.
@@ -3721,11 +3721,39 @@ world {
 
 The state the program starts with: statements as in a system, run once.
 With `main` they run before its first step, wherever the two are declared;
-the worlds of imported modules run first, a module's after those of the
-modules it imports. A C host runs them with `ent_world_init(world)` after
-creating the world (and `ent_clock_world_init(world)` for a module
-`clock`). (It is a system `world_setup` run by a schedule `world_init`,
-which are therefore taken names.) A file has at most one `world`.
+the worlds of imported modules run first, the program's own last. (It is a
+system `world_setup` run by a schedule `world_init`, which are therefore
+taken names.) A file has at most one `world`.
+
+The modules' worlds run in the order of the `import` lines, from top to
+bottom, but a module's always after those of the modules it imports itself;
+each runs once, however many files import the module. So where two modules
+of which neither imports the other set the same field of a unique, the
+later import decides. The compiler warns of that:
+
+```
+warning: the worlds of 'ships' and 'stones' both set 'space.Space.size', and
+neither imports the other: which one lasts depends on the order of the
+imports. Set it in the program's own world, or let one import the other
+```
+
+It does not where the order does not show: both set the same constant, both
+only add to the field, or a module that imports both (the program, say)
+sets it anew in its own world, outside any `if` or loop (`size = 300`, not
+`size = size * 2`). What the order decides otherwise is not said: which
+entities are spawned first, and what a world reads that another one sets.
+
+Without `main` nothing runs by itself. A C host creates the world and then
+calls the worlds one by one, in the order they are to run:
+`ent_world_init(world)` runs the `world` of the program's own file **and no
+other**, `ent_clock_world_init(world)` that of a module `clock`. The
+compiler does not warn there, as the order is the host's.
+
+```c
+ent_world *world = ent_world_create();
+ent_clock_world_init(world);   // each imported module that has a `world`
+ent_world_init(world);         // the program's own, last
+```
 
 A host may make several worlds of one program (`ent_world_create`, a
 library built `--shared`) and step each on a thread of its own: what a

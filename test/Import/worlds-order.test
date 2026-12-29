@@ -1,0 +1,49 @@
+// Two modules whose worlds set the same field, neither importing the other:
+// the order of the imports decides, which is said.
+
+// RUN: split-file %s %t
+// RUN: ent-translate --import-ent %t/warned.ent -I %S/Inputs/worlds -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=WARNED --implicit-check-not=warning:
+// RUN: ent-translate --import-ent %t/library.ent -I %S/Inputs/worlds -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=QUIET --allow-empty
+// RUN: ent-translate --import-ent %t/one_imports.ent -I %S/Inputs/worlds -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=QUIET --allow-empty
+// RUN: ent-translate --import-ent %t/between.ent -I %S/Inputs/worlds -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=BETWEEN --implicit-check-not=warning:
+
+// QUIET-NOT: warning:
+
+// The program sets `size` itself, after both; `count` is only added to and
+// `same` is 7 in both. What it makes of the old value, or sets only
+// sometimes, does not settle it.
+// WARNED: stones.ent:2:{{.*}}: warning: the worlds of 'ships' and 'stones' both set 'space.Space.late', and neither imports the other: which one lasts depends on the order of the imports
+// WARNED: ships.ent:2:{{.*}}: note: 'ships' sets it here
+// WARNED: warning: the worlds of 'ships' and 'stones' both set 'space.Space.twice'
+// WARNED: warning: the worlds of 'ships' and 'stones' both set 'space.Space.maybe'
+
+// A module that imports both settles what it sets.
+// BETWEEN: warning: the worlds of 'ships' and 'stones' both set 'space.Space.late'
+
+//--- warned.ent
+import space
+import ships
+import stones
+world {
+  Space.size = 5
+  Space.twice = Space.twice * 2
+  if Space.size > 5 { Space.maybe = 1 }
+}
+main { }
+
+//--- library.ent
+import ships
+import stones
+
+//--- one_imports.ent
+import after_ships
+import ships
+main { }
+
+//--- between.ent
+import both
+main { }

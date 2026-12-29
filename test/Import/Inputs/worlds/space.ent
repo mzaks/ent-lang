@@ -1,0 +1,1 @@
+unique Space { size: i32 = 10, count: i32, same: i32, late: i32, twice: i32, maybe: i32 }

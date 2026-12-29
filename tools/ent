@@ -1883,6 +1883,8 @@ def build(arguments, output, directory):
         includes.append("--ent-mutation-file=" + arguments.mutation_file)
     if getattr(arguments, "mutation", None):
         includes.append("--ent-mutation=" + arguments.mutation)
+    # (Its warnings about modules made_of has shown, which reads it first.)
+    includes.append("--ent-warnings-said")
     run([translate, "--import-ent", program, "--mlir-print-debuginfo",
          "-o", imported] + (["--parallel"] if arguments.parallel else [])
         + includes)

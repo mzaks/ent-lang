@@ -1,0 +1,2 @@
+import space
+world { Space.size = 100  Space.count += 1  Space.same = 7  Space.late = 1  Space.twice = 1  Space.maybe = 1 }

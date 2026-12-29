@@ -1,0 +1,22 @@
+// The worlds of modules run in the order of the imports, a module's after
+// those it imports, the program's last. Two that set the same field are
+// warned of once, though the build reads the program more than once, and
+// again where nothing is built anew. (tools/pages/posters/begin/game.ent)
+// RUN: rm -rf %t.dir && mkdir -p %t.dir
+// RUN: %ent build %S/../../tools/pages/posters/begin/game.ent -o %t.dir/game 2> %t.dir/said
+// RUN: FileCheck %s --check-prefix=SAID --implicit-check-not=warning: < %t.dir/said
+// RUN: %ent build %S/../../tools/pages/posters/begin/game.ent -o %t.dir/game 2> %t.dir/again
+// RUN: FileCheck %s --check-prefix=SAID --implicit-check-not=warning: < %t.dir/again
+// RUN: %t.dir/game | FileCheck %s --match-full-lines
+
+// SAID: stones.ent:5:3: warning: the worlds of 'ships' and 'stones' both set 'space.Space.size'
+// SAID: ships.ent:5:3: note: 'ships' sets it here
+
+// CHECK: space:  the size is 10
+// CHECK-NEXT: ships:  the size is 100
+// CHECK-NEXT: stones: the size is 200
+// CHECK-NEXT: game:   the size is 200
+// CHECK-NEXT: main:   the size is 200
+// CHECK-NEXT: {{ +}}a Ship
+// CHECK-NEXT: {{ +}}a Stone
+// CHECK-NEXT: {{ +}}a Moon

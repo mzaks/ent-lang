@@ -1,0 +1,4 @@
+import space
+import ships
+import stones
+world { Space.size = 1  Space.twice = 1  Space.maybe = 1 }
