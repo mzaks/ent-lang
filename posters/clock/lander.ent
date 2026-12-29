@@ -1,0 +1,22 @@
+// A thousand ships above the ground, each with an engine. No `main`: who
+// loads the library says when the next tick comes (fly.py).
+//
+//   tools/ent build --shared lander.ent -o liblander.so
+
+component Ship { height: f32, speed: f32, engine: f32 } capacity 1000
+
+world {
+  for i in 0..1000 {
+    spawn { Ship { height: 100.0 + i as f32, speed: 0.0, engine: 0.0 } }
+  }
+}
+
+// A tenth of a second: the moon pulls with 1.6, the engine lifts with 4.
+system fall() {
+  for s: mut Ship where s.height > 0.0 {
+    s.speed += (s.engine * 4.0 - 1.6) * 0.1
+    s.height = max(s.height + s.speed * 0.1, 0.0)
+  }
+}
+
+schedule step() { fall() }

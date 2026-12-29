@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>You hold the clock: a one-page design</title>
+<meta name="description" content="Running an ent-lang simulation from another language: as a library whose ticks Python, C or a web page calls, with the world’s own memory as arrays.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 19</small>You hold the clock</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>An ent-lang program can also be a library. <b>Then Python, C or a web page says when the next tick comes, and may look and change things in between.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Leave main away, and it is a library</div>
+<svg role="img" aria-label="Above: main calls the world. Below: Python calls it." width="740" height="92" viewBox="0 0 740 92" style="position: absolute; left: 44px; top: 194px; display: block; overflow: visible"><rect x="0" y="0" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="75.0" y="22.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">main</text><line x1="150" y1="17" x2="191.0" y2="17.0" stroke="#15191c" stroke-width="2"/><polygon points="196,17 188.8,13.5 188.8,20.5" fill="#15191c"/><rect x="198" y="0" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="273.0" y="22.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><text x="362" y="14" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">The program has its own loop and calls</text><text x="362" y="33" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">the window or the clock. Nobody calls it.</text><rect x="0" y="56" width="150" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="75.0" y="78.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">Python</text><line x1="150" y1="73" x2="191.0" y2="73.0" stroke="#d1431c" stroke-width="2"/><polygon points="196,73 188.8,69.5 188.8,76.5" fill="#d1431c"/><rect x="198" y="56" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="273.0" y="78.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><text x="362" y="70" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">Someone else has the loop. The world</text><text x="362" y="89" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">waits until it is told to go on.</text></svg>
+<div style="position: absolute; left: 44px; top: 306px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The systems are the same in both. The warehouse of poster 05 is a program with a window and a library for Python, from one file.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Python lands a thousand ships</div>
+<div style="position: absolute; left: 820px; top: 186px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">world  = lib.lander_new()
+height = field("height")          # all ships: the world's own memory
+..
+while height.max() > 0:
+    <b style="color: #d1431c">engine[:]</b> = speed &lt; -np.sqrt(4.4 * height)     # who has to brake?
+    <b style="color: #d1431c">lib.lander_step(world)</b>                         # now a tick goes by</div>
+<div style="position: absolute; left: 820px; top: 328px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">485 ticks, and all are down. The hardest touches the ground at 1.0 m/s. If Python never brakes, it is 59.4.</div>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">In between, the world stands still</div>
+<svg role="img" aria-label="Python and the world take turns" width="1499" height="166" viewBox="0 0 1499 166" style="position: absolute; left: 44px; top: 434px; display: block; overflow: visible"><text x="0" y="34" fill="#d1431c" text-anchor="start" style="font: 600 16px Barlow">Python</text><text x="0" y="134" fill="#0a6b86" text-anchor="start" style="font: 600 16px Barlow">the world</text><rect x="110" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="157.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">look</text><rect x="208" y="10" width="94" height="38" fill="#e58468" stroke="none" stroke-width="2"/><text x="255.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">decide</text><rect x="306" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="353.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">write</text><text x="157" y="68" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">height</text><text x="157" y="86" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">speed</text><text x="353" y="68" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">engine</text><rect x="110" y="132" width="294" height="2" fill="#aab4b9" stroke="none" stroke-width="2"/><line x1="396" y1="50" x2="412.5" y2="103.2" stroke="#15191c" stroke-width="2"/><polygon points="414,108 415.2,100.1 408.5,102.2" fill="#15191c"/><text x="482" y="86" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">step()</text><rect x="410" y="110" width="144" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="482.0" y="134.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">tick 1</text><line x1="546" y1="108" x2="562.5" y2="54.8" stroke="#15191c" stroke-width="2"/><polygon points="564,50 558.5,55.8 565.2,57.9" fill="#15191c"/><rect x="560" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="607.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">look</text><rect x="658" y="10" width="94" height="38" fill="#e58468" stroke="none" stroke-width="2"/><text x="705.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">decide</text><rect x="756" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="803.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">write</text><rect x="560" y="132" width="294" height="2" fill="#aab4b9" stroke="none" stroke-width="2"/><line x1="846" y1="50" x2="862.5" y2="103.2" stroke="#15191c" stroke-width="2"/><polygon points="864,108 865.2,100.1 858.5,102.2" fill="#15191c"/><rect x="860" y="110" width="144" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="932.0" y="134.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">tick 2</text><line x1="996" y1="108" x2="1012.5" y2="54.8" stroke="#15191c" stroke-width="2"/><polygon points="1014,50 1008.5,55.8 1015.2,57.9" fill="#15191c"/><rect x="1010" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="1057.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">look</text><rect x="1108" y="10" width="94" height="38" fill="#e58468" stroke="none" stroke-width="2"/><text x="1155.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">decide</text><rect x="1206" y="10" width="94" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="1253.0" y="34.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">write</text><rect x="1010" y="132" width="294" height="2" fill="#aab4b9" stroke="none" stroke-width="2"/><line x1="1296" y1="50" x2="1312.5" y2="103.2" stroke="#15191c" stroke-width="2"/><polygon points="1314,108 1315.2,100.1 1308.5,102.2" fill="#15191c"/><rect x="1310" y="110" width="144" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="1382.0" y="134.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">tick 3</text><text x="257" y="158" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">nothing moves here</text></svg>
+<div style="position: absolute; left: 44px; top: 612px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Python may think for a microsecond or a week. For the world no time goes by, and nothing changes, as no system runs. <b>During a tick the host keeps its hands off.</b></div>
+<div style="position: absolute; left: 44px; top: 660px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 670px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What you write for it</div>
+<div style="position: absolute; left: 44px; top: 718px; width: 362px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">// lander.ent
+component Ship { height: f32,
+  speed: f32, <b style="color: #d1431c">engine</b>: f32 } ..
+
+system fall() {
+  for s: mut Ship where .. { .. }
+}
+<b style="color: #d1431c">schedule step()</b> { fall() }</div>
+<div style="position: absolute; left: 414px; top: 718px; width: 366px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">// lander.c
+#include "ent_world.h"
+
+void <b style="color: #d1431c">lander_step</b>(void *w) {
+  ent_step(w);
+}
+float *lander_engine(void *w) { .. }
+&nbsp;</div>
+<div style="position: absolute; left: 44px; top: 886px; width: 736px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent build --shared lander.ent</span> makes the library. The C says what the outside sees.</div>
+<div style="position: absolute; left: 820px; top: 670px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">How much does it cost?</div>
+<div style="position: absolute; left: 820px; top: 718px; width: 582px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">a tick of a thousand ships, called from Python</div>
+<div style="position: absolute; left: 1410px; top: 718px; width: 125px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">1.0 µs</div>
+<div style="position: absolute; left: 820px; top: 742px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 747px; width: 582px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">a tick of the warehouse, 1,000 robots, a call for each</div>
+<div style="position: absolute; left: 1410px; top: 747px; width: 125px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">41 µs</div>
+<div style="position: absolute; left: 820px; top: 771px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 776px; width: 582px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">the same, 400 ticks in one call</div>
+<div style="position: absolute; left: 1410px; top: 776px; width: 125px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">40 µs</div>
+<div style="position: absolute; left: 820px; top: 800px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 805px; width: 582px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">Python works out an order for each robot, with numpy</div>
+<div style="position: absolute; left: 1410px; top: 805px; width: 125px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">62 µs</div>
+<div style="position: absolute; left: 820px; top: 829px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 842px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>Nothing is copied.</b> The numpy array lies in the world itself, a field in one piece, as the systems read it. So a call costs next to nothing, however many ships there are. Thinking is what takes the time.</div>
+<div style="position: absolute; left: 44px; top: 924px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Many worlds at once</div>
+<div style="position: absolute; left: 44px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">64 warehouses, 400 ticks each: 1.07 s on one thread, 0.13 s on twelve. Each world says the same as it does alone. That is what learning needs.</div>
+<div style="position: absolute; left: 430px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Go back and try again</div>
+<div style="position: absolute; left: 430px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Save, try sixteen ways, load, take the best. That brought 2 to 3 % more parcels in the warehouse. Saving took 0.06 ms, loading 0.16.</div>
+<div style="position: absolute; left: 806px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Who does it already</div>
+<div style="position: absolute; left: 806px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The <b>warehouse</b>, in which Python learns to give orders. A <b>dish</b> of simulated nerve cells, behind an interface made for real ones. And Pac-Man, whom that dish steers.</div>
+<div style="position: absolute; left: 1182px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">You need the bit of C, as Python cannot read a C header. What the host writes does not wake a reactive system. And on the graphics card a process has only one world.</div>
+<div style="position: absolute; left: 44px; top: 1078px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The ships are lander.ent, lander.c and fly.py, which run. Measured on 29 December 2026 on a laptop, one core unless it says otherwise. The looking ahead is examples/warehouse/check/oracle.py.</div>
+<a class="hot" href="#library" aria-label="More on: Leave main away" style="left: 34px; top: 130px; width: 756px; height: 238px"></a>
+<a class="hot" href="#land" aria-label="More on: Python lands a thousand ships" style="left: 810px; top: 130px; width: 743px; height: 238px"></a>
+<a class="hot" href="#between" aria-label="More on: In between, the world stands still" style="left: 34px; top: 376px; width: 1519px; height: 280px"></a>
+<a class="hot" href="#write" aria-label="More on: What you write for it" style="left: 34px; top: 664px; width: 756px; height: 256px"></a>
+<a class="hot" href="#cost" aria-label="More on: How much does it cost?" style="left: 810px; top: 664px; width: 743px; height: 256px"></a>
+<a class="hot" href="#many" aria-label="More on: Many worlds at once" style="left: 34px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#back" aria-label="More on: Go back and try again" style="left: 420px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#who" aria-label="More on: Who does it already" style="left: 796px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 928px; width: 381px; height: 140px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-library" data-about="Who calls whom, and what that changes.">
+<h2>Leave main away, and it is a library</h2>
+<p>A program with <code>main</code> starts, goes through its loop and stops. It decides when a tick begins, for example whenever the screen wants a new picture.</p>
+<p>Without <code>main</code> there is nothing to start. What remains are schedules that someone can call. Built with <code>--shared</code>, that is a <code>.so</code> file, and whoever loads it is the <b>host</b>.</p>
+<h3>The other way round from a device</h3>
+<table><thead><tr><th></th><th>who calls</th><th>who sees the world</th></tr></thead><tbody>
+<tr><td>device</td><td>ent-lang calls C</td><td>only ent-lang</td></tr>
+<tr><td>library</td><td>the host calls ent-lang</td><td>the host too, between two ticks</td></tr></tbody></table>
+<p>A device never gets the world, because it is called in the middle of a tick. The host may, because then no tick is running.</p>
+<h3>When you want that</h3>
+<ul><li>If something else is in charge already: a training run, a test bench, a game engine.</li><li>If someone has to decide something from outside in every tick.</li></ul>
+<p>If you only want to run a simulation and draw it, a program with <code>main</code> is simpler.</p>
+<p class="on">Read on: <a href="../devices/">The world stays inside</a> · <a href="../programs/">One world, many programs</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#the-entry-point">the entry point</a></p>
+</section>
+<section class="topic" id="topic-land" data-about="Now you are the host. This is the same lander.ent, built for the browser.">
+<h2>Python lands a thousand ships</h2>
+<div class="try"><div class="row"><button type="button" id="tick">One tick</button><button type="button" id="run">Run</button><button type="button" id="keep">Remember this moment</button><button type="button" id="back" disabled>Go back to it</button><button type="button" id="new">New world</button></div>
+<p><label for="brake">How hard do the ships think they can brake? <span id="how">2.2</span></label><input type="range" id="brake" min="0" max="40" value="22"></p>
+<canvas id="moon" width="800" height="300" style="width: 100%; height: auto; background: #102b37" role="img" aria-label="A thousand ships, each a dot at its height"></canvas>
+<output id="says" aria-live="polite">Loading the world ..</output></div>
+<p>The engine is stronger than the pull of the moon by 2.4. With 2.2 the ships brake a little early and land softly. Above 2.4 they brake too late. At 0 they hover and never arrive.</p>
+<h3>The whole of it in Python</h3>
+<pre>lib = ctypes.CDLL("./liblander.so")
+
+def field(name):
+    get = getattr(lib, "lander_" + name)
+    get.argtypes, get.restype = [c_void_p], POINTER(c_float)
+    return np.ctypeslib.as_array(get(world), shape=(1000,))
+
+height, speed, engine = field("height"), field("speed"), field("engine")
+while height.max() &gt; 0:
+    engine[:] = speed &lt; -np.sqrt(2 * 2.2 * height)
+    lib.lander_step(world)</pre>
+<h3>The same in the browser</h3>
+<p><code>ent build --shared --web</code> makes WebAssembly and a JavaScript module of the same two files. There the host is a page. It also needs 485 ticks and touches down at 1.0 m/s.</p>
+<p class="on">Read on: <a href="fly.py">fly.py</a> · <a href="lander.ent">lander.ent</a> · <a href="clock.js">the page’s script</a></p>
+</section>
+<section class="topic" id="topic-between" data-about="Two simple rules, and what follows from them.">
+<h2>In between, the world stands still</h2>
+<ol><li><b>Between two ticks</b> the host may read everything and write everything.</li><li><b>During a tick</b> it touches nothing.</li></ol>
+<p>With one thread you cannot break the second rule: while <code>step()</code> runs, Python waits for it. With several threads you have to see to it yourself. Nothing checks it.</p>
+<h3>Whose time is it?</h3>
+<p>The world knows only ticks. How long one is, the program says (here a tenth of a second), and how fast they follow, the host. So a training run goes as fast as the machine can, and a window shows the same thing slowly enough to watch.</p>
+<h3>And if you play it again?</h3>
+<p>What the host writes is input. The same start, the same input in the same ticks: the same world, bit for bit. The warehouse has a number for all it has seen, and a test plays orders that were written down once more and compares it.</p>
+<h3>A clock inside?</h3>
+<p>A system that asks for the time of day would spoil that. A library should not have one. If it needs to know how late it is, the host tells it.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#the-host">the rules for the host</a></p>
+</section>
+<section class="topic" id="topic-write" data-about="The systems, and a few lines of C.">
+<h2>What you write for it</h2>
+<p>From <code>lander.ent</code> the compiler makes a header. For each field it has a function that says where the values lie, and one for each schedule:</p>
+<pre>static inline ent_world *ent_world_create(void)
+static inline float *ent_Ship_archetype_Ship_engine(ent_world *world)
+static inline void ent_step(ent_world *world)</pre>
+<p>These names are for C. Next to <code>lander.ent</code> lies <code>lander.c</code>, and that gives the outside what it needs, under names you choose:</p>
+<pre>void *lander_new(void) {
+  ent_world *w = ent_world_create();
+  if (w) ent_world_init(w);      // what world { .. } says
+  return w;
+}
+void lander_step(void *w) { ent_step(w); }</pre>
+<pre>ent build --shared lander.ent -o liblander.so</pre>
+<h3>Why not simply hand out everything?</h3>
+<p>You could. But then every host knows where your fields are, and you cannot rename one without breaking it. The warehouse shows ten fields to read and a single one to write: <code>order</code>.</p>
+<h3>And other languages?</h3>
+<p>Whatever can call C can do it: Rust, Julia, C#, Swift. We have tried Python, C, JavaScript, and ent-lang itself.</p>
+<p class="on">Read on: <a href="lander.ent">lander.ent</a> · <a href="lander.c">lander.c</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/env.c">the warehouse’s env.c</a> · <a href="../places/">Everything has its place</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="A call, no copy.">
+<h2>How much does it cost?</h2>
+<p>In the world, each field lies in one piece, one value after another. That is how numpy wants it as well. So the array is not a copy, it only points there. <code>engine[:] = ..</code> writes straight into the world.</p>
+<table><thead><tr><th>For each tick</th><th>1,000 robots</th><th>10,000 robots</th></tr></thead><tbody>
+<tr><td>the warehouse, a call for each tick</td><td>41 µs</td><td>571 µs</td></tr>
+<tr><td>400 ticks in one call</td><td>40 µs</td><td>575 µs</td></tr>
+<tr><td>a simple rule in numpy: the station with the fewest on their way</td><td>62 µs</td><td>618 µs</td></tr></tbody></table>
+<p>So the way from Python into the world and back does not matter here. If anything is slow, it is what Python thinks. The warehouse therefore asks for new orders only every eighth tick.</p>
+<h3>When it does cost</h3>
+<p>If you go over the ships one by one in Python, a thousand times in every tick. Take whole arrays, or write it as a system.</p>
+<h3>A copy, if you want one</h3>
+<p>The array shows what is there now. If you want to compare with later, take <code>height.copy()</code>. And when the world is gone, the array points nowhere.</p>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/hall_env.py">hall_env.py</a></p>
+</section>
+<section class="topic" id="topic-many" data-about="A world is a block of memory, so there can be several.">
+<h2>Many worlds at once</h2>
+<pre>halls = hall_env.Halls(count=64, robots=1000)
+brought = halls.step(8)          # all 64, eight ticks on</pre>
+<table><thead><tr><th>64 warehouses, 400 ticks each</th><th></th></tr></thead><tbody>
+<tr><td>1 thread</td><td>1.07 s</td></tr><tr><td>4 threads</td><td>0.28 s</td></tr><tr><td>12 threads</td><td>0.13 s</td></tr><tr><td>23 threads</td><td>0.11 s</td></tr></tbody></table>
+<p>Each world belongs to one thread for all its ticks. They share nothing, so there is nothing to wait for. We compared one that ran alone with the same one among others: the same number at the end.</p>
+<h3>What for?</h3>
+<p>A program that learns wants to see many games. Our network played 64 warehouses side by side.</p>
+<h3>And if one world is too big?</h3>
+<p>That is a different question. Then you cut the one world into parts.</p>
+<p class="on">Read on: <a href="../ranks/">Too big for one machine</a> · <a href="../threads/">Who does the work?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/ppo.py">ppo.py</a></p>
+</section>
+<section class="topic" id="topic-back" data-about="Whoever holds the clock can also turn it back.">
+<h2>Go back and try again</h2>
+<pre>hall.save("now")
+for t in tries:
+    t.load("now")
+    t.order[:] = something_else()
+    brought.append(t.step(400))</pre>
+<p>Every eight ticks, the warehouse is saved and loaded into 16 others. Each tries other orders, 400 ticks ahead. The best one is what then really happens.</p>
+<table><thead><tr><th>Parcels brought in 4,000 ticks</th><th></th></tr></thead><tbody>
+<tr><td>a good rule</td><td>13,660</td></tr><tr><td>looking ahead with 16 tries</td><td>14,043</td></tr></tbody></table>
+<p>That takes some 200 times as long. We used it to see how much better a rule could still become: a little.</p>
+<h3>How is it so quick?</h3>
+<p>There are no addresses in the world. Saving writes out the parts that are in use, here 446 KB, and loading reads them back. For 1,000 robots that is 0.06 and 0.16 milliseconds, with the file in memory.</p>
+<h3>What does not fit into a file</h3>
+<p>Texts of any length in a component cannot be saved yet. And a file fits only the program that wrote it: change a component, and it is refused.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/check/oracle.py">oracle.py</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
+</section>
+<section class="topic" id="topic-who" data-about="Three hosts we have built.">
+<h2>Who does it already</h2>
+<h3>The warehouse</h3>
+<p>A thousand robots carry parcels. Python sees where they are and says which station each should go to. We tried fixed rules, weights that were searched for, and a small network that learned. If Python says nothing, the program decides by itself, as in the window.</p>
+<h3>The dish</h3>
+<p>Cortical Labs grow nerve cells on a chip and have a Python interface for it. Their simulator plays back a recording, which does not answer. We put an ent-lang world behind the same interface: 1,024 simulated cells that do answer, and can learn. A Python program written for that interface does not have to know.</p>
+<p>It is a much simplified model. What it does says nothing certain about real cells.</p>
+<h3>Pac-Man</h3>
+<p>Here the host is an ent-lang program too. The game loads the dish through a device, shows it where the food and the ghosts are, and goes where the cells fire most. Two worlds in one process, each with its own clock.</p>
+<p>Both also run as a web page.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/README.md">the warehouse</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/cl_bridge/README.md">the dish</a> · <a href="../../dish-pong/">Dish Pong</a> · <a href="../../dish-pacman/">Pac-Man steered by a dish</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="What you should know before you start.">
+<h2>What is not so nice</h2>
+<ul><li><b>The bit of C.</b> The header is written for C and C++. For anything else you write a function for each thing that should be seen. The compiler could make those as well. It does not yet.</li>
+<li><b>Reactive systems do not notice.</b> <code>on changed</code> waits for what systems write. If the host writes into a field, nobody is told. If that matters, let a system copy it from a field for the host.</li>
+<li><b>Entities do not stay where they are.</b> If a program destroys entities, others move into their place, and a row belongs to someone else after the tick. The ships and the robots are never destroyed. That makes it simple.</li>
+<li><b>One world on the graphics card.</b> There a process can have only one, and the host has to ask for what it wants to see.</li>
+<li><b>Texts.</b> Several worlds at once that all make texts have not been tried.</li>
+<li><b>Linux and the web.</b> The <code>.so</code> has been tested on Linux only, not on a Mac or on Windows.</li></ul>
+<p class="on">Read on: <a href="../changed/">Only what changed</a> · <a href="../card/">The same loop on the card</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#the-host">the rules for the host</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="clock.js"></script>
+</body>
+</html>
