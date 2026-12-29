@@ -1,0 +1,72 @@
+// Four requests at once, without async and without a callback
+// (the one-page design "Look ma, no async/await"). An ask is an entity,
+// and what has happened to it so far is which components it has.
+//
+//   python3 tools/pages/posters/later/slow.py &     a server that takes its time
+//   tools/ent run tools/pages/posters/later/answers.ent
+import console
+import clock
+import http
+import text
+default_capacity 16
+
+component Ask { url: text }
+component Sent { handle: i64, at: f64, tick: i64 }
+component Got { status: i32, page: text }
+tag Late
+tag Told
+unique Net { session: i64, open: i32 }
+
+system open() {
+  Net.session = http_session("answers/1", false, 8, 8, false, false, "", "")
+}
+// Whoever has not been sent yet goes out.
+system send() {
+  for e, a: Ask without Sent {
+    let handle = http_start(Net.session, "GET", a.url, "", "", 0.0, 0, 0)
+    e.add(Sent { handle: handle, at: Time.now, tick: Time.frame })
+  }
+}
+// Has something come? Asks, and does not wait.
+system receive() {
+  http_poll(0.0, Done)
+  for e, s: Sent without Got, Late {
+    let status = http_status(s.handle)
+    if status >= 0 {
+      e.add(Got { status: status, page: http_body(s.handle) })
+      http_forget(s.handle)
+    }
+  }
+}
+// Who takes longer than a second is given up.
+system time_out() {
+  for e, s: Sent without Got, Late where Time.now > s.at + 1.0 {
+    http_cancel(s.handle)
+    e.add(Late)
+  }
+}
+system tell() {
+  for e, a: Ask, s: Sent, g: Got without Told {
+    put("{a.url}: {g.status}, {g.page}, {Time.frame - s.tick} ticks later")
+    e.add(Told)
+  }
+  for e, a: Ask, s: Sent with Late without Told {
+    put("{a.url}: given up, {Time.frame - s.tick} ticks later")
+    e.add(Told)
+  }
+  Net.open = for with Ask without Told {}
+}
+
+world {
+  FrameRate = 60.0
+  spawn { Ask { url: "http://127.0.0.1:9333/300" } }
+  spawn { Ask { url: "http://127.0.0.1:9333/100" } }
+  spawn { Ask { url: "http://127.0.0.1:9333/200" } }
+  spawn { Ask { url: "http://127.0.0.1:9333/5000" } }
+}
+schedule start() { open() }
+schedule frame() { tick() send() receive() time_out() tell() }
+main {
+  start()
+  loop { frame() } until Net.open == 0
+}

@@ -1,0 +1,44 @@
+// Where a value lives: a const, a table, a unique, a component, a buffer,
+// and a prefab to make things from
+// (the one-page design "Everything has its place").
+import console
+default_capacity 64
+
+const START_GOLD = 120
+enum Breed { Grunt, Runner, Brute }
+table breeds[Breed] { life: f32, pace: f32 } = [
+  Grunt: { life: 26.0, pace: 1.5 },
+  Runner: { life: 15.0, pace: 2.6 },
+  Brute: { life: 90.0, pace: 0.9 }
+]
+unique Gold: i32 = START_GOLD
+component At { x: f32 }
+component Health { hp: f32, full: f32 }
+component Walk { pace: f32 }
+tag Boss
+buffer Bars { x: f32, part: f32 } capacity 64
+
+prefab foe(breed: Breed, x: f32, strong: bool) {
+  At { x: x },
+  Walk { pace: breeds[breed].pace },
+  Health { hp: breeds[breed].life, full: breeds[breed].life },
+  if strong { Boss }
+}
+
+world {
+  spawn { foe(Breed.Grunt, 0.0, false) }
+  spawn { foe(Breed.Runner, 1.0, false), Health { hp: 5.0, full: 15.0 } }
+  spawn { foe(Breed.Brute, 2.0, true) }
+}
+system walk() { for a: mut At, w: Walk { a.x += w.pace } }
+system bars() {
+  Bars = []
+  for a: At, h: Health { Bars += { x: a.x, part: h.hp / h.full } }
+}
+system tell() {
+  let bosses = for with Boss {}
+  put("gold {Gold}, bosses {bosses}, bars {len(Bars)}")
+  for i in 0..len(Bars) { put("bar {i} at {Bars[i].x}: {Bars[i].part}") }
+}
+schedule frame() { walk() bars() tell() }
+main { frame() }

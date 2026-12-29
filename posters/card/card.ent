@@ -1,0 +1,25 @@
+// One loop on one core, on all cores and on the graphics card, timed
+// (the one-page design "The same loop on the card"). For other sizes change
+// the capacity and the count in `make`.
+//
+//   export ENT_CFLAGS=-march=native
+//   tools/ent build tools/pages/posters/card/card.ent -o one
+//   tools/ent build --parallel --threads=ent tools/pages/posters/card/card.ent -o all
+//   tools/ent build --gpu tools/pages/posters/card/card.ent -o card
+import console
+import clock
+component Pos { x: f32, y: f32 }
+component Vel { x: f32, y: f32 }
+archetype Dust { Pos, Vel } capacity 1000000
+unique Run { frame: i32, at: f64, sum: f64, seen: f64 }
+proc now() -> f64 { wait_until(0.0) }
+system make() { for i in 0..1000000 { spawn { Pos { x: (i % 1000) as f32, y: 0.0 }, Vel { x: 1.0, y: 0.0 } } } }
+gpu system fly() { for p: mut Pos, v: mut Vel { v.y = (v.y + 0.01) * 0.999 p.x += v.x p.y += v.y } }
+system look() { Run.frame += 1 }
+system start() { for p: Pos { Run.sum += p.y as f64 } Run.at = now() }
+system done() { for p: Pos where p.x < 0.0 { Run.sum += 1.0 } let t = now() - Run.at for p: Pos { Run.sum += p.x as f64 + p.y as f64 } put("{t * 1000000.0 / 1000.0} {Run.sum} {Run.seen}") }
+schedule setup() { make() }
+schedule frame() { fly() look() }
+schedule begin() { start() }
+schedule end() { done() }
+main { setup() loop { frame() } until Run.frame >= 250 begin() loop { frame() } until Run.frame >= 1250 end() }

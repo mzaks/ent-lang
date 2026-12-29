@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything has its place: a one-page design</title>
+<meta name="description" content="Where data lives in an ent-lang program: consts, tables, uniques, buffers and components, how to choose, and what prefabs are for.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 02</small>Everything has its place</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>Not all data belongs to a thing. What a cannon costs, how much gold there is, the list of what to draw: <b>each has a place of its own, and two questions tell you which.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">How many are there, and who writes it?</div>
+<div style="position: absolute; left: 214px; top: 184px; width: 240px; font: 400 13px/17px Barlow; font-size: 15px; font-weight: 600">written by you</div>
+<div style="position: absolute; left: 504px; top: 184px; width: 240px; font: 400 13px/17px Barlow; font-size: 15px; font-weight: 600">found out as it runs</div>
+<div style="position: absolute; left: 44px; top: 221px; width: 160px; font: 400 15px/20px Barlow; font-size: 16px; font-weight: 600">one</div>
+<div style="position: absolute; left: 214px; top: 208px; width: 280px; height: 50px; background: #e3f0f3; color: #15191c; font: 400 16px/50px Barlow; padding: 0 14px"><b style="font-size: 19px">const</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; margin-left: 10px">START_GOLD</span></div>
+<div style="position: absolute; left: 504px; top: 208px; width: 280px; height: 50px; background: #0a6b86; color: #fff; font: 400 16px/50px Barlow; padding: 0 14px"><b style="font-size: 19px">unique</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; margin-left: 10px">Gold</span></div>
+<div style="position: absolute; left: 44px; top: 275px; width: 160px; font: 400 15px/20px Barlow; font-size: 16px; font-weight: 600">a list</div>
+<div style="position: absolute; left: 214px; top: 262px; width: 280px; height: 50px; background: #e3f0f3; color: #15191c; font: 400 16px/50px Barlow; padding: 0 14px"><b style="font-size: 19px">table</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; margin-left: 10px">breeds</span></div>
+<div style="position: absolute; left: 504px; top: 262px; width: 280px; height: 50px; background: #0a6b86; color: #fff; font: 400 16px/50px Barlow; padding: 0 14px"><b style="font-size: 19px">buffer</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; margin-left: 10px">Bars</span></div>
+<div style="position: absolute; left: 44px; top: 329px; width: 160px; font: 400 15px/20px Barlow; font-size: 16px; font-weight: 600">one for each thing</div>
+<div style="position: absolute; left: 214px; top: 316px; width: 280px; height: 50px; border: 1px dashed #aab4b9; color: #50595f; font: 400 15px/48px Barlow; padding: 0 14px">a table again: the thing holds its row</div>
+<div style="position: absolute; left: 504px; top: 316px; width: 280px; height: 50px; background: #0a6b86; color: #fff; font: 400 16px/50px Barlow; padding: 0 14px"><b style="font-size: 19px">component</b> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; margin-left: 10px">Health</span></div>
+<div style="position: absolute; left: 834px; top: 136px; width: 709px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What that means for each</div>
+<div style="position: absolute; left: 834px; top: 186px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600"></div>
+<div style="position: absolute; left: 954px; top: 186px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">can it change?</div>
+<div style="position: absolute; left: 1124px; top: 186px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">in a saved world?</div>
+<div style="position: absolute; left: 1304px; top: 186px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">who can read it?</div>
+<div style="position: absolute; left: 834px; top: 210px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 834px; top: 216px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">const</div>
+<div style="position: absolute; left: 954px; top: 216px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">no</div>
+<div style="position: absolute; left: 1124px; top: 216px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">no, it is in the program</div>
+<div style="position: absolute; left: 1304px; top: 216px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">everyone, functions too</div>
+<div style="position: absolute; left: 834px; top: 240px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 834px; top: 246px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">table</div>
+<div style="position: absolute; left: 954px; top: 246px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">no</div>
+<div style="position: absolute; left: 1124px; top: 246px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">no, it is in the program</div>
+<div style="position: absolute; left: 1304px; top: 246px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">everyone, functions too</div>
+<div style="position: absolute; left: 834px; top: 270px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 834px; top: 276px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">unique</div>
+<div style="position: absolute; left: 954px; top: 276px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes</div>
+<div style="position: absolute; left: 1124px; top: 276px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes, unless transient</div>
+<div style="position: absolute; left: 1304px; top: 276px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">systems</div>
+<div style="position: absolute; left: 834px; top: 300px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 834px; top: 306px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">buffer</div>
+<div style="position: absolute; left: 954px; top: 306px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes</div>
+<div style="position: absolute; left: 1124px; top: 306px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes, unless transient</div>
+<div style="position: absolute; left: 1304px; top: 306px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">systems, or who is handed it</div>
+<div style="position: absolute; left: 834px; top: 330px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 834px; top: 336px; width: 112px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">component</div>
+<div style="position: absolute; left: 954px; top: 336px; width: 162px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes</div>
+<div style="position: absolute; left: 1124px; top: 336px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">yes</div>
+<div style="position: absolute; left: 1304px; top: 336px; width: 231px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">systems</div>
+<div style="position: absolute; left: 834px; top: 360px; width: 709px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 44px; top: 388px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 398px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">One number with a name</div>
+<div style="position: absolute; left: 44px; top: 438px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">const FRACBITS = 16
+const FRACUNIT = 1 &lt;&lt; FRACBITS
+const START_GOLD = 120</div>
+<div style="position: absolute; left: 44px; top: 524px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>const</b> can be made of others. The compiler puts the value in where the name stands.</div>
+<div style="position: absolute; left: 430px; top: 398px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">A list you know beforehand</div>
+<div style="position: absolute; left: 430px; top: 438px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">table breeds[Breed] {
+  life: f32, pace: f32
+} = [ Grunt: { .. }, .. ]</div>
+<div style="position: absolute; left: 430px; top: 524px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>table</b> is data written into the program: prices, levels, a road. Reading past its end gives 0, not a crash.</div>
+<div style="position: absolute; left: 806px; top: 398px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">One thing that changes</div>
+<div style="position: absolute; left: 806px; top: 438px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">unique Gold: i32 = 120
+unique Game { wave: i32, .. }
+Gold += 5</div>
+<div style="position: absolute; left: 806px; top: 524px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>unique</b> is there from the start. The compiler knows who reads and who writes it.</div>
+<div style="position: absolute; left: 1182px; top: 398px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">A list that is filled</div>
+<div style="position: absolute; left: 1182px; top: 438px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">buffer Bars { x: f32, .. }
+    capacity 64
+Bars += { x: a.x, .. }</div>
+<div style="position: absolute; left: 1182px; top: 524px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>buffer</b> has an order and a size. If it is full, the program stops and says so.</div>
+<div style="position: absolute; left: 44px; top: 598px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 608px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A prefab is a recipe, not data</div>
+<div style="position: absolute; left: 44px; top: 658px; width: 736px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3"><b style="color: #d1431c">prefab foe</b>(breed: Breed, x: f32, strong: bool) {
+  At { x: x },
+  Walk { pace: breeds[breed].pace },
+  Health { hp: breeds[breed].life, full: breeds[breed].life },
+  if strong { Boss }
+}
+spawn { <b style="color: #d1431c">foe</b>(Breed.Brute, 2.0, true) }
+spawn { <b style="color: #d1431c">foe</b>(Breed.Runner, 1.0, false), Health { hp: 5.0, full: 15.0 } }</div>
+<div style="position: absolute; left: 44px; top: 836px; width: 736px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A thing with ten components is tiresome to write out, and you forget one. A prefab says it once. What stands behind it in the spawn wins: this runner starts wounded.</div>
+<div style="position: absolute; left: 820px; top: 608px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What is left of it</div>
+<svg role="img" aria-label="The two entities the prefab made" width="723" height="88" viewBox="0 0 723 88" style="position: absolute; left: 820px; top: 660px; display: block; overflow: visible"><text x="0" y="25" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">the brute</text><rect x="112" y="0" width="90" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="157.0" y="24" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">At 2.0</text><rect x="206" y="0" width="110" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="261.0" y="24" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">Walk 0.9</text><rect x="320" y="0" width="150" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="395.0" y="24" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">Health 90 / 90</text><rect x="474" y="0" width="70" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="509.0" y="24" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">Boss</text><text x="0" y="73" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">the runner</text><rect x="112" y="48" width="90" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="157.0" y="72" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">At 1.0</text><rect x="206" y="48" width="110" height="38" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="261.0" y="72" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">Walk 2.6</text><rect x="320" y="48" width="150" height="38" fill="#d1431c" stroke="none" stroke-width="2"/><text x="395.0" y="72" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">Health 5 / 15</text></svg>
+<div style="position: absolute; left: 820px; top: 762px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Only entities with components. They do not know that they came from a prefab, and there is no link back. So a prefab costs nothing while the program runs.</div>
+<div style="position: absolute; left: 820px; top: 812px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>It is not a class.</b> Nobody can ask “is this a foe()?”. A system asks for components, as always. If you need to know, put a component or a tag into the recipe.</div>
+<div style="position: absolute; left: 44px; top: 896px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 906px; width: 486px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">A buffer, or entities?</div>
+<div style="position: absolute; left: 44px; top: 946px; width: 486px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Who lives longer than a frame, is hit, followed or removed is an <b>entity</b>. What is only a list in an order, like everything to draw, is a <b>buffer</b>. Its rows have no id, and a C function gets them all in one call.</div>
+<div style="position: absolute; left: 550px; top: 906px; width: 486px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">A row, or a copy?</div>
+<div style="position: absolute; left: 550px; top: 946px; width: 486px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">All grunts are equally fast. So a foe need not carry the speed, it can hold its row: <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">breed: row of breeds</span>. But health starts the same and then goes its own way. That is copied into a component.</div>
+<div style="position: absolute; left: 1056px; top: 906px; width: 486px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Only for now?</div>
+<div style="position: absolute; left: 1056px; top: 946px; width: 486px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">What is needed only inside a system is a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">let</span> or a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">var</span>, and gone after it. What belongs to the machine and not to the game, such as the window, is marked <b>transient</b>. A saved world leaves it out.</div>
+<div style="position: absolute; left: 44px; top: 1062px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The foes, the bars and the prefab are in places.ent, a small program that runs. The breeds and the row of a foe come from examples/towers.ent, FRACBITS from examples/doom. Shortened where it says “..”.</div>
+<a class="hot" href="#choose" aria-label="More on: How many are there, and who writes it?" style="left: 34px; top: 130px; width: 770px; height: 252px"></a>
+<a class="hot" href="#means" aria-label="More on: What that means for each" style="left: 824px; top: 130px; width: 729px; height: 252px"></a>
+<a class="hot" href="#const" aria-label="More on: One number with a name" style="left: 34px; top: 394px; width: 374px; height: 200px"></a>
+<a class="hot" href="#table" aria-label="More on: A list you know beforehand" style="left: 420px; top: 394px; width: 374px; height: 200px"></a>
+<a class="hot" href="#unique" aria-label="More on: One thing that changes" style="left: 796px; top: 394px; width: 374px; height: 200px"></a>
+<a class="hot" href="#buffer" aria-label="More on: A list that is filled" style="left: 1172px; top: 394px; width: 381px; height: 200px"></a>
+<a class="hot" href="#prefab" aria-label="More on: A prefab is a recipe, not data" style="left: 34px; top: 602px; width: 756px; height: 290px"></a>
+<a class="hot" href="#left" aria-label="More on: What is left of it" style="left: 810px; top: 602px; width: 743px; height: 290px"></a>
+<a class="hot" href="#entities" aria-label="More on: A buffer, or entities?" style="left: 34px; top: 900px; width: 500px; height: 140px"></a>
+<a class="hot" href="#row" aria-label="More on: A row, or a copy?" style="left: 540px; top: 900px; width: 500px; height: 140px"></a>
+<a class="hot" href="#now" aria-label="More on: Only for now?" style="left: 1046px; top: 900px; width: 507px; height: 140px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-choose" data-about="Two questions, and a place for each answer. Try it.">
+<h2>How many are there, and who writes it?</h2>
+<div class="try"><p style="margin-top: 0">What do you want to keep?</p>
+<div class="row" id="what"></div>
+<output id="where" aria-live="polite"></output></div>
+<h3>The two questions</h3>
+<ul><li><b>Do I know it while I write the program?</b> Then it is a const or a table. It cannot go wrong while the program runs.</li><li><b>How many are there?</b> One, a list, or one for each thing.</li></ul>
+<h3>If you are not sure</h3>
+<p>Start with a component. What turns out to be the same for all can move into a table later, and the compiler names every place that has to change.</p>
+<p class="on">Read on: <a href="../things/">A thing is what it has</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+<section class="topic" id="topic-means" data-about="Who may read, who may write, and what is saved.">
+<h2>What that means for each</h2>
+<h3>Functions see only what cannot change</h3>
+<p>A <code>fn</code> may read consts and tables. It may not read a unique or a component: those are handed to it as values. So a function gives the same answer for the same arguments.</p>
+<p>A buffer can be handed over whole, by its name:</p>
+<pre>fn short_at(bytes: Bytes, at: i32) -&gt; i32 {
+  bytes[at].value as i32 | (bytes[at + 1].value as i32) &lt;&lt; 8
+}</pre>
+<h3>What a saved world holds</h3>
+<p>The entities, the relations, the buffers and the uniques. Consts and tables are part of the program. If you change a price and load an old game, the new price counts, wherever it is read from the table.</p>
+<h3>And if I change a component?</h3>
+<p>Then old files are refused. They are not carried over to the new shape yet.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#fns">fns</a></p>
+</section>
+<section class="topic" id="topic-const" data-about="A const is a number or a bool that never changes.">
+<h2>One number with a name</h2>
+<pre>const FRACBITS = 16
+const FRACUNIT = 1 &lt;&lt; FRACBITS
+const ANG45: u32 = 0x20000000</pre>
+<p>It has the type you give it, or the one of its value. Assigning to it does not compile:</p>
+<pre>error: 'N' is a const and cannot be assigned</pre>
+<h3>What it cannot do yet</h3>
+<p>A const cannot stand where a number has to be written out: not in <code>capacity N</code>, not in <code>text[N]</code> and not in a row of a table.</p>
+<h3>A const or an enum?</h3>
+<p>If the numbers only tell cases apart, like <code>EG_ATTACK = 1</code>, an enum is better: nobody can mix them up with other numbers. Doom has many such consts because it follows the C source closely.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#consts">consts</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/doom/angles.ent">angles.ent</a></p>
+</section>
+<section class="topic" id="topic-table" data-about="Rows written into the program.">
+<h2>A list you know beforehand</h2>
+<p>There are two kinds. One is counted, the other has a row for each name of an enum:</p>
+<pre>table west_road { x: f32, y: f32 } = [ { x: -1.0, y: 2.0 }, .. ]
+table breeds[Breed] { life: f32, pace: f32 } = [ Grunt: { .. }, .. ]
+
+way[w.leg + 1].x       // by number
+breeds[breed].life     // by name</pre>
+<h3>Past the end</h3>
+<p>Row 7 of a table with three rows reads as 0. That does not crash, but it can hide a mistake. With an enum it cannot happen, as every name has a row.</p>
+<h3>A table can be a value</h3>
+<pre>fn road(map: i32) -&gt; rows of west_road {
+  if map == 0 { west_road } else { north_road }
+}</pre>
+<p>That is how the game has two maps, and one system for walking.</p>
+<h3>When it gets big</h3>
+<p>A table is for what a person writes. Levels made with an editor, pictures and sounds are files, and are read into a buffer.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tables">tables</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers.ent</a></p>
+</section>
+<section class="topic" id="topic-unique" data-about="A unique is there once, from the start.">
+<h2>One thing that changes</h2>
+<pre>unique Gold: i32
+unique Game { state: State, map: i32, wave: i32, .. }
+unique Sound { volume: f32 = 1.0, off: bool }</pre>
+<p>A field may say what it starts with. Otherwise it is 0, false, the first name of an enum, or <code>none</code>.</p>
+<h3>Is that not a global variable?</h3>
+<p>Everyone can reach it, yes. But the compiler knows for each system whether it reads or writes it, and keeps the order. <code>ent map</code> draws who does. Functions cannot get at it.</p>
+<h3>Many add to it at once</h3>
+<pre>for h: Health where h.hp &lt;= 0.0 { Fallen += 1 }</pre>
+<p>That also works on many cores. The sum is put together when the loop ends.</p>
+<h3>When it should not be one</h3>
+<p>If there could be a second one some day, such as a second player, make it a component.</p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+<section class="topic" id="topic-buffer" data-about="Rows in an order, up to a capacity.">
+<h2>A list that is filled</h2>
+<pre>system bars() {
+  Bars = []
+  for a: At, h: Health { Bars += { x: a.x, part: h.hp / h.full } }
+}</pre>
+<h3>The order is fixed</h3>
+<p>The rows lie in the order the loop goes over its entities, also when many cores do it.</p>
+<h3>When it is full</h3>
+<pre>ent: no room for another row: the buffer @B holds 2; 'capacity' gives more</pre>
+<p>The program stops with exit status 3. It does not quietly ask for more memory.</p>
+<h3>What it is good for</h3>
+<ul><li><b>Handing over a lot at once.</b> A C function gets each field as one array. In the example <code>swarm</code>, with 382,000 things in a frame, the drawing went from 10 to 2 ms when the window got one buffer instead of a call for each (measured in October).</li><li><b>Files.</b> The bytes of a file are rows.</li><li><b>Grids.</b> Which field belongs to whom, by its number.</li><li><b>Lists of many lengths.</b> Each entity keeps a window into one big buffer.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="../unfold/">Endless data, fixed memory</a> · <a href="places.ent">places.ent</a></p>
+</section>
+<section class="topic" id="topic-prefab" data-about="A named list of components, with parameters.">
+<h2>A prefab is a recipe, not data</h2>
+<p>Its entries are written into the spawn as if they stood there. It may contain other prefabs and an <code>if</code>. This is a button of the tower defence game, made from a caption:</p>
+<pre>prefab button(says: text, colour: i32, does: i32) {
+  caption(says, 18.0, colour),
+  Pad { left: 16.0, right: 16.0, top: 9.0, bottom: 9.0 },
+  Fill { colour: 0x2a3442 },
+  ..
+  Button { does: does }
+}
+spawn { button("next wave  (space)", 0xd8e0ea, 4) }</pre>
+<h3>What it is for</h3>
+<ul><li><b>Nothing is forgotten.</b> A box without a Stack has no width. <code>caption</code> brings one along.</li><li><b>One place to change it.</b> A new component for all foes goes into the recipe.</li><li><b>Tests.</b> They can use the same prefab as the program.</li></ul>
+<h3>To change one thing</h3>
+<p>Write it behind. The whole component is replaced, not a single field, and a component never comes twice:</p>
+<pre>spawn { foe(Breed.Runner, 1.0, false), Health { hp: 5.0, full: 15.0 } }</pre>
+<h3>Later, too</h3>
+<p><code>e.add(name(..))</code> gives an entity that is already there all that the prefab lists.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#prefabs">prefabs</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">caption and spacer</a> · <a href="places.ent">places.ent</a></p>
+</section>
+<section class="topic" id="topic-left" data-about="After the spawn there is no prefab any more.">
+<h2>What is left of it</h2>
+<p>In some game engines an object stays tied to its prefab: change the prefab, and all its copies change. Here a prefab exists only in the source.</p>
+<h3>So what do I do if all grunts should get faster?</h3>
+<p>If it is known beforehand, change the table and build again. If it happens in the game, there are two ways:</p>
+<ul><li><b>They hold their row</b> and read the speed from there. Then multiply by a unique, say <code>Season.pace</code>.</li><li><b>They have the speed themselves.</b> Then a system changes it: <code>for w: mut Walk { w.pace *= 1.1 }</code>.</li></ul>
+<h3>Which kinds does it make?</h3>
+<p>With the <code>if</code>, the recipe on the poster makes two: with Boss and without. The compiler works out both while it builds.</p>
+<p class="on">Read on: <a href="../things/">A thing is what it has</a> · <a href="../memory/">what this looks like in memory</a></p>
+</section>
+<section class="topic" id="topic-entities" data-about="Both are rows in memory. What differs is what you can do with them.">
+<h2>A buffer, or entities?</h2>
+<table><thead><tr><th></th><th>Entities</th><th>A buffer</th></tr></thead><tbody>
+<tr><td>Can someone remember it?</td><td>yes, by its id</td><td>only by its row number</td></tr>
+<tr><td>Can one be taken out?</td><td>yes, at any time</td><td>no, only the end is cut off, or all emptied</td></tr>
+<tr><td>Does the order mean something?</td><td>no</td><td>yes</td></tr>
+<tr><td>Can some have more than others?</td><td>yes, more components</td><td>no, all rows are alike</td></tr>
+<tr><td>How do you go over it?</td><td><code>for h: Health</code></td><td><code>for i in 0..len(Bars)</code></td></tr>
+<tr><td>Can C have all of it at once?</td><td>not through an <code>extern proc</code></td><td>yes</td></tr></tbody></table>
+<h3>They work together</h3>
+<p>The foes are entities. For drawing, a system writes what is seen of them into a buffer, in every frame anew. When an answer comes back from a device, it is the other way round: rows come in, and a system spawns entities from them.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="../data/#edge">devices</a></p>
+</section>
+<section class="topic" id="topic-row" data-about="Same for all, or each its own?">
+<h2>A row, or a copy?</h2>
+<pre>component Foe { breed: row of breeds }
+component Health { hp: f32, full: f32 }
+
+let step = f.breed.pace * dt       // the same for the whole breed
+h.hp -= 9.0                        // only this one</pre>
+<h3>The row</h3>
+<p>It takes 4 bytes, whatever the table holds. To read a field through it is one more look into memory.</p>
+<h3>The copy</h3>
+<p>It lies next to the entity’s other data, and it can change. But 1,000 foes hold the same number 1,000 times, and to change it for all you have to go over all.</p>
+<h3>In this game</h3>
+<p>The health of a foe depends on the wave as well: <code>life(breed, wave)</code>. It is worked out once and copied, as from then on it belongs to this foe.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tables">tables</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers.ent</a></p>
+</section>
+<section class="topic" id="topic-now" data-about="What a system works out, and what is not the game’s.">
+<h2>Only for now?</h2>
+<h3>Inside a system</h3>
+<pre>let step = f.breed.pace * dt
+var cold = false</pre>
+<p>A <code>let</code> stays as it is, a <code>var</code> can change. Both are gone when the system is done. What has to be there in the next frame goes into the world.</p>
+<h3>Not part of the game</h3>
+<pre>transient unique Time { now: f64, dt: f32, frame: i64 }
+transient buffer Pixels { color: i32 } capacity 64000</pre>
+<p>If you load a game from yesterday, the clock should not go back to yesterday. Such things keep the value they have.</p>
+<p>Entities cannot be transient. If one could be left out of a file, others would point to something that is not there.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#vars">vars</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="places.js"></script>
+</body>
+</html>
