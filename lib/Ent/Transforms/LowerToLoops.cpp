@@ -3456,9 +3456,10 @@ static bool staysOnRank(LookupOp lookup, QueryOp query,
 
 /// The fields `query` looks up, of the distributed archetypes that hold
 /// them, made whole on every rank at the insertion point (after the
-/// placement): each rank's stretch given to the others (devices/ranks.c).
-/// Its lookups are marked to read without a check whose they are. (The query writes none
-/// of them: the verifier sees to that.) Not those that stay on the rank.
+/// placement): each rank's stretches given to the others, all in one
+/// message (devices/ranks.c). Its lookups are marked to read without a
+/// check whose they are. (The query writes none of them: the verifier sees
+/// to that.) Not those that stay on the rank.
 static void gatherGhosts(IRRewriter &rewriter, Location loc, ModuleOp module,
                          const WorldLayout &layout, WorldAccess &world,
                          QueryOp query) {
@@ -3489,6 +3490,8 @@ static void gatherGhosts(IRRewriter &rewriter, Location loc, ModuleOp module,
                                                 archetype->capacity * each)),
                        arith::ConstantIntOp::create(rewriter, loc, each, 64)});
   }
+  if (!columns.empty())
+    callGpu(rewriter, loc, module, "ent_ranks_gather", ValueRange{});
 }
 
 /// The body of an asking copy of a query (see askPass) made to do nothing
@@ -3662,7 +3665,7 @@ static bool askPass(IRRewriter &rewriter, Location loc, ModuleOp module,
 }
 
 /// Each rank's stretch of the rows of `buffers` that its entities wrote,
-/// given to every rank (devices/ranks.c), field by field.
+/// given to every rank (devices/ranks.c), all in one message.
 static void shareOverRanks(IRRewriter &rewriter, Location loc,
                            ModuleOp module, WorldAccess &world,
                            ArrayRef<const WorldBuffer *> buffers) {
@@ -3689,6 +3692,9 @@ static void shareOverRanks(IRRewriter &rewriter, Location loc,
                              world.storageBytes(field.type),
                              64)});
   }
+  // (All their fields in one message.)
+  if (!buffers.empty())
+    callGpu(rewriter, loc, module, "ent_ranks_share", ValueRange{});
 }
 
 /// A unique's field that a query over distributed archetypes accumulates
@@ -9583,6 +9589,7 @@ static Value ranksShareRows(IRRewriter &rewriter, Location loc,
                        arith::ConstantIntOp::create(
                            rewriter, loc, world.storageBytes(field.type),
                            64)});
+  callGpu(rewriter, loc, module, "ent_ranks_share", ValueRange{});
   rows = arith::AddIOp::create(
       rewriter, loc, arith::SubIOp::create(rewriter, loc, low, before),
       callGpu(rewriter, loc, module, "ent_ranks_sum", ValueRange{mine},

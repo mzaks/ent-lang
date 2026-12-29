@@ -3,10 +3,12 @@
 // ranks' entities is still gathered before it: in a system of its own
 // (`near`, `far`), next to one that stays on its rank (`rest`, by the
 // field its rows are placed by), and by a field written once it is spawned
-// (`moved`). The same on one process, on ranks and as partitions
+// (`near`, by `next`). What is looked up changes every day, two fields of different
+// widths in one message (`far`), so a rank that was not given them would
+// say another number. The same on one process, on ranks and as partitions
 // (ranks_lookups.test).
 import console
-component Town { number: i32, ill: i64, got: i64, next: entity } capacity 400
+component Town { number: i32, ill: i64, mood: i16, got: i64, next: entity } capacity 400
 component Person { home: entity, work: entity, ill: i64, risk: i64 } capacity 8000
 distribute Town by number
 distribute Person by home
@@ -14,7 +16,7 @@ unique Day { n: i32, all: i64 }
 buffer Map { town: entity } capacity 400
 world {
   for t in 0..400 {
-    let town = spawn { Town { number: t, ill: (t * 7 % 31) as i64, got: 0, next: none } }
+    let town = spawn { Town { number: t, ill: (t * 7 % 31) as i64, mood: (t % 5) as i16, got: 0, next: none } }
     Map += { town: town }
   }
   for t in 0..400 {
@@ -26,11 +28,17 @@ world {
 }
 system link() { for t: mut Town { t.next = Map[(t.number * 3 + 7) % 400].town } }
 system near() { for t: mut Town { if let i = Town(t.next).ill { t.got += i } } }
-system far() { for p: mut Person { if let i = Town(p.work).ill { p.risk += i * 3 } } }
+system far() {
+  for p: mut Person {
+    if let i = Town(p.work).ill { p.risk += i * 3 }
+    if let m = Town(p.work).mood { p.risk += m as i64 }
+  }
+}
+system turn() { for t: mut Town { t.mood = ((t.mood as i64 * 3 + t.ill + 1) % 101) as i16 } }
 system rest() { for p: mut Person { if let i = Town(p.home).ill { p.ill = (p.ill + i) % 11 } } }
 system age() { for p: mut Person { p.risk = p.risk % 1009 } }
 system meet() {
-  for p: Person where p.ill > 3 { Town(p.work).ill += p.risk % 3 }
+  for p: Person where p.ill > 3 { Town(p.work).ill += p.risk % 7 }
 }
 system tell() {
   Day.all = 0
@@ -40,5 +48,5 @@ system tell() {
   put("day {Day.n}: {Day.all}")
 }
 schedule setup() { link() }
-schedule day() { near() far() rest() age() meet() tell() }
+schedule day() { near() far() rest() age() meet() turn() tell() }
 main { setup() loop { day() } until Day.n == 4 }

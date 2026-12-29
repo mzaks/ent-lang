@@ -167,7 +167,8 @@ to the same on any number of ranks:
   archetypes only of one number for every entity (`+= 1`);
 - lookups of entities of any rank (`Colony(c.next).food`): before the
   `for` the fields it looks up are made whole on every rank, each rank's
-  stretch given to the others (`Allgatherv`), so a lookup reads another
+  stretch given to the others (`Allgatherv`; the small fields of a `for`
+  together in one message, up to 256 KB), so a lookup reads another
   rank's entity as it was when the `for` started, as on one process (a
   `for` does not look up a field it writes). Nothing is given where
   the lookup goes by the field the rows are placed by (`Colony(b.home)`
@@ -222,7 +223,7 @@ to the same on any number of ranks:
 - windows of buffers and rows of buffers at running-sum places, which each
   rank writes for its own entities. When the `for` ends every rank is
   given the rows the others wrote: each rank's from the least to the most
-  row its entities wrote, field by field (`Allgatherv`). Where the
+  row its entities wrote, its small fields together in one message (`Allgatherv`). Where the
   stretches of two ranks overlap (a rank's entities wrote rows apart,
   with another's between them) the program stops;
 - sets (`Hot += e`, `Next -= v`), each rank its own entities or any
@@ -271,6 +272,20 @@ three):
 | epidemic with tracing, 1e6 people, 100 days, one world on one machine's 16 cores | 6.7 |
 | 16 partitions, 16 processes on one machine | 12.4 |
 | 16 partitions over the four machines, 4 threads each | 12.4 |
+
+Since then a `for` sends its small fields together and does not send what
+stays on the rank. On the same kind of machines (29 December 2026, medians
+of three, the same bytes; the last column has two runs of 16 ranks and one
+of 4):
+
+| beecs, 100 colonies, seconds | before | without what stays | and small fields together |
+|---|---|---|---|
+| 4 ranks, one a machine | 77 | 70 | 64 |
+| 16 ranks, four a machine | 69 | 60 | 49 |
+
+On one machine 4 ranks took 50 s without what stays and 52 s with the
+fields together. The epidemic, whose fields are large, took 11 s either way;
+with large fields joined too it took 19 s, hence the limit.
 
 The ranks wait for each other at the end of every `for`, and over a
 network that takes longer. What several machines give these programs is

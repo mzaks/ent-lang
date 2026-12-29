@@ -239,84 +239,146 @@ static void ent_set_combine_work(void **args) {
   }
 }
 
-// -- Each partition's piece, `counts[r]` bytes at `displs[r]` (by rank):
-// from its `send` into every partition's `recv` (or, where `send` is 0,
-// from its own `recv`, in place).
+// -- Each partition's piece of each of `columns` columns, `counts[r]` bytes
+// at `displs[r]` (by rank): from its `send` into every partition's `recv`
+// (or, where `send` is 0, from its own `recv`, in place). All of a
+// process's pieces go in one message, however many columns.
 typedef struct {
   const void *send;
   void *recv;
   const int64_t *counts, *displs;
+} ent_piece;
+typedef struct {
+  const ent_piece *pieces;
+  int columns;
 } ent_pieces_args;
-static void ent_allgatherv_work(void **args) {
-  ent_pieces_args *first = args[0];
-  const int64_t *counts = first->counts, *displs = first->displs;
-  int ranks = ent_locals * ent_procs;
-  // (Each partition's piece where every partition of the process has it.)
-  for (int l = 0; l < ent_locals; ++l) {
-    ent_pieces_args *a = args[l];
-    int r = ent_global(ent_proc, l);
-    const char *piece = a->send ? a->send : (char *)a->recv + displs[r];
-    // (Where the partitions share it, each has it already.)
-    if (!a->send && ent_arenas && ent_arenas[l] &&
-        ent_is_shared(ent_arenas[l], piece, counts[r]))
-      continue;
-    for (int m = 0; m < ent_locals; ++m) {
-      char *to = (char *)((ent_pieces_args *)args[m])->recv + displs[r];
-      if (to != piece)
-        memmove(to, piece, counts[r]);
-    }
-  }
-  if (ent_procs == 1)
-    return;
-  // (Between processes: each one's pieces, one after another.)
-  int *sizes = malloc(sizeof(int) * ent_procs), *starts = malloc(sizeof(int) * ent_procs);
+// (Column `c` of local partition `l`.)
+static const ent_piece *ent_piece_of(void **args, int l, int c) {
+  return &((ent_pieces_args *)args[l])->pieces[c];
+}
+// (Between processes: columns `from` to `to`, `sizes[p]` bytes of each
+// process at `starts[p]`: its columns one after another, each partition by
+// partition.)
+static void ent_allgatherv_send(void **args, int from, int to, int *sizes,
+                                int *starts) {
   int64_t total = 0;
   for (int p = 0; p < ent_procs; ++p) {
-    int64_t size = 0;
-    for (int l = 0; l < ent_locals; ++l)
-      size += counts[ent_global(p, l)];
-    if (size > 0x7fffffff || total > 0x7fffffff) {
-      fprintf(stderr, "ent: a process's pieces past 2 GB: not on many ranks yet\n");
-      MPI_Abort(MPI_COMM_WORLD, 1);
-    }
-    sizes[p] = (int)size;
     starts[p] = (int)total;
-    total += size;
+    total += sizes[p];
   }
   char *packed = malloc(total ? total : 1);
+  if (!packed) {
+    fprintf(stderr, "ent: no memory for %lld bytes from the other ranks\n",
+            (long long)total);
+    MPI_Abort(MPI_COMM_WORLD, 1);
+  }
   char *at = packed + starts[ent_proc];
-  for (int l = 0; l < ent_locals; ++l) {
-    int r = ent_global(ent_proc, l);
-    memcpy(at, (char *)first->recv + displs[r], counts[r]);
-    at += counts[r];
+  for (int c = from; c < to; ++c) {
+    const ent_piece *first = ent_piece_of(args, 0, c);
+    for (int l = 0; l < ent_locals; ++l) {
+      int r = ent_global(ent_proc, l);
+      memcpy(at, (char *)first->recv + first->displs[r], first->counts[r]);
+      at += first->counts[r];
+    }
   }
   MPI_Allgatherv(MPI_IN_PLACE, 0, MPI_BYTE, packed, sizes, starts, MPI_BYTE,
                  MPI_COMM_WORLD);
   for (int p = 0; p < ent_procs; ++p) {
     if (p == ent_proc)
       continue;
-    char *from = packed + starts[p];
-    for (int l = 0; l < ent_locals; ++l) {
-      int r = ent_global(p, l);
-      for (int m = 0; m < ent_locals; ++m) {
-        char *to = (char *)((ent_pieces_args *)args[m])->recv + displs[r];
-        memcpy(to, from, counts[r]);
-        // (Shared: one copy is all of theirs.)
-        if (ent_arenas && ent_arenas[m] &&
-            ent_is_shared(ent_arenas[m], to, counts[r]))
-          break;
+    char *got = packed + starts[p];
+    for (int c = from; c < to; ++c) {
+      const ent_piece *first = ent_piece_of(args, 0, c);
+      for (int l = 0; l < ent_locals; ++l) {
+        int r = ent_global(p, l);
+        int64_t bytes = first->counts[r];
+        for (int m = 0; m < ent_locals; ++m) {
+          char *into = (char *)ent_piece_of(args, m, c)->recv + first->displs[r];
+          memcpy(into, got, bytes);
+          // (Shared: one copy is all of theirs.)
+          if (ent_arenas && ent_arenas[m] &&
+              ent_is_shared(ent_arenas[m], into, bytes))
+            break;
+        }
+        got += bytes;
       }
-      from += counts[r];
     }
   }
-  (void)ranks;
   free(packed);
+}
+static const int64_t ent_message_most = 1 << 18;
+static void ent_allgatherv_work(void **args) {
+  int columns = ((ent_pieces_args *)args[0])->columns;
+  for (int l = 1; l < ent_locals; ++l)
+    if (((ent_pieces_args *)args[l])->columns != columns) {
+      fprintf(stderr, "ent: the partitions of a process came apart (they "
+                      "give different columns)\n");
+      MPI_Abort(MPI_COMM_WORLD, 1);
+    }
+  // (Each partition's piece where every partition of the process has it.)
+  for (int c = 0; c < columns; ++c) {
+    const ent_piece *first = ent_piece_of(args, 0, c);
+    for (int l = 0; l < ent_locals; ++l) {
+      const ent_piece *a = ent_piece_of(args, l, c);
+      int r = ent_global(ent_proc, l);
+      int64_t bytes = first->counts[r], start = first->displs[r];
+      const char *piece = a->send ? a->send : (char *)a->recv + start;
+      // (Where the partitions share it, each has it already.)
+      if (!a->send && ent_arenas && ent_arenas[l] &&
+          ent_is_shared(ent_arenas[l], piece, bytes))
+        continue;
+      for (int m = 0; m < ent_locals; ++m) {
+        char *to = (char *)ent_piece_of(args, m, c)->recv + start;
+        if (to != piece)
+          memmove(to, piece, bytes);
+      }
+    }
+  }
+  if (ent_procs == 1)
+    return;
+  // (Small columns together, up to ent_message_most in a message: it is the
+  // number of messages that takes the time. A large one goes alone: it
+  // would save next to nothing, and one message of many large columns took
+  // longer than they did one by one. Every process counts the same, so all
+  // cut alike.)
+  int *sizes = calloc(ent_procs, sizeof(int));
+  int *starts = malloc(sizeof(int) * ent_procs);
+  int64_t *column = malloc(sizeof(int64_t) * ent_procs);
+  int64_t total = 0;
+  int from = 0;
+  for (int c = 0; c < columns; ++c) {
+    const ent_piece *first = ent_piece_of(args, 0, c);
+    int64_t all = 0;
+    for (int p = 0; p < ent_procs; ++p) {
+      column[p] = 0;
+      for (int l = 0; l < ent_locals; ++l)
+        column[p] += first->counts[ent_global(p, l)];
+      all += column[p];
+    }
+    if (all > 0x7fffffff) {
+      fprintf(stderr, "ent: the processes' pieces past 2 GB: not on many ranks yet\n");
+      MPI_Abort(MPI_COMM_WORLD, 1);
+    }
+    if (total && total + all > ent_message_most) {
+      ent_allgatherv_send(args, from, c, sizes, starts);
+      memset(sizes, 0, sizeof(int) * ent_procs);
+      total = 0;
+      from = c;
+    }
+    for (int p = 0; p < ent_procs; ++p)
+      sizes[p] += (int)column[p];
+    total += all;
+  }
+  if (total)
+    ent_allgatherv_send(args, from, columns, sizes, starts);
+  free(column);
   free(sizes);
   free(starts);
 }
 static void ent_allgatherv(const void *send, void *recv, const int64_t *counts,
                            const int64_t *displs) {
-  ent_pieces_args args = {send, recv, counts, displs};
+  ent_piece piece = {send, recv, counts, displs};
+  ent_pieces_args args = {&piece, 1};
   ent_meet(&args, ent_allgatherv_work);
 }
 
@@ -597,17 +659,6 @@ static void ent_alltoallv_ints(const int64_t *out, const int *sent,
   ent_alltoallv(out, w, w + ranks, in, w + 2 * ranks, w + 3 * ranks);
   free(w);
 }
-static void ent_allgatherv_ints(void *column, const int *counts,
-                                const int *starts) {
-  int ranks = ent_locals * ent_procs;
-  int64_t *w = malloc(sizeof(int64_t) * 2 * ranks);
-  for (int r = 0; r < ranks; ++r) {
-    w[r] = counts[r];
-    w[ranks + r] = starts[r];
-  }
-  ent_allgatherv(0, column, w, w + ranks);
-  free(w);
-}
 
 static _Thread_local int ent_rank = 0, ent_ranks = 1, ent_started = 0;
 // Whether the distributed archetypes are placed (when `main` starts its
@@ -620,7 +671,7 @@ void ent_ranks_distribute(void) { ent_distributed = 1; }
 
 // (ENT_RANKS_LOG: the time each rank spent in each kind of call, which is
 // where it waited for the others too, said as it ends.)
-static const char *ent_kinds[] = {"bcast", "sum", "min", "max", "before", "release", "share_begin", "share_column", "exchange", "gather_column", "set_combine"};
+static const char *ent_kinds[] = {"bcast", "sum", "min", "max", "before", "release", "share_begin", "share", "exchange", "gather", "set_combine"};
 static _Thread_local double ent_spent[11];
 static _Thread_local int64_t ent_calls[11];
 static _Thread_local int64_t ent_posted = 0, ent_received = 0;
@@ -1420,13 +1471,41 @@ static void ent_ranks_release_untimed(void) {
 }
 
 // ---------------------------------------------------------------------------
+// Columns of which each rank has a stretch, noted one by one, then all
+// given at once, in one message (ent_ranks_give_untimed): those a `for`
+// looks up, before it, and those of the buffers it wrote, after it.
+static _Thread_local ent_piece *ent_noted = 0;
+static _Thread_local int ent_noted_count = 0, ent_noted_room = 0;
+
+// (Where its counts go, a rank's bytes each, then its starts.)
+static int64_t *ent_note_column(void *column) {
+  if (ent_noted_count == ent_noted_room) {
+    ent_noted_room = ent_noted_room ? 2 * ent_noted_room : 16;
+    ent_noted = realloc(ent_noted, sizeof(ent_piece) * ent_noted_room);
+  }
+  int64_t *counts = malloc(sizeof(int64_t) * 2 * ent_ranks);
+  ent_noted[ent_noted_count++] =
+      (ent_piece){0, column, counts, counts + ent_ranks};
+  return counts;
+}
+
+static void ent_ranks_give_untimed(void) {
+  if (!ent_noted_count)
+    return;
+  ent_pieces_args args = {ent_noted, ent_noted_count};
+  ent_meet(&args, ent_allgatherv_work);
+  for (int c = 0; c < ent_noted_count; ++c)
+    free((void *)ent_noted[c].counts);
+  ent_noted_count = 0;
+}
+
+// ---------------------------------------------------------------------------
 // Rows of a buffer that a `for` over distributed entities wrote: each rank
 // wrote its entities' rows, from the least to the most it wrote (nothing
 // where the least is above the most), and gives them to every other rank,
 // each field's into the same rows there. Two ranks' stretches that overlap
 // would give rows another rank wrote: not on many ranks yet.
 
-static _Thread_local int *ent_share_counts = 0, *ent_share_starts = 0;
 static _Thread_local int64_t *ent_share_lows = 0, *ent_share_highs = 0;
 static _Thread_local int ent_share_any = 0;
 
@@ -1439,8 +1518,6 @@ static void ent_ranks_share_begin_untimed(int64_t low, int64_t high) {
   ent_allgather(mine, 2 * sizeof(int64_t), all);
   ent_share_lows = realloc(ent_share_lows, sizeof(int64_t) * ent_ranks);
   ent_share_highs = realloc(ent_share_highs, sizeof(int64_t) * ent_ranks);
-  ent_share_counts = realloc(ent_share_counts, sizeof(int) * ent_ranks);
-  ent_share_starts = realloc(ent_share_starts, sizeof(int) * ent_ranks);
   ent_share_any = 0;
   for (int r = 0; r < ent_ranks; ++r) {
     ent_share_lows[r] = all[2 * r];
@@ -1459,22 +1536,19 @@ static void ent_ranks_share_begin_untimed(int64_t low, int64_t high) {
                        "apart by rank): not on many ranks yet");
 }
 
-// One column of the buffer, `each` bytes a row, from `column`.
-static void ent_ranks_share_column_untimed(void *column, int64_t each) {
+// One column of the buffer, `each` bytes a row, from `column`: noted, to
+// be given with the others (ent_ranks_share).
+void ent_ranks_share_column(void *column, int64_t each) {
   if (!ent_share_any)
     return;
+  int64_t *counts = ent_note_column(column);
   for (int r = 0; r < ent_ranks; ++r) {
     int64_t rows = ent_share_lows[r] <= ent_share_highs[r]
                        ? ent_share_highs[r] - ent_share_lows[r] + 1
                        : 0;
-    int64_t bytes = rows * each, start = rows ? ent_share_lows[r] * each : 0;
-    if (bytes > 0x7fffffff || start > 0x7fffffff)
-      ent_ranks_stop("a rank wrote more than 2 GB of a buffer's column, or "
-                     "rows past 2 GB: not on many ranks yet");
-    ent_share_counts[r] = (int)bytes;
-    ent_share_starts[r] = (int)start;
+    counts[r] = rows * each;
+    counts[ent_ranks + r] = rows ? ent_share_lows[r] * each : 0;
   }
-  ent_allgatherv_ints(column, ent_share_counts, ent_share_starts);
 }
 
 // ---------------------------------------------------------------------------
@@ -1623,32 +1697,24 @@ void ent_ranks_cannot_send(int32_t line) {
 }
 
 // ---------------------------------------------------------------------------
-// A column of a placed archetype (`each` bytes a row) that a `for` over
-// distributed entities looks up in entities of any rank: each rank's
-// stretch given to every other rank, so that every rank has all of it (the
-// ghosts of the other ranks' entities) until the `for` ends.
-static void ent_ranks_gather_column_untimed(int32_t archetype, void *column, int64_t each) {
+// The columns of placed archetypes that a `for` over distributed entities
+// looks up in entities of any rank (`each` bytes a row): each rank's
+// stretches given to every other rank (ent_ranks_give), so that every rank
+// has all of them (the ghosts of the other ranks' entities) until the
+// `for` ends.
+void ent_ranks_gather_column(int32_t archetype, void *column, int64_t each) {
   if (!ent_distributed)
     return;
   ent_placement *place = ent_place_of(archetype);
-  int *counts = malloc(sizeof(int) * ent_ranks);
-  int *starts = malloc(sizeof(int) * ent_ranks);
+  int64_t *counts = ent_note_column(column);
   for (int r = 0; r < ent_ranks; ++r) {
     int64_t first = place->rows ? ent_partition_first(place, r)
                                 : place->bounds[r];
     int64_t end = place->rows ? ent_partition_end(place, r)
                               : place->bounds[r + 1];
-    int64_t start = first * each;
-    int64_t bytes = (end - first) * each;
-    if (start > 0x7fffffff || bytes > 0x7fffffff)
-      ent_ranks_stop("a column looked up across ranks is past 2 GB: not on "
-                     "many ranks yet");
-    counts[r] = (int)bytes;
-    starts[r] = (int)start;
+    counts[r] = (end - first) * each;
+    counts[ent_ranks + r] = first * each;
   }
-  ent_allgatherv_ints(column, counts, starts);
-  free(counts);
-  free(starts);
 }
 
 // A child of a tree that a `for` over distributed entities goes along
@@ -1742,9 +1808,9 @@ void ent_ranks_share_begin(int64_t low, int64_t high) {
   ++ent_calls[6];
 }
 
-void ent_ranks_share_column(void *column, int64_t each) {
+void ent_ranks_share(void) {
   double start = MPI_Wtime();
-  ent_ranks_share_column_untimed(column, each);
+  ent_ranks_give_untimed();
   double end = MPI_Wtime();
   ent_spent[7] += end - start;
   ent_note_place(__builtin_return_address(0), start, end);
@@ -1760,9 +1826,9 @@ void ent_ranks_exchange(int32_t channels) {
   ++ent_calls[8];
 }
 
-void ent_ranks_gather_column(int32_t archetype, void *column, int64_t each) {
+void ent_ranks_gather(void) {
   double start = MPI_Wtime();
-  ent_ranks_gather_column_untimed(archetype, column, each);
+  ent_ranks_give_untimed();
   double end = MPI_Wtime();
   ent_spent[9] += end - start;
   ent_note_place(__builtin_return_address(0), start, end);
