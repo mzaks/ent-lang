@@ -200,8 +200,15 @@ Not everything paid. Asking for ghosts took 28.4 s where gathering whole
 columns took 14.3, at four ranks, where whole columns are small anyway.
 Buffers split by rows were correct and very slow for pointer-chasing reads:
 about 17 rounds of asking a day. Both are in `docs/ranks.md` with their
-numbers. Real multi-machine runs haven't happened yet; the laptop is the
+numbers. Real multi-machine runs hadn't happened yet; the laptop was the
 cluster.
+
+*(Added in December: they have happened since. In November four servers at
+AWS ran the epidemic and beecs on up to 16 ranks over an ordinary network,
+to the same bytes as one process on the laptop. Faster than one of those
+servers they were not: 100 colonies took 49 s on four ranks of one machine
+and 77 s on one rank each of four. The table is in
+[`docs/ranks.md`](../ranks.md#on-several-machines).)*
 
 ## Measured, not explained: the clock
 

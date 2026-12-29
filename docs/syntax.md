@@ -2085,7 +2085,8 @@ distribute Bee by home
 ```
 
 A program built with `tools/ent build --ranks N` runs as several
-processes started by MPI, and says what it says on one. `distribute
+processes started by MPI, on one machine or several, and says what it
+says on one. `distribute
 Component by field`, a top-level declaration, splits the entities that
 have the component over the ranks: by ranges of a whole number, or each
 with the entity its field names. The setup, before `main`'s first

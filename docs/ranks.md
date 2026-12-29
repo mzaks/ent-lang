@@ -2,11 +2,11 @@
 
 A program built with `tools/ent build --ranks N` (or run with `tools/ent
 run --ranks N`) runs as several processes, the ranks, started by MPI
-(`mpirun -n N program`): on the cores of one machine, or later on many
-machines. It says what it says on one process, to the byte: where its
-entities live changes how fast it runs, never what it computes. The design
-and its phases are in the doc "ent-lang on many machines: design (D0)";
-this is what is built (D1 and D2).
+(`mpirun -n N program`): on the cores of one machine, or on several
+machines ([below](#on-several-machines)). It says what it says on one
+process, to the byte: where its entities live changes how fast it runs,
+never what it computes. The design and its phases are in the doc "ent-lang
+on many machines: design (D0)"; this is what is built (D1 and D2).
 
 ## Distributing entities
 
@@ -99,8 +99,17 @@ rank, run on N ranks. No rank ever holds the whole world:
   the system keeps in memory as far as it can and writes to the file past
   that: a world larger than the machine's memory runs, slowly. The
   epidemic with tracing at 1e6 people (1.15 GB) ran in 500 MB so, in
-  203 s instead of 18 s, to the same bytes. (A directory on a disk: one
-  in memory, as /tmp often is, is no help.) The texts that fields hold
+  203 s instead of 18 s, to the same bytes (October 2026; in November
+  300 s instead of 12, and some runs so close to the limit were killed or
+  ended in a bus error). (A directory on a disk: one
+  in memory, as /tmp often is, is no help.) **On btrfs do not
+  rely on it yet:** a world written out for lack of memory may come back
+  without the last writes to some pages, and the program then says other
+  things (Linux 7.2.3, found on 29 December 2026; the bus errors may have
+  been the same). It was so in 11 runs of 11; since the file is made
+  without copy-on-write (devices/world_file.h) in 1 of 21. The cause is
+  not known; other file systems are not tried under such a limit. The
+  texts that fields hold
   (`text` without a capacity) go to a file of their own there too
   (devices/text.c; 1 TB of room, of which only what is written takes
   disk, `ENT_TEXT_FILE_BYTES` for another). A world made for far more
@@ -162,7 +171,10 @@ to the same on any number of ranks:
   rank's entity as it was when the `for` started, as on one process (a
   `for` does not look up a field it writes). Partitions of a process that
   share their rows all finish going through them before any combines what
-  was sent to its own, which the others may look up;
+  was sent to its own, which the others may look up. (So a system that
+  looks up entities by another field than the one its rows are placed by
+  has loops of its own, where one process may go through its rows and the
+  next system's in one loop);
 - sends to entities of any rank: whole numbers added (`+=`, `-=`) or kept
   the least or the most (`min=`, `max=`), which come to the same in any
   order. One to an entity another rank has is posted to that rank, one to
@@ -234,6 +246,56 @@ entities every rank has or outside a `for`, a send to one atomically
 (`ENT_ATOMIC_SENDS=1`) or to a field whose changes are events (with the rank, the row
 and the line of the lowered program), and entities spawned into or gone
 from a distributed archetype after it was placed.
+
+## On several machines
+
+Ranks run on several machines as on one, over an ordinary network. Four
+servers at AWS (c7a.4xlarge, 16 cores and 30 GB each, Open MPI 4 over
+TCP) ran the epidemic and beecs on 1, 2, 4, 8 and 16 ranks, one machine
+after another, as partitions, and with the worlds in files on each
+machine's own disk (10 and 11 November 2026): the bytes of one process
+every time, and the laptop's.
+
+It has not made these two programs faster than one machine (medians of
+three):
+
+| | seconds |
+|---|---|
+| beecs, 100 colonies, one process | 165 |
+| 4 ranks on one machine | 49 |
+| 4 ranks, one a machine | 77 |
+| 16 ranks, four a machine | 68 |
+| epidemic with tracing, 1e6 people, 100 days, one world on one machine's 16 cores | 6.7 |
+| 16 partitions, 16 processes on one machine | 12.4 |
+| 16 partitions over the four machines, 4 threads each | 12.4 |
+
+The ranks wait for each other at the end of every `for`, and over a
+network that takes longer. What several machines give these programs is
+memory: each has its own part of the world. Not tried: more than four
+machines, a fast network (InfiniBand, EFA), a world that no single one of
+the machines could hold.
+
+Where there are many small worlds, not one large one, nothing has to be
+cut: each world is a process of its own, and twice the machines do twice
+the work (examples/warehouse, 14.7, 29.4 and 58.7 worlds a second on one,
+two and four of the same machines).
+
+To run so:
+
+```sh
+tools/ent build program.ent --ranks 16 --partitions -o program
+mpirun --hostfile hosts --map-by node --bind-to none -n 16 ./program
+```
+
+- `hosts` has a line for each machine: its address and `slots=16`.
+- The program, and the files it reads, must be at the same path on every
+  machine (a shared directory is the simplest), and `ssh` from the first
+  to the others must work without a password.
+- A variable goes to every rank with `-x`: `-x ENT_WORLD_DIR=/data`, a
+  directory on each machine's own disk.
+- Open MPI may choose a network the machines cannot reach each other by
+  (a bridge, say). `OMPI_MCA_btl_tcp_if_include` and
+  `OMPI_MCA_oob_tcp_if_include` name the right one, `eth0` for example.
 
 ## Devices
 
