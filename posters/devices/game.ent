@@ -1,0 +1,9 @@
+// Three throws of a die: ent run game.ent
+import console
+import dice
+import score
+
+system say() { put("throw {Dice.throws}: {Dice.last}, score {Score}") }
+
+schedule turn() { throw()  count()  say() }
+main { loop { turn() } until Dice.throws == 3 }

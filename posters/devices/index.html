@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The world stays inside: a one-page design</title>
+<meta name="description" content="Devices: how an ent-lang program draws, reads files and talks to the network, through functions in C, Rust, Mojo or Goose that get values and never the world.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 03</small>The world stays inside</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A program has to draw, make sounds and read files. A <b>device</b> does that, with a few functions in C or another language. <b>They get values. They never get the world.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Why C does not get the world</div>
+<svg role="img" aria-label="Two tables that both hold lines to print, of which the C knew one" width="480" height="106" viewBox="0 0 480 106" style="position: absolute; left: 44px; top: 190px; display: block; overflow: visible"><rect x="0" y="0" width="203" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="8" y="17" fill="#fff" text-anchor="start" style="font: 600 13px Barlow">Print</text><rect x="0" y="27" width="203" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="8" y="44" fill="#15191c" text-anchor="start" style="font: 500 12.5px 'JetBrains Mono', monospace">"hello"</text><rect x="0" y="54" width="203" height="24" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="8" y="71" fill="#15191c" text-anchor="start" style="font: 500 12.5px 'JetBrains Mono', monospace">"day 2"</text><rect x="236" y="0" width="127" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="244" y="17" fill="#fff" text-anchor="start" style="font: 600 13px Barlow">Print</text><rect x="236" y="27" width="127" height="24" fill="#fae0d8" stroke="none" stroke-width="2"/><text x="244" y="44" fill="#15191c" text-anchor="start" style="font: 500 12.5px 'JetBrains Mono', monospace">"day 3"</text><rect x="366" y="0" width="109" height="24" fill="#15191c" stroke="none" stroke-width="2"/><text x="374" y="17" fill="#fff" text-anchor="start" style="font: 600 13px Barlow">another one</text><rect x="366" y="27" width="109" height="24" fill="#fae0d8" stroke="none" stroke-width="2"/><text x="374" y="44" fill="#15191c" text-anchor="start" style="font: 500 12.5px 'JetBrains Mono', monospace">..</text><text x="0" y="100" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">the C went over this table</text><text x="236" y="100" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">and knew nothing of this one</text></svg>
+<div style="position: absolute; left: 544px; top: 186px; width: 236px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">At first C was handed everything. The console walked through the lines to print. Then one of them had a second component. The compiler had made a table of its own for that, <b>and the line never appeared.</b></div>
+<div style="position: absolute; left: 44px; top: 312px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The C was not wrong. It just did not know what the compiler had done in the meantime. Since then no device gets the world.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">So a device has two halves</div>
+<svg role="img" aria-label="A device: a half in ent-lang and a half in C, with a wall between them" width="723" height="92" viewBox="0 0 723 92" style="position: absolute; left: 820px; top: 190px; display: block; overflow: visible"><rect x="0" y="0" width="452" height="84" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="14" y="24" fill="#0a6b86" text-anchor="start" style="font: 600 16px Barlow">the half in ent-lang</text><text x="14" y="48" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">components, uniques and systems, as everywhere.</text><text x="14" y="68" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">The compiler sees all of it.</text><rect x="466" y="-4" width="7" height="92" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="487" y="0" width="236" height="84" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="501" y="24" fill="#15191c" text-anchor="start" style="font: 600 16px Barlow">the half in C</text><text x="501" y="48" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">a few functions. Numbers and</text><text x="501" y="68" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">texts in, one value out.</text></svg>
+<div style="position: absolute; left: 820px; top: 296px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Your program uses the left half: it reads <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Keys.right</span> and calls <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">put(..)</span>. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">import window</span> brings both halves along. 20 such devices come with ent-lang, from the clock to SQLite.</div>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A key on its way to Pac-Man, and the picture on its way back</div>
+<svg role="img" aria-label="The way of a key from raylib over the wall into the program, and of a drawing back" width="1499" height="202" viewBox="0 0 1499 202" style="position: absolute; left: 44px; top: 436px; display: block; overflow: visible"><rect x="0" y="0" width="300" height="196" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="14" y="24" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">raylib</text><text x="286" y="24" fill="#50595f" text-anchor="end" style="font: 400 14px Barlow">a library in C</text><rect x="312" y="0" width="336" height="196" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="326" y="24" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">window.c</text><text x="634" y="24" fill="#50595f" text-anchor="end" style="font: 400 14px Barlow">the half in C</text><rect x="676" y="0" width="410" height="196" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="690" y="24" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">window.ent</text><text x="1072" y="24" fill="#50595f" text-anchor="end" style="font: 400 14px Barlow">the half in ent-lang</text><rect x="1098" y="0" width="401" height="196" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="1112" y="24" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">pacman.ent</text><text x="1485" y="24" fill="#50595f" text-anchor="end" style="font: 400 14px Barlow">your program</text><rect x="658" y="-6" width="8" height="208" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="14" y="46" width="272" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="150.0" y="70" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">IsKeyDown(262)</text><rect x="326" y="46" width="308" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="480.0" y="70" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">ent_window_key_down(262)</text><rect x="690" y="46" width="382" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="881.0" y="70" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">Keys.right = key_down(262)</text><rect x="1112" y="46" width="373" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="1298.5" y="70" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">if Keys.right { Pac.want = .. }</text><rect x="14" y="132" width="272" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="150.0" y="156" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">DrawCircleSector(..)</text><rect x="326" y="132" width="308" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="480.0" y="156" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">ent_window_sector(x, y, ..)</text><rect x="690" y="132" width="382" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="881.0" y="156" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">extern proc sector(x: f32, y: f32, ..)</text><rect x="1112" y="132" width="373" height="38" fill="#fff" stroke="none" stroke-width="2"/><text x="1298.5" y="156" fill="#15191c" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">sector(x, y, 14.0, .., 0xffff00)</text><line x1="288" y1="65" x2="319.0" y2="65.0" stroke="#d1431c" stroke-width="3"/><polygon points="324,65 316.8,61.5 316.8,68.5" fill="#d1431c"/><line x1="324" y1="151" x2="293.0" y2="151.0" stroke="#0a6b86" stroke-width="3"/><polygon points="288,151 295.2,154.5 295.2,147.5" fill="#0a6b86"/><line x1="636" y1="65" x2="683.0" y2="65.0" stroke="#d1431c" stroke-width="3"/><polygon points="688,65 680.8,61.5 680.8,68.5" fill="#d1431c"/><line x1="688" y1="151" x2="641.0" y2="151.0" stroke="#0a6b86" stroke-width="3"/><polygon points="636,151 643.2,154.5 643.2,147.5" fill="#0a6b86"/><line x1="1074" y1="65" x2="1105.0" y2="65.0" stroke="#d1431c" stroke-width="3"/><polygon points="1110,65 1102.8,61.5 1102.8,68.5" fill="#d1431c"/><line x1="1110" y1="151" x2="1079.0" y2="151.0" stroke="#0a6b86" stroke-width="3"/><polygon points="1074,151 1081.2,154.5 1081.2,147.5" fill="#0a6b86"/><text x="480" y="104" fill="#d1431c" text-anchor="middle" style="font: 600 14px Barlow">one value goes in: true</text><text x="881" y="104" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">once a frame, when begin() runs</text><text x="1298" y="104" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">a system like any other</text><text x="480" y="188" fill="#0a6b86" text-anchor="middle" style="font: 600 14px Barlow">six numbers come out</text><text x="881" y="188" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">only says what the C is called with</text><text x="1298" y="188" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">a yellow circle with a mouth</text></svg>
+<div style="position: absolute; left: 44px; top: 652px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 662px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A device of your own takes two files</div>
+<div style="position: absolute; left: 44px; top: 710px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">// dice.ent
+unique Dice {
+  last: i32, throws: i32
+}
+<b style="color: #d1431c">extern proc</b> throw_die() -> i32
+
+system throw() {
+  Dice.last = throw_die()
+  Dice.throws += 1
+}</div>
+<div style="position: absolute; left: 414px; top: 710px; width: 366px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">// dice.c
+#include "ent_extern.h"
+#include &lt;sys/random.h>
+
+int32_t <b style="color: #d1431c">ent_dice_throw_die</b>(void) {
+  unsigned char byte;
+  ..   // ask the machine
+  return byte % 6 + 1;
+}
+&nbsp;</div>
+<div style="position: absolute; left: 820px; top: 662px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">fn or proc: what you promise</div>
+<div style="position: absolute; left: 820px; top: 710px; width: 356px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">extern fn noise(x: f32) -> f32</div>
+<div style="position: absolute; left: 1187px; top: 710px; width: 356px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">extern proc throw_die() -> i32</div>
+<div style="position: absolute; left: 820px; top: 752px; width: 356px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>It only computes.</b> The same in, the same out. The compiler may call it on all cores, or not at all if nobody needs the result.</div>
+<div style="position: absolute; left: 1187px; top: 752px; width: 356px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>It does something,</b> or answers differently each time. It is called where you wrote it, one call after the other.</div>
+<div style="position: absolute; left: 820px; top: 822px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">warning: extern fn 'dice.throw_die' cannot be checked: its C calls getentropy().
+error: .. gave 4 and then 6 when called twice with ()</div>
+<div style="position: absolute; left: 820px; top: 884px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A wrong promise is noticed. The first at every build, the second as it runs, with <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--check-externs</span>.</div>
+<div style="position: absolute; left: 44px; top: 918px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 926px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Many at once</div>
+<div style="position: absolute; left: 44px; top: 962px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A game with 382,000 entities took 15 ms a frame with a call for each shape. With all shapes in one <b>buffer</b>: 6.4 ms. C gets the number of rows, and a list for each field.</div>
+<div style="position: absolute; left: 430px; top: 926px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">C, Rust, Mojo or Goose</div>
+<div style="position: absolute; left: 430px; top: 962px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">C and Rust need nearly the same time. For a small sum per entity a <b>fn in ent-lang</b> was almost four times as fast, as it becomes part of the loop.</div>
+<div style="position: absolute; left: 806px; top: 926px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Tested without it</div>
+<div style="position: absolute; left: 806px; top: 962px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">No die is needed to test the rule. The test writes <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Dice.last = 6</span> and runs the system that counts. It cannot tell the difference.</div>
+<div style="position: absolute; left: 1182px; top: 926px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What nobody checks</div>
+<div style="position: absolute; left: 1182px; top: 962px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">C can still crash, write past its list or take a second. Then the whole program crashes or waits. The wall keeps the world tidy. It is not a prison.</div>
+<div style="position: absolute; left: 44px; top: 1072px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The die is a small program that runs, and both messages about it are real, shortened. The way of the key is that of examples/pacman.ent. The game was measured in October 2026, the languages in November.</div>
+<a class="hot" href="#world" aria-label="More on: Why C does not get the world" style="left: 34px; top: 130px; width: 756px; height: 238px"></a>
+<a class="hot" href="#halves" aria-label="More on: So a device has two halves" style="left: 810px; top: 130px; width: 743px; height: 238px"></a>
+<a class="hot" href="#way" aria-label="More on: A key on its way to Pac-Man" style="left: 34px; top: 376px; width: 1519px; height: 270px"></a>
+<a class="hot" href="#own" aria-label="More on: A device of your own" style="left: 34px; top: 656px; width: 756px; height: 256px"></a>
+<a class="hot" href="#promise" aria-label="More on: fn or proc" style="left: 810px; top: 656px; width: 743px; height: 256px"></a>
+<a class="hot" href="#buffer" aria-label="More on: Many at once" style="left: 34px; top: 922px; width: 374px; height: 146px"></a>
+<a class="hot" href="#language" aria-label="More on: C, Rust, Mojo or Goose" style="left: 420px; top: 922px; width: 374px; height: 146px"></a>
+<a class="hot" href="#test" aria-label="More on: Tested without it" style="left: 796px; top: 922px; width: 374px; height: 146px"></a>
+<a class="hot" href="#limits" aria-label="More on: What nobody checks" style="left: 1172px; top: 922px; width: 381px; height: 146px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-world" data-about="What went wrong in the first days, and what was learned from it.">
+<h2>Why C does not get the world</h2>
+<p>The compiler keeps entities in tables, one for each combination of components. Whoever has only a <code>Print</code> is in one table. Whoever has a <code>Print</code> and something else is in another. If you add a component somewhere, a table may appear that was not there yesterday.</p>
+<p>The first console was a system written in C. It got the whole world and went over the table it knew. It said nothing when lines were missing, because it could not know that there were more.</p>
+<h3>What else would be lost</h3>
+<ul><li><b>Order and threads.</b> The compiler looks up what each system reads and writes, and decides from that what may run at the same time. It cannot look into C that may touch everything.</li>
+<li><b>Layout.</b> It could not move a field elsewhere without breaking some C.</li></ul>
+<h3>The way that is still open</h3>
+<p>A system can still be written in C, as <code>extern system</code>, and then it does get the world. Saving a world uses that, because it has to see every byte. It is not meant for anything else.</p>
+<p class="on">Read on: <a href="../things/">A thing is what it has</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/devlog/04-devices.md">how devices came about</a></p>
+</section>
+<section class="topic" id="topic-halves" data-about="One the compiler understands, and one it only calls.">
+<h2>So a device has two halves</h2>
+<p>Take the console. To the program it is a component, two systems and a function:</p>
+<pre>component Print { line: text } capacity 1024
+extern proc put(line: text)
+extern proc flush()
+
+system write() {
+  for p: Print { put(p.line) }
+  flush()
+}</pre>
+<p>The loop over the lines is in ent-lang. So it finds every one of them, whatever else their entity has. C gets one line at a time.</p>
+<h3>What comes with ent-lang</h3>
+<table><thead><tr><th>For</th><th>Devices</th></tr></thead><tbody>
+<tr><td>screen and sound</td><td>window, scene, mesh, pictures, sound</td></tr>
+<tr><td>the machine</td><td>clock, console, files, processes, secrets</td></tr>
+<tr><td>the network</td><td>http, serve, websocket</td></tr>
+<tr><td>data and text</td><td>sqlite, text, regex, xml, js, hashes</td></tr>
+<tr><td>the program itself</td><td>world (save and load)</td></tr></tbody></table>
+<p>Many of them stand on a library that others have written: raylib, libcurl, SQLite, QuickJS. That is the other reason for devices. Nobody wants to write those again.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/modules.md">modules and devices</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices">all devices</a> · <a href="../programs/">One world, many programs</a></p>
+</section>
+<section class="topic" id="topic-way" data-about="Press it, and see when the program notices.">
+<h2>A key on its way to Pac-Man</h2>
+<div class="try"><div class="row"><button type="button" id="key" aria-pressed="false">Hold the right arrow key</button><button type="button" id="frame">Next frame</button></div>
+<table><thead><tr><th>Where</th><th>What it says</th></tr></thead><tbody>
+<tr><td><code>IsKeyDown(262)</code></td><td id="w-lib">false</td></tr>
+<tr><td><code>Keys.right</code></td><td id="w-keys">false</td></tr>
+<tr><td><code>Pac.want</code></td><td id="w-want">Way.Left</td></tr></tbody></table>
+<output id="w-say" aria-live="polite">Frame 1. Hold the key first, then go on to the next frame.</output></div>
+<h3>Why ask only once a frame?</h3>
+<p><code>begin()</code> asks for all keys at the start of the frame and writes them down in <code>Keys</code>. After that nothing changes until the next frame. If ten systems look at <code>Keys.right</code>, all ten see the same.</p>
+<h3>The way back</h3>
+<pre>void ent_window_sector(float x, float y, float radius, float from, float to,
+                       int32_t color) {
+  DrawCircleSector(..);
+}</pre>
+<p>The C does not know that this is Pac-Man. The program does not know that it is raylib.</p>
+<h3>Not in a saved game</h3>
+<p><code>Keys</code> and <code>Window</code> are <code>transient</code>: they belong to the machine. If you load a game, the keys are those you hold now, not those from yesterday.</p>
+<h3>The same in the browser</h3>
+<p>Pac-Man also runs as a web page. Only what lies left of the red line is built differently there.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/window.ent">window.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices/window.c">window.c</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pacman.ent">pacman.ent</a> · <a href="../step/">One step after another</a></p>
+</section>
+<section class="topic" id="topic-own" data-about="A die, from both sides.">
+<h2>A device of your own takes two files</h2>
+<pre>unique Dice { last: i32, throws: i32 }
+
+extern proc throw_die() -&gt; i32
+
+system throw() {
+  Dice.last = throw_die()
+  Dice.throws += 1
+}</pre>
+<pre>#include "ent_extern.h"
+#include &lt;sys/random.h&gt;
+#include &lt;unistd.h&gt;
+
+int32_t ent_dice_throw_die(void) {
+  unsigned char byte = 255;
+  while (byte &gt;= 252)            // so that 1 to 6 are equally likely
+    if (getentropy(&amp;byte, 1)) return 0;
+  return byte % 6 + 1;
+}</pre>
+<p>The function is called <code>ent_</code>, then the module, then its name. <code>ent run game.ent</code> finds <code>dice.c</code> next to <code>dice.ent</code> and compiles it as well:</p>
+<pre>throw 1: 1, score 1
+throw 2: 6, score 11
+throw 3: 3, score 14</pre>
+<h3>If the two do not fit together</h3>
+<p><code>ent_extern.h</code> is made anew from <code>dice.ent</code> for each build. If the C gives back a <code>float</code>, it does not compile:</p>
+<pre>dice.c:7:7: error: conflicting types for 'ent_dice_throw_die'; have 'float(void)'</pre>
+<h3>If it needs a library</h3>
+<p>Write what to link into <code>dice.link</code>, such as <code>-lsqlite3</code>. If it is not C, <code>dice.build</code> holds the command that builds it.</p>
+<h3>Would random numbers not be useful in a simulation?</h3>
+<p>Yes, but not these. Nobody can play the same game twice with them. A simulation computes its random numbers from a seed, in ent-lang.</p>
+<p class="on">Read on: <a href="dice.ent">dice.ent</a> · <a href="dice.c">dice.c</a> · <a href="game.ent">game.ent</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-promise" data-about="One word decides what the compiler may do with a call.">
+<h2>fn or proc: what you promise</h2>
+<table><thead><tr><th></th><th>extern fn</th><th>extern proc</th></tr></thead><tbody>
+<tr><td>may</td><td>compute with what it is given</td><td>print, draw, wait, remember things</td></tr>
+<tr><td>is called</td><td>as often and wherever it suits the compiler</td><td>exactly where and as often as you wrote it</td></tr>
+<tr><td>in a loop</td><td>on many cores at once</td><td>on one, entity by entity, in order</td></tr>
+<tr><td>its system</td><td>can become one loop with others</td><td>keeps its place in the schedule</td></tr></tbody></table>
+<h3>When it is built</h3>
+<p>We declared the die as a <code>fn</code>, on purpose. The compiler reads what became of the C, also of Rust, and of Mojo and Goose if they show it:</p>
+<pre>dice.ent:7:11: warning: extern fn 'dice.throw_die' cannot be checked:
+  its C (ent_dice_throw_die in dice.c) calls getentropy(). Mark its C
+  ENT_SAME_RESULT where its result depends on its arguments alone,
+  else declare it 'extern proc'</pre>
+<h3>When it runs</h3>
+<p>With <code>ent build --check-externs</code> each fn is called twice and the answers are compared:</p>
+<pre>dice.ent:7:11: error: extern fn 'dice.throw_die' gave 4 and then 6 when
+  called twice with (): a fn gives the same result for the same arguments.</pre>
+<p>This finds only what happens with the values of that run. And it does not notice a <code>fn</code> that secretly prints something but gives the right number.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#extern-fns-and-procs">extern fns and procs</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/devlog/11-other-languages-and-v0-1.md">checked instead of trusted</a></p>
+</section>
+<section class="topic" id="topic-buffer" data-about="One call for all, instead of one for each.">
+<h2>Many at once: a buffer</h2>
+<pre>transient buffer Shapes {
+  x: f32, y: f32, w: f32, h: f32, color: i32, round: bool
+} capacity 16384
+extern proc draw_shapes(them: Shapes)</pre>
+<pre>void ent_window_draw_shapes(int32_t count, const float *x, const float *y, ..)</pre>
+<p>A loop fills the rows, on all cores, and in the order of the entities. Then one call hands them over. The call copies nothing: C reads the rows where they lie.</p>
+<h3>Measured</h3>
+<table><thead><tr><th>a frame of the game swarm, 382,000 entities</th><th>a call each</th><th>as a buffer</th></tr></thead><tbody>
+<tr><td>all cores</td><td>15 ms</td><td>6.4 ms</td></tr><tr><td>one core</td><td>33.5 ms</td><td>24 ms</td></tr></tbody></table>
+<p>The calls themselves were not the worst of it. A loop that calls a <code>proc</code> has to run on one core.</p>
+<h3>In the other direction</h3>
+<pre>extern proc read_file(name: text[126], into: mut Bytes)</pre>
+<p>With <code>mut</code>, C may fill the rows. That is how a file, a picture or an answer from the network comes in.</p>
+<p class="on">Read on: <a href="../places/#buffer">a list that is filled</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/devlog/04-devices.md">the numbers</a></p>
+</section>
+<section class="topic" id="topic-language" data-about="Whatever can make a function that C could call.">
+<h2>C, Rust, Mojo or Goose</h2>
+<pre>uint64_t ent_dev_mix(uint64_t x)                         // C
+#[no_mangle] pub extern "C" fn ent_rustdev_mix(x: u64) -&gt; u64   // Rust
+@export("ent_mojodev_mix")                               # Mojo
+def mix(x: UInt64) abi("C") -&gt; UInt64:
+export "goose_mix" fn mix(x: u64) -&gt; u64                 // Goose</pre>
+<h3>How fast</h3>
+<p>The same functions in four languages, on one core, in milliseconds:</p>
+<table><thead><tr><th></th><th>ent-lang</th><th>C</th><th>Rust</th><th>Goose</th></tr></thead><tbody>
+<tr><td>a small sum, for a million entities</td><td>0.24</td><td>0.89</td><td>0.89</td><td>1.00</td></tr>
+<tr><td>read a million numbers from text</td><td>4.8</td><td>2.7</td><td>2.5</td><td>2.6</td></tr>
+<tr><td>blur a picture, 2048 × 2048</td><td>14.6</td><td>6.7</td><td>7.8</td><td>8.0</td></tr></tbody></table>
+<p>For each entity ent-lang is ahead, because the function becomes part of the loop. Over the bytes of a file or a picture it was about half as fast as the others. Mojo was not part of this comparison.</p>
+<h3>So which one?</h3>
+<ol><li>First ent-lang. There is nothing to connect, and the compiler sees all of it.</li>
+<li>Otherwise the language in which it exists already. Rust for a crate, C for a system library.</li>
+<li>Mojo for a kernel of your own on the graphics card.</li></ol>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/devlog/12-goose-and-device-languages.md">the comparison</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/rust/src/lib.rs">a device in Rust</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/mojo/mojodev.mojo">in Mojo</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/goose/goosedev.goose">in Goose</a> · <a href="../card/">The same loop on the card</a></p>
+</section>
+<section class="topic" id="topic-test" data-about="What the device would say is data, so the test says it.">
+<h2>Tested without it</h2>
+<pre>system count() {
+  Score += if Dice.last == 6 { 10 } else { Dice.last }
+}</pre>
+<pre>test "a six counts ten" {
+  given { Dice.last = 6 }
+  when { run count() }
+  then { assert Score == 10 }
+}</pre>
+<p>The system <code>throw</code> is not run at all. Nobody has to build a pretend die and pass it in.</p>
+<p>It works like that with keys as well: <code>Keys.right = true</code>, and Pac-Man wants to go right, without a window.</p>
+<h3>When a whole device should be replaced</h3>
+<p>The web crawler does it. Its schedule can take <code>mock.ent</code> in place of the network. That has the same components, and answers from a made-up web site.</p>
+<h3>And the C?</h3>
+<p>These tests say nothing about it. Whether the die really gives 1 to 6 has to be tested by throwing it.</p>
+<p class="on">Read on: <a href="score_test.ent">score_test.ent</a> · <a href="../break/">Try to break it</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/http/mock.ent">mock.ent</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="C stays C.">
+<h2>What nobody checks</h2>
+<ul><li><b>It can crash.</b> It runs in the same process. A wild pointer brings the program down, and in the worst case it writes into the world after all.</li>
+<li><b>It can keep a pointer.</b> The rows of a buffer are lent for the call. Whoever still reads them later reads something else.</li>
+<li><b>It can take long.</b> Then the tick waits. A device for slow things begins in one call and is asked in another.</li>
+<li><b>It can remember things.</b> A saved world knows nothing of open files or connections. After loading they have to be opened again.</li>
+<li><b>It can differ from machine to machine.</b> So what a device says is input. What the program makes of it stays the same.</li></ul>
+<h3>Why it is still worth it</h3>
+<p>There is little of it, and you know where. If a health value is wrong, you need not search the C for it, as long as the C keeps to its own memory. The systems that can have written it are the ones the compiler lists.</p>
+<p class="on">Read on: <a href="../later/">Look ma, no async/await</a> · <a href="../same/">Same input, same bytes</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#extern-fns-and-procs">extern fns and procs</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="devices.js"></script>
+</body>
+</html>

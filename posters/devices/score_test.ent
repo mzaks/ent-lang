@@ -1,0 +1,10 @@
+// The rule without the die: nobody throws, the test puts the number there.
+//   ent test score_test.ent
+import dice
+import score
+
+test "a six counts ten" {
+  given { Dice.last = 6 }
+  when { run count() }
+  then { assert Score == 10 }
+}
