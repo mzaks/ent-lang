@@ -1,0 +1,34 @@
+// What a thing is, and the ways to say "one of these"
+// (the one-page design "A thing is what it has").
+import console
+default_capacity 64
+
+component Pos { x: f32 }
+component Walking { pace: f32 }
+component Burning { left: f32 }
+unique Broken: i32
+
+world {
+  spawn { Pos { x: 0.0 }, Walking { pace: 1.0 } }
+  spawn { Pos { x: 5.0 }, Burning { left: 2.0 } }
+  spawn { Pos { x: 9.0 }, Walking { pace: 2.0 }, Burning { left: 2.0 } }
+  spawn { Pos { x: 7.0 } }
+}
+system walk() { for p: mut Pos, w: Walking { p.x += w.pace } }
+system burn() {
+  for e, b: mut Burning {
+    b.left -= 1.0
+    if b.left <= 0.0 { e.remove(Burning) }
+  }
+}
+// Said as a rule: nobody walks and burns at once.
+system one_of_them() { for with Walking, Burning { Broken += 1 } }
+system tell() {
+  for p: Pos, optional w: Walking, optional b: Burning {
+    if let left = b.left { put("{p.x} burns for {left}") }
+    if let pace = w.pace { put("{p.x} walks at {pace}") }
+  }
+  put("against the rule: {Broken}")
+}
+schedule frame() { walk() burn() one_of_them() tell() }
+main { frame() }

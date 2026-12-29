@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A thing is what it has: a one-page design</title>
+<meta name="description" content="How ent-lang describes things: entities, components, tags, uniques and enums. Why an entity is a product type, and four ways to say one of several without a sum type.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 01</small>A thing is what it has</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A foe has a place and health and a road to walk. That is an “and”, and <span style="white-space: nowrap">ent-lang</span> is built on it. <b>For “or” there is no type of its own. There are four ways to say it.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A foe is a number, and what belongs to it</div>
+<svg role="img" aria-label="Entity 17 with five components" width="736" height="54" viewBox="0 0 736 54" style="position: absolute; left: 44px; top: 188px; display: block; overflow: visible"><text x="0" y="33" fill="#15191c" text-anchor="start" style="font: 500 16px 'JetBrains Mono', monospace">entity 17</text><rect x="104" y="0" width="114" height="54" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="161.0" y="22" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">Foe</text><text x="161.0" y="43" fill="#fff" text-anchor="middle" style="font: 500 11.5px 'JetBrains Mono', monospace">breed: Runner</text><rect x="222" y="0" width="120" height="54" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="282.0" y="22" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">At</text><text x="282.0" y="43" fill="#fff" text-anchor="middle" style="font: 500 11.5px 'JetBrains Mono', monospace">x: 4.0  y: 2.6</text><rect x="346" y="0" width="148" height="54" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="420.0" y="22" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">Walk</text><text x="420.0" y="43" fill="#fff" text-anchor="middle" style="font: 500 11.5px 'JetBrains Mono', monospace">leg: 1  far: 144.6</text><rect x="498" y="0" width="146" height="54" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="571.0" y="22" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">Health</text><text x="571.0" y="43" fill="#fff" text-anchor="middle" style="font: 500 11.5px 'JetBrains Mono', monospace">hp: 9.3  full: 21.3</text><rect x="648" y="0" width="92" height="54" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="694.0" y="22" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">Chill</text><text x="694.0" y="43" fill="#fff" text-anchor="middle" style="font: 500 11.5px 'JetBrains Mono', monospace">left: 0.4</text></svg>
+<div style="position: absolute; left: 44px; top: 254px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The cards are <b>components</b>: small groups of fields. The number is the <b>entity</b>. It holds nothing itself, it only says which cards belong together. A foe is Foe <b>and</b> At <b>and</b> Walk <b>and</b> Health <b>and</b> Chill. Computer science calls that a <b>product type</b>.</div>
+<div style="position: absolute; left: 44px; top: 330px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">You never declare which cards go together. You spawn a thing with them, and the compiler makes a table for its kind.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">You ask for the cards you need</div>
+<div style="position: absolute; left: 820px; top: 188px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">spawn {
+  Foe { breed: breeds[breed] },  At { x: -1.0, y: 2.0 },
+  Walk { leg: 0, far: 0.0 },     Health { hp: hp, full: hp },
+  Chill { left: 0.0 }
+}
+for a: <b style="color: #d1431c">At</b>, c: mut <b style="color: #d1431c">Chill</b> { .. }   // the frost, for whoever has both</div>
+<div style="position: absolute; left: 820px; top: 340px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The frost does not ask whether it is a foe. Whatever has a place and can be cold gets cold.</div>
+<div style="position: absolute; left: 44px; top: 388px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 398px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">And how do I say “or”?</div>
+<div style="position: absolute; left: 420px; top: 406px; width: 1120px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Many languages have a type for it: a value is a circle <b>or</b> a square. It is called a sum type, and ent-lang has none. Ask first which “or” you mean.</div>
+<div style="position: absolute; left: 44px; top: 452px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">One of a few names</div>
+<div style="position: absolute; left: 44px; top: 492px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">enum Kind { Arrow, Cannon, Frost }
+
+component Tower {
+  kind: <b style="color: #d1431c">Kind</b>, cool: f32
+}</div>
+<div style="position: absolute; left: 44px; top: 614px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">An <b>enum</b> is a name out of a list, one byte. It has no fields of its own. A Kind is not a number and not another enum.</div>
+<div style="position: absolute; left: 430px; top: 452px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Each name has its numbers</div>
+<div style="position: absolute; left: 430px; top: 492px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">table towers[<b style="color: #d1431c">Kind</b>] {
+  cost: i32, reach: f32
+} = [ Arrow: { .. },
+  Cannon: { .. }, Frost: { .. } ]
+towers[t.kind].reach</div>
+<div style="position: absolute; left: 430px; top: 614px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>table</b> with a row for each name. Add a fourth tower, and the program does not compile until it has a row.</div>
+<div style="position: absolute; left: 806px; top: 452px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Really different things</div>
+<div style="position: absolute; left: 806px; top: 492px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">component Shell { x: f32, .. }
+component Blast { r: f32, .. }
+
+for s: <b style="color: #d1431c">Shell</b> { .. }   // flies
+for b: <b style="color: #d1431c">Blast</b> { .. }   // fades</div>
+<div style="position: absolute; left: 806px; top: 614px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Then they are <b>different entities</b>. A shell that lands is destroyed and spawns a blast. No loop has to ask which one it has.</div>
+<div style="position: absolute; left: 1182px; top: 452px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It comes and goes</div>
+<div style="position: absolute; left: 1182px; top: 492px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">component Burning { left: f32 }
+
+e.<b style="color: #d1431c">add</b>(Burning { left: 2.0 })
+for b: mut Burning { .. }
+e.<b style="color: #d1431c">remove</b>(Burning)</div>
+<div style="position: absolute; left: 1182px; top: 614px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Then it is a <b>component</b> that is given and taken. Its fields are there as long as it burns, and only then.</div>
+<div style="position: absolute; left: 44px; top: 706px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 716px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What you lose, and what you get</div>
+<div style="position: absolute; left: 44px; top: 764px; width: 214px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b style="color: #d1431c">Nobody checks “only one”</b></div>
+<div style="position: absolute; left: 262px; top: 764px; width: 520px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A thing can walk and burn at once. If it must not, a small system can look for it.</div>
+<div style="position: absolute; left: 44px; top: 806px; width: 214px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b style="color: #d1431c">No match</b></div>
+<div style="position: absolute; left: 262px; top: 806px; width: 520px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">An if over an enum may forget a case, and nobody says so. A table may not.</div>
+<div style="position: absolute; left: 44px; top: 848px; width: 214px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b style="color: #0a6b86">But both at once is easy</b></div>
+<div style="position: absolute; left: 262px; top: 848px; width: 520px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Burning, walking and frozen are three cards, in any mix.</div>
+<div style="position: absolute; left: 44px; top: 890px; width: 214px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b style="color: #0a6b86">And new cases cost no edits</b></div>
+<div style="position: absolute; left: 262px; top: 890px; width: 520px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Poison is one more component and one more system.</div>
+<div style="position: absolute; left: 820px; top: 716px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What the “or” costs in a loop</div>
+<div style="position: absolute; left: 820px; top: 758px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A million things, one in a hundred burns. Microseconds to visit those that do, on one core.</div>
+<div style="position: absolute; left: 820px; top: 789px; width: 330px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">An enum field, and the loop asks everyone</div>
+<div style="position: absolute; left: 1150px; top: 786px; width: 300.0px; height: 24px; background: #d1431c"></div>
+<div style="position: absolute; left: 1458.0px; top: 789px; width: 80px; font: 400 13px/17px Barlow; font-size: 15px"><b>67</b></div>
+<div style="position: absolute; left: 820px; top: 818px; width: 330px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">Burning given with add, and stored in place</div>
+<div style="position: absolute; left: 1150px; top: 815px; width: 288.7685766477174px; height: 24px; background: #d1431c"></div>
+<div style="position: absolute; left: 1446.7685766477175px; top: 818px; width: 80px; font: 400 13px/17px Barlow; font-size: 15px"><b>65</b></div>
+<div style="position: absolute; left: 820px; top: 847px; width: 330px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">Burning from the start, a kind of its own</div>
+<div style="position: absolute; left: 1150px; top: 844px; width: 3px; height: 24px; background: #0a6b86"></div>
+<div style="position: absolute; left: 1161px; top: 847px; width: 80px; font: 400 13px/17px Barlow; font-size: 15px"><b>0.56</b></div>
+<div style="position: absolute; left: 820px; top: 876px; width: 330px; font: 400 13px/17px Barlow; font-size: 15px; white-space: nowrap">Burning marked apart, given with add</div>
+<div style="position: absolute; left: 1150px; top: 873px; width: 3px; height: 24px; background: #0a6b86"></div>
+<div style="position: absolute; left: 1161px; top: 876px; width: 80px; font: 400 13px/17px Barlow; font-size: 15px"><b>0.56</b></div>
+<div style="position: absolute; left: 820px; top: 908px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">apart</span> is not free: to give it moves the entity. Good for few and seldom, not for what changes in every frame.</div>
+<div style="position: absolute; left: 44px; top: 952px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 962px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">There is only one</div>
+<div style="position: absolute; left: 44px; top: 1000px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>unique</b> Gold: i32<br>What exists once needs no entity. You write Gold += 5.</div>
+<div style="position: absolute; left: 430px; top: 962px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It is only a mark</div>
+<div style="position: absolute; left: 430px; top: 1000px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>tag</b> Root<br>A component without fields. The question is only: has it, or not?</div>
+<div style="position: absolute; left: 806px; top: 962px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Maybe it has it</div>
+<div style="position: absolute; left: 806px; top: 1000px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>optional</b> b: Burning<br>The loop visits everyone. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">if let</span> asks before it reads.</div>
+<div style="position: absolute; left: 1182px; top: 962px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It means another one</div>
+<div style="position: absolute; left: 1182px; top: 1000px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">who: <b>entity</b><br>A field can hold the number of another entity, or <b>none</b>.</div>
+<div style="position: absolute; left: 44px; top: 1078px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Code from examples/towers.ent, a tower defence game, shortened where it says “..”. Burning is made up for this page and runs in thing.ent. Measured on 29 December 2026 on a Ryzen AI 9 HX 370.</div>
+<a class="hot" href="#entity" aria-label="More on: A foe is a number" style="left: 34px; top: 130px; width: 756px; height: 252px"></a>
+<a class="hot" href="#ask" aria-label="More on: You ask for the cards you need" style="left: 810px; top: 130px; width: 743px; height: 252px"></a>
+<a class="hot" href="#enum" aria-label="More on: One of a few names" style="left: 34px; top: 448px; width: 374px; height: 252px"></a>
+<a class="hot" href="#table" aria-label="More on: Each name has its numbers" style="left: 420px; top: 448px; width: 374px; height: 252px"></a>
+<a class="hot" href="#kinds" aria-label="More on: Really different things" style="left: 796px; top: 448px; width: 374px; height: 252px"></a>
+<a class="hot" href="#comes" aria-label="More on: It comes and goes" style="left: 1172px; top: 448px; width: 381px; height: 252px"></a>
+<a class="hot" href="#sum" aria-label="More on: What you lose, and what you get" style="left: 34px; top: 710px; width: 756px; height: 236px"></a>
+<a class="hot" href="#cost" aria-label="More on: What the “or” costs in a loop" style="left: 810px; top: 710px; width: 743px; height: 236px"></a>
+<a class="hot" href="#rest" aria-label="More on: One, marks, maybe and links" style="left: 34px; top: 956px; width: 1519px; height: 114px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-entity" data-about="Entities, components, and why that is a product type.">
+<h2>A foe is a number, and what belongs to it</h2>
+<p>A component is a group of fields with a name:</p>
+<pre>component At { x: f32, y: f32 }
+component Health { hp: f32, full: f32 }</pre>
+<p>An entity is an id. It has no fields and no class. What it <em>is</em> follows from which components it has.</p>
+<h3>Why “product”?</h3>
+<p>Count the values. If A can be 3 things and B can be 4, then “A and B” can be 3 × 4 = 12. That is why an “and” is called a product. “A or B” can be 3 + 4 = 7, and is called a sum.</p>
+<h3>How it is stored</h3>
+<p>Entities with the same components are one kind, an <b>archetype</b>. Each kind has a table, and each field is a column in it. A system that needs only <code>At</code> reads only those columns.</p>
+<h3>You need not declare the kinds</h3>
+<p>The compiler sees every <code>spawn</code> in the program and so knows all kinds there can be. How many of each fit is said by <code>capacity</code>, or by <code>default_capacity</code> for all.</p>
+<p class="on">Read on: <a href="../memory/">what this looks like in memory</a> · <a href="../data/">The data is the API</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+<section class="topic" id="topic-ask" data-about="A system names components, not kinds.">
+<h2>You ask for the cards you need</h2>
+<pre>system frost() {
+  for a: At, c: mut Chill { .. }
+}</pre>
+<p>This runs for everything that has a place and can be cold. Today those are the foes. If something else gets both components tomorrow, it is included, and <code>frost</code> does not change.</p>
+<h3>And who has not</h3>
+<pre>for e with Health without Burning { .. }</pre>
+<p><code>with</code> asks without reading, <code>without</code> leaves out.</p>
+<h3>This is not inheritance</h3>
+<p>A class hierarchy makes you decide early: is a burning tower a tower or a burning thing? Here it is both, and nobody had to foresee it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-and-queries">systems and queries</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers.ent</a></p>
+</section>
+<section class="topic" id="topic-enum" data-about="An enum is a name, without data.">
+<h2>One of a few names</h2>
+<pre>enum State { Playing, Won, Lost }
+unique Game { state: State, wave: i32 }
+
+schedule frame() {
+  walk() run_if Game.state == State.Playing
+}</pre>
+<ul><li>It is stored in one byte and may have up to 256 names.</li><li>It is a type of its own. <code>m.doing = 2</code> does not compile, and neither does a name that is not in the list.</li><li>In a text, <code>"{Game.state}"</code> gives the name.</li><li>A field nobody sets starts as the first name.</li></ul>
+<h3>What it cannot do</h3>
+<p>A name brings no fields along. In Rust, <code>Walking { dx, dy }</code> could be one of the cases. Here the fields go into a component or a table, see the parts next to this one.</p>
+<h3>Watch out</h3>
+<p><code>n as Kind</code> makes a name out of a number. If no name has that number, you get a value that is equal to none of them. It does not stop the program.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#enums">enums</a></p>
+</section>
+<section class="topic" id="topic-table" data-about="A row for each case, and none can be missing.">
+<h2>Each name has its numbers</h2>
+<p>Often the “or” is not in the thing at all. Every cannon costs 70 and shoots 2.6 fields far. That belongs to the kind, not to each cannon.</p>
+<pre>table towers[Kind] { cost: i32, reach: f32 } = [
+  Arrow:  { cost: 40, reach: 3.2 },
+  Cannon: { cost: 70, reach: 2.6 },
+  Frost:  { cost: 60, reach: 2.2 }
+]</pre>
+<h3>Forget one, and this happens</h3>
+<pre>error: table 'towers' has no row for 'Frost':
+it has one for every case of 'Kind'</pre>
+<p>That is the check a <code>match</code> gives you in other languages. So if a case only needs other numbers, put them in a table and not in an <code>if</code>.</p>
+<h3>A thing can hold its row</h3>
+<pre>component Foe { breed: row of breeds }
+let step = f.breed.pace * dt</pre>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tables">tables</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers.ent</a></p>
+</section>
+<section class="topic" id="topic-kinds" data-about="Then they are different entities, each with its own loop.">
+<h2>Really different things</h2>
+<p>A shell flies, a blast fades. They share hardly anything. In a language with sum types you might make one list of effects, and ask in the loop which one it is. Here each has its component and its system:</p>
+<pre>system shells() {
+  for e, s: mut Shell {
+    if .. {                         // it has arrived
+      spawn { Blast { x: s.tx, y: s.ty, r: 1.2, left: 0.25 } }
+      e.destroy()
+    } else { .. }
+  }
+}</pre>
+<p>From “or” over time, one thing first and then another, it becomes an end and a beginning.</p>
+<h3>To keep in mind</h3>
+<p>The blast is a new entity with a new id. Whoever remembered the shell’s id now finds nobody there. If others need to follow it, keep the entity and change its components.</p>
+<p class="on">Read on: <a href="../step/">when a spawn counts</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/towers.ent">towers.ent</a></p>
+</section>
+<section class="topic" id="topic-comes" data-about="Data that is there only while it means something.">
+<h2>It comes and goes</h2>
+<pre>system burn() {
+  for e, b: mut Burning {
+    b.left -= 1.0
+    if b.left &lt;= 0.0 { e.remove(Burning) }
+  }
+}</pre>
+<p>With an enum and a field <code>left</code> next to it, there would be a <code>left</code> for those that do not burn. What does it say then? Here nobody can read it by accident: without the component there is nothing to read.</p>
+<h3>What you can ask</h3>
+<ul><li><code>for b: Burning</code>: who burns?</li><li><code>on added Burning</code>: who has just started to?</li><li><code>without Burning</code>: who does not?</li></ul>
+<h3>How it is stored</h3>
+<p>Normally in place: the kind has the columns for everybody who might get it, and one byte that says whether they have it. To give and to take is cheap, but the room is always there. A sum type would share the room between its cases. We do not.</p>
+<p>With <code>component Burning { .. } apart</code> those who have it move to a table of their own.</p>
+<p class="on">Read on: <a href="../changed/">Only what changed</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">apart</a> · <a href="thing.ent">thing.ent</a></p>
+</section>
+<section class="topic" id="topic-sum" data-about="A sum type and components side by side. Try it.">
+<h2>What you lose, and what you get</h2>
+<p>The same thought in Rust and in ent-lang:</p>
+<pre>enum Doing {                            // Rust
+  Idle,
+  Walking { dx: f32, dy: f32 },
+  Burning { left: f32 },
+}</pre>
+<pre>component Walking { dx: f32, dy: f32 }  // ent-lang
+component Burning { left: f32 }</pre>
+<div class="try"><p style="margin-top: 0">Click what the thing should be doing.</p>
+<div class="row"><button type="button" data-do="Walking">Walking</button><button type="button" data-do="Burning">Burning</button><button type="button" data-do="Frozen">Frozen</button></div>
+<table><tbody><tr><th>With a sum type</th><td id="as-sum"></td></tr><tr><th>With components</th><td id="as-cards"></td></tr><tr><th>Systems that run for it</th><td id="as-runs"></td></tr></tbody></table></div>
+<h3>What a sum type does better</h3>
+<ul><li><b>Only one at a time</b>, and the compiler guarantees it.</li><li><b>No case is forgotten</b> in a <code>match</code>.</li><li><b>Its cases share their room.</b> The Rust type above takes 12 bytes. Components stored in place take the room of all of them.</li></ul>
+<h3>If only one is allowed</h3>
+<p>Then say so, as a rule that runs while you develop:</p>
+<pre>system one_of_them() { for with Walking, Burning { Broken += 1 } }</pre>
+<p>It finds the mistake after it happened. It does not prevent it.</p>
+<h3>What components do better</h3>
+<ul><li><b>Both at once</b> needs no new case.</li><li><b>Something new</b> does not touch what is there. A new case in a sum type breaks every <code>match</code>, which is a help if you want to see them all, and work if you do not.</li><li><b>A loop over the burning</b> does not need to look at the others.</li></ul>
+<p class="on">Read on: <a href="../data/#protect">rules as systems</a> · <a href="thing.ent">thing.ent</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="Four ways to find those that burn.">
+<h2>What the “or” costs in a loop</h2>
+<p>A million things with health, 10,000 of them burn and lose a little in every round. All four programs compute the same.</p>
+<table><thead><tr><th>How it is said</th><th>µs a round</th><th>What the loop does</th></tr></thead><tbody>
+<tr><td><code>where m.doing == Doing.Burning</code></td><td>67</td><td>looks at a million enums</td></tr>
+<tr><td><code>e.add(Burning { .. })</code></td><td>65</td><td>looks at a million bytes: has it or not</td></tr>
+<tr><td><code>spawn { Health { .. }, Burning { .. } }</code></td><td>0.56</td><td>goes over the 10,000, in a table of their own</td></tr>
+<tr><td><code>component Burning { .. } apart</code></td><td>0.56</td><td>the same, but they moved there later</td></tr></tbody></table>
+<h3>So should everything be apart?</h3>
+<p>No. To give or take such a component copies all the entity has to another table. If many things change all the time, that can cost more than looking. And some 60 microseconds for a million are nothing to worry about, if it is asked once a frame. It counts for a loop inside a loop.</p>
+<h3>Or an index</h3>
+<p>An enum can be looked up as well. The compiler says so itself when it builds the first of these programs:</p>
+<pre>remark: visits every entity to find those whose doing is of
+some values; an index would find them:
+'index MoodByDoing of Mood by doing partition'</pre>
+<p class="on">Read on: <a href="../find/">Don’t ask everyone</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#partitions">partitions</a> · <a href="or.ent">or.ent</a></p>
+</section>
+<section class="topic" id="topic-rest" data-about="The four small ones.">
+<h2>One, marks, maybe and links</h2>
+<h3>There is only one</h3>
+<pre>unique Gold: i32
+unique Sound { volume: f32 = 1.0, off: bool }
+Gold += 5</pre>
+<p>A unique is there from the start and never goes. It is not a global variable in disguise: the compiler knows which systems read and write it, and orders them by that.</p>
+<h3>It is only a mark</h3>
+<pre>tag Root
+for b: mut Box with Root { .. }</pre>
+<p>A yes or no about an entity. Unlike a <code>bool</code> field, not every entity must have an answer.</p>
+<h3>Maybe it has it</h3>
+<pre>for p: Pos, optional b: Burning {
+  if let left = b.left { .. } else { .. }
+}</pre>
+<p>There is no null to forget. Without <code>if let</code> you do not get at the field.</p>
+<h3>It means another one</h3>
+<pre>component Target { who: entity }
+Health(t.who).hp -= 4.0
+if let hp = Health(t.who).hp { .. }</pre>
+<p>If the other one is gone, or <code>none</code>, what you send goes nowhere, and <code>if let</code> finds nothing. If you want to ask from the other side as well, who aims at me, make it a relation.</p>
+<p class="on">Read on: <a href="../arrows/">Everything is connected</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#declarations">declarations</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="things.js"></script>
+</body>
+</html>

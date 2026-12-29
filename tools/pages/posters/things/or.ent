@@ -1,0 +1,29 @@
+// A million things, one in a hundred burns: what it costs to visit those
+// (the one-page design "A thing is what it has"). Here an enum says who
+// burns, and the loop asks everyone. The other three ways:
+//
+//   component Burning { left: f32 }           given at the spawn, by an `if`
+//   e.add(Burning { left: 0.25 })             given later, kept in place
+//   component Burning { left: f32 } apart     given later, moved to a table
+//
+// and then `for h: mut Health, b: Burning { h.hp -= b.left }`.
+//
+//   ENT_CFLAGS=-march=native tools/ent build tools/pages/posters/things/or.ent -o or && ./or
+import console
+import clock
+default_capacity 1000000
+enum Doing { Idle, Walking, Burning }
+component Health { hp: f32 }
+component Mood { doing: Doing, left: f32 }
+unique Run { frame: i32, at: f64, sum: f64 }
+proc now() -> f64 { wait_until(0.0) }
+system make() { for i in 0..1000000 { let d = if i % 100 == 7 { Doing.Burning } else { Doing.Walking } spawn { Health { hp: 100.0 }, Mood { doing: d, left: 0.25 } } } }
+system burn() { for h: mut Health, m: Mood where m.doing == Doing.Burning { h.hp -= m.left } }
+system start() { Run.at = now() }
+system stop() { Run.frame += 1 }
+system done() { let t = now() - Run.at for h: Health { Run.sum += h.hp as f64 } put("{t * 1000000.0 / 1000.0} {Run.sum}") }
+schedule setup() { make() }
+schedule frame() { burn() stop() }
+schedule begin() { start() }
+schedule end() { done() }
+main { setup() loop { frame() } until Run.frame >= 200 begin() loop { frame() } until Run.frame >= 1200 end() }
