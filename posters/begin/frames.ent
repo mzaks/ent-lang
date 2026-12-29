@@ -1,0 +1,28 @@
+// A schedule with a condition, one within another, and a system that runs
+// twice: tools/ent run tools/pages/posters/begin/frames.ent
+import console
+unique Clock { frame: i32 }
+unique Pause { on: bool }
+
+system greet() { put("frame {Clock.frame}: greet") }
+system count() { Clock.frame += 1 }
+system move(by: i32) { put("frame {Clock.frame}: move {by}") }
+system keys() {
+  Pause.on = Clock.frame == 2 || Clock.frame == 3
+}
+system draw() { put("frame {Clock.frame}: draw") }
+system save() { put("frame {Clock.frame}: save") }
+
+schedule play() { move(1)  move(10) run_if !Pause.on }
+
+schedule frame() {
+  greet() run_if Clock.frame == 0
+  count()
+  keys()
+  play()
+  draw()
+  save() run_if Clock.frame % 4 == 0
+}
+main {
+  loop { frame() } until Clock.frame == 5
+}

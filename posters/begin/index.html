@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who goes first?: a one-page design</title>
+<meta name="description" content="How an ent-lang program starts and runs: the world blocks of its modules in the order of the imports, then its own, then the schedule from top to bottom.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 06</small>Who goes first?</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A program first builds its world, then it runs in frames. <b>In which order, you can read in the source: in the imports, and in the schedule.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What the world starts with</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">world {
+  <b style="color: #d1431c">Space.size = 100</b>
+  for i in 0..3 {
+    <b style="color: #d1431c">spawn</b> { Thing { kind: Kind.Ship } }
+  }
+}</div>
+<div style="position: absolute; left: 44px; top: 328px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Lines as in a system, but they run once, before the first frame. A file may have one.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Before the first frame</div>
+<svg role="img" aria-label="First the numbers of the uniques, then the worlds of the modules, then the world of the program, then main" width="723" height="96" viewBox="0 0 723 96" style="position: absolute; left: 820px; top: 190px; display: block; overflow: visible"><rect x="0" y="14" width="156" height="40" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="78.0" y="39.0" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">the uniques</text><text x="78" y="78" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size: i32 = 10</text><line x1="158" y1="34" x2="176.0" y2="34.0" stroke="#15191c" stroke-width="2"/><polygon points="181,34 173.8,30.5 173.8,37.5" fill="#15191c"/><rect x="184" y="14" width="156" height="40" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="262.0" y="39.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the modules</text><text x="262" y="78" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">world { .. }</text><line x1="342" y1="34" x2="360.0" y2="34.0" stroke="#15191c" stroke-width="2"/><polygon points="365,34 357.8,30.5 357.8,37.5" fill="#15191c"/><rect x="368" y="14" width="156" height="40" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="446.0" y="39.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the program</text><text x="446" y="78" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">world { .. }</text><line x1="526" y1="34" x2="544.0" y2="34.0" stroke="#15191c" stroke-width="2"/><polygon points="549,34 541.8,30.5 541.8,37.5" fill="#15191c"/><rect x="552" y="14" width="156" height="40" fill="#d1431c" stroke="none" stroke-width="2"/><text x="630.0" y="39.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">main</text><text x="630" y="78" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">first frame</text></svg>
+<div style="position: absolute; left: 820px; top: 300px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">What a unique says it starts as is there before any world runs. The program comes after all its modules, so <b>it has the last word</b>.</div>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">The imports say which module goes first</div>
+<svg role="img" aria-label="With ships before stones the size is 200, the other way round it is 100" width="1130" height="176" viewBox="0 0 1130 176" style="position: absolute; left: 44px; top: 430px; display: block; overflow: visible"><text x="0" y="18" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import space</text><text x="0" y="38" fill="#d1431c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import ships</text><text x="0" y="58" fill="#d1431c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import stones</text><line x1="150" y1="34" x2="191.0" y2="34.0" stroke="#15191c" stroke-width="2"/><polygon points="196,34 188.8,30.5 188.8,37.5" fill="#15191c"/><rect x="204" y="8" width="158" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="283.0" y="30.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">space</text><text x="283" y="60" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size is 10</text><line x1="364" y1="25" x2="386.0" y2="25.0" stroke="#15191c" stroke-width="2"/><polygon points="391,25 383.8,21.5 383.8,28.5" fill="#15191c"/><rect x="394" y="8" width="158" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="473.0" y="30.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">ships</text><text x="473" y="60" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size = 100</text><line x1="554" y1="25" x2="576.0" y2="25.0" stroke="#15191c" stroke-width="2"/><polygon points="581,25 573.8,21.5 573.8,28.5" fill="#15191c"/><rect x="584" y="8" width="158" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="663.0" y="30.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">stones</text><text x="663" y="60" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size = 200</text><line x1="744" y1="25" x2="766.0" y2="25.0" stroke="#15191c" stroke-width="2"/><polygon points="771,25 763.8,21.5 763.8,28.5" fill="#15191c"/><rect x="774" y="8" width="158" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="853.0" y="30.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">game</text><line x1="934" y1="25" x2="956.0" y2="25.0" stroke="#15191c" stroke-width="2"/><polygon points="961,25 953.8,21.5 953.8,28.5" fill="#15191c"/><rect x="964" y="8" width="158" height="34" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="1043.0" y="30.0" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">main: 200</text><text x="0" y="110" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import space</text><text x="0" y="130" fill="#d1431c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import stones</text><text x="0" y="150" fill="#d1431c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">import ships</text><line x1="150" y1="126" x2="191.0" y2="126.0" stroke="#15191c" stroke-width="2"/><polygon points="196,126 188.8,122.5 188.8,129.5" fill="#15191c"/><rect x="204" y="100" width="158" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="283.0" y="122.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">space</text><text x="283" y="152" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size is 10</text><line x1="364" y1="117" x2="386.0" y2="117.0" stroke="#15191c" stroke-width="2"/><polygon points="391,117 383.8,113.5 383.8,120.5" fill="#15191c"/><rect x="394" y="100" width="158" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="473.0" y="122.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">stones</text><text x="473" y="152" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size = 200</text><line x1="554" y1="117" x2="576.0" y2="117.0" stroke="#15191c" stroke-width="2"/><polygon points="581,117 573.8,113.5 573.8,120.5" fill="#15191c"/><rect x="584" y="100" width="158" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="663.0" y="122.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">ships</text><text x="663" y="152" fill="#50595f" text-anchor="middle" style="font: 500 13px 'JetBrains Mono', monospace">size = 100</text><line x1="744" y1="117" x2="766.0" y2="117.0" stroke="#15191c" stroke-width="2"/><polygon points="771,117 763.8,113.5 763.8,120.5" fill="#15191c"/><rect x="774" y="100" width="158" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="853.0" y="122.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">game</text><line x1="934" y1="117" x2="956.0" y2="117.0" stroke="#15191c" stroke-width="2"/><polygon points="961,117 953.8,113.5 953.8,120.5" fill="#15191c"/><rect x="964" y="100" width="158" height="34" fill="#e3f0f3" stroke="none" stroke-width="2"/><text x="1043.0" y="122.0" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">main: 100</text></svg>
+<div style="position: absolute; left: 1200px; top: 434px; width: 343px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Both <b>ships</b> and <b>stones</b> set the size of space. Swap two lines, and the size is another. Nobody warns you.</div>
+<div style="position: absolute; left: 1200px; top: 530px; width: 343px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The first thing spawned is another one too: a ship or a stone.</div>
+<div style="position: absolute; left: 44px; top: 616px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The imports are gone through from top to bottom, but <b>a module always comes after what it imports itself</b>. Here that is why space goes first, wherever its line stands.</div>
+<div style="position: absolute; left: 44px; top: 660px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 670px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Then the schedule says it</div>
+<div style="position: absolute; left: 44px; top: 718px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">schedule play()  { move(1)  move(10) <b style="color: #d1431c">run_if !Pause.on</b> }
+
+schedule frame() {
+  greet() <b style="color: #d1431c">run_if Clock.frame == 0</b>
+  count()  keys()  <b style="color: #d1431c">play()</b>  draw()
+  save()  <b style="color: #d1431c">run_if Clock.frame % 4 == 0</b>
+}
+main { loop { frame() } <b style="color: #d1431c">until Clock.frame == 5</b> }</div>
+<div style="position: absolute; left: 44px; top: 892px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A system that stands in no schedule never runs.</div>
+<div style="position: absolute; left: 820px; top: 670px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">And this is what runs</div>
+<svg role="img" aria-label="Which systems run in which of five frames" width="723" height="174" viewBox="0 0 723 174" style="position: absolute; left: 820px; top: 714px; display: block; overflow: visible"><text x="222" y="12" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">frame 1</text><text x="326" y="12" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">frame 2</text><text x="430" y="12" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">frame 3</text><text x="534" y="12" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">frame 4</text><text x="638" y="12" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">frame 5</text><text x="0" y="37" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">greet</text><rect x="174" y="22" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="278" y="22" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="382" y="22" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="486" y="22" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="590" y="22" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><text x="0" y="62" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">count, keys</text><rect x="174" y="47" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="278" y="47" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="382" y="47" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="486" y="47" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="590" y="47" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="0" y="87" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">move(1)</text><rect x="174" y="72" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="278" y="72" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="382" y="72" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="486" y="72" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="590" y="72" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="0" y="112" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">move(10)</text><rect x="174" y="97" width="96" height="20" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="278" y="97" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="382" y="97" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="486" y="97" width="96" height="20" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="590" y="97" width="96" height="20" fill="#d1431c" stroke="none" stroke-width="2"/><text x="0" y="137" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">draw</text><rect x="174" y="122" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="278" y="122" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="382" y="122" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="486" y="122" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="590" y="122" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="0" y="162" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">save</text><rect x="174" y="147" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="278" y="147" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="382" y="147" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/><rect x="486" y="147" width="96" height="20" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="590" y="147" width="96" height="20" fill="#e9edef" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 820px; top: 892px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">In frames 2 and 3 the game is paused. A condition is asked when its turn comes.</div>
+<div style="position: absolute; left: 44px; top: 924px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Do not leave it to the imports</div>
+<div style="position: absolute; left: 44px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A module sets only what is its own. What several want to have a say in, the program sets, in its own world. If one needs the other, it imports it.</div>
+<div style="position: absolute; left: 430px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Really one after another?</div>
+<div style="position: absolute; left: 430px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It is as if. Steps that have nothing to do with each other may run in one pass, or at the same time. You see no difference in the result.</div>
+<div style="position: absolute; left: 806px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">If a world is loaded</div>
+<div style="position: absolute; left: 806px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The worlds have run already. What is in the file then takes the place of what they made. Only what is <b>transient</b> stays.</div>
+<div style="position: absolute; left: 1182px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A system has to stand above the schedule that names it. And a C host has to call the world of each module itself.</div>
+<div style="position: absolute; left: 44px; top: 1078px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The start is game.ent with space.ent, ships.ent and stones.ent, the schedule is frames.ent. Both were run as shown, on 29 December 2026.</div>
+<a class="hot" href="#world" aria-label="More on: What the world starts with" style="left: 34px; top: 130px; width: 756px; height: 238px"></a>
+<a class="hot" href="#before" aria-label="More on: Before the first frame" style="left: 810px; top: 130px; width: 743px; height: 238px"></a>
+<a class="hot" href="#imports" aria-label="More on: The imports say which module goes first" style="left: 34px; top: 376px; width: 1519px; height: 280px"></a>
+<a class="hot" href="#schedule" aria-label="More on: Then the schedule says it" style="left: 34px; top: 664px; width: 756px; height: 256px"></a>
+<a class="hot" href="#runs" aria-label="More on: And this is what runs" style="left: 810px; top: 664px; width: 743px; height: 256px"></a>
+<a class="hot" href="#own" aria-label="More on: Do not leave it to the imports" style="left: 34px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#asif" aria-label="More on: Really one after another?" style="left: 420px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#load" aria-label="More on: If a world is loaded" style="left: 796px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 928px; width: 381px; height: 140px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-world" data-about="Lines that run once.">
+<h2>What the world starts with</h2>
+<pre>unique Space { size: i32 = 10 }
+
+world {
+  Space.size = 100
+  for i in 0..3 {
+    spawn { Thing { kind: Kind.Ship } }
+  }
+}</pre>
+<p>Between the braces you write what you would write in a system: set uniques, spawn entities, connect them, go over them with a <code>for</code>, call a proc. Calling a device works as well, as <code>put</code> does here.</p>
+<h3>Where it stands</h3>
+<p>A file has at most one <code>world</code>, and it may stand above or below <code>main</code>. It needs no name and nobody calls it.</p>
+<h3>World or component?</h3>
+<p>The whole of the data is called the world as well. <code>world { .. }</code> is how it begins.</p>
+<h3>Or a system that runs in the first frame?</h3>
+<p>That works too: <code>greet() run_if Clock.frame == 0</code>. Take it for what needs the first frame, for example the size of a window that is open by then. Everything else belongs in <code>world</code>, as it is out of the way when the frames begin.</p>
+<p class="on">Read on: <a href="../places/">Everything has its place</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#the-world">the world</a></p>
+</section>
+<section class="topic" id="topic-before" data-about="Four things, always in this order.">
+<h2>Before the first frame</h2>
+<ol><li><b>The uniques</b> get what they say they start as: <code>size: i32 = 10</code>. Those that say nothing start with 0, <code>false</code> or an empty text. That happens before any <code>world</code>, whatever the imports are.</li>
+<li><b>The worlds of the modules</b> run, one after another.</li>
+<li><b>The world of the program</b> runs.</li>
+<li><b>main</b> begins with its first step.</li></ol>
+<p>This is what game.ent says about it:</p>
+<pre>space:  the size is 10
+ships:  the size is 100
+stones: the size is 200
+game:   the size is 200
+main:   the size is 200
+        a Ship
+        a Stone
+        a Moon</pre>
+<p>The three things are in the order in which they were spawned. A <code>for</code> goes over them that way, as long as none is destroyed.</p>
+<h3>Modules bring their beginning along</h3>
+<p>So a module works as soon as you import it. It sets up what it needs, and you do not have to know or call anything.</p>
+<h3>In a test</h3>
+<p>There the worlds of the imported modules run as well, and then the test. A test file has no <code>world</code> of its own. What a test needs is in <code>given</code>.</p>
+<p class="on">Read on: <a href="game.ent">game.ent</a> · <a href="space.ent">space.ent</a> · <a href="ships.ent">ships.ent</a> · <a href="stones.ent">stones.ent</a> · <a href="../break/">Try to break it</a></p>
+</section>
+<section class="topic" id="topic-imports" data-about="Change the lines, and see who comes when.">
+<h2>The imports say which module goes first</h2>
+<div class="try"><p><b>game.ent</b></p><div id="lines"></div>
+<p><label for="also">And among themselves </label><select id="also"><option value="">neither imports the other</option><option value="stones">stones.ent imports ships</option><option value="ships">ships.ent imports stones</option></select></p>
+<ol id="order"></ol><output id="end" aria-live="polite"></output></div>
+<p>This is a small model written for this page. We have built and run the real program for each of its 18 cases, and it says the same.</p>
+<h3>The rule</h3>
+<p>Go through the import lines from top to bottom. For each module, first see to what it imports itself, in the same way. Then it is its turn. Whoever has had their turn does not get another, however many files import it.</p>
+<h3>When does it matter?</h3>
+<ul><li>If two modules set the same field. The later one wins.</li><li>If two modules spawn. Who comes first lies first, and a <code>for</code> meets it first.</li><li>If one reads what the other sets.</li></ul>
+<p>If modules have nothing to do with each other, it does not matter.</p>
+<h3>Is that random?</h3>
+<p>No. The same source gives the same order every time, on each machine. But a tool that sorts import lines would change the program.</p>
+<p class="on">Read on: <a href="game.ent">game.ent</a> · <a href="begin.js">the model</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#modules">modules</a></p>
+</section>
+<section class="topic" id="topic-schedule" data-about="A list of systems, from top to bottom.">
+<h2>Then the schedule says it</h2>
+<table><thead><tr><th>In a schedule</th><th></th></tr></thead><tbody>
+<tr><td><code>draw()</code></td><td>this system runs, until it is finished</td></tr>
+<tr><td><code>move(10)</code></td><td>with a value; the same system may stand there several times</td></tr>
+<tr><td><code>play()</code></td><td>another schedule: its steps take this place</td></tr>
+<tr><td><code>save() run_if ..</code></td><td>only if this holds</td></tr>
+<tr><td><code>schedule turn() run_if .. { }</code></td><td>the whole list only if this holds</td></tr>
+<tr><td><code>schedule frame(dt: f32) { }</code></td><td>with a value from whoever calls it</td></tr></tbody></table>
+<h3>And who calls the schedule?</h3>
+<pre>main {
+  loop { frame() } until Clock.frame == 5
+}</pre>
+<p><code>main</code> has steps as well: calls of schedules, and loops of them. A <code>loop</code> goes round at least once and asks <code>until</code> at the end. Without <code>main</code>, someone from outside calls the schedules.</p>
+<h3>Only the program decides</h3>
+<p>An imported module can bring systems, and also a schedule. Nothing of that runs until you name it. That is the difference to its <code>world</code>, which runs by itself.</p>
+<p class="on">Read on: <a href="frames.ent">frames.ent</a> · <a href="../programs/">One world, many programs</a> · <a href="../clock/">You hold the clock</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#schedules">schedules</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#the-entry-point">the entry point</a></p>
+</section>
+<section class="topic" id="topic-runs" data-about="When a condition is asked, and what it may ask.">
+<h2>And this is what runs</h2>
+<p>This is what frames.ent says in its first two frames:</p>
+<pre>frame 0: greet
+frame 1: move 1
+frame 1: move 10
+frame 1: draw
+frame 2: move 1
+frame 2: draw</pre>
+<p><code>greet</code> still sees 0, because <code>count</code> comes after it.</p>
+<h3>Asked when its turn comes</h3>
+<p>A condition is not asked at the start of the frame, but when everything above it is finished. <code>keys</code> sets <code>Pause.on</code> in frame 2, and <code>move(10)</code> stops in the same frame. If <code>keys</code> stood below <code>play</code>, it would stop one frame later.</p>
+<h3>What it may ask</h3>
+<p>Uniques, and the values the schedule was given. It cannot look at entities. If you need that, let a system count them into a unique first.</p>
+<h3>Between two steps</h3>
+<p>Each system sees all that those before it have done, and at the end of the frame everything has landed. Nothing is left over for the next frame.</p>
+<p class="on">Read on: <a href="frames.ent">frames.ent</a> · <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#systems-and-schedules">the exact rules</a></p>
+</section>
+<section class="topic" id="topic-own" data-about="Three habits, and the order no longer matters.">
+<h2>Do not leave it to the imports</h2>
+<ol><li><b>A module sets only what is its own.</b> ships.ent sets up ships. The size of space is not its business.</li>
+<li><b>The program has the last word.</b> What several modules have a say in, set it in the <code>world</code> of the program. It runs after all of them.</li>
+<li><b>Who needs something, imports it.</b> If stones.ent needs the ships to be there, write <code>import ships</code> into it. Then it comes after them, whatever the program does.</li></ol>
+<pre>world {
+  Space.size = 300          // whatever ships and stones thought
+}</pre>
+<h3>A number that has one right value</h3>
+<p>Then it does not need a <code>world</code>. Write it where the unique is: <code>size: i32 = 10</code>. Or make it a <code>const</code>.</p>
+<h3>Not in a circle</h3>
+<p>Two modules cannot import each other. The compiler says so. What both need goes into a third one, as here into space.ent.</p>
+<p class="on">Read on: <a href="../places/">Everything has its place</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#modules">modules</a></p>
+</section>
+<section class="topic" id="topic-asif" data-about="The order is a promise about the result.">
+<h2>Really one after another?</h2>
+<p>The compiler looks at what each system reads and writes. From that it knows who has to wait for whom.</p>
+<ul><li><b>In one pass.</b> Several small systems that only touch their own entity can become one loop. On the poster “One step after another” that took 10.8 µs instead of 18.7.</li>
+<li><b>At the same time.</b> Two systems of which neither writes what the other uses can run on two threads, if you build the program for threads.</li></ul>
+<p>Both only where nothing else comes out. So you write the order that is easy to understand, and do not have to say what may overlap.</p>
+<h3>Look at it</h3>
+<p><code>ent map program.ent</code> shows the schedule in a window, with what each system reads and writes.</p>
+<h3>And the worlds?</h3>
+<p>The same rules hold there, as a <code>world</code> is a system as well.</p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="../threads/">Who does the work?</a> · <a href="../same/">Same input, same bytes</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#execution-freedom">what the compiler may do</a></p>
+</section>
+<section class="topic" id="topic-load" data-about="The file has the last word.">
+<h2>If a world is loaded</h2>
+<p>Loading is a step like others. It comes in a system, so all the worlds have run by then.</p>
+<p>What the file holds takes the place of what is there: entities, uniques, buffers and links. So what a <code>world</code> has spawned is not there a second time. It is gone, and the saved ones are there.</p>
+<h3>What stays</h3>
+<p>What is declared <code>transient</code> is not in the file. It keeps what the worlds have set, for example the handle of a window or of a connection. That is why such things are set up at each start, loaded or not.</p>
+<h3>If the file does not fit</h3>
+<p>Then it is refused, and the world stays as it was: as the <code>world</code> blocks made it.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="../memory/">Memory in ent-lang</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="What can surprise you.">
+<h2>What is not so nice</h2>
+<ul><li><b>Two swapped lines change the program.</b> And nobody warns you. The compiler could say when two worlds set the same field. It does not yet.</li>
+<li><b>A system has to stand above the schedule that names it</b>, and the schedule above <code>main</code>. Otherwise the compiler says: <code>unknown system 'later'; declare systems before the schedules that run them</code>.</li>
+<li><b>A schedule with a condition of its own</b> cannot stand in another one yet. Write the condition behind the systems in it, as in <code>play</code>.</li>
+<li><b>From C you start each module yourself.</b> <code>ent_world_init(w)</code> runs only the <code>world</code> of the program’s own file. Those of the modules have functions of their own, and you call them first, in the right order:</li></ul>
+<pre>ent_world *w = ent_world_create();
+ent_space_world_init(w);
+ent_ships_world_init(w);
+ent_world_init(w);</pre>
+<p>With <code>main</code> you need not think of that. It does it by itself.</p>
+<p class="on">Read on: <a href="../clock/">You hold the clock</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#the-world">the world</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="begin.js"></script>
+</body>
+</html>
