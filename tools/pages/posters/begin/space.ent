@@ -1,0 +1,9 @@
+// What ships and stones have in common.
+import console
+enum Kind { Ship, Stone, Moon }
+component Thing { kind: Kind } capacity 100
+unique Space { size: i32 = 10 }
+
+world {
+  put("space:  the size is {Space.size}")
+}

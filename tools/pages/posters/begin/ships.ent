@@ -1,0 +1,8 @@
+import console
+import space
+
+world {
+  Space.size = 100
+  put("ships:  the size is {Space.size}")
+  spawn { Thing { kind: Kind.Ship } }
+}

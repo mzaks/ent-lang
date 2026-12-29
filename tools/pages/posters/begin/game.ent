@@ -1,0 +1,21 @@
+// What a program begins with: each module's world, then its own, then main.
+// (The one-page design "Who goes first?".) Swap the two imports below and
+// run it again: the order is another, and so is the size `look` tells.
+//
+//   tools/ent run tools/pages/posters/begin/game.ent
+import console
+import space
+import ships
+import stones
+
+system look() {
+  put("main:   the size is {Space.size}")
+  for t: Thing { put("        a {t.kind}") }
+}
+schedule start() { look() }
+
+world {
+  put("game:   the size is {Space.size}")
+  spawn { Thing { kind: Kind.Moon } }
+}
+main { start() }
