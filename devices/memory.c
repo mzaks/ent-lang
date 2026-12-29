@@ -42,6 +42,7 @@
 #else
 #include <sys/mman.h>
 #include <unistd.h>
+#include "world_file.h"
 #endif
 
 // (The world's alignment: WorldLayout::kArenaAlignment.)
@@ -95,12 +96,9 @@ void *ent_world_memory(int64_t bytes) {
     char path[4096];
     snprintf(path, sizeof path, "%s/ent-world.%ld.XXXXXX", directory,
              (long)getpid());
-    int file = mkstemp(path);
+    int file = ent_world_file(path);
     if (file < 0)
       ent_world_fails(path);
-    // (Gone from the directory at once: the mapping keeps it while the
-    // program runs.)
-    unlink(path);
     if (ftruncate(file, (off_t)length) != 0)
       ent_world_fails(path);
     base = mmap(0, length, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NORESERVE,

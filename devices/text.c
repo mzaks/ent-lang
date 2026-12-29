@@ -90,6 +90,7 @@ uint64_t ent_text_view(uint64_t view) {
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "world_file.h"
 #define ENT_HELD_CLASSES 40
 static char *ent_held_file;  // 0: not looked at yet, or malloc
 static size_t ent_held_room, ent_held_top;
@@ -115,10 +116,9 @@ static int ent_held_in_file(void) {
       char path[4096];
       snprintf(path, sizeof path, "%s/ent-texts.%ld.XXXXXX", directory,
                (long)getpid());
-      int file = mkstemp(path);
+      int file = ent_world_file(path);
       void *base = MAP_FAILED;
       if (file >= 0) {
-        unlink(path);
         if (ftruncate(file, (off_t)room) == 0)
           base = mmap(0, room, PROT_READ | PROT_WRITE,
                       MAP_SHARED | MAP_NORESERVE, file, 0);

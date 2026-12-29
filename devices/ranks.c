@@ -19,6 +19,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "world_file.h"
 
 // ---------------------------------------------------------------------------
 // Partitions in a process. Built for partitions, a process runs several,
@@ -862,9 +863,7 @@ static void ent_share_work(void **args) {
     char path[4096];
     snprintf(path, sizeof path, "%s/ent-shared.%ld.XXXXXX", directory,
              (long)getpid());
-    file = mkstemp(path);
-    if (file >= 0)
-      unlink(path);
+    file = ent_world_file(path);
   } else {
     file = memfd_create("ent-shared", 0);
   }
