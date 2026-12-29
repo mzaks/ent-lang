@@ -138,7 +138,7 @@ day 40: 0 ill, 999217 had it</pre>
 <h3>The bytes</h3>
 <p>We also ran both on 1, 2, 4, 8 and 16 parts, one server after another, and with the parts in files on each server’s disk. Every time the output was that of one process, and that of the laptop.</p>
 <h3>Why no faster?</h3>
-<p>A day has many short loops. After each one everybody waits for the slowest, and then for the network. The bees never look at another colony. But the program does not take advantage of that yet, and gives the fields it looks up to all parts anyway.</p>
+<p>A day has many short loops. After each one everybody waits for the slowest, and then for the network. The bees never look at another colony. The compiler knows that where a bee asks for its hive, but not where it asks for a flower patch. So the patches’ fields still go to all parts.</p>
 <p>For the epidemic, four times as many cores just made up for the network.</p>
 <h3>How to start it</h3>
 <pre>ent build program.ent --ranks 16 --partitions -o program
