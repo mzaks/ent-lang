@@ -1,0 +1,6 @@
+// ent build roll.ent warns; ent build --check-externs roll.ent stops it.
+import console
+import dice
+system s() { put("{roll(6)} {roll(6)} {roll(6)}") }
+schedule q() { s() }
+main { q() }

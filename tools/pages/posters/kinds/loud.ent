@@ -1,0 +1,29 @@
+// shop.ent, but discount writes a line. So the three fns are procs now.
+import console
+
+component Order { price: i32, count: i32, total: i32 } capacity 100
+
+proc discount(sum: i32) -> i32 {
+  if sum > 100 { put("a discount for {sum}") }
+  if sum > 100 { sum / 10 } else { 0 }
+}
+proc cost(price: i32, count: i32) -> i32 {
+  let sum = price * count
+  sum - discount(sum)
+}
+proc total(price: i32, count: i32) -> i32 {
+  cost(price, count) + 5
+}
+
+system pay() {
+  for o: mut Order { o.total = total(o.price, o.count) }
+}
+system tell() {
+  for o: Order { put("{o.count} for {o.price}: {o.total}") }
+}
+world {
+  spawn { Order { price: 20, count: 2, total: 0 } }
+  spawn { Order { price: 60, count: 3, total: 0 } }
+}
+schedule day() { pay() tell() }
+main { day() }

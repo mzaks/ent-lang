@@ -1,0 +1,24 @@
+// A million times the same sum, on all cores: with a fn, with a proc that
+// only computes, and with one that might write (the line in rough).
+//
+//   ent build --parallel speed.ent
+import console
+import clock
+import math
+component Item { x: f32, y: f32 } capacity 1000000
+transient unique Run { start: f64, best: f64, n: i32 }
+proc rough(x: f32) -> f32 {
+  var v = x
+  for i in 0..40 { v = v * 0.99 + sin(v) * 0.01 }
+  if v > 1.0e9 { put("large") }
+  v
+}
+world { for i in 0..1000000 { spawn { Item { x: i as f32 * 0.001, y: 0.0 } } }  Run.best = 1000000.0 }
+system begin() { Run.start = wait_until(0.0)  Run.n += 1 }
+system work() { for i: mut Item { i.y = rough(i.x) } }
+system end() { Run.best = min(Run.best, wait_until(0.0) - Run.start) }
+unique Sum { y: f64 }
+system tell() { for i: Item { Sum.y += i.y as f64 }  put("best {Run.best * 1000.0} ms, sum {Sum.y}") }
+schedule once() { begin() work() end() }
+schedule last() { tell() }
+main { loop { once() } until Run.n >= 12  last() }

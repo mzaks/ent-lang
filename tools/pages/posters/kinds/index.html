@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who may do what?: a one-page design</title>
+<meta name="description" content="fn, proc and system in ent-lang: what each may do, who may call whom, and how far a change goes.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 08</small>Who may do what?</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>Some code computes, some acts, some changes the world. In ent-lang you say which, in one word. <b>So you see at the first line what a piece of code can do to you.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Three kinds of code</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 88px; height: 50px; background: #0a6b86; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">fn</div>
+<div style="position: absolute; left: 144px; top: 188px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: nowrap">fn cost(price: i32) -&gt; i32 { price + 5 }</div>
+<div style="position: absolute; left: 144px; top: 211px; width: 640px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It computes. The same input gives the same answer, and nothing else happens.</div>
+<div style="position: absolute; left: 44px; top: 246px; width: 88px; height: 50px; background: #d1431c; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">proc</div>
+<div style="position: absolute; left: 144px; top: 248px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: nowrap">proc tell(sum: i32) { put("it costs {sum}") }</div>
+<div style="position: absolute; left: 144px; top: 271px; width: 640px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It acts: it writes a line, draws, plays a sound.</div>
+<div style="position: absolute; left: 44px; top: 306px; width: 88px; height: 50px; background: #15191c; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">system</div>
+<div style="position: absolute; left: 144px; top: 308px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: nowrap">system pay() { for o: mut Order { o.total = cost(o.price) } }</div>
+<div style="position: absolute; left: 144px; top: 331px; width: 640px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It reads and changes the world. A schedule says when it runs.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Who may call whom?</div>
+<svg role="img" aria-label="main calls schedules; a schedule calls schedules and systems; a system and a proc call procs and fns; a fn calls only fns" width="723" height="176" viewBox="0 0 723 176" style="position: absolute; left: 820px; top: 186px; display: block; overflow: visible"><text x="215" y="14" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">schedule</text><text x="357" y="14" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">system</text><text x="499" y="14" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">proc</text><text x="641" y="14" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">fn</text><text x="0" y="43" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">main</text><rect x="146" y="24" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="215" y="42" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><rect x="288" y="24" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="357" y="42" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="430" y="24" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="499" y="42" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="572" y="24" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="641" y="42" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><text x="0" y="73" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">schedule</text><rect x="146" y="54" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="215" y="72" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><rect x="288" y="54" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="357" y="72" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><rect x="430" y="54" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="499" y="72" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="572" y="54" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="641" y="72" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><text x="0" y="103" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">system</text><rect x="146" y="84" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="215" y="102" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="288" y="84" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="357" y="102" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="430" y="84" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="499" y="102" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><rect x="572" y="84" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="641" y="102" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><text x="0" y="133" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">proc</text><rect x="146" y="114" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="215" y="132" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="288" y="114" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="357" y="132" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="430" y="114" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="499" y="132" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><rect x="572" y="114" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="641" y="132" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text><text x="0" y="163" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">fn</text><rect x="146" y="144" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="215" y="162" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="288" y="144" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="357" y="162" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="430" y="144" width="138" height="26" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="499" y="162" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">no</text><rect x="572" y="144" width="138" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="641" y="162" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">yes</text></svg>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">If one of them changes, how far does it go?</div>
+<svg role="img" aria-label="With async the change goes up to main. Here it goes from discount over cost and total up to the system pay, and ends there" width="960" height="172" viewBox="0 0 960 172" style="position: absolute; left: 44px; top: 432px; display: block; overflow: visible"><text x="0" y="16" fill="#50595f" text-anchor="start" style="font: 600 15px Barlow">one function has to wait, with async</text><rect x="0" y="26" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="81" y="49" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">main</text><rect x="196" y="26" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="277" y="49" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">serve</text><line x1="164" y1="44" x2="187.0" y2="44.0" stroke="#15191c" stroke-width="2"/><polygon points="192,44 184.8,40.5 184.8,47.5" fill="#15191c"/><rect x="392" y="26" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="473" y="49" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">load</text><line x1="360" y1="44" x2="383.0" y2="44.0" stroke="#15191c" stroke-width="2"/><polygon points="388,44 380.8,40.5 380.8,47.5" fill="#15191c"/><rect x="588" y="26" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="669" y="49" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">ask</text><line x1="556" y1="44" x2="579.0" y2="44.0" stroke="#15191c" stroke-width="2"/><polygon points="584,44 576.8,40.5 576.8,47.5" fill="#15191c"/><rect x="784" y="26" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="865" y="49" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">read</text><line x1="752" y1="44" x2="775.0" y2="44.0" stroke="#15191c" stroke-width="2"/><polygon points="780,44 772.8,40.5 772.8,47.5" fill="#15191c"/><text x="0" y="96" fill="#50595f" text-anchor="start" style="font: 600 15px Barlow">one fn wants to write a line, here</text><rect x="0" y="106" width="162" height="36" fill="#fff" stroke="#15191c" stroke-width="2"/><text x="81" y="129" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">day</text><rect x="196" y="106" width="162" height="36" fill="#fff" stroke="#15191c" stroke-width="2"/><text x="277" y="129" fill="#15191c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">pay</text><line x1="164" y1="124" x2="187.0" y2="124.0" stroke="#15191c" stroke-width="2"/><polygon points="192,124 184.8,120.5 184.8,127.5" fill="#15191c"/><rect x="392" y="106" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="473" y="129" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">total</text><line x1="360" y1="124" x2="383.0" y2="124.0" stroke="#15191c" stroke-width="2"/><polygon points="388,124 380.8,120.5 380.8,127.5" fill="#15191c"/><rect x="588" y="106" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="669" y="129" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">cost</text><line x1="556" y1="124" x2="579.0" y2="124.0" stroke="#15191c" stroke-width="2"/><polygon points="584,124 576.8,120.5 576.8,127.5" fill="#15191c"/><rect x="784" y="106" width="162" height="36" fill="#d1431c" stroke="none" stroke-width="2"/><text x="865" y="129" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">discount</text><line x1="752" y1="124" x2="775.0" y2="124.0" stroke="#15191c" stroke-width="2"/><polygon points="780,124 772.8,120.5 772.8,127.5" fill="#15191c"/><text x="81" y="162" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">schedule</text><text x="277" y="162" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">system</text><text x="473" y="162" fill="#d1431c" text-anchor="middle" style="font: 600 14px Barlow">fn, now proc</text><text x="669" y="162" fill="#d1431c" text-anchor="middle" style="font: 600 14px Barlow">fn, now proc</text><text x="865" y="162" fill="#d1431c" text-anchor="middle" style="font: 600 14px Barlow">fn, now proc</text><path d="M375 98V168" stroke="#15191c" stroke-width="3" stroke-dasharray="6 5"/></svg>
+<div style="position: absolute; left: 1030px; top: 436px; width: 513px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>discount</b> should write a line, so it becomes a proc. Then the two that call it become procs as well.</div>
+<div style="position: absolute; left: 1030px; top: 498px; width: 513px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>At the system it ends.</b> A system may call both kinds, so nothing above it notices.</div>
+<div style="position: absolute; left: 1030px; top: 560px; width: 513px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">With async it often goes on up to main, and through the libraries on the way.</div>
+<div style="position: absolute; left: 44px; top: 620px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">And you need not look for the places. You change one word, and the compiler names the next one until all is right.</div>
+<div style="position: absolute; left: 44px; top: 660px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 670px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Why not just one kind?</div>
+<svg role="img" aria-label="28 milliseconds with a fn, 28 with a proc that only computes, 394 with a proc that may write" width="740" height="104" viewBox="0 0 740 104" style="position: absolute; left: 44px; top: 722px; display: block; overflow: visible"><text x="0" y="20" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">with a fn</text><rect x="250" y="0" width="27.439999999999998" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="287.44" y="20" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">28 ms</text><text x="0" y="56" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">with a proc that only computes</text><rect x="250" y="36" width="27.439999999999998" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="287.44" y="56" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">28 ms</text><text x="0" y="92" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">with a proc that may write a line</text><rect x="250" y="72" width="386.12" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="646.12" y="92" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">394 ms</text></svg>
+<div style="position: absolute; left: 44px; top: 836px; width: 736px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The same sum for a million entities, on all cores. When lines are written, their order counts. So that loop goes one after another, on one thread. <b>A fn has no order to keep,</b> and all cores can share the work.</div>
+<div style="position: absolute; left: 820px; top: 670px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It is not only a word</div>
+<div style="position: absolute; left: 820px; top: 718px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">extern <b style="color: #d1431c">fn</b> roll(sides: i32) -> i32       // in ent-lang
+
+static int32_t last = 7;                // in C
+int32_t ent_dice_roll(int32_t sides) {
+  <b style="color: #d1431c">last</b> = last * 31 % 101;
+  return last % sides + 1;
+}</div>
+<div style="position: absolute; left: 820px; top: 866px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">This C remembers something, so it is no fn. The compiler looks into the C and says so: <b>“extern fn 'dice.roll' is no fn: its C … writes last”.</b></div>
+<div style="position: absolute; left: 44px; top: 924px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Waiting is not a kind</div>
+<div style="position: absolute; left: 44px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Nothing here is async. What waits is an entity with a component, and next time a system looks whether it is done.</div>
+<div style="position: absolute; left: 430px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">You can pass them along</div>
+<div style="position: absolute; left: 430px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A button can hold the proc that draws it. The compiler knows all that are ever used so, and needs no pointer.</div>
+<div style="position: absolute; left: 806px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Compute here, speak there</div>
+<div style="position: absolute; left: 806px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Let the fn give back what it found, and write the line in a loop of its own. Then the big loop stays fast.</div>
+<div style="position: absolute; left: 1182px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A helper takes either a fn or a proc, never both. And a quick line to look inside a fn is not so quick.</div>
+<div style="position: absolute; left: 44px; top: 1078px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Every yes and no was built with the compiler. Times: speed.ent, a laptop with 24 threads, 29 December 2026. The other examples are shop.ent, loud.ent and roll.ent.</div>
+<a class="hot" href="#three" aria-label="More on: Three kinds of code" style="left: 34px; top: 130px; width: 756px; height: 238px"></a>
+<a class="hot" href="#who" aria-label="More on: Who may call whom?" style="left: 810px; top: 130px; width: 743px; height: 238px"></a>
+<a class="hot" href="#far" aria-label="More on: If one of them changes, how far does it go?" style="left: 34px; top: 376px; width: 1519px; height: 280px"></a>
+<a class="hot" href="#why" aria-label="More on: Why not just one kind?" style="left: 34px; top: 664px; width: 756px; height: 256px"></a>
+<a class="hot" href="#word" aria-label="More on: It is not only a word" style="left: 810px; top: 664px; width: 743px; height: 256px"></a>
+<a class="hot" href="#wait" aria-label="More on: Waiting is not a kind" style="left: 34px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#pass" aria-label="More on: You can pass them along" style="left: 420px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#apart" aria-label="More on: Compute here, speak there" style="left: 796px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 928px; width: 381px; height: 140px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-three" data-about="And what each of them gets to see.">
+<h2>Three kinds of code</h2>
+<h3>A fn computes</h3>
+<pre>fn cost(price: i32) -> i32 { price + 5 }</pre>
+<p>It sees what it is given, and gives a value back. It has no way to the world: no uniques, no entities, nothing to write to. So you can understand it without the rest of the program, and test it with one line.</p>
+<h3>A proc acts</h3>
+<pre>proc tell(sum: i32) { put("it costs {sum}") }</pre>
+<p>In the end it calls a device: the console, the window, the loudspeaker. It does not see the world either. It too gets what it needs.</p>
+<h3>A system changes the world</h3>
+<pre>system pay() {
+  for o: mut Order { o.total = cost(o.price) }
+}</pre>
+<p>Only here do you find entities. What a system reads and writes stands in its own body, and the schedule keeps to that.</p>
+<h3>And if a proc should change something?</h3>
+<p>Then the system hands it over, and it is seen in both places:</p>
+<pre>proc hurt(things: mut Mobj, who: entity, damage: i32) {
+  things[who].health -= damage
+}</pre>
+<p>A fn can be given a component or a buffer too, but only to read.</p>
+<p class="on">Read on: <a href="../places/">Everything has its place</a> · <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#fns">fns and procs</a></p>
+</section>
+<section class="topic" id="topic-who" data-about="Click on a field. The compiler has answered them all.">
+<h2>Who may call whom?</h2>
+<div class="try"><p>The row calls the column.</p><table><thead><tr><th></th><th>schedule</th><th>system</th><th>proc</th><th>fn</th></tr></thead><tbody><tr><td><code>main</code></td><td><button type="button" data-pair="main schedule" aria-pressed="false" aria-label="main calls schedule">yes</button></td><td><button type="button" data-pair="main system" aria-pressed="false" aria-label="main calls system">no</button></td><td><button type="button" data-pair="main proc" aria-pressed="false" aria-label="main calls proc">no</button></td><td><button type="button" data-pair="main fn" aria-pressed="false" aria-label="main calls fn">no</button></td></tr><tr><td><code>world</code></td><td><button type="button" data-pair="world schedule" aria-pressed="false" aria-label="world calls schedule">no</button></td><td><button type="button" data-pair="world system" aria-pressed="false" aria-label="world calls system">no</button></td><td><button type="button" data-pair="world proc" aria-pressed="false" aria-label="world calls proc">yes</button></td><td><button type="button" data-pair="world fn" aria-pressed="false" aria-label="world calls fn">yes</button></td></tr><tr><td><code>schedule</code></td><td><button type="button" data-pair="schedule schedule" aria-pressed="false" aria-label="schedule calls schedule">yes</button></td><td><button type="button" data-pair="schedule system" aria-pressed="false" aria-label="schedule calls system">yes</button></td><td><button type="button" data-pair="schedule proc" aria-pressed="false" aria-label="schedule calls proc">no</button></td><td><button type="button" data-pair="schedule fn" aria-pressed="false" aria-label="schedule calls fn">no</button></td></tr><tr><td><code>system</code></td><td><button type="button" data-pair="system schedule" aria-pressed="false" aria-label="system calls schedule">no</button></td><td><button type="button" data-pair="system system" aria-pressed="false" aria-label="system calls system">no</button></td><td><button type="button" data-pair="system proc" aria-pressed="false" aria-label="system calls proc">yes</button></td><td><button type="button" data-pair="system fn" aria-pressed="false" aria-label="system calls fn">yes</button></td></tr><tr><td><code>proc</code></td><td><button type="button" data-pair="proc schedule" aria-pressed="false" aria-label="proc calls schedule">no</button></td><td><button type="button" data-pair="proc system" aria-pressed="false" aria-label="proc calls system">no</button></td><td><button type="button" data-pair="proc proc" aria-pressed="false" aria-label="proc calls proc">yes</button></td><td><button type="button" data-pair="proc fn" aria-pressed="false" aria-label="proc calls fn">yes</button></td></tr><tr><td><code>fn</code></td><td><button type="button" data-pair="fn schedule" aria-pressed="false" aria-label="fn calls schedule">no</button></td><td><button type="button" data-pair="fn system" aria-pressed="false" aria-label="fn calls system">no</button></td><td><button type="button" data-pair="fn proc" aria-pressed="false" aria-label="fn calls proc">no</button></td><td><button type="button" data-pair="fn fn" aria-pressed="false" aria-label="fn calls fn">yes</button></td></tr></tbody></table>
+<pre id="tried" style="min-height: 5em">Click on a yes or a no.</pre><output id="answer" aria-live="polite"></output></div>
+<p>The answers are the compiler’s own. We built a small program for each field.</p>
+<h3>A system does not call a system</h3>
+<p>If one needs what another has done, the schedule puts them one after the other. So the order stands in one place, and you can read it there.</p>
+<h3>Why does main call only schedules?</h3>
+<p>Because main only says what runs over and over, and when it ends. The work is in the steps.</p>
+<p class="on">Read on: <a href="kinds.js">the page’s script, with all answers</a> · <a href="../begin/">Who goes first?</a> · <a href="../step/">One step after another</a></p>
+</section>
+<section class="topic" id="topic-far" data-about="Change one word, and follow what the compiler says.">
+<h2>If one of them changes, how far does it go?</h2>
+<div class="try"><pre id="code">fn discount(sum: i32) -> i32 {
+  if sum > 100 { put("a discount for {sum}") }
+  if sum > 100 { sum / 10 } else { 0 }
+}
+fn cost(price: i32, count: i32) -> i32 {
+  let sum = price * count
+  sum - discount(sum)
+}
+fn total(price: i32, count: i32) -> i32 {
+  cost(price, count) + 5
+}
+system pay() {
+  for o: mut Order { o.total = total(o.price, o.count) }
+}</pre><output id="said" aria-live="polite">discount writes a line. The compiler says: 'put' is a proc: it acts, and a fn only computes</output>
+<div class="row"><button type="button" id="mend">Do what it says</button></div></div>
+<h3>The colour of a function</h3>
+<p>There is a well-known essay about this: in many languages functions have two colours. An async one can be called only from another async one. So one that waits colours all above it.</p>
+<p>ent-lang has colours as well, that is the honest answer. Two things are different:</p>
+<ul><li><b>The way is short.</b> A system may call both kinds, and nobody calls a system but a schedule. So a change never gets out of the system.</li><li><b>Waiting has no colour.</b> It is only about whether something acts.</li></ul>
+<h3>Does it go like this in every language with async?</h3>
+<p>No. You can stop it by waiting for the result on the spot. But then a whole thread stands still.</p>
+<p class="on">Read on: <a href="shop.ent">shop.ent</a> · <a href="loud.ent">loud.ent</a> · <a href="https://journal.stuffwithstuff.com/2015/02/01/what-color-is-your-function/">What color is your function?</a> · <a href="../later/">Look ma, no async/await</a></p>
+</section>
+<section class="topic" id="topic-why" data-about="What the compiler may do with a fn, and not with a proc.">
+<h2>Why not just one kind?</h2>
+<p>A fn does nothing but give its answer. So nobody can tell when it was called, or how often. The compiler makes use of that:</p>
+<ul><li>It calls it on many threads at once.</li><li>It moves the call to another place.</li><li>It leaves it out if nobody needs the answer.</li></ul>
+<h3>The same loop three times</h3>
+<table><thead><tr><th>a million entities</th><th>one thread</th><th>all cores</th></tr></thead><tbody>
+<tr><td>with a fn</td><td>391 ms</td><td>28 ms</td></tr><tr><td>with a proc that only computes</td><td>392 ms</td><td>28 ms</td></tr><tr><td>with a proc that may write a line</td><td>394 ms</td><td>394 ms</td></tr></tbody></table>
+<p>In the third one stands <code>if v > 1.0e9 { put("large") }</code>. That never happens here. But the compiler cannot know that, and the lines would have to come in order.</p>
+<h3>And the second one?</h3>
+<p>The compiler sees the body of a proc written in ent-lang. If nothing in it acts, the loop is shared out all the same. So a wrong word does not cost you speed. What costs is the act.</p>
+<p class="on">Read on: <a href="speed.ent">speed.ent</a> · <a href="../threads/">Who does the work?</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-word" data-about="For code in C the compiler has to trust you. It looks all the same.">
+<h2>It is not only a word</h2>
+<p>Code in C is said to be a fn or a proc as well. If you call something a fn that is none, a program could give another result on many threads. That would be hard to find.</p>
+<h3>When it is built</h3>
+<pre>warning: extern fn 'dice.roll' is no fn: its C (ent_dice_roll
+in dice.c) writes last. A fn may be called at another time, fewer
+times or on many threads at once: declare it 'extern proc'</pre>
+<p>It reads what the C does with memory. Rust and Mojo are read too.</p>
+<h3>While it runs</h3>
+<p>With <code>ent build --check-externs</code> the program calls every such fn twice and compares:</p>
+<pre>error: extern fn 'dice.roll' gave 4 and then 2 when called twice
+with (6): a fn gives the same result for the same arguments.</pre>
+<h3>What it does not see</h3>
+<p>If your C calls a library that is only there as a finished file, nobody can look inside. Then it says that it could not check.</p>
+<p class="on">Read on: <a href="roll.ent">roll.ent</a> · <a href="dice.ent">dice.ent</a> · <a href="dice.c">dice.c</a> · <a href="../devices/">The world stays inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#extern-fns-and-procs">extern fns and procs</a></p>
+</section>
+<section class="topic" id="topic-wait" data-about="Why there is no async here.">
+<h2>Waiting is not a kind</h2>
+<p>You ask a server, and the answer comes later. In many languages the function that waits is of another kind, and so are all that call it.</p>
+<p>Here a proc sends the question and comes back at once. That something is still open is written down in the world:</p>
+<pre>for e, v: Visitor without Key, Ask, Sent, Got {
+  e.add(Ask { url: "http://127.0.0.1:9333/100/login" })
+}
+for e, v: Visitor, g: Got without Key {
+  e.remove(Got)
+  e.add(Key { key: g.page })
+}</pre>
+<p>Next time the system looks again. No function stands still in between, so none has to be of a special kind.</p>
+<p>It is more to write than <code>await</code>. For that you see everything that is still open, as data.</p>
+<p class="on">Read on: <a href="../later/steps.ent">steps.ent</a> · <a href="../later/">Look ma, no async/await</a></p>
+</section>
+<section class="topic" id="topic-pass" data-about="A fn or a proc can be a value.">
+<h2>You can pass them along</h2>
+<pre>component Custom { draw: proc(x: f32, y: f32, w: f32, h: f32) }
+component Transition { seconds: f32, ease: fn(t: f32) -> f32 }
+
+fn ease_out(t: f32) -> f32 { 1.0 - (1.0 - t) * (1.0 - t) }
+
+spawn { Transition { seconds: 0.5, ease: ease_out } }</pre>
+<p>A helper can take one as well:</p>
+<pre>fn twice(f: fn(x: i32) -> i32, x: i32) -> i32 { f(f(x)) }</pre>
+<h3>What is in the field?</h3>
+<p>A small number, one byte. The program is closed: the compiler knows all that are ever used this way, and numbers them. So there is no address in the world, and the call can be as quick as any other.</p>
+<h3>The word stays with it</h3>
+<p>A field for a fn takes no proc. So who calls it still knows what can happen.</p>
+<h3>What it cannot do</h3>
+<p>It takes nothing along from where it was made. There are no closures. What it needs, it is given when it is called.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#fns-and-procs-as-values">fns and procs as values</a> · <a href="../back/">Go back in time</a></p>
+</section>
+<section class="topic" id="topic-apart" data-about="How to keep the fast loop fast.">
+<h2>Compute here, speak there</h2>
+<p>You want to know which orders got a discount. You could write it from deep inside:</p>
+<pre>proc discount(sum: i32) -> i32 {
+  if sum > 100 { put("a discount for {sum}") }
+  if sum > 100 { sum / 10 } else { 0 }
+}</pre>
+<p>Then all above it are procs, and the loop goes on one thread. Better: the fn stays as it was, and what it found goes into the order. A second loop tells it.</p>
+<pre>system pay() {
+  for o: mut Order { o.saved = discount(o.price * o.count) }
+}
+system tell() {
+  for o: Order where o.saved > 0 { put("a discount of {o.saved}") }
+}</pre>
+<p>Now the first loop has all cores, and only the second one goes in order. And you can also test, save and draw what was found, not only read it in the console.</p>
+<p class="on">Read on: <a href="../threads/">Who does the work?</a> · <a href="../changed/">Don’t ask everyone</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="Where the three kinds are in the way.">
+<h2>What is not so nice</h2>
+<ul><li><b>No helper for both.</b> A helper that takes a fn takes no proc, and the other way round:
+<pre>error: 'tax' is a fn, and a proc is expected here</pre>
+There is no way to say “it is whatever you give me”. You write a proc of one line around the fn, or the helper twice. That is the real price of such colours, more than that there are any.</li>
+<li><b>Just a line to look inside.</b> While you search for a fault you want to write something out of a fn. Then you have to change all fns on the way up to the system. Our debugger does not stop inside a fn either. What helps is a test: give the fn the same input, and look at what comes out.</li>
+<li><b>Not even an assert.</b> In a fn it is refused, as it may stop the program. It belongs in the system or a proc.</li>
+<li><b>Not all that is said is helpful.</b> If a system calls another system, the compiler only says <code>unknown name 'count'</code>. It should say that a schedule does that.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#fns">fns and procs</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#tests">tests</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="kinds.js"></script>
+</body>
+</html>

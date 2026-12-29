@@ -1,0 +1,3 @@
+// A device in C (dice.c) that promises more than it keeps: it is no fn, as
+// it remembers something from one call to the next.
+extern fn roll(sides: i32) -> i32
