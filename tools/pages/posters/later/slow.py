@@ -5,7 +5,8 @@ import time
 
 class Slow(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        ms = int(self.path[1:]) if self.path[1:].isdigit() else 0
+        first = self.path.split("/")[1]          # /100/login: 100
+        ms = int(first) if first.isdigit() else 0
         time.sleep(min(ms, 10000) / 1000)
         body = f"after {ms} ms".encode()
         try:
