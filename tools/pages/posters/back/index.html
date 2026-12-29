@@ -204,9 +204,9 @@ tick 310: the lamp at 0.2, 0.3</pre>
 </section>
 <section class="topic" id="topic-change" data-about="When an old file still fits.">
 <h2>If the program has changed</h2>
-<p>At the start of the file is a number, made of all that is saved: names, types, capacities. If it is not that of the program, the file is refused. We tried it with the moths:</p>
+<p>At the start of the file is a number, made of all that is saved: names, types, capacities, the cases of the enums. If it is not that of the program, the file is refused. We tried it:</p>
 <table><thead><tr><th>What we changed</th><th>The old file</th></tr></thead><tbody>
-<tr><td>a system computes something else</td><td>fits</td></tr><tr><td>one more transient unique</td><td>fits</td></tr><tr><td>one more field in Moth</td><td>refused</td></tr><tr><td>room for 301 moths and not 300</td><td>refused</td></tr><tr><td>the file was cut off</td><td>refused</td></tr></tbody></table>
+<tr><td>a system computes something else</td><td>fits</td></tr><tr><td>one more transient unique</td><td>fits</td></tr><tr><td>one more field in Moth</td><td>refused</td></tr><tr><td>room for 301 moths and not 300</td><td>refused</td></tr><tr><td>one more case in an enum, or in another order</td><td>refused</td></tr><tr><td>the file was cut off</td><td>refused</td></tr></tbody></table>
 <h3>Mend it, and go back</h3>
 <p>The first line is the useful one. A fault is mostly in a system. Change it, build it, load the world from shortly before, and see whether it still happens. You do not have to play your way there again.</p>
 <h3>Refused means</h3>
