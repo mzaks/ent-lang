@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Go back in time: a one-page design</title>
+<meta name="description" content="Saving and loading a whole world in ent-lang: to any earlier tick, on to the same future or to another one.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 11</small>Go back in time</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>The whole state of a program is its world. Write it to a file, and you can come back to this moment. <b>From there it goes on as it did the first time, or differently, if you want.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Saving is a step like any other</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">import world
+
+system name() { Saved.file = "tick200.sav" }
+
+schedule save() { name()  <b style="color: #d1431c">save_world()</b> }
+schedule back() { <b style="color: #d1431c">load_world()</b> }</div>
+<div style="position: absolute; left: 44px; top: 328px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Between two steps the world is whole, so it can be saved there. Your components need no code for it.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">And then the same thing happens</div>
+<svg role="img" aria-label="After going back, tick 500 has the same number as the first time. With the lamp moved it has another" width="723" height="126" viewBox="0 0 723 126" style="position: absolute; left: 820px; top: 190px; display: block; overflow: visible"><rect x="0" y="0" width="268" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="12" y="18" fill="#fff" text-anchor="start" style="font: 600 15px Barlow">tick 200, saved</text><text x="290" y="19" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">5700433661004008632</text><rect x="0" y="31" width="268" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="12" y="49" fill="#fff" text-anchor="start" style="font: 600 15px Barlow">tick 500</text><text x="290" y="50" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">8635486756872650718</text><rect x="0" y="62" width="268" height="26" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="12" y="80" fill="#fff" text-anchor="start" style="font: 600 15px Barlow">back at 200, then 500 again</text><text x="290" y="81" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">8635486756872650718</text><rect x="0" y="93" width="268" height="26" fill="#d1431c" stroke="none" stroke-width="2"/><text x="12" y="111" fill="#fff" text-anchor="start" style="font: 600 15px Barlow">back, lamp moved, then 500</text><text x="290" y="112" fill="#d1431c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">6801874190134412217</text><text x="530" y="64" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">the same</text><text x="530" y="112" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">another future</text><line x1="524" y1="59" x2="512.4" y2="52.5" stroke="#0a6b86" stroke-width="2"/><polygon points="508,50 512.6,56.6 516.0,50.5" fill="#0a6b86"/><line x1="524" y1="62" x2="511.5" y2="74.5" stroke="#0a6b86" stroke-width="2"/><polygon points="508,78 515.6,75.4 510.6,70.4" fill="#0a6b86"/></svg>
+<div style="position: absolute; left: 820px; top: 328px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">300 moths around a lamp. The number is made of every bit of where they are.</div>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1100px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">To any moment, not only the saved ones</div>
+<svg role="img" aria-label="From frame 13,000 to 11,798: load the world of 11,000 and run 798 frames forward" width="960" height="150" viewBox="0 0 960 150" style="position: absolute; left: 44px; top: 432px; display: block; overflow: visible"><rect x="17.0" y="58" width="6" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="20.0" y="108" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">9,000</text><text x="20.0" y="50" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">saved</text><rect x="217.0" y="58" width="6" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="220.0" y="108" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">10,000</text><text x="220.0" y="50" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">saved</text><rect x="417.0" y="58" width="6" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="420.0" y="108" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">11,000</text><rect x="617.0" y="58" width="6" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="620.0" y="108" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">12,000</text><rect x="817.0" y="58" width="6" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="820.0" y="108" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">13,000</text><path d="M20.0 73H820.0" stroke="#aab4b9" stroke-width="4"/><path d="M420.0 73H579.6" stroke="#d1431c" stroke-width="7"/><path d="M820.0 40C780.0 2 480.0 2 424.0 44" fill="none" stroke="#0a6b86" stroke-width="3"/><path d="M419.0 54l-2 -15 13 4z" fill="#0a6b86"/><circle cx="579.6" cy="73" r="9" fill="#d1431c"/><text x="620.0" y="30" fill="#0a6b86" text-anchor="middle" style="font: 600 15px Barlow">load 11,000</text><text x="499.8" y="136" fill="#d1431c" text-anchor="middle" style="font: 600 15px Barlow">and 798 frames forward</text><text x="579.6" y="54" fill="#d1431c" text-anchor="middle" style="font: 600 15px Barlow">11,798</text><text x="834.0" y="78" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">we are here</text></svg>
+<div style="position: absolute; left: 1030px; top: 440px; width: 513px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The window of our warehouse saves every 1,000 frames. If you want to see frame 11,798 again, it loads 11,000 and runs on from there.</div>
+<div style="position: absolute; left: 1030px; top: 530px; width: 513px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Going back is going forward again.</b> Nothing is undone. That works because the same input gives the same bytes.</div>
+<div style="position: absolute; left: 44px; top: 610px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">So you need not keep every frame. How far apart the files lie is up to you: fewer files, or less to run again.</div>
+<div style="position: absolute; left: 44px; top: 660px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 670px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What is in the file, and what is not</div>
+<div style="position: absolute; left: 44px; top: 718px; width: 362px; height: 30px; background: #0a6b86; padding: 5px 12px; font: 600 16px/20px Barlow"><b style="color: #fff">saved</b></div>
+<div style="position: absolute; left: 56px; top: 754px; width: 350px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">every entity, with all it has</div>
+<div style="position: absolute; left: 56px; top: 777px; width: 350px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">the links between them</div>
+<div style="position: absolute; left: 56px; top: 800px; width: 350px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">buffers: the rows in use</div>
+<div style="position: absolute; left: 56px; top: 823px; width: 350px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">uniques</div>
+<div style="position: absolute; left: 414px; top: 718px; width: 366px; height: 30px; background: #50595f; padding: 5px 12px; font: 600 16px/20px Barlow"><b style="color: #fff">transient</b></div>
+<div style="position: absolute; left: 426px; top: 754px; width: 354px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">the window, keys and mouse</div>
+<div style="position: absolute; left: 426px; top: 777px; width: 354px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">the time of day</div>
+<div style="position: absolute; left: 426px; top: 800px; width: 354px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">what is only for one frame</div>
+<div style="position: absolute; left: 426px; top: 823px; width: 354px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap">a menu around the game</div>
+<div style="position: absolute; left: 44px; top: 856px; width: 736px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3"><b style="color: #d1431c">transient</b> unique Menu { open: bool, line: i32 }</div>
+<div style="position: absolute; left: 820px; top: 670px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">How long does it take?</div>
+<div style="position: absolute; left: 820px; top: 718px; width: 355px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600">the warehouse with</div>
+<div style="position: absolute; left: 1183px; top: 718px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">1,000 robots</div>
+<div style="position: absolute; left: 1363px; top: 718px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">10,000 robots</div>
+<div style="position: absolute; left: 820px; top: 742px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 747px; width: 355px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">save</div>
+<div style="position: absolute; left: 1183px; top: 747px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.06 ms</div>
+<div style="position: absolute; left: 1363px; top: 747px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.65 ms</div>
+<div style="position: absolute; left: 820px; top: 771px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 776px; width: 355px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">load</div>
+<div style="position: absolute; left: 1183px; top: 776px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.16 ms</div>
+<div style="position: absolute; left: 1363px; top: 776px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">1.0 ms</div>
+<div style="position: absolute; left: 820px; top: 800px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 805px; width: 355px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">one frame, to compare</div>
+<div style="position: absolute; left: 1183px; top: 805px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.04 ms</div>
+<div style="position: absolute; left: 1363px; top: 805px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.57 ms</div>
+<div style="position: absolute; left: 820px; top: 829px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 834px; width: 355px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap;">the file</div>
+<div style="position: absolute; left: 1183px; top: 834px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">0.45 MB</div>
+<div style="position: absolute; left: 1363px; top: 834px; width: 172px; font: 400 13px/17px Barlow; font-size: 15px; line-height: 20px; white-space: nowrap; font-weight: 600; text-align: right">4.3 MB</div>
+<div style="position: absolute; left: 820px; top: 858px; width: 723px; height: 1px; background: #aab4b9"></div>
+<div style="position: absolute; left: 820px; top: 870px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>There are no addresses in the world.</b> A link to an entity is a number, and it is right wherever the world lies. So nothing has to be translated.</div>
+<div style="position: absolute; left: 44px; top: 924px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is it good for?</div>
+<div style="position: absolute; left: 44px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A saved game. Undo. Try sixteen futures and take the best. And look at a fault again, from just before it happened.</div>
+<div style="position: absolute; left: 430px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What comes from outside</div>
+<div style="position: absolute; left: 430px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A click or an answer from a server is not in the program. If you want the same future, write down in which tick it came.</div>
+<div style="position: absolute; left: 806px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">If the program has changed</div>
+<div style="position: absolute; left: 806px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Other systems: the old file still fits. So you can mend a fault, and go back to before it. Other components: it is refused.</div>
+<div style="position: absolute; left: 1182px; top: 932px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 968px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">An old file cannot be carried over to new components. And text of any length cannot be saved yet.</div>
+<div style="position: absolute; left: 44px; top: 1078px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The moths are back.ent and moths.ent, run on 29 December 2026. Times on a laptop, one core, with the files in memory, not on a disk. The warehouse is examples/warehouse.</div>
+<a class="hot" href="#step" aria-label="More on: Saving is a step like any other" style="left: 34px; top: 130px; width: 756px; height: 238px"></a>
+<a class="hot" href="#same" aria-label="More on: And then the same thing happens" style="left: 810px; top: 130px; width: 743px; height: 238px"></a>
+<a class="hot" href="#any" aria-label="More on: To any moment, not only the saved ones" style="left: 34px; top: 376px; width: 1519px; height: 280px"></a>
+<a class="hot" href="#file" aria-label="More on: What is in the file, and what is not" style="left: 34px; top: 664px; width: 756px; height: 256px"></a>
+<a class="hot" href="#fast" aria-label="More on: How long does it take?" style="left: 810px; top: 664px; width: 743px; height: 256px"></a>
+<a class="hot" href="#good" aria-label="More on: What is it good for?" style="left: 34px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#outside" aria-label="More on: What comes from outside" style="left: 420px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#change" aria-label="More on: If the program has changed" style="left: 796px; top: 928px; width: 374px; height: 140px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 928px; width: 381px; height: 140px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-step" data-about="Two systems that come with ent-lang.">
+<h2>Saving is a step like any other</h2>
+<pre>import world
+
+system name() { Saved.file = "tick200.sav" }
+
+schedule save() { name()  save_world() }
+schedule back() { load_world() }</pre>
+<p><code>import world</code> brings along the two steps and a unique <code>Saved</code>. In it you say which file, and afterwards it says whether all went well: <code>Saved.ok</code>.</p>
+<h3>No code for your components</h3>
+<p>Elsewhere you often write for each type how it gets into a file and out again, and forget a field when you add one. Here the compiler knows all components, and it writes that part.</p>
+<h3>Why a step?</h3>
+<p>While a <code>for</code> runs, some have had their turn and others have not. Between two systems everything is finished. So a saved world is never half done.</p>
+<p>Mostly you want it only now and then:</p>
+<pre>save_world() run_if Clock.tick % 1000 == 0</pre>
+<p class="on">Read on: <a href="back.ent">back.ent</a> · <a href="../begin/">Who goes first?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
+</section>
+<section class="topic" id="topic-same" data-about="Try it: go back, and let it run again. Or move the lamp.">
+<h2>And then the same thing happens</h2>
+<div class="try"><div class="row"><button type="button" id="play">Run</button><button type="button" id="lamp">Move the lamp</button><button type="button" id="anew">Start anew</button></div>
+<canvas id="night" width="800" height="400" style="width: 100%; height: auto; margin-top: 12px; background: #102b37; touch-action: manipulation; cursor: crosshair" role="img" aria-label="Three hundred moths around a lamp"></canvas>
+<p><label for="time">Go back to tick <span id="tick">0</span></label><input type="range" id="time" min="0" max="0" value="0" style="width: 100%"></p>
+<output id="says" aria-live="polite">Loading the world ..</output></div>
+<ol><li>Let it run for a while. Click where the lamp should be.</li><li>Pull the time back, and let it run again. The lamp moves when it did, and the number is the same as the first time.</li><li>Go back once more, and put the lamp somewhere else. Now another future begins. The old one is still there as pale dots.</li></ol>
+<p>This is the real program, built for the browser. It saves its world every 60 ticks. The numbers of <code>back.ent</code> on the poster come out here as well.</p>
+<h3>What the program says</h3>
+<pre>tick 200: 5700433661004008632
+tick 500: 8635486756872650718
+tick 200: 5700433661004008632
+tick 500: 8635486756872650718
+tick 200: 5700433661004008632
+the lamp is moved
+tick 500: 6801874190134412217</pre>
+<h3>The moths flutter at random. How can it be the same?</h3>
+<p>Their chance is worked out from the tick and the number of the moth. So there is no list of random numbers that would have to be wound back.</p>
+<p class="on">Read on: <a href="moths.ent">moths.ent</a> · <a href="back.ent">back.ent</a> · <a href="back.js">the page’s script</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-any" data-about="A few files, and the way forward from them.">
+<h2>To any moment, not only the saved ones</h2>
+<p>In the warehouse a thousand robots carry parcels. Sometimes they block each other, and you want to know how it began. So the window has a key for going back.</p>
+<ol><li>Every 1,000 frames it saves the world.</li><li>You want frame 11,798. The nearest file before it is 11,000.</li><li>It loads that and runs 798 frames, as many at once as it can. At 0.04 milliseconds a frame they take some 30 milliseconds to work out.</li></ol>
+<pre>system aim() {
+  Saved.file = "{Run.folder}/{View.back / Run.keep * Run.keep}.sav"
+}</pre>
+<h3>How many files?</h3>
+<p>With 1,000 robots a world has 0.45 MB. A run of 20,000 frames with a file every 1,000 is 20 files, 9 MB. To keep every single frame would be 9 GB.</p>
+<h3>And backwards, step by step?</h3>
+<p>One frame back is again: load, and one frame less forward. For that to feel smooth, let the files lie closer together. The page here does it every 60 ticks.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/show.ent">show.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/README.md">the warehouse</a> · <a href="../../warehouse/">the warehouse as a film</a></p>
+</section>
+<section class="topic" id="topic-file" data-about="What belongs to the game, and what to the machine.">
+<h2>What is in the file, and what is not</h2>
+<p>Saved is everything a program declares: entities, links, buffers, uniques. You say only what should <b>not</b> be in it:</p>
+<pre>transient unique Menu { open: bool, line: i32 }
+transient buffer Screen { pixel: u8 } capacity 64000</pre>
+<h3>When is something transient?</h3>
+<ul><li><b>It belongs to this computer.</b> The size of the window, the keys that are down. The devices have declared that already.</li><li><b>It can be had again.</b> A picture that was read from a file.</li><li><b>It is only for one frame.</b> A list of all that is to be drawn.</li><li><b>It is around the game.</b> The menu in which you just chose “load” should not jump back as well.</li></ul>
+<h3>When you load</h3>
+<p>What is transient stays as it is. All else is replaced. An entity that was not there then is gone.</p>
+<h3>And if I forget one?</h3>
+<p>Then it is in the file, and comes back with it. That is usually the smaller harm: nothing is lost.</p>
+<p class="on">Read on: <a href="../places/">Everything has its place</a> · <a href="../devices/">The world stays inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
+</section>
+<section class="topic" id="topic-fast" data-about="About as long as a frame or two.">
+<h2>How long does it take?</h2>
+<p>In many programs an object holds the address of another. In a file such an address is worth nothing, as next time everything lies somewhere else. So each one has to be turned into a number, and back again.</p>
+<p>Here it is a number from the start. The fields lie one after another, and saving writes out these pieces as they are:</p>
+<pre>x       0.5  0.1  0.9  0.4  |  not in use
+y       0.2  0.7  0.7  0.3  |  not in use
+target    2    0    3    1  |  not in use</pre>
+<p>Only the rows in use are written. A program with room for a million that has a thousand has a small file.</p>
+<table><thead><tr><th>The warehouse</th><th>1,000 robots</th><th>10,000 robots</th></tr></thead><tbody>
+<tr><td>save</td><td>0.06 ms</td><td>0.65 ms</td></tr><tr><td>load</td><td>0.16 ms</td><td>1.0 ms</td></tr><tr><td>a frame</td><td>0.04 ms</td><td>0.57 ms</td></tr><tr><td>the file</td><td>0.45 MB</td><td>4.3 MB</td></tr></tbody></table>
+<p>The files were in memory here. A disk adds its own time.</p>
+<h3>Why does loading take longer?</h3>
+<p>It reads everything into a place of its own first, and only if all of it came does it touch the world. So a broken file does no harm.</p>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="../arrows/">Everything is connected</a></p>
+</section>
+<section class="topic" id="topic-good" data-about="More than a saved game.">
+<h2>What is it good for?</h2>
+<h3>A saved game</h3>
+<p>Our Doom does it this way: monsters, doors, shots in the air, everything is as it was.</p>
+<h3>Undo</h3>
+<p>Go back to before the last click. You do not have to write for each action how it is undone.</p>
+<h3>Try it out first</h3>
+<p>In the warehouse we saved the world every 8 frames, played on in 16 others, each with other orders, and took the best. That brought 2 to 3 % more parcels.</p>
+<h3>Look at a fault again</h3>
+<p>Something goes wrong in frame 11,900. Load 11,000, stop shortly before it, and look at every entity. As often as you like, and it happens every time.</p>
+<h3>Go on elsewhere</h3>
+<p>A world saved on the graphics card goes on on the processor, with the same result. A test does that with the warehouse.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/doom/doom.ent">Doom</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/check/oracle.py">looking ahead</a> · <a href="../clock/">You hold the clock</a> · <a href="../break/">Try to break it</a></p>
+</section>
+<section class="topic" id="topic-outside" data-about="The program is always the same. The world around it is not.">
+<h2>What comes from outside</h2>
+<p>If nobody interferes, a saved world has only one future. But someone clicks, or a server answers a little later than last time. That is input.</p>
+<p>If you want exactly the same future, write it down: in which tick, and what.</p>
+<pre>tick 140: the lamp at 0.9, 0.5
+tick 310: the lamp at 0.2, 0.3</pre>
+<p>When you run forward again, you take it from the list and not from the mouse. The page with the moths does that. The list is short, however long the game is.</p>
+<h3>A whole game in a few lines</h3>
+<p>So the start and the list are enough for the whole game. Doom from 1993 saves its demos this way, and ours can play them.</p>
+<h3>The time of day</h3>
+<p>That is input as well. A simulation should count its ticks, and leave the clock on the wall to the window.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../later/">Look ma, no async/await</a></p>
+</section>
+<section class="topic" id="topic-change" data-about="When an old file still fits.">
+<h2>If the program has changed</h2>
+<p>At the start of the file is a number, made of all that is saved: names, types, capacities. If it is not that of the program, the file is refused. We tried it with the moths:</p>
+<table><thead><tr><th>What we changed</th><th>The old file</th></tr></thead><tbody>
+<tr><td>a system computes something else</td><td>fits</td></tr><tr><td>one more transient unique</td><td>fits</td></tr><tr><td>one more field in Moth</td><td>refused</td></tr><tr><td>room for 301 moths and not 300</td><td>refused</td></tr><tr><td>the file was cut off</td><td>refused</td></tr></tbody></table>
+<h3>Mend it, and go back</h3>
+<p>The first line is the useful one. A fault is mostly in a system. Change it, build it, load the world from shortly before, and see whether it still happens. You do not have to play your way there again.</p>
+<h3>Refused means</h3>
+<p><code>Saved.ok</code> is <code>false</code>, and the world stays as it was. It does not guess. A world that is half right would be worse.</p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="What it cannot do yet.">
+<h2>What is not so nice</h2>
+<ul><li><b>No way from old to new.</b> If a component gets another field, the old files are lost. For a saved game that players have on their computers, that is a real problem. You then have to write something of your own.</li>
+<li><b>Text of any length.</b> It lies outside the world, so a program with one in a component cannot be saved. The compiler says so when it is built. Text of a given length, <code>text[32]</code>, works.</li>
+<li><b>What a device has.</b> An open connection or a file cannot be saved. After loading, its number means nothing. Open it anew.</li>
+<li><b>Always the whole world.</b> The file does not hold only what has changed. With a big world and many files that adds up. It is not packed either.</li>
+<li><b>It writes over the old file.</b> If the power fails just then, the old one is gone and the new one is not whole. If that matters, take two names in turn.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="../later/">Look ma, no async/await</a> · <a href="../unfold/">Endless data, fixed memory</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="back.js"></script>
+</body>
+</html>
