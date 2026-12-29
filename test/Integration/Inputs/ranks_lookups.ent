@@ -1,0 +1,44 @@
+// On many ranks: systems that only look up and count, which one process
+// goes through in one loop (they are fused). What one looks up of other
+// ranks' entities is still gathered before it: in a system of its own
+// (`near`, `far`), next to one that stays on its rank (`rest`, by the
+// field its rows are placed by), and by a field written once it is spawned
+// (`moved`). The same on one process, on ranks and as partitions
+// (ranks_lookups.test).
+import console
+component Town { number: i32, ill: i64, got: i64, next: entity } capacity 400
+component Person { home: entity, work: entity, ill: i64, risk: i64 } capacity 8000
+distribute Town by number
+distribute Person by home
+unique Day { n: i32, all: i64 }
+buffer Map { town: entity } capacity 400
+world {
+  for t in 0..400 {
+    let town = spawn { Town { number: t, ill: (t * 7 % 31) as i64, got: 0, next: none } }
+    Map += { town: town }
+  }
+  for t in 0..400 {
+    for i in 0..20 {
+      spawn { Person { home: Map[t].town, work: Map[(t + i * 37) % 400].town,
+                       ill: (i % 5) as i64, risk: 0 } }
+    }
+  }
+}
+system link() { for t: mut Town { t.next = Map[(t.number * 3 + 7) % 400].town } }
+system near() { for t: mut Town { if let i = Town(t.next).ill { t.got += i } } }
+system far() { for p: mut Person { if let i = Town(p.work).ill { p.risk += i * 3 } } }
+system rest() { for p: mut Person { if let i = Town(p.home).ill { p.ill = (p.ill + i) % 11 } } }
+system age() { for p: mut Person { p.risk = p.risk % 1009 } }
+system meet() {
+  for p: Person where p.ill > 3 { Town(p.work).ill += p.risk % 3 }
+}
+system tell() {
+  Day.all = 0
+  for t: Town { Day.all += (t.got + t.ill) * t.number as i64 }
+  for p: Person { Day.all += p.risk * 5 + p.ill }
+  Day.n += 1
+  put("day {Day.n}: {Day.all}")
+}
+schedule setup() { link() }
+schedule day() { near() far() rest() age() meet() tell() }
+main { setup() loop { day() } until Day.n == 4 }

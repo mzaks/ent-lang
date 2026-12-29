@@ -1,0 +1,15 @@
+// REQUIRES: mpi
+// Lookups of other ranks' entities from systems that are fused on one
+// process (docs/ranks.md): the same on ranks and as partitions.
+// RUN: %ent run %S/Inputs/ranks_lookups.ent > %t.one
+// RUN: FileCheck %s --input-file=%t.one
+// RUN: %ent run %S/Inputs/ranks_lookups.ent --ranks 3 > %t.three
+// RUN: diff %t.one %t.three
+// RUN: %ent build %S/Inputs/ranks_lookups.ent --ranks 4 --partitions -o %t.exe
+// RUN: mpirun -n 4 --oversubscribe %t.exe > %t.parts
+// RUN: diff %t.one %t.parts
+// RUN: mpirun -n 4 --oversubscribe -x ENT_GHOSTS=ask %t.exe > %t.ask
+// RUN: diff %t.one %t.ask
+// RUN: mpirun -n 1 --bind-to none -x ENT_RUNNING=1 %t.exe > %t.in1
+// RUN: diff %t.one %t.in1
+// CHECK: day 4: 

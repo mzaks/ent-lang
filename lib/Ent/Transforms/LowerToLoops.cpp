@@ -24371,6 +24371,40 @@ static void fuseRuns(IRRewriter &rewriter, MutableArrayRef<RunOp> runs,
     rewriter.eraseOp(run);
 }
 
+/// Whether `lookup`, in a query over distributed archetypes, finds only
+/// entities of the rank whose row it is: by the field its rows are placed
+/// by (`distribute Bee by home`, `Colony(b.home)`), which nothing in the
+/// program writes once an entity is spawned.
+static bool staysOnRank(LookupOp lookup, QueryOp query,
+                        const WorldLayout &layout) {
+  auto get = lookup.getEntity().getDefiningOp<GetOp>();
+  if (!get)
+    return false;
+  StringAttr component =
+      cast<RefType>(get.getRef().getType()).getComponent().getAttr();
+  StringAttr field = get.getFieldAttr();
+  for (const WorldArchetype &archetype : layout.archetypes)
+    if (matches(archetype, query) &&
+        (archetype.distributeComponent != component ||
+         archetype.distributeField != field))
+      return false;
+  return !query->getParentOfType<ModuleOp>()
+              .walk([&](Operation *op) {
+                bool writes = false;
+                if (auto set = dyn_cast<SetOp>(op))
+                  writes = set.getFieldAttr() == field &&
+                           cast<RefType>(set.getRef().getType())
+                                   .getComponent()
+                                   .getAttr() == component;
+                else if (auto apply = dyn_cast<ApplyOp>(op))
+                  writes = apply.getFieldAttr() == field &&
+                           apply.getComponentAttr().getAttr() == component;
+                return writes ? WalkResult::interrupt()
+                              : WalkResult::advance();
+              })
+              .wasInterrupted();
+}
+
 /// Why a run cannot be fused with any other ("" where it can): the run
 /// of an extern or opaque system, one under a condition, one whose system
 /// changes which entities archetypes hold, writes buffers, goes to other
@@ -24463,6 +24497,20 @@ static std::string unfusable(RunOp run, SystemOp system,
           (spreads(archetype, query) ? spread : copied) = true;
     if (spread && copied)
       return "it goes over distributed entities and copied ones";
+    // (What a `for` looks up of other ranks' entities is gathered, or
+    // asked for, before it: lowerQuery does, fuseRuns does not.)
+    if (spread) {
+      bool elsewhere = false;
+      for (QueryOp query : system.getBody().getOps<QueryOp>())
+        query.getBody().walk([&](Operation *op) {
+          if (auto lookup = dyn_cast<LookupOp>(op))
+            elsewhere |= !staysOnRank(lookup, query, *layout);
+          if (auto invoke = dyn_cast<InvokeOp>(op))
+            elsewhere |= rankSplitReaders.contains(invoke.getCallee());
+        });
+      if (elsewhere)
+        return "it looks up entities other ranks may have";
+    }
   }
   if (computeAccess(system, archetypes).isOpaque())
     return "it has effects outside the world";
