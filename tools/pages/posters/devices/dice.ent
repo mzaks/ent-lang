@@ -1,0 +1,12 @@
+// A device in two files: this one, and dice.c with what ent-lang cannot
+// do itself, asking the machine for a random number.
+
+// What was thrown last, and how often so far.
+unique Dice { last: i32, throws: i32 }
+
+extern proc throw_die() -> i32
+
+system throw() {
+  Dice.last = throw_die()
+  Dice.throws += 1
+}

@@ -1,0 +1,8 @@
+// What a throw is worth: knows the number, not where it comes from.
+import dice
+
+unique Score: i32
+
+system count() {
+  Score += if Dice.last == 6 { 10 } else { Dice.last }
+}

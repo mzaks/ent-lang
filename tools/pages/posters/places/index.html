@@ -249,8 +249,8 @@ spawn { button("next wave  (space)", 0xd8e0ea, 4) }</pre>
 <tr><td>How do you go over it?</td><td><code>for h: Health</code></td><td><code>for i in 0..len(Bars)</code></td></tr>
 <tr><td>Can C have all of it at once?</td><td>not through an <code>extern proc</code></td><td>yes</td></tr></tbody></table>
 <h3>They work together</h3>
-<p>The foes are entities. For drawing, a system writes what is seen of them into a buffer, in every frame anew. When an answer comes back from a device, it is the other way round: rows come in, and a system spawns entities from them.</p>
-<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="../data/#edge">devices</a></p>
+<p>The foes are entities. For drawing, a system writes what is seen of them into a buffer, in every frame anew. When an answer comes back from a <a href="../devices/">device</a>, it is the other way round: rows come in, and a system spawns entities from them.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#buffers">buffers</a> · <a href="../devices/">The world stays inside</a></p>
 </section>
 <section class="topic" id="topic-row" data-about="Same for all, or each its own?">
 <h2>A row, or a copy?</h2>

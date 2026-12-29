@@ -13,7 +13,7 @@
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #ffffff; color: #15191c; font-family: Barlow, 'Segoe UI', sans-serif; font-variant-ligatures: none">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 06</small>Memory in ent-lang</h1>
+  <h1><small>ent-lang <span>/</span> 07</small>Memory in ent-lang</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>One block of memory, <b>the world</b>, laid out by the compiler and reserved once at the start. After that a program only reuses its rows: there is <b>no garbage collector</b> and no heap for entities.</p>
 </header>
@@ -296,7 +296,7 @@ Hull(target).hp -= 5  // gone: does nothing</pre>
 p.words = "a longer text"      // copied; the old one is freed</pre>
 <p>Text made by joining has no owner. It is kept until the schedule that runs is done, and then all of it goes at once.</p>
 <h3>Outside the world</h3>
-<p>Devices, such as the window or the sound, are written in C, C++, Rust or Mojo, and keep what they need for themselves.</p>
+<p><a href="../devices/">Devices</a>, such as the window or the sound, are written in C, C++, Rust or Mojo, and keep what they need for themselves.</p>
 <h3>What a saved world holds</h3>
 <p>The rows in use, the relations, the buffers and the uniques. Not the lists, and not what is marked <code>transient</code>: the window, the keys, a menu. The compiler places all that is transient after the rest, so it can change without making old files unreadable.</p>
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#text-of-any-length">text of any length</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
