@@ -158,7 +158,7 @@ transient buffer Screen { pixel: u8 } capacity 64000</pre>
 <p>Then it is in the file, and comes back with it. That is usually the smaller harm: nothing is lost.</p>
 <p class="on">Read on: <a href="../places/">Everything has its place</a> · <a href="../devices/">The world stays inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
 </section>
-<section class="topic" id="topic-fast" data-about="About as long as a frame or two.">
+<section class="topic" id="topic-fast" data-about="For 1,000 robots about a millisecond, with the disk.">
 <h2>How long does it take?</h2>
 <p>In many programs an object holds the address of another. In a file such an address is worth nothing, as next time everything lies somewhere else. So each one has to be turned into a number, and back again.</p>
 <p>Here it is a number from the start. The fields lie one after another, and saving writes out these pieces as they are:</p>
@@ -167,8 +167,10 @@ y       0.2  0.7  0.7  0.3  |  not in use
 target    2    0    3    1  |  not in use</pre>
 <p>Only the rows in use are written. A program with room for a million that has a thousand has a small file.</p>
 <table><thead><tr><th>The warehouse</th><th>1,000 robots</th><th>10,000 robots</th></tr></thead><tbody>
-<tr><td>save</td><td>0.06 ms</td><td>0.65 ms</td></tr><tr><td>load</td><td>0.16 ms</td><td>1.0 ms</td></tr><tr><td>a frame</td><td>0.04 ms</td><td>0.57 ms</td></tr><tr><td>the file</td><td>0.45 MB</td><td>4.3 MB</td></tr></tbody></table>
-<p>The files were in memory here. A disk adds its own time.</p>
+<tr><td>save</td><td>0.06 ms</td><td>0.65 ms</td></tr><tr><td>save, until it is on the disk</td><td>0.9 ms</td><td>2.9 ms</td></tr><tr><td>load</td><td>0.16 ms</td><td>1.0 ms</td></tr><tr><td>a frame</td><td>0.04 ms</td><td>0.57 ms</td></tr><tr><td>the file</td><td>0.45 MB</td><td>4.3 MB</td></tr></tbody></table>
+<p>Except in that line, the files were in memory. The disk is a fast one, in a laptop. On a slow one it can take much longer.</p>
+<h3>And if the power fails just then?</h3>
+<p>The world is written to a second file, and that takes the name of the old one when it is whole and on the disk. So there is always the old world or the new one. We killed a program 25 times while it was saving 40 MB over and over: the file could be read every time.</p>
 <h3>Why does loading take longer?</h3>
 <p>It reads everything into a place of its own first, and only if all of it came does it touch the world. So a broken file does no harm.</p>
 <p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="../arrows/">Everything is connected</a></p>
@@ -216,8 +218,7 @@ tick 310: the lamp at 0.2, 0.3</pre>
 <ul><li><b>No way from old to new.</b> If a component gets another field, the old files are lost. For a saved game that players have on their computers, that is a real problem. You then have to write something of your own.</li>
 <li><b>Text of any length.</b> It lies outside the world, so a program with one in a component cannot be saved. The compiler says so when it is built. Text of a given length, <code>text[32]</code>, works.</li>
 <li><b>What a device has.</b> An open connection or a file cannot be saved. After loading, its number means nothing. Open it anew.</li>
-<li><b>Always the whole world.</b> The file does not hold only what has changed. With a big world and many files that adds up. It is not packed either.</li>
-<li><b>It writes over the old file.</b> If the power fails just then, the old one is gone and the new one is not whole. If that matters, take two names in turn.</li></ul>
+<li><b>Always the whole world.</b> The file does not hold only what has changed. With a big world and many files that adds up. It is not packed either.</li></ul>
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a> · <a href="../later/">Look ma, no async/await</a> · <a href="../unfold/">Endless data, fixed memory</a></p>
 </section>
 </main>
