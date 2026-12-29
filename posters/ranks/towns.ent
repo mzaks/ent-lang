@@ -1,0 +1,69 @@
+// Towns full of people, some of whom work in another town: a simulation cut
+// into partitions, one for each rank
+// (the one-page design "Too big for one machine").
+//
+//   tools/ent run tools/pages/posters/ranks/towns.ent
+//   tools/ent run --ranks 4 --partitions tools/pages/posters/ranks/towns.ent
+//
+// Both say the same. (The second needs MPI.)
+import console
+import wyhash
+
+const TOWNS = 1000
+const PEOPLE = 1000
+const DAYS = 40
+
+component Town { number: i32, ill: i64 } capacity 1000
+component Person { home: entity, work: entity, number: i64, ill: i32 } capacity 1000000
+distribute Town by number     // the first towns to rank 0, the next to rank 1, ..
+distribute Person by home     // each person where their town is
+
+unique Day { n: i32, ill: i64, ever: i64 }
+buffer Map { town: entity } capacity 1000
+
+world {
+  for t in 0..TOWNS {
+    let town = spawn { Town { number: t, ill: 0 } }
+    Map += { town: town }
+  }
+  for t in 0..TOWNS {
+    for i in 0..PEOPLE {
+      let n = t as i64 * PEOPLE as i64 + i as i64
+      // One in five works in the next town.
+      let there = if i % 5 == 0 { (t + 1) % TOWNS } else { t }
+      spawn { Person { home: Map[t].town, work: Map[there].town, number: n,
+                       ill: if i % 500 == 0 { 5 } else { 0 } } }
+    }
+  }
+}
+
+// Who is ill counts at home and at work. Work may be on another rank.
+system meet() {
+  for t: mut Town { t.ill = 0 }
+  for p: Person where p.ill > 0 {
+    Town(p.home).ill += 1
+    Town(p.work).ill += 1
+  }
+}
+// Who is well may catch it at work.
+system catch() {
+  let day = Day.n as u64
+  for p: mut Person {
+    if p.ill > 0 { p.ill = if p.ill == 1 { -1 } else { p.ill - 1 } }
+    else if p.ill == 0 {
+      if let ill = Town(p.work).ill {
+        if wyrand_below(day, p.number, PEOPLE as u64 * 3) < ill as u64 { p.ill = 5 }
+      }
+    }
+  }
+}
+system count() {
+  Day.ill = 0
+  Day.ever = 0
+  for p: Person where p.ill != 0 { Day.ever += 1 }
+  for p: Person where p.ill > 0 { Day.ill += 1 }
+  Day.n += 1
+  if Day.n % 10 == 0 { put("day {Day.n}: {Day.ill} ill, {Day.ever} had it") }
+}
+schedule day() { meet()  catch()  count() }
+main { loop { day() } until Day.n == DAYS }
