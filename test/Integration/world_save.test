@@ -50,6 +50,28 @@
 // OTHER:      step 6 machine 6 score 60 {{.*}} ok false
 // OTHER-NEXT: step 7 machine 7 score 70 {{.*}} ok false
 
+// Nor is a file read where what its numbers mean is another thing: the
+// cases of an enum in another order (or one more), other fns that a
+// field may hold, an edge's two fields the other way round. With another
+// fn that no field may hold, it is.
+// RUN: %ent run %S/Inputs/world_save_names.ent | FileCheck %s --check-prefix=NAMES
+// RUN: sed 's/Did.save = true/Did.save = false/' %S/Inputs/world_save_names.ent > again.ent
+// RUN: sed 's/^enum Kind.*/enum Kind { Rock, Ship }/' again.ent > cases.ent
+// RUN: sed 's/^enum Kind.*/enum Kind { Ship, Rock, Star }/' again.ent > more.ent
+// RUN: sed 's/Rock, grows: tenfold/Rock, grows: twice/' again.ent > held.ent
+// RUN: sed 's/length: i32, pull: i32/pull: i32, length: i32/' again.ent > edge.ent
+// RUN: sed 's/^fn twice/fn half(x: i32) -> i32 { x \/ 2 }  fn twice/' again.ent > free.ent
+// RUN: %ent run again.ent | FileCheck %s --check-prefix=NAMES
+// RUN: %ent run free.ent | FileCheck %s --check-prefix=NAMES
+// RUN: %ent run cases.ent | FileCheck %s --check-prefix=REFUSED
+// RUN: %ent run more.ent | FileCheck %s --check-prefix=REFUSED
+// RUN: %ent run held.ent | FileCheck %s --check-prefix=REFUSED
+// RUN: %ent run edge.ent | FileCheck %s --check-prefix=REFUSED
+// NAMES:      ok true rock true grows 70
+// NAMES-NEXT: ok true rock true grows 70
+// NAMES-NEXT: length 7 pull 3
+// REFUSED: ok false
+
 // What is transient is no part of the layout that a file is of: with
 // another transient buffer and unique, and one of them bigger, the
 // program still reads the first one's file.

@@ -1761,35 +1761,64 @@ uint64_t WorldLayout::savedFingerprint() const {
   // (Of what is saved only: what is transient is neither named here nor
   // in the way of anything that is, so it changes nothing.)
   os << savedBytes << ";";
+  // A field's type; of an enum also its cases, in order, for a saved field
+  // holds a case's number: with another case before it, a rock would come
+  // back as a ship. (So too the fns and procs a field may hold, which are
+  // kept as an enum of their names.)
+  auto type = [&](Operation *op, Type type) {
+    os << type;
+    auto named = dyn_cast<EnumType>(type);
+    if (!named)
+      return;
+    auto cases = SymbolTable::lookupNearestSymbolFrom<EnumOp>(op,
+                                                              named.getName());
+    if (!cases)
+      return;
+    os << "[";
+    llvm::interleave(cases.getCases().getAsValueRange<StringAttr>(), os, "|");
+    os << "]";
+  };
   for (const WorldArchetype &archetype : archetypes) {
     os << ArchetypeOp(archetype.op).getSymName() << ":" << archetype.capacity;
-    for (const WorldColumn &column : archetype.columns)
+    for (const WorldColumn &column : archetype.columns) {
       os << "," << column.component.getValue() << "."
-         << column.field.getValue() << ":" << column.type << "@"
-         << column.offset;
+         << column.field.getValue() << ":";
+      type(archetype.op, column.type);
+      os << "@" << column.offset;
+    }
     os << ";";
   }
   for (const WorldResource &resource : resources) {
     if (resource.op->hasAttr(kTransientAttr))
       continue;
     os << ResourceOp(resource.op).getSymName();
-    for (const WorldResourceField &field : resource.fields)
-      os << "," << field.field.getValue() << ":" << field.type << "@"
-         << field.offset;
+    for (const WorldResourceField &field : resource.fields) {
+      os << "," << field.field.getValue() << ":";
+      type(resource.op, field.type);
+      os << "@" << field.offset;
+    }
     os << ";";
   }
   for (const WorldBuffer &buffer : buffers) {
     if (buffer.op->hasAttr(kTransientAttr))
       continue;
     os << cast<BufferOp>(buffer.op).getSymName() << ":" << buffer.capacity;
-    for (const WorldColumn &column : buffer.fields)
-      os << "," << column.field.getValue() << ":" << column.type << "@"
-         << column.offset;
+    for (const WorldColumn &column : buffer.fields) {
+      os << "," << column.field.getValue() << ":";
+      type(buffer.op, column.type);
+      os << "@" << column.offset;
+    }
     os << ";";
   }
-  for (const WorldRelation &relation : relations)
-    os << RelationOp(relation.op).getSymName() << ":" << relation.capacity
-       << ";";
+  for (const WorldRelation &relation : relations) {
+    os << RelationOp(relation.op).getSymName() << ":" << relation.capacity;
+    // (Where the fields lie is in the parts, below.)
+    for (const WorldColumn &column : relation.fields) {
+      os << "," << column.field.getValue() << ":";
+      type(relation.op, column.type);
+    }
+    os << ";";
+  }
   std::string why;
   for (const WorldPart &part : savedParts(why))
     os << part.offset << "+" << part.bytes << "/" << part.each << "#"

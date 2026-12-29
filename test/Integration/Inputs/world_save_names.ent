@@ -1,0 +1,29 @@
+// A world whose fields hold what is kept as a number: an enum's case, a
+// fn, and an edge's two fields of one type (test/Integration/world_save.test).
+import world
+import console
+enum Kind { Ship, Rock }
+fn twice(x: i32) -> i32 { x * 2 }
+fn tenfold(x: i32) -> i32 { x * 10 }
+component Thing { kind: Kind, grows: fn(x: i32) -> i32 } capacity 4
+relation (Thing)-[Tied { length: i32, pull: i32 }]->(Thing) capacity 4
+transient unique Did { save: bool }
+world {
+  Saved.file = "names.sav"
+  Did.save = true
+  let a = spawn { Thing { kind: Kind.Rock, grows: tenfold } }
+  let b = spawn { Thing { kind: Kind.Rock, grows: tenfold } }
+  connect (a)-[Tied { length: 7, pull: 3 }]->(b)
+}
+system tell() {
+  for t: Thing { put("ok {Saved.ok} rock {t.kind == Kind.Rock} grows {t.grows(7)}") }
+  for e, t: Thing {
+    for (e)-[tie: Tied]->(other) { put("length {tie.length} pull {tie.pull}") }
+  }
+}
+schedule go() {
+  save_world() run_if Did.save
+  load_world() run_if !Did.save
+  tell()
+}
+main { go() }

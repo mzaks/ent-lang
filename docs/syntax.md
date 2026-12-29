@@ -3806,8 +3806,9 @@ schedule slots() {
   names is there.
 - Of a column and of a buffer the rows in use are written; the rest of
   the world as it is. The file starts with a number made of the layout of
-  what is saved (the names, the types, the capacities): after a change
-  to what the program declares of that, its old files are refused.
+  what is saved (the names, the types, the capacities, the cases of the
+  enums, the fns and procs a field may hold): after a change to what the
+  program declares of that, its old files are refused.
   What is transient is no part of it: transient uniques and buffers are
   kept after all that is saved, and can be changed, added and taken
   away with the old files still read. Nor is the room a `for` works in
