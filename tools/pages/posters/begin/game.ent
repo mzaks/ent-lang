@@ -2,6 +2,8 @@
 // (The one-page design "Who goes first?".) Swap the two imports below and
 // run it again: the order is another, and so is the size `look` tells.
 //
+// The compiler warns of just that; here it is meant.
+//
 //   tools/ent run tools/pages/posters/begin/game.ent
 import console
 import space
