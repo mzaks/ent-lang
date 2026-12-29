@@ -3788,6 +3788,13 @@ schedule slots() {
   whether the last one went well; a world that could not be read (no
   such file, a file that ends early, another program's) is left as it
   was.
+- Saving does not write over the old file. The world is written to a
+  second one next to it (the name with `.new` at its end), which takes
+  the name when it is whole and on the disk. So if the disk is full, the
+  program is killed or the power goes, the old world is still there, and
+  `Saved.ok` is false where there is a program left to ask. This needs
+  room on the disk for both, and the right to make a file in that
+  directory.
 - `transient` before `unique` or `buffer` says that it is not part of a
   saved world: it is not written, and a world that is loaded into keeps
   it as it has it. For what belongs to the machine and not to the game

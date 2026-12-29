@@ -19,6 +19,29 @@
 // (A file that is not there: the world is as it was.)
 // CHECK-NEXT: step 6 machine 10 score 60 trail 6 scratch 10 sum 102 names 4 ok false
 
+// Saving never harms the world that was saved before: it is written to a
+// second file, which takes the name when it is whole. Where that cannot
+// be made or filled (`ulimit -f 0`: no file may grow), the old one stays
+// and nothing is left lying about. A link stays a link, and who may read
+// the file stays as it was.
+// RUN: %ent build %S/Inputs/world_save_safe.ent -o %t/safe
+// RUN: ./safe one | FileCheck %s --check-prefix=SAVED
+// RUN: chmod 600 safe.sav && cp safe.sav before.sav
+// RUN: bash -c "trap '' XFSZ; ulimit -f 0; ./safe two | cat" | FileCheck %s --check-prefix=FAILED
+// RUN: cmp safe.sav before.sav && not ls safe.sav.new
+// RUN: mkdir safe.sav.new && ./safe two | FileCheck %s --check-prefix=FAILED
+// RUN: cmp safe.sav before.sav && rmdir safe.sav.new
+// RUN: mv safe.sav real.sav && ln -s real.sav safe.sav
+// RUN: ./safe two | FileCheck %s --check-prefix=SAVED
+// RUN: test -L safe.sav && not cmp real.sav before.sav && not ls real.sav.new
+// RUN: ls -l real.sav | FileCheck %s --check-prefix=MODE
+// (Something that is no plain file is written to as it is.)
+// RUN: ln -sf /dev/null safe.sav && ./safe one | FileCheck %s --check-prefix=SAVED
+// RUN: test -L safe.sav && test -c /dev/null
+// SAVED: saved true
+// FAILED: saved false
+// MODE: -rw-------
+
 // A file of the program as it was built with another layout is refused,
 // and the world left as it is: this one never saves, and finds the
 // first one's file.

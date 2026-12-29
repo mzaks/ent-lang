@@ -778,7 +778,12 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
             "use are written. A file is read only by the program that\n"
             "// wrote it, as it was built then: the number at its start "
             "is another\n// for any other layout. A world that could not "
-            "be read whole is left as\n// it was.\n";
+            "be read whole is left as\n// it was. And a file is written next to the old one of its name "
+            "and takes\n// its place when it is whole (devices/memory.c): one "
+            "of the two is always\n// there.\n"
+            "FILE *ent_world_file_new(const char *path, char **fresh);\n"
+            "bool ent_world_file_done(FILE *file, char *fresh, bool written);"
+            "\n";
       os << llvm::formatv("#define ENT_WORLD_FINGERPRINT {0:x}ull\n",
                           layout->savedFingerprint());
       os << "static const struct {\n  uint64_t offset, bytes, count, each;\n"
@@ -816,14 +821,15 @@ static LogicalResult emitHeader(ModuleOp module, raw_ostream &os) {
             "  }\n  return true;\n}\n"
             "static inline bool ent_world_save(const ent_world *world, const "
             "char *path) {\n"
-            "  FILE *file = fopen(path, \"wb\");\n"
+            "  char *fresh;\n"
+            "  FILE *file = ent_world_file_new(path, &fresh);\n"
             "  if (!file)\n    return false;\n"
             "  uint64_t head[2] = {0x646c726f77746e65ull, "
             "ENT_WORLD_FINGERPRINT};\n"
             "  bool written = fwrite(head, 8, 2, file) == 2 &&\n"
             "                 ent__world_parts_pass((char *)world, NULL, "
             "file, 0);\n"
-            "  return fclose(file) == 0 && written;\n}\n"
+            "  return ent_world_file_done(file, fresh, written);\n}\n"
             "static inline bool ent_world_load(ent_world *world, const char "
             "*path) {\n"
             "  FILE *file = fopen(path, \"rb\");\n"

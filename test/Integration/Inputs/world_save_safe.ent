@@ -1,0 +1,10 @@
+// A world saved to a file that is there, with what the program is given
+// in it (test/Integration/world_save.test).
+import world
+import console
+unique Given { word: text[8] }
+world { Saved.file = "safe.sav" }
+system take() { Given.word = argument(0) }
+system tell() { put("saved {Saved.ok}") }
+schedule save() { take() save_world() tell() }
+main { save() }

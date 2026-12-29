@@ -33,15 +33,22 @@
 #endif
 #include <errno.h>
 #include <fcntl.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <io.h>
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <linux/stat.h>
+#include <sys/syscall.h>
+#endif
 #include "world_file.h"
 #endif
 
@@ -183,7 +190,6 @@ void *aligned_alloc(size_t alignment, size_t size) {
 }
 #endif
 
-// The world's memory given back when `main` ends.
 // Where a unique index finds a second entity of a key (ent.index.duplicate,
 // see docs/indexes.md): the entities, and the key where it is a whole
 // number; and the program stops.
@@ -222,6 +228,99 @@ void ent_stop(const char *message) {
   exit(3);
 }
 
+#ifndef _WIN32
+// What kind of file `path` is and who may read it (st_mode), 0 where there
+// is none. (On Linux by the kernel's own call: this file is in every
+// program, and glibc's `stat` would ask for glibc 2.33 where it runs.)
+static mode_t ent_file_mode(const char *path) {
+#if defined(__linux__) && defined(SYS_statx)
+  struct statx old;
+  if (syscall(SYS_statx, AT_FDCWD, path, 0, STATX_TYPE | STATX_MODE, &old))
+    return 0;
+  return old.stx_mode;
+#else
+  struct stat old;
+  return stat(path, &old) ? 0 : old.st_mode;
+#endif
+}
+#endif
+
+// The file a world is saved to (ent_world_save, in the header made for the
+// program). What was saved before under this name must not be lost where
+// saving fails: the disk is full, the program is killed, the power goes. So
+// the world is written to a second file next to it, `path`.new, and that
+// takes the name only when it is whole and on the disk (fsync): there is
+// always the old world or the new one. A `path`.new a dead program left is
+// written over by the next.
+//
+// `*fresh` is the second file's name, to be handed to ent_world_file_done.
+// It is NULL where `path` is there and no plain file (/dev/stdout, a pipe):
+// that is written to as it is. A link stays one: what it points to is
+// replaced.
+FILE *ent_world_file_new(const char *path, char **fresh) {
+  *fresh = NULL;
+  char *real = NULL;
+#ifndef _WIN32
+  mode_t old = ent_file_mode(path);
+  if (old && !S_ISREG(old))
+    return fopen(path, "wb");
+  if (old && (real = realpath(path, NULL)))
+    path = real;
+#endif
+  size_t length = strlen(path);
+  FILE *file = NULL;
+  if ((*fresh = (char *)malloc(length + 5))) {
+    memcpy(*fresh, path, length);
+    memcpy(*fresh + length, ".new", 5);
+    file = fopen(*fresh, "wb");
+  }
+#ifndef _WIN32
+  // (Who may read the old one may read the new one.)
+  if (file && old)
+    (void)!fchmod(fileno(file), old & 07777);
+#endif
+  if (!file) {
+    free(*fresh);
+    *fresh = NULL;
+  }
+  free(real);
+  return file;
+}
+
+// The file is written, or not (`written`): whether it now has the name.
+bool ent_world_file_done(FILE *file, char *fresh, bool written) {
+  written = fflush(file) == 0 && written;
+  if (!fresh)
+    return fclose(file) == 0 && written;
+#ifdef _WIN32
+  written = written && _commit(_fileno(file)) == 0;
+#else
+  written = written && fsync(fileno(file)) == 0;
+#endif
+  written = fclose(file) == 0 && written;
+  // (The name without .new.)
+  size_t length = strlen(fresh) - 4;
+  char *path = (char *)malloc(length + 1);
+  if (path) {
+    memcpy(path, fresh, length);
+    path[length] = 0;
+  }
+#ifdef _WIN32
+  // (rename does not replace a file there.)
+  written = written && path &&
+            MoveFileExA(fresh, path,
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+  written = written && path && rename(fresh, path) == 0;
+#endif
+  if (!written)
+    remove(fresh);
+  free(path);
+  free(fresh);
+  return written;
+}
+
+// The world's memory given back when `main` ends.
 void ent_world_free(void *world) {
   (void)world;
   if (ent_world_base)
