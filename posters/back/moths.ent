@@ -1,0 +1,36 @@
+// Three hundred moths and a lamp: a world to go back in. What it does in a
+// tick depends on the world alone; where the lamp is, comes from outside.
+// (The one-page design "Go back in time"; back.ent runs it, and page.c
+// gives it to the page.)
+import wyhash
+
+component Moth { n: i32, x: f32, y: f32, vx: f32, vy: f32 } capacity 300
+unique Lamp { x: f32 = 0.5, y: f32 = 0.5 }
+unique Night { tick: i32, sum: i64 }
+
+world {
+  for i in 0..300 {
+    let key = wyhash64(7, i as u64)
+    spawn { Moth { n: i, x: wyrand_unit(key, 1) as f32, y: wyrand_unit(key, 2) as f32, vx: 0.0, vy: 0.0 } }
+  }
+}
+
+system fly() {
+  Night.tick += 1
+  for m: mut Moth {
+    let key = wyhash64(Night.tick as u64, m.n as u64)
+    m.vx = m.vx * 0.97 + (Lamp.x - m.x) * 0.002 + (wyrand_unit(key, 1) as f32 - 0.5) * 0.003
+    m.vy = m.vy * 0.97 + (Lamp.y - m.y) * 0.002 + (wyrand_unit(key, 2) as f32 - 0.5) * 0.003
+    m.x += m.vx
+    m.y += m.vy
+  }
+}
+// One number of every moth's place, to the last bit.
+system add_up() {
+  Night.sum = 0
+  for m: Moth {
+    let place = (bits_of(m.x) as u64) << 32 | bits_of(m.y) as u64
+    Night.sum += wyhash64(m.n as u64, place) as i64
+  }
+}
+schedule step() { fly() add_up() }

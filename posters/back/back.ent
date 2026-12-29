@@ -1,0 +1,30 @@
+// Saves the world of tick 200, goes on to 500, goes back, and on to 500 once
+// more; then back again, and on with the lamp elsewhere.
+//
+//   tools/ent run tools/pages/posters/back/back.ent
+import console
+import world
+import moths
+
+system name() { Saved.file = "tick200.sav" }
+system tell() { put("tick {Night.tick}: {Night.sum}") }
+system move_lamp() { Lamp.x = 0.9  put("the lamp is moved") }
+
+schedule save() { name() save_world() tell() }
+schedule back() { load_world() tell() }
+schedule look() { tell() }
+schedule other() { move_lamp() }
+
+main {
+  loop { step() } until Night.tick == 200
+  save()
+  loop { step() } until Night.tick == 500
+  look()
+  back()
+  loop { step() } until Night.tick == 500
+  look()
+  back()
+  other()
+  loop { step() } until Night.tick == 500
+  look()
+}
