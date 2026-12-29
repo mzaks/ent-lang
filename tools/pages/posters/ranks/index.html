@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Too big for one machine: a one-page design</title>
+<meta name="description" content="How a world in ent-lang is cut into parts for many processes or machines: two lines say where, the result stays the same to the byte. What goes over the network, what four servers gave us, and what it is good for.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 17</small>Too big for one machine</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A world can be cut into parts, and each machine has one of them. <b>Two lines say where to cut. The result is the same, to the byte.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 640px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Two lines say where to cut</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 640px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">component Town   { number: i32, ill: i64 }
+component Person { home: entity, work: entity, .. }
+
+<b style="color: #d1431c">distribute</b> Town by number    // the first towns here, the next there
+<b style="color: #d1431c">distribute</b> Person by home    // each person where their town is</div>
+<div style="position: absolute; left: 44px; top: 316px; width: 640px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Every part runs the same program, but only for its own towns and people. <b>The systems stay as they are.</b></div>
+<div style="position: absolute; left: 730px; top: 136px; width: 813px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">One in five works in the next town</div>
+<svg role="img" aria-label="Four parts with four towns each, in a ring. Most arrows stay inside a part, four go across" width="813" height="100" viewBox="0 0 813 100" style="position: absolute; left: 730px; top: 186px; display: block; overflow: visible"><rect x="0" y="0" width="182" height="96" fill="#e3f0f3" stroke="#0a6b86" stroke-width="2"/><text x="10" y="20" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">part 0</text><circle cx="28" cy="56" r="13" fill="#0a6b86"/><line x1="42" y1="56" x2="51.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="56,56 48.8,52.5 48.8,59.5" fill="#5b9db0"/><circle cx="70" cy="56" r="13" fill="#0a6b86"/><line x1="84" y1="56" x2="93.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="98,56 90.8,52.5 90.8,59.5" fill="#5b9db0"/><circle cx="112" cy="56" r="13" fill="#0a6b86"/><line x1="126" y1="56" x2="135.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="140,56 132.8,52.5 132.8,59.5" fill="#5b9db0"/><circle cx="154" cy="56" r="13" fill="#0a6b86"/><line x1="168" y1="56" x2="204.0" y2="56.0" stroke="#d1431c" stroke-width="3"/><polygon points="209,56 201.8,52.5 201.8,59.5" fill="#d1431c"/><rect x="210" y="0" width="182" height="96" fill="#e3f0f3" stroke="#0a6b86" stroke-width="2"/><text x="220" y="20" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">part 1</text><circle cx="238" cy="56" r="13" fill="#0a6b86"/><line x1="252" y1="56" x2="261.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="266,56 258.8,52.5 258.8,59.5" fill="#5b9db0"/><circle cx="280" cy="56" r="13" fill="#0a6b86"/><line x1="294" y1="56" x2="303.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="308,56 300.8,52.5 300.8,59.5" fill="#5b9db0"/><circle cx="322" cy="56" r="13" fill="#0a6b86"/><line x1="336" y1="56" x2="345.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="350,56 342.8,52.5 342.8,59.5" fill="#5b9db0"/><circle cx="364" cy="56" r="13" fill="#0a6b86"/><line x1="378" y1="56" x2="414.0" y2="56.0" stroke="#d1431c" stroke-width="3"/><polygon points="419,56 411.8,52.5 411.8,59.5" fill="#d1431c"/><rect x="420" y="0" width="182" height="96" fill="#e3f0f3" stroke="#0a6b86" stroke-width="2"/><text x="430" y="20" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">part 2</text><circle cx="448" cy="56" r="13" fill="#0a6b86"/><line x1="462" y1="56" x2="471.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="476,56 468.8,52.5 468.8,59.5" fill="#5b9db0"/><circle cx="490" cy="56" r="13" fill="#0a6b86"/><line x1="504" y1="56" x2="513.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="518,56 510.8,52.5 510.8,59.5" fill="#5b9db0"/><circle cx="532" cy="56" r="13" fill="#0a6b86"/><line x1="546" y1="56" x2="555.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="560,56 552.8,52.5 552.8,59.5" fill="#5b9db0"/><circle cx="574" cy="56" r="13" fill="#0a6b86"/><line x1="588" y1="56" x2="624.0" y2="56.0" stroke="#d1431c" stroke-width="3"/><polygon points="629,56 621.8,52.5 621.8,59.5" fill="#d1431c"/><rect x="630" y="0" width="182" height="96" fill="#e3f0f3" stroke="#0a6b86" stroke-width="2"/><text x="640" y="20" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">part 3</text><circle cx="658" cy="56" r="13" fill="#0a6b86"/><line x1="672" y1="56" x2="681.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="686,56 678.8,52.5 678.8,59.5" fill="#5b9db0"/><circle cx="700" cy="56" r="13" fill="#0a6b86"/><line x1="714" y1="56" x2="723.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="728,56 720.8,52.5 720.8,59.5" fill="#5b9db0"/><circle cx="742" cy="56" r="13" fill="#0a6b86"/><line x1="756" y1="56" x2="765.0" y2="56.0" stroke="#5b9db0" stroke-width="2"/><polygon points="770,56 762.8,52.5 762.8,59.5" fill="#5b9db0"/><circle cx="784" cy="56" r="13" fill="#0a6b86"/><path d="M784 70V84H28V74" stroke="#d1431c" stroke-width="3" fill="none"/><polygon points="28,69 23,78 33,78" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 730px; top: 294px; width: 360px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent run towns.ent
+ent run --ranks 4 --partitions towns.ent</div>
+<div style="position: absolute; left: 1108px; top: 293px; width: 435px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">1,000 towns, a million people, 40 days, four parts: of ten million messages from the ill to their towns, <b>3,985 go to another part.</b></div>
+<div style="position: absolute; left: 44px; top: 372px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 382px; width: 1000px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What has to go from one part to another</div>
+<div style="position: absolute; left: 44px; top: 434px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">p.ill = 5</div>
+<div style="position: absolute; left: 44px; top: 476px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Nothing.</b> Everyone writes their own.</div>
+<div style="position: absolute; left: 554px; top: 434px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">if let n = Town(p.work).ill { .. }</div>
+<div style="position: absolute; left: 554px; top: 476px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>A value, before the loop.</b> Each part gets the others’ field, as it was when the loop began.</div>
+<div style="position: absolute; left: 1064px; top: 434px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Town(p.work).ill += 1</div>
+<div style="position: absolute; left: 1064px; top: 476px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>A message, after the loop.</b> It is kept until all are through, then sent and added.</div>
+<div style="position: absolute; left: 44px; top: 534px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Day.ill += 1</div>
+<div style="position: absolute; left: 44px; top: 576px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>One number per part.</b> Each adds up its own, then all are added together.</div>
+<div style="position: absolute; left: 554px; top: 534px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">Day.heat += p.heat  // a fraction</div>
+<div style="position: absolute; left: 554px; top: 576px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>A sum that goes round.</b> One part adds, then the next. Else the last digit changes. This is slow.</div>
+<div style="position: absolute; left: 1064px; top: 534px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">put("ill: {p.number}")</div>
+<div style="position: absolute; left: 1064px; top: 576px; width: 480px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>The line.</b> Part 0 writes them all, in the order one process would.</div>
+<div style="position: absolute; left: 44px; top: 634px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 644px; width: 760px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Four servers: the same bytes, but not faster</div>
+<svg role="img" aria-label="Seconds for a hundred bee colonies: 165, 49, 77, 68" width="740" height="120" viewBox="0 0 740 120" style="position: absolute; left: 44px; top: 722px; display: block; overflow: visible"><text x="0" y="18" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">one process</text><rect x="170" y="0" width="511.5" height="24" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="689.5" y="18" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">165 s</text><text x="0" y="48" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">4 parts, one server</text><rect x="170" y="30" width="151.9" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="329.9" y="48" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">49 s</text><text x="0" y="78" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">4 parts, four servers</text><rect x="170" y="60" width="238.70000000000002" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="416.70000000000005" y="78" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">77 s</text><text x="0" y="108" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">16 parts, four servers</text><rect x="170" y="90" width="210.8" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="388.8" y="108" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">68 s</text></svg>
+<div style="position: absolute; left: 44px; top: 692px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>A hundred bee colonies.</b> Parts pay off here. Spread over servers, they wait for the network.</div>
+<div style="position: absolute; left: 44px; top: 846px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>An epidemic, a million people:</b> uncut 6.7 s on 16 cores. 16 parts 12.4 s, on one server or four.</div>
+<div style="position: absolute; left: 830px; top: 644px; width: 713px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What it is for: memory</div>
+<svg role="img" aria-label="Memory of ten million people: 442 MB uncut, at most 168 MB in each of four parts, at most 112 in each of eight" width="713" height="110" viewBox="0 0 713 110" style="position: absolute; left: 830px; top: 696px; display: block; overflow: visible"><text x="0" y="20" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">uncut</text><rect x="70" y="0" width="241.10000000000002" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="319.1" y="20" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">442 MB</text><text x="0" y="56" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">4 parts</text><rect x="70" y="36" width="87.10000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="159.10000000000002" y="36" width="90.4" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="251.50000000000003" y="36" width="89.30000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="342.80000000000007" y="36" width="86.55000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="437.3500000000001" y="56" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">at most 168 MB each</text><text x="0" y="92" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">8 parts</text><rect x="70" y="72" width="56.85" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="128.85" y="72" width="59.60000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="190.45" y="72" width="58.50000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="250.95" y="72" width="58.50000000000001" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="311.45" y="72" width="57.95" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="371.4" y="72" width="55.2" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="428.59999999999997" y="72" width="55.2" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="485.79999999999995" y="72" width="55.2" height="28" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="549.0" y="92" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">at most 112 MB each</text></svg>
+<div style="position: absolute; left: 830px; top: 810px; width: 713px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Ten million people.</b> A part needs less, all together need more. And without a second machine: <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ENT_WORLD_DIR=dir</span> puts the world in a file. In 150 MB it then runs six times slower, instead of not at all. <b>But not on btrfs yet: there writes can get lost.</b></div>
+<div style="position: absolute; left: 44px; top: 888px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 898px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Where to cut</div>
+<div style="position: absolute; left: 44px; top: 938px; width: 361px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Where little goes across. Neighbours belong together. The same towns dealt out like cards, and nearly all who work elsewhere cross the cut. <b>Try it below.</b></div>
+<div style="position: absolute; left: 430px; top: 898px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Many small worlds?</div>
+<div style="position: absolute; left: 430px; top: 938px; width: 361px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Then cut nothing. Each world is a process of its own. A warehouse, played on 1, 2 and 4 servers: <b>14.7, 29.4 and 58.7 games a second.</b> Nobody waits for anybody.</div>
+<div style="position: absolute; left: 806px; top: 898px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What does not work yet</div>
+<div style="position: absolute; left: 806px; top: 938px; width: 361px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Once it is running: spawn or destroy entities, react to changes, a loop inside a loop. And no graphics card. The compiler says so when it builds.</div>
+<div style="position: absolute; left: 1182px; top: 898px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What we have not tried</div>
+<div style="position: absolute; left: 1182px; top: 938px; width: 361px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">More than four machines, a really fast network, and a world that none of them could hold alone. Until then this is a design that is right, not one that is quick.</div>
+<div style="position: absolute; left: 44px; top: 1062px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Servers: four c7a.4xlarge at AWS, 16 cores each, Open MPI over TCP, medians of three, November 2026. Their output was the same as the laptop’s. Memory: towns.ent with 2,000 towns of 5,000 people, 29 December 2026.</div>
+<a class="hot" href="#lines" aria-label="More on: Two lines say where to cut" style="left: 34px; top: 130px; width: 666px; height: 236px"></a>
+<a class="hot" href="#across" aria-label="More on: One in five works in the next town" style="left: 720px; top: 130px; width: 833px; height: 236px"></a>
+<a class="hot" href="#wire" aria-label="More on: What has to go from one part to another" style="left: 34px; top: 376px; width: 1519px; height: 252px"></a>
+<a class="hot" href="#servers" aria-label="More on: Four servers" style="left: 34px; top: 638px; width: 766px; height: 244px"></a>
+<a class="hot" href="#memory" aria-label="More on: What it is for: memory" style="left: 820px; top: 638px; width: 733px; height: 244px"></a>
+<a class="hot" href="#where" aria-label="More on: Where to cut" style="left: 34px; top: 892px; width: 374px; height: 160px"></a>
+<a class="hot" href="#many" aria-label="More on: Many small worlds?" style="left: 420px; top: 892px; width: 374px; height: 160px"></a>
+<a class="hot" href="#yet" aria-label="More on: What does not work yet" style="left: 796px; top: 892px; width: 374px; height: 160px"></a>
+<a class="hot" href="#tried" aria-label="More on: What we have not tried" style="left: 1172px; top: 892px; width: 381px; height: 160px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-lines" data-about="What distribute does, and what a part is.">
+<h2>Two lines say where to cut</h2>
+<p>Simulations on many machines are mostly written with MPI, a library with which processes send each other messages. You decide who has which data, and then write the sending and receiving yourself. In ent-lang you say only the first half.</p>
+<h3>By a number</h3>
+<p><code>distribute Town by number</code> cuts the numbers into equal stretches, one for each part. MPI calls a part a <i>rank</i>.</p>
+<h3>By an entity</h3>
+<p><code>distribute Person by home</code> puts each person where their town is. So <code>Town(p.home)</code> is always close by.</p>
+<h3>And everything else?</h3>
+<p>What has no <code>distribute</code> every part has: uniques, tables, small buffers. Without <code>--ranks</code> the two lines do nothing at all.</p>
+<h3>Run it</h3>
+<pre>ent run towns.ent
+ent run --ranks 4 --partitions towns.ent</pre>
+<p>The second needs MPI, for example Open MPI. With <code>--partitions</code> a person is made only in the part they belong to, so no process ever has all of them. Both print:</p>
+<pre>day 10: 222278 ill, 247142 had it
+day 20: 95294 ill, 998892 had it
+day 30: 0 ill, 999217 had it
+day 40: 0 ill, 999217 had it</pre>
+<p class="on">Read on: <a href="towns.ent">towns.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md#distributing-entities">distributing entities</a></p>
+</section>
+<section class="topic" id="topic-across" data-about="Who has to tell whom.">
+<h2>One in five works in the next town</h2>
+<pre>system meet() {
+  for t: mut Town { t.ill = 0 }
+  for p: Person where p.ill &gt; 0 {
+    Town(p.home).ill += 1
+    Town(p.work).ill += 1
+  }
+}</pre>
+<p>Nothing here says where a town is. If the town is in the same part, the 1 is added there. If not, it becomes a message.</p>
+<h3>Counting</h3>
+<p>999,217 people were ill, five days each, and told two towns each day. That makes 9,992,170 messages. Only the last town of each part has workers in another one:</p>
+<table><thead><tr><th>Parts</th><th>Messages to another part</th></tr></thead><tbody>
+<tr><td>2</td><td>1,995</td></tr><tr><td>4</td><td>3,985</td></tr><tr><td>8</td><td>7,985</td></tr></tbody></table>
+<p>This small program is still no faster in parts. There is too little to do for each person, and every loop ends with waiting for the others.</p>
+<p class="on">Read on: <a href="towns.ent">towns.ent</a> · <a href="../step/">One step after another</a></p>
+</section>
+<section class="topic" id="topic-wire" data-about="Why the result stays the same, and what it costs.">
+<h2>What has to go from one part to another</h2>
+<p>A loop in ent-lang reads the world as it was when the loop began. What it sends takes effect when it has ended. That is so on one core too. So there are exactly two moments at which parts have to talk: before a loop and after it.</p>
+<table><thead><tr><th>In the program</th><th>Between the parts</th><th>In MPI</th></tr></thead><tbody>
+<tr><td>reading an entity of another part</td><td>each gives its stretch of the field to all</td><td>Allgatherv</td></tr>
+<tr><td>sending to one</td><td>each gets what is meant for it</td><td>Alltoallv</td></tr>
+<tr><td>adding whole numbers to a unique</td><td>all the sums are added</td><td>Allreduce</td></tr>
+<tr><td>giving rows to a buffer</td><td>each hears how many come before its own</td><td>Exscan</td></tr></tbody></table>
+<h3>Fractions are the hard part</h3>
+<p>For a computer (a + b) + c and a + (b + c) are not always the same. So the order of adding must be the one a single process has. Sums into a unique go from part to part. Messages with fractions are sorted by who sent them, and then added.</p>
+<h3>If the field is large</h3>
+<p>Giving a whole field to everyone is quick while it fits. With <code>ENT_GHOSTS=ask</code> each part asks only for the values it will read. For that it goes through the loop twice.</p>
+<h3>Devices</h3>
+<p>Files, the clock and the console are handled by part 0. All others are told what came of it.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md#a-for-over-distributed-entities">every case</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices/ranks.c">ranks.c</a></p>
+</section>
+<section class="topic" id="topic-servers" data-about="Two of our examples over an ordinary network.">
+<h2>Four servers: the same bytes, but not faster</h2>
+<table><thead><tr><th>A hundred bee colonies, 365 days</th><th>Seconds</th></tr></thead><tbody>
+<tr><td>one process</td><td>165</td></tr><tr><td>4 parts on one server</td><td>49</td></tr><tr><td>4 parts, one on each server</td><td>77</td></tr><tr><td>16 parts, four on each</td><td>68</td></tr></tbody></table>
+<table><thead><tr><th>A million people, 100 days, with tracing</th><th>Seconds</th></tr></thead><tbody>
+<tr><td>uncut, 16 cores of one server</td><td>6.7</td></tr><tr><td>16 parts on one server, 1 thread each</td><td>12.4</td></tr><tr><td>16 parts on four servers, 4 threads each</td><td>12.4</td></tr></tbody></table>
+<h3>The bytes</h3>
+<p>We also ran both on 1, 2, 4, 8 and 16 parts, one server after another, and with the parts in files on each server’s disk. Every time the output was that of one process, and that of the laptop.</p>
+<h3>Why no faster?</h3>
+<p>A day has many short loops. After each one everybody waits for the slowest, and then for the network. The bees never look at another colony. But the program does not take advantage of that yet, and gives the fields it looks up to all parts anyway.</p>
+<p>For the epidemic, four times as many cores just made up for the network.</p>
+<h3>How to start it</h3>
+<pre>ent build program.ent --ranks 16 --partitions -o program
+mpirun --hostfile hosts --map-by node --bind-to none -n 16 ./program</pre>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md#on-several-machines">on several machines</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/beecs/README.md">the bees</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/epidemic/README.md">the epidemic</a></p>
+</section>
+<section class="topic" id="topic-memory" data-about="Less for each, more for all. And a file, if there is only one machine.">
+<h2>What it is for: memory</h2>
+<table><thead><tr><th>Ten million people</th><th>The largest process</th><th>All together</th></tr></thead><tbody>
+<tr><td>uncut</td><td>442 MB</td><td>442 MB</td></tr><tr><td>4 parts</td><td>168 MB</td><td>592 MB</td></tr><tr><td>8 parts</td><td>112 MB</td><td>709 MB</td></tr></tbody></table>
+<p>Eight parts do not need an eighth each. Every part keeps a list of where all entities are, and MPI wants some memory as well.</p>
+<h3>With one machine</h3>
+<pre>ENT_WORLD_DIR=/data ./program</pre>
+<p>Now the world is a file that is mapped into memory. What is in use stays in memory, the rest is on the disk. The same ten million people in 150 MB:</p>
+<table><tbody>
+<tr><td>in memory</td><td>killed at the start</td></tr><tr><td>in a file</td><td>13 seconds instead of 2</td></tr></tbody></table>
+<h3>Both together</h3>
+<p>One process can take several parts, one after another, each with its own file. The epidemic with a million people in 16 parts ran so in 2 GB, in 285 seconds. As 16 processes it was killed there. Uncut it would have fitted in 1.2 GB, though. For memory, cutting is only worth it when the uncut world does not fit.</p>
+<h3>A fault this poster found</h3>
+<p>On our laptop with btrfs, a world that was written out for lack of memory sometimes comes back without its last changes. Then the result is wrong: in 11 runs of 11, until we made the file without compression and copy-on-write, as databases do. Since then it was 1 of 21. That is better, but not good.</p>
+<p>In memory it never happens, and not in a file with enough memory either. So it looks like a fault below our program. We have not found it yet. Until then, do not use the file on btrfs for anything that matters.</p>
+<p class="on">Read on: <a href="../unfold/">Endless data, fixed memory</a> · <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md#partitions-worlds-larger-than-one-machine">partitions</a></p>
+</section>
+<section class="topic" id="topic-where" data-about="Try it: 16 towns with 200 people each.">
+<h2>Where to cut</h2>
+<div class="try"><p>Parts: <button type="button" data-n="1">1</button> <button type="button" data-n="2">2</button> <button type="button" data-n="4">4</button> <button type="button" data-n="8">8</button> <button type="button" data-n="16">16</button></p>
+<p>Towns: <button type="button" data-m="0">neighbours together</button> <button type="button" data-m="1">dealt out like cards</button></p>
+<table><thead><tr><th>Part</th><th>Its towns</th><th>People</th></tr></thead><tbody id="parts"></tbody></table>
+<output id="out"></output></div>
+<p>This is a small model of its own, in your browser. The parts have only their own people and talk only through messages. The lower line never changes, however you cut.</p>
+<h3>What to go by</h3>
+<ul><li><b>A tree?</b> Put everything where its root is. A bee belongs to its hive.</li><li><b>A map?</b> Number the fields so that neighbours have numbers close together.</li><li><b>Everyone with everyone?</b> Then there is no good place to cut.</li></ul>
+<p>Entities must be spawned in the order of that number. Otherwise the program stops and says so.</p>
+<p class="on">Read on: <a href="cut.js">cut.js</a> · <a href="../walks/">Up, down and sideways</a></p>
+</section>
+<section class="topic" id="topic-many" data-about="The simplest way to use many machines.">
+<h2>Many small worlds?</h2>
+<p>Often you do not want one huge world, but the same small one a thousand times: with other numbers, or another seed.</p>
+<table><thead><tr><th>Servers</th><th>Games</th><th>Seconds</th><th>Games a second</th></tr></thead><tbody>
+<tr><td>1</td><td>4,000</td><td>273</td><td>14.7</td></tr><tr><td>2</td><td>8,000</td><td>272</td><td>29.4</td></tr><tr><td>4</td><td>16,000</td><td>273</td><td>58.7</td></tr></tbody></table>
+<p>A game is a warehouse with 1,000 robots over 20,000 steps. Each server takes its own seeds. Because a seed always gives the same result, it does not matter which server played it.</p>
+<h3>What this found</h3>
+<p>We played a million seeds. In 298 of them a robot was stuck at the end. Every one of these can be played again on a laptop.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/README.md#on-other-machines">the warehouse</a> · <a href="../break/">Try to break it</a></p>
+</section>
+<section class="topic" id="topic-yet" data-about="And how you find out.">
+<h2>What does not work yet</h2>
+<p>In a loop over entities that are cut into parts, once <code>main</code> has started its loop:</p>
+<ul><li>spawn and destroy, or add and remove components</li><li>loops that react to changes</li><li>a loop inside a loop</li><li>setting a unique with <code>=</code></li></ul>
+<p>The compiler refuses these with <code>--ranks</code>. Without it they work as always. <code>--gpu</code> and <code>--ranks</code> do not go together.</p>
+<h3>The setup</h3>
+<p>With <code>--partitions</code> each part makes only its own entities. Without it, every part first makes the whole world and then keeps its share. That is fine for speed, but no help with memory.</p>
+<h3>Why so strict?</h3>
+<p>Because the promise is the same bytes. Where we cannot keep it yet, the program should not start, rather than give another result.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/ranks.md#not-yet">the full list</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-tried" data-about="So that nobody takes this for more than it is.">
+<h2>What we have not tried</h2>
+<ul><li><b>More than four machines.</b> Sixteen parts was the most we ran across servers.</li>
+<li><b>A fast network.</b> The servers had an ordinary one. Large computing centres have networks that answer many times faster, and waiting is just what costs time here.</li>
+<li><b>A world that no single server could hold.</b> The parts are made for it, and each needs less memory. But the worlds we ran would all have fitted on one of the four.</li></ul>
+<h3>When to use what</h3>
+<table><thead><tr><th>You have</th><th>Then</th></tr></thead><tbody>
+<tr><td>a world that is too slow</td><td><a href="../threads/">all cores</a>, or <a href="../card/">the graphics card</a></td></tr>
+<tr><td>many worlds</td><td>a process for each</td></tr>
+<tr><td>a world a little too big for the memory</td><td>put it in a file, but not on btrfs</td></tr>
+<tr><td>a world much too big</td><td>parts on several machines</td></tr></tbody></table>
+<p class="on">Read on: <a href="../threads/">Who does the work?</a> · <a href="../card/">The same loop on the card</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="cut.js"></script>
+</body>
+</html>
