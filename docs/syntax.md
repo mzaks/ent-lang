@@ -2062,12 +2062,14 @@ writing the edges' fields and the other end's, and send whole numbers to
 other entities or accumulate them into uniques
 (`+=`, `-=`, `min=`, `max=`: the same in any order, so combined as they
 are sent), from the body or from loops in it, and keep running sums
-(`let first = Laying.stubs += s.meets`). Not yet: sending fractions
-or with `=`, giving a buffer rows (writing a row it has is fine),
-a `for` over other entities inside it, extern fns and texts (a table's
+(`let first = Laying.stubs += s.meets`), and give a buffer rows
+(`Marks += { .. }`), which lie in the order of the entities as on the
+CPU. Not yet: sending fractions or with `=`, a `for` over other entities
+inside it that no index answers, extern fns and texts (a table's
 numbers are fine), and of trees more than a parent and one level in
 order (`top down`, `bottom up` where nobody is a parent and a child,
-whole numbers combined). Later, or never: `connect`, `disconnect`, `on` (reactive), `by`, spawning,
+whole numbers combined). Later, or never: `connect`, `disconnect`, `on` (reactive), `by` (but in a
+`for` that only reads and gives rows to buffers), spawning,
 destroying and `apart` components, procs, writing a component a reactive
 query reacts to. Around its `for`s the system reads and writes uniques;
 what it does to entities or buffers goes in a system of its own.
