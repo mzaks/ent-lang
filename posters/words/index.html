@@ -176,7 +176,7 @@ system keep_old() {
 <p>Twice as many pieces take four times the memory. That way a program that was fine in the test can fail with the first big file.</p>
 <h3>The compiler tells you</h3>
 <pre style="white-space: pre-wrap">join.ent:22:23: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop</pre>
-<p>It also names a text that began as somebody else’s, such as <code>var all = t</code>. Begin with <code>var all = ""</code> and add <code>t</code> to it. For 20,000 pieces that took 0.3 ms instead of 179.</p>
+<p>Two cases you need not think about. A text may begin as somebody else’s, such as <code>var all = t</code>: it is copied once, where you first add to it, and grows from there. And you may look into it with <code>find</code> in between. Either way, 20,000 pieces take about 0.4 ms.</p>
 <p>One case it leaves out: a <code>for .. in turn</code> over entities that adds to a <code>unique</code>. That copies, too, but we know no better way to write it.</p>
 <h3>Over several procs</h3>
 <p>Hand the text on as <code>mut text</code>. Then all of them add to the same one:</p>
