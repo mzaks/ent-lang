@@ -1,13 +1,14 @@
-// Few entities, each with much to do: the loop looks small, so the compiler
-// leaves it on one thread. A trace says better.
+// 30 entities, each with very much to do: the loop looks small, so it stays
+// on one thread. A trace says better. (With 200 the program finds out as it
+// runs that sharing them is worth it.)
 //
 //   ent build --parallel --trace few.ent && ./few
 //   ent build --parallel --tune few.trace.json few.ent
 import console
 import math
-component Job { size: i32, sum: f32 } capacity 200
+component Job { size: i32, sum: f32 } capacity 30
 unique Run { n: i32, total: f64 }
-world { for i in 0..200 { spawn { Job { size: 2000 + i * 10, sum: 0.0 } } } }
+world { for i in 0..30 { spawn { Job { size: 19500 + i * 32, sum: 0.0 } } } }
 system work() {
   for j: mut Job { for i in 0..j.size { j.sum += sin(i as f32 + j.sum) } }
 }
