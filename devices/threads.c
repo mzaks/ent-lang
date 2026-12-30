@@ -37,7 +37,7 @@
 // by sums.
 //
 // A thread without work looks for more for KMP_BLOCKTIME milliseconds
-// (what tools/ent sets: 5, or 0), then sleeps; OMP_NUM_THREADS and
+// (what tools/ent sets: 5, on a Mac 1, or 0), then sleeps; OMP_NUM_THREADS and
 // OMP_PLACES ("{0},{1},..", a CPU each, as tools/ent writes it) say how
 // many and where, as for OpenMP.
 #ifndef _GNU_SOURCE

@@ -93,6 +93,30 @@ loop, so where other programs run too, one without a core holds up all:
 the warehouse of 100,000 took 2,260 there, and the ring road was stopped
 after 5 seconds.
 
+On a Mac with an M4 Max, 12 threads on its 12 performance cores, the same day,
+medians of 7 runs (the crowd's of 3, those of the busy machine of 3):
+
+| Program | OpenMP | own | OpenMP, busy machine | own, busy machine |
+|---|---|---|---|---|
+| warehouse, 100,000 robots, 150 frames | 389 | 153 | 936 | 488 |
+| warehouse, 10,000 robots, 600 frames | 309 | 86 | 393 | 198 |
+| warehouse, 500 robots, 5,000 frames | 127 | 85 | | |
+| dish of neurons, 1,024 | 442 | 94 | | |
+| dish of neurons, 300 | 65 | 46 | 78 | 73 |
+| cars on a ring road (`flow.ent`) | 627 | 289 | 1,124 | 465 |
+| epidemic, 100,000 people | 404 | 229 | 742 | 566 |
+| pond, 20,000 fish, 300 crumbs, 200 ticks | 337 | 327 | 854 | 675 |
+| crowd, each with each (`examples/infer`) | 7,139 | 7,346 | | |
+| training a small network (`toy.ent`) | 371 | 409 | | |
+| LJ melt, 100 steps | 158 | 117 | 461 | 285 |
+| bees, a year | 24 | 34 | | |
+
+There a thread of the program's own without work looks for more for one
+millisecond before it sleeps, elsewhere for five (`KMP_BLOCKTIME` says
+otherwise). Until then it slept at once, as OpenMP's still do on a Mac, and
+being woken takes longer than many loops: the dish of 1,024 took 211, the
+500 robots 132. With five `toy.ent` took 473, where it took 407 with one.
+
 ### What one thread does alone
 
 A `for` that destroys, spawns or moves entities runs on one thread, and with

@@ -75,8 +75,9 @@ cannot be bound, a thread for each performance core; nor a library,
 unbound, and nothing put in the environment). A thread without work waits five milliseconds for
 more and then sleeps, so that it is awake for the next parallel loop
 after a short stretch on one core, and what the program does on one core
-for longer (drawing, say) has the machine to itself (on a Mac, and in
-a program with a window or the http device, it sleeps at once). OMP_NUM_THREADS,
+for longer (drawing, say) has the machine to itself (on a Mac it waits one
+millisecond, with OpenMP's threads none; in a program with a window or the
+http device it sleeps at once). OMP_NUM_THREADS,
 OMP_PLACES, OMP_PROC_BIND or KMP_AFFINITY, and KMP_BLOCKTIME or
 OMP_WAIT_POLICY, where the program runs, say otherwise. The threads are
 ent's own (devices/threads.c): of a loop over 2048 entities or more they
@@ -2395,10 +2396,16 @@ def build(arguments, output, directory):
             # a second: through all a frame does on one core, drawing
             # say, which the spinning cores slow down; see
             # bench/RESULTS.md, 2026-10-09 and 2026-10-21.) On a Mac (and
-            # on Windows, which is not measured yet) it sleeps at once: threads cannot be bound there, and with a
+            # on Windows, which is not measured yet) one of OpenMP's
+            # sleeps at once: threads cannot be bound there, and with a
             # thread for each of an M4 Max's 16 cores, waiting so, the
             # landing check took 124 s where one core takes 63 and 12
-            # threads that sleep 37. And so does a program with a window
+            # threads that sleep 37. Our own (devices/threads.c) wait one
+            # millisecond on a Mac: a dish of 1,024 neurons takes 96 ms
+            # there where it took 211 with threads that sleep at once,
+            # the epidemic 223 where 293; with five, toy.ent takes 473
+            # where 407 (docs/performance.md). In a program with a window
+            # they sleep at once
             # (devices/window.ent), anywhere: it does a frame's work and
             # waits for the screen, and its parallel loops come less than
             # a millisecond apart, so threads that wait never sleep:
@@ -2442,6 +2449,7 @@ def build(arguments, output, directory):
             windowed = any(os.path.basename(path) in ("window.ent", "http.ent", "websocket.ent")
                            for path in made_of(arguments)[0])
             wait = "0" if windowed else "5"
+            mac_wait = "1" if arguments.threads == "ent" and not windowed else "0"
             source.write(
                 "#define _GNU_SOURCE\n"
                 "#include <stdio.h>\n"
@@ -2524,7 +2532,10 @@ def build(arguments, output, directory):
                 "void omp_set_num_threads(int);\n"
                 "__attribute__((constructor)) static void "
                 "ent_threads_wait(void) {\n"
-                "#if defined(__APPLE__) || defined(_WIN32)\n"
+                "#if defined(__APPLE__)\n"
+                '  if (!getenv("OMP_WAIT_POLICY")) '
+                f'setenv("KMP_BLOCKTIME", "{mac_wait}", 0);\n'
+                "#elif defined(_WIN32)\n"
                 '  if (!getenv("OMP_WAIT_POLICY")) '
                 'setenv("KMP_BLOCKTIME", "0", 0);\n'
                 "#else\n"
