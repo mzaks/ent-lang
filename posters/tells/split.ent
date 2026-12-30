@@ -1,0 +1,29 @@
+// hungry.ent with the search in a loop of its own, which all threads share.
+import console
+
+component Sheep { x: f32, y: f32, near: f32 } capacity 30000
+component Grass { gx: f32, gy: f32 } capacity 5000
+unique Farm { day: i32, left: i32 }
+
+world {
+  for i in 0..30000 { spawn { Sheep { x: (i * 7919 % 30011) as f32 * 0.01, y: (i * 104729 % 30013) as f32 * 0.01, near: 0.0 } } }
+  for i in 0..5000 { spawn { Grass { gx: (i * 7919 % 5003) as f32 * 0.06, gy: (i * 104729 % 5009) as f32 * 0.06 } } }
+}
+system walk() {
+  Farm.day += 1
+  for s: mut Sheep { s.x += 0.1 }
+}
+system search() {
+  for s: mut Sheep {
+    var near: f32 = 1.0e9
+    for g: Grass { near = min(near, (g.gx - s.x) * (g.gx - s.x) + (g.gy - s.y) * (g.gy - s.y)) }
+    s.near = near
+  }
+}
+system leave() {
+  for me, s: Sheep { if s.near > 20.0 { me.destroy()  Farm.left += 1 } }
+}
+system tell() { put("{Farm.left} left") }
+schedule day() { walk() search() leave() }
+schedule end() { tell() }
+main { loop { day() } until Farm.day == 30  end() }

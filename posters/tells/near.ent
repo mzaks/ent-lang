@@ -1,0 +1,31 @@
+// Each day every sheep counts the others close by. The compiler says that
+// an index would find them, and makes it itself if asked.
+//
+//   ent build near.ent                    says it
+//   ent build --infer-indexes near.ent    makes it
+import console
+
+component Sheep { x: f32, y: f32, close: i32 } capacity 30000
+unique Farm { day: i32, seen: i64 }
+const REACH: f32 = 2.0
+
+world {
+  for i in 0..30000 {
+    spawn { Sheep { x: (i * 7919 % 30011) as f32 * 0.01, y: (i * 104729 % 30013) as f32 * 0.01, close: 0 } }
+  }
+}
+system walk() {
+  Farm.day += 1
+  for s: mut Sheep { s.x += if s.close > 3 { 0.1 } else { -0.1 } }
+}
+system look() {
+  for s: mut Sheep {
+    var close = 0
+    for o: Sheep where (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) <= REACH * REACH { close += 1 }
+    s.close = close
+  }
+}
+system tell() { for s: Sheep { Farm.seen += s.close as i64 }  put("{Farm.seen}") }
+schedule day() { walk() look() }
+schedule end() { tell() }
+main { loop { day() } until Farm.day == 30  end() }
