@@ -159,6 +159,27 @@ main {
     assert "actual: 3" in c.output, c.output
     c.close()
 
+    # A program that stops itself: the entity whose rule does not hold.
+    ruled = Path(folder) / "ruled.ent"
+    ruled.write_text("""component Box { n: i32, load: i32 } capacity 8
+system make() { for i in 1..4 { spawn { Box { n: i, load: i * 2 } } } }
+system rule() {
+  for b: Box { assert b.load < 5 }
+}
+schedule all() { make() rule() }
+main { all() }
+""")
+    c = Client()
+    c.request("launch", program=str(ruled))
+    c.request("configurationDone")
+    assert c.event("stopped")["reason"] == "exception"
+    top = c.request("stackTrace", threadId=1)["stackFrames"][0]
+    assert top["line"] == 4 and top["source"]["path"] == str(ruled), top
+    assert c.request("evaluate", expression="b.n")["result"] == "3"
+    c.request("continue", threadId=1)
+    assert c.event("exited")["exitCode"] == 3
+    c.close()
+
     # Multiple entities reach the same statement. Only the matching one
     # should interrupt the editor, including when a literal rounds to f32.
     query = Path(folder) / "query_test.ent"

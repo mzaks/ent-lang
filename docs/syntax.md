@@ -1427,7 +1427,10 @@ system no_more_than_full() {
   asserts in one `for`, which one is said may differ from run to run.
 - In a test, an `assert` in a system or proc that is run stops the case,
   which fails and says where; only the test's own asserts count as
-  executed.
+  executed. A property is tried with simpler inputs that stop for the same
+  reason (Shrinking counterexamples).
+- The debugger (`ent run --debug`, `ent test --debug`) pauses there before
+  the program ends: `current` is the entity that does not hold.
 - Not in a `fn`, which only computes, nor in a `for` of a `gpu system` or
   a proc called there: the GPU cannot stop the program.
 
@@ -1612,6 +1615,9 @@ system that follows the generated edges and filters players by tag.
 When an assertion fails, the runner tries to simplify the inputs. Each
 attempt runs the compiled property in a fresh process. The runner accepts
 a change only if the same assertion fails at the same line and column.
+Where a system stops the program (an `assert` of its own, no room for
+another entity), it accepts a change if the program stops with the same
+message.
 It skips shrinking for invalid generator bounds, early exits and cases
 that execute no assertions.
 
@@ -1678,6 +1684,11 @@ or `n` to advance to the next schedule checkpoint. Use `where`, `locals`,
 `print NAME`, `current` and the world inspection commands in the table
 below. Schedule checkpoints clear the previous system's local bindings.
 
+Where the program stops itself (an `assert` that does not hold, no room for
+another entity) the debugger says `Failed check` and pauses at that
+statement, with the world and the locals as they are there. `c` and `q`
+then end the program with exit status 3, as without the debugger.
+
 This mode runs a serial native executable. Arguments after `--` go to
 the program as usual. The debugger reads commands from standard input
 while paused. Continuing runs to the next breakpoint or program exit.
@@ -1713,7 +1724,8 @@ breakpoints. For properties use `--seed` and `--case` to focus on one trial.
 
 ### Debugging tests
 
-Run `ent test --debug` to pause on a failed check. Use `--step` to pause
+Run `ent test --debug` to pause on a failed check, also on one in a system
+that a test runs. Use `--step` to pause
 before and after each explicit `run` and at each assertion.
 
 ```sh

@@ -177,6 +177,53 @@ main {
     program.write_text("system idle() {}\n")
     assert "requires a program with a 'main' block" in run("--debug", program, command="run", status=1)
 
+    # A program that stops itself (an assert of a system, no room for another
+    # row) pauses once more where that is, and ends as it would have.
+    boxes = Path("boxes.ent")
+    boxes.write_text("""component Box { n: i32, load: i32, room: i32 } capacity 8
+system fill(more: i32) {
+  for b: mut Box where b.n == 2 { b.load += more }
+}
+system room_enough() {
+  for b: Box { assert b.load <= b.room }
+}
+system make() {
+  for i in 1..4 { spawn { Box { n: i, load: 0, room: 3 } } }
+}
+""")
+    broken = Path("broken.ent")
+    broken.write_text("""import boxes
+schedule setup() { make() }
+schedule turn() { fill(2) room_enough() }
+main { setup() loop { turn() } }
+""")
+    for last in ("c", "q"):
+        stopped = run("--debug", broken, command="run", status=3,
+                      commands=f"c\nwhere\nlocals\ncurrent\nentities Box\n{last}\n")
+        assert stopped.count("Failed check") == 1, stopped
+        assert stopped.count("boxes.ent:6:16") == 3, stopped  # why, where, `where`
+        assert stopped.count("n=2 load=4 room=3") == 3, stopped
+        assert "does not hold: assert b.load <= b.room" in stopped, stopped
+    assert "Failed check" not in run(broken, command="run", status=3)
+    full = Path("full.ent")
+    full.write_text("""import boxes
+schedule setup() { make() }
+main { loop { setup() } }
+""")
+    room = run("--debug", full, command="run", commands="c\nprint i\nc\n", status=3)
+    assert "no room for another entity" in room and "boxes.ent:9:" in room, room
+    assert "i  i32  3" in room, room
+    ruled = Path("boxes_test.ent")
+    ruled.write_text("""import boxes
+test "boxes" {
+  when { run make run fill(4) run room_enough }
+  then { assert true }
+}
+""")
+    stopped = run("--debug", ruled, commands="locals\nc\n", status=1)
+    assert stopped.count("Failed check") == 1 and "boxes.ent:6:16  boxes" in stopped, stopped
+    assert "n=2 load=4 room=3" in stopped and "0 passed, 1 failed" in stopped, stopped
+
     hello = driver.parent.parent / "examples/hello.ent"
     invalid = run("--break", "12", hello, status=2, command="run")
     assert "No executable location" in invalid and "hello from frame" not in invalid, invalid

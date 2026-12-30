@@ -190,28 +190,14 @@ void *aligned_alloc(size_t alignment, size_t size) {
 }
 #endif
 
-// Where a unique index finds a second entity of a key (ent.index.duplicate,
-// see docs/indexes.md): the entities, and the key where it is a whole
-// number; and the program stops.
-void ent_index_duplicate(int64_t key, int64_t has_key, int64_t a, int64_t b) {
-  // (After what the program wrote out before.)
-  fflush(stdout);
-  if (has_key)
-    fprintf(stderr,
-            "ent: a unique index has two entities of one key: %lld and "
-            "%lld have %lld\n",
-            (long long)a, (long long)b, (long long)key);
-  else
-    fprintf(stderr,
-            "ent: a unique index has two entities of one key: %lld and "
-            "%lld\n",
-            (long long)a, (long long)b);
-  exit(3);
-}
+// What looks at the world where the program stops, before it ends: a test's
+// record of why (tools/ent_test.c), the debugger (tools/ent_debug.h). None
+// in any other program.
+void (*ent_on_stop)(const char *message);
 
 // Where a check the compiler made fails (no room for another row, ...;
 // see --ent-stops): what the program wrote before, then why, and the
-// program stops, as at a unique index's duplicate.
+// program stops.
 // (On many threads several may fail at once: the first says so and stops
 // the program, the others wait for that.)
 void ent_stop(const char *message) {
@@ -225,7 +211,24 @@ void ent_stop(const char *message) {
 #endif
   fflush(stdout);
   fprintf(stderr, "%s\n", message);
+  if (ent_on_stop)
+    ent_on_stop(message);
   exit(3);
+}
+
+// Where a unique index finds a second entity of a key (ent.index.duplicate,
+// see docs/indexes.md): the entities, and the key where it is a whole
+// number; and the program stops.
+void ent_index_duplicate(int64_t key, int64_t has_key, int64_t a, int64_t b) {
+  char message[160];
+  int said = snprintf(message, sizeof message,
+                      "ent: a unique index has two entities of one key: %lld "
+                      "and %lld",
+                      (long long)a, (long long)b);
+  if (has_key)
+    snprintf(message + said, sizeof message - (size_t)said, " have %lld",
+             (long long)key);
+  ent_stop(message);
 }
 
 #ifndef _WIN32

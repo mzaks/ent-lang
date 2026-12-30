@@ -1,0 +1,77 @@
+// A property whose system stops the program (an `assert` of its own, no room
+// for another entity) is tried with simpler inputs as one whose own
+// assertion fails is, as long as it stops for the same reason.
+// RUN: rm -rf %t && split-file %s %t
+// RUN: not %cached-ent test --no-cache %t/boxes_test.ent --seed 1 --cases 20 2>/dev/null | FileCheck %s
+// RUN: not %cached-ent test --no-cache --parallel %t/boxes_test.ent --seed 1 --cases 20 2>/dev/null | FileCheck %s
+// RUN: not %cached-ent test --no-cache --no-shrink %t/boxes_test.ent --seed 1 --cases 20 --exact room 2>/dev/null | FileCheck %s --check-prefix=WHOLE
+
+// CHECK: FAIL {{.*}} rule
+// CHECK-NEXT: Stopped with status 3: boxes.ent:7:16: does not hold: assert b.load <= 3
+// CHECK: reduced inputs
+// CHECK-NEXT: {{^}}  boxes = 1{{$}}
+// CHECK-NEXT: {{^}}  load = 4{{$}}
+// CHECK-NEXT: original inputs: boxes = 5,
+
+// The other rule, broken by more than 90, is another reason: not taken for
+// the same.
+// CHECK: FAIL {{.*}} other rule
+// CHECK-NEXT: Stopped with status 3: boxes.ent:11:16: does not hold: assert b.load <= 90
+// CHECK: {{^}}  boxes = 1{{$}}
+// CHECK-NEXT: {{^}}  load = 91{{$}}
+
+// CHECK: FAIL {{.*}} room
+// CHECK-NEXT: Stopped with status 3: no room for another entity:
+// CHECK: {{^}}  n = 9{{$}}
+// CHECK: 0 passed, 3 failed
+
+// WHOLE: FAIL {{.*}} room
+// WHOLE-NOT: reduced
+// WHOLE: {{^}}  n = 50{{$}}
+
+//--- boxes.ent
+component Box { load: i32 } capacity 8
+
+system make(n: i32) {
+  for i in 0..n { spawn { Box { load: 0 } } }
+}
+system rule() {
+  for b: Box { assert b.load <= 3 }
+}
+system rules() {
+  for b: Box { assert b.load >= 0 }
+  for b: Box { assert b.load <= 90 }
+}
+
+//--- boxes_test.ent
+import boxes
+
+property "rule" {
+  given {
+    let boxes = any(i32, 0, 5)
+    for i in 0..boxes {
+      let load = any(i32, 0, 100)
+      let box = spawn { Box { load: load } }
+    }
+  }
+  when { run rule }
+  then { assert boxes >= 0 }
+}
+
+property "other rule" {
+  given {
+    let boxes = any(i32, 0, 5)
+    for i in 0..boxes {
+      let load = any(i32, -1, 100)
+      let box = spawn { Box { load: if load < 0 { 0 } else { load } } }
+    }
+  }
+  when { run rules }
+  then { assert boxes >= 0 }
+}
+
+property "room" {
+  given { let n = any(i32, 0, 50) }
+  when { run make(n) }
+  then { assert n >= 0 }
+}

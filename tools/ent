@@ -3273,6 +3273,10 @@ def test_case(executable, env, index, trial=None, candidate=None, timeout=None, 
         line, column = map(int, record.split())
         failure.update(line=line, column=column)
         message = detail or "Assertion failed"
+    elif record == "stop":
+        # An `assert` of a system, no room for another row, ...
+        failure["stopped"] = detail
+        message = f"Stopped with status {status}: {detail.removeprefix('ent: ')}"
     elif status < 0:
         message = f"Process terminated by signal {-status}."
     else:
@@ -3331,8 +3335,17 @@ def reduction_range(draw):
     return rank(target), rank(value), render
 
 
+def same_failure(result, original):
+    """The assertion that failed, or the stop of the program, once more."""
+    if "stopped" in original:
+        return result.get("stopped") == original["stopped"]
+    return (result.get("line") == original["line"]
+            and result.get("column") == original["column"]
+            and not result["message"].startswith("generator "))
+
+
 def shrink_property(executable, env, index, trial, original, draws, limit):
-    """Keep only counterexamples that reach the original failing assertion."""
+    """Keep only counterexamples that fail as the original did."""
     path = executable + f".{index}.result.inputs"
     best = original
     attempts = accepted = 0
@@ -3349,9 +3362,7 @@ def shrink_property(executable, env, index, trial, original, draws, limit):
                 candidate[i] = (draws[i][4], render(probe))
                 attempts += 1
                 result = test_case(executable, env, index, trial, candidate)
-                if (result and result.get("line") == original["line"]
-                        and result.get("column") == original["column"]
-                        and not result["message"].startswith("generator ")):
+                if result and not result["passed"] and same_failure(result, original):
                     observed = read_draws(path)
                     if (i < len(observed) <= len(draws) and observed[:i] == draws[:i]
                             and observed[i][4] == draws[i][4]):
@@ -3398,7 +3409,7 @@ def run_property(executable, env, program, lines, index, name, sites, options):
         values = label_draws(sites, draws)
         result = original.copy()
         attempts = accepted = 0
-        if ("line" in original and not original["message"].startswith("generator ")
+        if (("line" in original or "stopped" in original) and not original["message"].startswith("generator ")
                 and draws and options.shrink_limit):
             result, draws, attempts, accepted = shrink_property(
                 executable, trial_env, index, number, original, draws, options.shrink_limit)
@@ -4015,7 +4026,9 @@ def run_tests(options, driver, report):
         args.I = options.I
         args.parallel = options.parallel
         args.debug = options.debug
-        args.step = options.step
+        # (With --debug alone too: where a system stops the test, the
+        # debugger is to know the statement. It pauses at none by itself.)
+        args.step = options.debug
         args.breakpoints = options.breakpoints
         args.threads = options.threads
         try:
@@ -4054,7 +4067,7 @@ def run_tests(options, driver, report):
                 lines = source.read().splitlines()
             with tempfile.TemporaryDirectory() as work:
                 executable = os.path.join(work, "suite")
-                if options.step:
+                if args.step:
                     args.step_files = os.path.join(work, "debug-sources")
                 if options.coverage:
                     args.coverage_map = os.path.join(work, "lines")

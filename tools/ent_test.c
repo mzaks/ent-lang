@@ -73,7 +73,7 @@ int32_t ent___test_select(void) {
   return atoi(id);
 }
 
-static void record(int32_t line, int32_t column, const char *detail, ...) {
+static void record_lines(void) {
   const char *hits = getenv("ENT_LINE_HITS");
   if (line_hits && hits && !getenv("ENT_TEST_CANDIDATE")) {
     FILE *stream = fopen(hits, "a");
@@ -86,10 +86,39 @@ static void record(int32_t line, int32_t column, const char *detail, ...) {
     if (fclose(stream))
       exit(2);
   }
+}
+
+static FILE *open_result(void) {
   const char *path = getenv("ENT_TEST_RESULT");
   FILE *out = path ? fopen(path, "w") : NULL;
   if (!out)
     exit(2);
+  return out;
+}
+
+// The program under test stops itself (ent_stop in devices/memory.c: an
+// `assert` of a system, no room for another row, ...): why, so that the
+// runner knows the same stop again when it looks for simpler inputs.
+extern void (*ent_on_stop)(const char *message);
+
+static void record_stop(const char *message) {
+  record_lines();
+  FILE *out = open_result();
+  fprintf(out, "stop\n%s\n", message);
+  if (fclose(out))
+    exit(2);
+#ifdef ENT_TEST_DEBUG
+  debug_broken();
+#endif
+}
+
+__attribute__((constructor)) static void hear_of_stops(void) {
+  ent_on_stop = record_stop;
+}
+
+static void record(int32_t line, int32_t column, const char *detail, ...) {
+  record_lines();
+  FILE *out = open_result();
   fprintf(out, "%d %d\n", line, column);
   if (covered && !line && checked) {
     fputs("coverage", out);

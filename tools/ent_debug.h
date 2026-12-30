@@ -327,6 +327,8 @@ static void debug_delete(const char *arg) {
 
 static bool debug_running;
 static bool debug_into;
+// Where the program was last, for a stop of its own (debug_broken).
+static int32_t debug_last_source, debug_last_line, debug_last_column;
 __attribute__((constructor)) static void debug_start(void) {
   for (size_t i = 0; debug_initial[i]; ++i) {
     if (!debug_break(debug_initial[i], getenv("ENT_DEBUG_FILE"), false))
@@ -365,10 +367,12 @@ static void debug_stop(const char *file, int32_t line, int32_t column,
     fprintf(stderr, "\n%s  ", failed ? "Failed check" : event);
   debug_where(file, line, column);
   if (failed) {
-    FILE *result = fopen(getenv("ENT_TEST_RESULT"), "r");
+    const char *path = getenv("ENT_TEST_RESULT");
+    FILE *result = path ? fopen(path, "r") : NULL;
     if (result) {
       char text[512];
-      if (fgets(text, sizeof(text), result))
+      // (Why the program stopped itself was said already, see ent_stop.)
+      if (fgets(text, sizeof(text), result) && strcmp(text, "stop\n"))
         while (fgets(text, sizeof(text), result))
           fputs(text, stderr);
       fputc('\n', stderr);
@@ -424,7 +428,7 @@ static void debug_stop(const char *file, int32_t line, int32_t column,
     }
     if (!strcmp(command, "quit") || !strcmp(command, "q")) {
 #ifdef ENT_PROGRAM_DEBUG
-      exit(0);
+      exit(failed ? 3 : 0); // (as it would have ended: ent_stop)
 #else
       debug_clear();
       FILE *marker = quiet ? fopen(quiet, "w") : NULL;
@@ -550,10 +554,25 @@ static void debug_pause(int32_t line, int32_t column, const char *event) {
   // Stop on entry only, even when both boundaries have the same location.
   struct debug_site *site = debug_active && event && strncmp(event, "After ", 6)
       ? debug_find(1, line) : NULL;
+  debug_last_source = 0;
+  debug_last_line = line;
+  debug_last_column = column;
   debug_stop(getenv("ENT_DEBUG_FILE"), line, column, event, site);
 }
 
+// The program is about to stop itself (ent_on_stop): a last look at the world
+// as it is, at the statement that was running.
+static void debug_broken(void) {
+  struct debug_site *site = debug_last_source
+      ? debug_find(debug_last_source, debug_last_line) : NULL;
+  debug_stop(site ? site->file : getenv("ENT_DEBUG_FILE"), debug_last_line,
+             debug_last_column, NULL, NULL);
+}
+
 ENT_SAME_RESULT int32_t ent___test_statement(int32_t line, int32_t column, int32_t source) {
+  debug_last_source = source;
+  debug_last_line = line;
+  debug_last_column = column;
   bool stepping = debug_channel || (debug_into && !debug_running);
   if (!stepping && !debug_active)
     return 0;

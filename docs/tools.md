@@ -130,6 +130,7 @@ The same works in a terminal:
 ```sh
 ent run --debug examples/hello.ent       # stop before the first schedule
 ent run --break 14 examples/hello.ent    # stop at line 14
+                                         # (both also where an `assert` does not hold)
 ent test --debug                         # stop where a test fails
 ent test --step                          # stop before and after each step of a test
 ```
