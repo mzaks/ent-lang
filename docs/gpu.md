@@ -1,5 +1,7 @@
 # Systems on the GPU: design of G1
 
+See also the [GPU portability and rendering plan](gpu-portability.md) for proposed work beyond CUDA.
+
 Status: steps 1 to 4 done (the marker and its checks; the lowering; the
 runtime and `tools/ent --gpu`; measured), and after them the world kept
 on the GPU by copies the compiler places instead of managed memory (see
