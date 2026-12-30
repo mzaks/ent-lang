@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One source, many places: a one-page design</title>
+<meta name="description" content="The same ent-lang program on one core, on all cores, on the graphics card, on Windows, on a Mac, as a web page and inside Python: how to build it, what does not go, and how long it takes.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 28</small>One source, many places</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>Here is a rain of a million drops, in 40 lines. It says what falls, and nothing about where it runs. <b>So the same file goes to all the places below.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">1&ensp;The rain</div>
+<div style="position: absolute; left: 44px; top: 184px; width: 436px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">gpu system fall() {
+  for d: mut Drop, s: mut Speed {
+    s.y = (s.y + 0.1) * 0.98
+    d.x += Sky.wind
+    d.y -= s.y
+    if d.x > 1000.0 { d.x -= 1000.0 }
+    if d.y &lt; 0.0 {
+      d.y += 997.0
+      s.y = 0.0
+      Sky.landed += 1
+    }
+  }
+}</div>
+<svg role="img" aria-label="Drops that fall faster and faster, drift with the wind and land" width="290" height="265" viewBox="0 0 290 265" style="position: absolute; left: 494px; top: 184px; display: block; overflow: visible"><rect x="0" y="0" width="290" height="265" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><line x1="69.8" y1="51.3" x2="72.7" y2="61.4" stroke="#5b9db0" stroke-width="3"/><line x1="111.8" y1="66.2" x2="114.9" y2="77.6" stroke="#0a6b86" stroke-width="3"/><line x1="25.4" y1="123.2" x2="29.9" y2="139.2" stroke="#5b9db0" stroke-width="3"/><line x1="248.5" y1="196.0" x2="254.6" y2="217.9" stroke="#0a6b86" stroke-width="3"/><line x1="208.5" y1="83.4" x2="212.0" y2="96.2" stroke="#5b9db0" stroke-width="3"/><line x1="148.6" y1="96.3" x2="152.5" y2="110.1" stroke="#0a6b86" stroke-width="3"/><line x1="53.2" y1="52.2" x2="56.1" y2="62.4" stroke="#5b9db0" stroke-width="3"/><line x1="64.2" y1="216.6" x2="70.8" y2="240.2" stroke="#0a6b86" stroke-width="3"/><line x1="225.2" y1="197.0" x2="231.3" y2="219.0" stroke="#5b9db0" stroke-width="3"/><line x1="217.7" y1="76.3" x2="221.1" y2="88.5" stroke="#0a6b86" stroke-width="3"/><line x1="89.2" y1="166.1" x2="94.6" y2="185.6" stroke="#5b9db0" stroke-width="3"/><line x1="199.8" y1="204.9" x2="206.1" y2="227.5" stroke="#0a6b86" stroke-width="3"/><line x1="238.6" y1="46.1" x2="241.3" y2="55.8" stroke="#5b9db0" stroke-width="3"/><line x1="166.7" y1="174.0" x2="172.4" y2="194.1" stroke="#0a6b86" stroke-width="3"/><line x1="140.6" y1="72.3" x2="143.9" y2="84.1" stroke="#5b9db0" stroke-width="3"/><line x1="132.1" y1="46.9" x2="134.8" y2="56.7" stroke="#0a6b86" stroke-width="3"/><line x1="252.9" y1="206.6" x2="259.2" y2="229.4" stroke="#5b9db0" stroke-width="3"/><line x1="151.5" y1="101.6" x2="155.5" y2="115.9" stroke="#0a6b86" stroke-width="3"/><line x1="246.1" y1="156.2" x2="251.4" y2="174.9" stroke="#5b9db0" stroke-width="3"/><line x1="239.2" y1="203.8" x2="245.5" y2="226.3" stroke="#0a6b86" stroke-width="3"/><line x1="141.2" y1="125.7" x2="145.7" y2="141.9" stroke="#5b9db0" stroke-width="3"/><line x1="164.9" y1="129.2" x2="169.5" y2="145.6" stroke="#0a6b86" stroke-width="3"/><line x1="50.3" y1="102.7" x2="54.3" y2="117.0" stroke="#5b9db0" stroke-width="3"/><line x1="220.9" y1="30.6" x2="223.3" y2="39.1" stroke="#0a6b86" stroke-width="3"/><line x1="20.1" y1="166.0" x2="25.6" y2="185.5" stroke="#5b9db0" stroke-width="3"/><line x1="81.5" y1="149.2" x2="86.5" y2="167.3" stroke="#0a6b86" stroke-width="3"/><line x1="131.5" y1="110.9" x2="135.7" y2="125.9" stroke="#5b9db0" stroke-width="3"/><line x1="269.3" y1="76.8" x2="272.7" y2="89.1" stroke="#0a6b86" stroke-width="3"/><line x1="116.2" y1="78.6" x2="119.6" y2="91.0" stroke="#5b9db0" stroke-width="3"/><line x1="173.8" y1="96.2" x2="177.6" y2="110.0" stroke="#0a6b86" stroke-width="3"/><line x1="101.2" y1="187.0" x2="107.2" y2="208.2" stroke="#5b9db0" stroke-width="3"/><line x1="92.0" y1="153.7" x2="97.2" y2="172.1" stroke="#0a6b86" stroke-width="3"/><line x1="244.9" y1="50.6" x2="247.8" y2="60.7" stroke="#5b9db0" stroke-width="3"/><line x1="24.1" y1="85.1" x2="27.8" y2="98.0" stroke="#0a6b86" stroke-width="3"/><line x1="208.5" y1="164.0" x2="213.9" y2="183.3" stroke="#5b9db0" stroke-width="3"/><line x1="70.2" y1="108.4" x2="74.3" y2="123.2" stroke="#0a6b86" stroke-width="3"/><line x1="54.5" y1="134.7" x2="59.3" y2="151.6" stroke="#5b9db0" stroke-width="3"/><line x1="19.2" y1="178.5" x2="24.9" y2="199.0" stroke="#0a6b86" stroke-width="3"/><line x1="242.7" y1="220.9" x2="249.4" y2="244.8" stroke="#5b9db0" stroke-width="3"/><line x1="200.5" y1="221.7" x2="207.3" y2="245.7" stroke="#0a6b86" stroke-width="3"/><line x1="12.8" y1="99.1" x2="16.7" y2="113.1" stroke="#5b9db0" stroke-width="3"/><line x1="261.1" y1="191.8" x2="267.1" y2="213.3" stroke="#0a6b86" stroke-width="3"/><line x1="115.5" y1="219.1" x2="122.2" y2="242.9" stroke="#5b9db0" stroke-width="3"/><line x1="170.6" y1="198.9" x2="176.8" y2="221.0" stroke="#0a6b86" stroke-width="3"/><line x1="84.9" y1="75.8" x2="88.3" y2="87.9" stroke="#5b9db0" stroke-width="3"/><line x1="124.4" y1="61.1" x2="127.4" y2="72.0" stroke="#0a6b86" stroke-width="3"/><line x1="42" y1="250" x2="36" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="46" y1="250" x2="46" y2="237" stroke="#d1431c" stroke-width="2.5"/><line x1="50" y1="250" x2="56" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="114" y1="250" x2="108" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="118" y1="250" x2="118" y2="237" stroke="#d1431c" stroke-width="2.5"/><line x1="122" y1="250" x2="128" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="192" y1="250" x2="186" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="196" y1="250" x2="196" y2="237" stroke="#d1431c" stroke-width="2.5"/><line x1="200" y1="250" x2="206" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="246" y1="250" x2="240" y2="241" stroke="#d1431c" stroke-width="2.5"/><line x1="250" y1="250" x2="250" y2="237" stroke="#d1431c" stroke-width="2.5"/><line x1="254" y1="250" x2="260" y2="241" stroke="#d1431c" stroke-width="2.5"/><rect x="0" y="255" width="290" height="10" fill="#15191c" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">2&ensp;Around it</div>
+<div style="position: absolute; left: 820px; top: 184px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">main {
+  loop { step() } until Sky.step >= 1000
+  done()
+}</div>
+<div style="position: absolute; left: 820px; top: 296px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">That is all it takes to make a program of it. No file here asks what kind of computer this is.</div>
+<div style="position: absolute; left: 820px; top: 334px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The word <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">gpu</span> does not mean “on the graphics card”. It means: this system <b>may</b> go there. The compiler checks that it could. Everywhere else the processor does the work.</div>
+<div style="position: absolute; left: 820px; top: 400px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">And if a place needs something else, it gets a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">main</span> of its own. Python, for one, has no use for this one.</div>
+<div style="position: absolute; left: 44px; top: 484px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 492px; width: 1499px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">3&ensp;Where it goes</div>
+<div style="position: absolute; left: 44px; top: 538px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">This computer</div>
+<div style="position: absolute; left: 44px; top: 574px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build app.ent</div>
+<div style="position: absolute; left: 44px; top: 618px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A program for the system you are on. 84 KB.</div>
+<div style="position: absolute; left: 430px; top: 538px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">All its cores</div>
+<div style="position: absolute; left: 430px; top: 574px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --parallel app.ent</div>
+<div style="position: absolute; left: 430px; top: 618px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The same program, but every large loop is shared among the threads. 100 KB.</div>
+<div style="position: absolute; left: 806px; top: 538px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">Other Linux PCs</div>
+<div style="position: absolute; left: 806px; top: 574px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --portable app.ent</div>
+<div style="position: absolute; left: 806px; top: 618px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">It no longer looks for files where you built it. The other system must not be older than yours.</div>
+<div style="position: absolute; left: 1182px; top: 538px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">The graphics card</div>
+<div style="position: absolute; left: 1182px; top: 574px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --gpu app.ent</div>
+<div style="position: absolute; left: 1182px; top: 618px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">fall</span> runs on the card, the rest on the processor. Only cards from NVIDIA, for now.</div>
+<div style="position: absolute; left: 44px; top: 712px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">Windows</div>
+<div style="position: absolute; left: 44px; top: 748px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --windows app.ent</div>
+<div style="position: absolute; left: 44px; top: 792px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Made on Linux, gives an .exe of 234 KB. Not with the graphics card.</div>
+<div style="position: absolute; left: 430px; top: 712px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">A Mac</div>
+<div style="position: absolute; left: 430px; top: 748px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build app.ent</div>
+<div style="position: absolute; left: 430px; top: 792px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Made on the Mac itself, one with Apple’s chips. There, too, the processor does all of it.</div>
+<div style="position: absolute; left: 806px; top: 712px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">A web page</div>
+<div style="position: absolute; left: 806px; top: 748px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --web app.ent</div>
+<div style="position: absolute; left: 806px; top: 792px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">WebAssembly, 34 KB, and what loads it. One thread, and at most 3 GB for the world.</div>
+<div style="position: absolute; left: 1182px; top: 712px; width: 361px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">Inside Python</div>
+<div style="position: absolute; left: 1182px; top: 748px; width: 361px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent build --shared rain.ent host.c</div>
+<div style="position: absolute; left: 1182px; top: 792px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A library instead of a program, without <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">main</span>. Python says when it rains.</div>
+<div style="position: absolute; left: 44px; top: 880px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 888px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">4&ensp;How long a thousand steps take</div>
+<svg role="img" aria-label="Seconds for a thousand steps: this computer, one core 0.65, all its cores 0.13, the graphics card 0.20, Windows, one core 0.66, WebAssembly 0.73, from Python 0.70" width="740" height="134" viewBox="0 0 740 134" style="position: absolute; left: 44px; top: 936px; display: block; overflow: visible"><text x="0" y="15" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">this computer, one core</text><rect x="190" y="1" width="410.78189300411526" height="17" fill="#d1431c" stroke="none" stroke-width="2"/><text x="608.7818930041153" y="15" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">0.65 s</text><text x="0" y="37" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">all its cores</text><rect x="190" y="23" width="81.39917695473251" height="17" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="279.3991769547325" y="37" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">0.13 s</text><text x="0" y="59" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">the graphics card</text><rect x="190" y="45" width="129.35528120713306" height="17" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="327.3552812071331" y="59" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">0.20 s</text><text x="0" y="81" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Windows, one core</text><rect x="190" y="67" width="418.3539094650206" height="17" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="616.3539094650206" y="81" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.66 s</text><text x="0" y="103" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">WebAssembly</text><rect x="190" y="89" width="460.0" height="17" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="658.0" y="103" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.73 s</text><text x="0" y="125" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">from Python</text><rect x="190" y="111" width="440.4389574759945" height="17" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="638.4389574759946" y="125" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.70 s</text></svg>
+<div style="position: absolute; left: 820px; top: 888px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">5&ensp;And everywhere the same rain</div>
+<div style="position: absolute; left: 820px; top: 936px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">3957874 drops have landed, fingerprint 36369303393191069</div>
+<div style="position: absolute; left: 820px; top: 988px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">One number for where all the drops are, to the last bit. All that we ran printed the same one. On the page you can let it rain in your own browser and compare.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Whole runs, start included, the middle one of seven. A laptop with 24 threads and an RTX 4050. Windows through Wine, WebAssembly with Node.js. The Mac was not measured. 30 December 2026.</div>
+<a class="hot" href="#rain" aria-label="More on: The rain" style="left: 34px; top: 130px; width: 756px; height: 348px"></a>
+<a class="hot" href="#around" aria-label="More on: Around it" style="left: 810px; top: 130px; width: 743px; height: 348px"></a>
+<a class="hot" href="#linux" aria-label="More on: Linux: one core, all cores, other PCs" style="left: 34px; top: 534px; width: 1126px; height: 172px"></a>
+<a class="hot" href="#card" aria-label="More on: The graphics card" style="left: 1172px; top: 534px; width: 381px; height: 172px"></a>
+<a class="hot" href="#windows" aria-label="More on: Windows" style="left: 34px; top: 708px; width: 374px; height: 168px"></a>
+<a class="hot" href="#mac" aria-label="More on: A Mac" style="left: 420px; top: 708px; width: 374px; height: 168px"></a>
+<a class="hot" href="#web" aria-label="More on: A web page" style="left: 796px; top: 708px; width: 374px; height: 168px"></a>
+<a class="hot" href="#python" aria-label="More on: Inside Python" style="left: 1172px; top: 708px; width: 381px; height: 168px"></a>
+<a class="hot" href="#time" aria-label="More on: How long a thousand steps take" style="left: 34px; top: 884px; width: 756px; height: 198px"></a>
+<a class="hot" href="#same" aria-label="More on: And everywhere the same rain" style="left: 810px; top: 884px; width: 743px; height: 198px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-rain" data-about="All of rain.ent.">
+<h2>The rain</h2>
+<pre>// A million drops fall, land and begin again. There is nothing here about
+// where it runs: app.ent makes a program of it, rain.c with rain.py a part
+// of a Python program.
+
+component Drop { x: f32, y: f32 } capacity 1000000
+component Speed { y: f32 }
+unique Sky { step: i32, wind: f32 = 0.3, landed: i64, print: i64 }
+
+world {
+  for i in 0..1000000 {
+    spawn { Drop { x: (i % 1000) as f32, y: (i % 997) as f32 }, Speed { y: 0.0 } }
+  }
+}
+
+gpu system fall() {
+  for d: mut Drop, s: mut Speed {
+    s.y = (s.y + 0.1) * 0.98
+    d.x += Sky.wind
+    d.y -= s.y
+    if d.x > 1000.0 { d.x -= 1000.0 }
+    if d.y &lt; 0.0 {
+      d.y += 997.0
+      s.y = 0.0
+      Sky.landed += 1
+    }
+  }
+}
+
+system next() { Sky.step += 1 }
+
+// One number for where every drop is, to the last bit.
+system sum_up() {
+  Sky.print = 0
+  for d: Drop { Sky.print += (bits_of(d.x) as i64) * 31 + (bits_of(d.y) as i64) }
+}
+
+schedule step() { fall() next() }
+schedule look() { sum_up() }</pre>
+<p>A drop falls faster and faster, but the air slows it down. The wind takes it along. When it lands, it begins again at the top.</p>
+<h3>What makes it so easy to move</h3>
+<ul><li>It asks nobody for anything: no window, no file, no clock.</li><li>It does not say how the work is shared. That is left to the compiler.</li><li>Numbers have a fixed size. An <code>i32</code> has 32 bits everywhere, and an <code>f32</code> is worked out in the same way.</li></ul>
+<h3>If it did ask for something</h3>
+<p>Then it would import a device: <code>window</code>, <code>console</code>, <code>clock</code>. Those know the differences between the systems, so that your program need not.</p>
+<p class="on">Read on: <a href="rain.ent">rain.ent</a> · <a href="../devices/">The world stays inside</a></p>
+</section>
+<section class="topic" id="topic-around" data-about="What the place adds.">
+<h2>Around it</h2>
+<pre>// The rain as a program of its own.
+import rain
+import console
+
+system say() { put("{Sky.landed} drops have landed, fingerprint {Sky.print}") }
+schedule done() { look() say() }
+
+main {
+  loop { step() } until Sky.step >= 1000
+  done()
+}</pre>
+<p>Only this file knows that there is a console and that the rain lasts a thousand steps. For Python there is another file in its place, <code>host.c</code>.</p>
+<h3>The word gpu</h3>
+<p>It is a promise the compiler checks. A <code>gpu system</code> may not stop the program with <code>assert</code>, for example, as a graphics card cannot do that. You get this error everywhere, also where there is no card. So you do not find out only when somebody else builds it.</p>
+<h3>If a place needs something else</h3>
+<p>There is no <code>if windows</code> in the language. You write a second file with another <code>main</code>. And if only the room has to be smaller, you say so when you build:</p>
+<pre>ent build --web --capacity Drop=100000 app.ent</pre>
+<p>Our rain makes a million drops in any case, so it would then stop and say that there is no room.</p>
+<p class="on">Read on: <a href="app.ent">app.ent</a> · <a href="../programs/">One world, many programs</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#systems-on-the-gpu">systems on the graphics card</a></p>
+</section>
+<section class="topic" id="topic-linux" data-about="Three words for the same system.">
+<h2>Linux: one core, all cores, other PCs</h2>
+<pre>ent run app.ent                  # build it and start it
+ent build app.ent                # make a program
+ent build --parallel app.ent     # for all cores
+ent build --portable app.ent     # for others</pre>
+<h3>For others</h3>
+<p>A program you build knows the folder it was built in, and looks there for its pictures and sounds. With <code>--portable</code> it does not. With <code>--embed</code> they are put into the program, and you have a single file to give away.</p>
+<h3>How old may the other PC be?</h3>
+<p>The program uses the C library of the system. Ours asks for version 2.38 or newer, because that is what we built it on. To reach older ones, build it on an older system.</p>
+<h3>Any PC, or just this one</h3>
+<p>Without further words the program runs on any PC with 64 bits. If it is only for yours, it can use all that your processor can do:</p>
+<pre>ENT_CFLAGS=-march=native ent build app.ent</pre>
+<h3>Several machines</h3>
+<p>For worlds that do not fit into one computer, there is a page of its own.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sharing.md">giving programs to others</a> · <a href="../threads/">Who does the work?</a> · <a href="../loop/">What becomes of a loop</a> · <a href="../ranks/">Too big for one machine</a></p>
+</section>
+<section class="topic" id="topic-card" data-about="Some of it there, the rest here.">
+<h2>The graphics card</h2>
+<pre>ent build --gpu app.ent</pre>
+<p>The drops are carried to the card once. There they stay as long as only the card needs them. At the end <code>sum_up</code> wants to see them, and it runs on the processor, so they are carried back. You do not write any of this.</p>
+<h3>What you need</h3>
+<ul><li>a card from NVIDIA and its driver</li><li>the card in the computer you build on, as the program is made for it</li></ul>
+<h3>What does not go</h3>
+<ul><li>cards from AMD, Intel or Apple: not yet</li><li>together with <code>--windows</code> or <code>--web</code></li></ul>
+<h3>Is it worth it?</h3>
+<p>Here all cores and the card do the same work. It took 0.13 s on all cores and 0.20 s with the card, start included. A drop needs only a few additions. The more there is to work out for each thing, the better for the card.</p>
+<p class="on">Read on: <a href="../card/">The same loop on the card</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/gpu.md">how it works</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/gpu-portability.md">plans for other cards</a></p>
+</section>
+<section class="topic" id="topic-windows" data-about="An .exe, made on Linux.">
+<h2>Windows</h2>
+<pre>ent build --windows app.ent -o app.exe
+ent run --windows app.ent        # starts it with Wine</pre>
+<p>It asks for nothing but what Windows 10 and 11 bring along. <code>--parallel</code> works too.</p>
+<h3>What you need</h3>
+<p>Linux, and a compiler for Windows, <code>llvm-mingw</code>. It does not come with ent-lang.</p>
+<h3>What does not go</h3>
+<ul><li>building <b>on</b> Windows: there is no ent-lang for it yet</li><li>the graphics card for systems (drawing in a window works)</li></ul>
+<h3>To be honest</h3>
+<p>We ran it with Wine, which stands in for Windows on Linux, and not on a real one for this page. All that Wine printed was the same as on Linux.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sharing.md#windows">Windows</a></p>
+</section>
+<section class="topic" id="topic-mac" data-about="The same words, on the Mac.">
+<h2>A Mac</h2>
+<pre>ent run app.ent
+ent build --parallel app.ent</pre>
+<p>ent-lang is there for Macs with Apple’s chips, macOS 13 or newer, ready to install. A program for the Mac is made on a Mac, not on Linux.</p>
+<h3>Another kind of processor</h3>
+<p>A Mac’s processor speaks another language than a PC’s, and does four numbers at a time where this laptop can do sixteen. The compiler deals with that. Our tests run on a Mac as well, and many of them compare with results from Linux.</p>
+<h3>What does not go</h3>
+<ul><li><code>--gpu</code>: Apple’s cards are not supported yet, so a <code>gpu system</code> runs on the processor</li><li>Macs with Intel’s processors: there is no download for them</li></ul>
+<h3>To be honest</h3>
+<p>We have not measured this rain on a Mac, so there is no bar for it on the poster.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/releases">the download</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/packaging/QUICKSTART.md">quickstart</a></p>
+</section>
+<section class="topic" id="topic-web" data-about="Nobody has to install anything.">
+<h2>A web page</h2>
+<pre>ent build --web app.ent -o app.html
+python3 -m http.server           # and open app.html</pre>
+<p>That gives <code>app.html</code>, <code>app.js</code> and <code>app.wasm</code>. If the program has a window, it fills the page. For a phone it can draw keys on the screen.</p>
+<h3>What you need</h3>
+<p>Emscripten, and raylib built for the web. Neither comes with ent-lang. And a web server, as a browser does not load such a page from your disk.</p>
+<h3>What does not go</h3>
+<ul><li>more than one thread</li><li>the graphics card for systems</li><li>a world of more than 3 GB. Then <code>ent build</code> says so, and which word makes it smaller</li></ul>
+<h3>Programs that are there</h3>
+<p>Traffic, parking and others of our examples run as web pages. The programs are the same ones you run at home.</p>
+<p class="on">Read on: <a href="../../">programs to try</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sharing.md#web-pages">web pages</a></p>
+</section>
+<section class="topic" id="topic-python" data-about="Python holds the clock.">
+<h2>Inside Python</h2>
+<pre>"""A thousand steps of rain, told from Python: python3 rain.py"""
+import ctypes
+import numpy as np
+
+lib = ctypes.CDLL("./librain.so")
+lib.rain_new.restype = ctypes.c_void_p
+lib.rain_step.argtypes = lib.rain_print.argtypes = lib.rain_height.argtypes = [ctypes.c_void_p]
+lib.rain_print.restype = ctypes.c_longlong
+lib.rain_height.restype = ctypes.POINTER(ctypes.c_float)
+
+world = lib.rain_new()
+height = np.ctypeslib.as_array(lib.rain_height(world), shape=(1000000,))
+for step in range(1000):
+    lib.rain_step(world)
+print(f"the drops are at {height.mean():.1f} on average, fingerprint {lib.rain_print(world)}")</pre>
+<p><code>height</code> is not a copy. It is the memory of the world itself, and NumPy reads it as an array.</p>
+<h3>A little C in between</h3>
+<p>Python can call C, so <code>host.c</code> says what it may call. The compiler makes the file <code>ent_world.h</code> for that, with a function for each schedule and each field:</p>
+<pre>void rain_step(void *w) { ent_step(w); }
+void rain_free(void *w) { ent_world_destroy(w); }
+
+float *rain_height(void *w) { return ent_Drop_Speed_Drop_y(w); }
+long long rain_print(void *w) { ent_look(w); return *ent_Sky_print(w); }</pre>
+<h3>Others can do it too</h3>
+<p>Whatever can call C can do this. With <code>--web</code> it becomes a module for JavaScript, and that is how it rains on this page.</p>
+<p class="on">Read on: <a href="rain.py">rain.py</a> · <a href="host.c">host.c</a> · <a href="../clock/">You hold the clock</a></p>
+</section>
+<section class="topic" id="topic-time" data-about="Whole runs, from start to end.">
+<h2>How long a thousand steps take</h2>
+<table><tr><th>a million drops, 1,000 steps</th><th></th></tr><tr><td>this computer, one core</td><td>0.65 s</td></tr><tr><td>all its cores</td><td>0.13 s</td></tr><tr><td>the graphics card</td><td>0.20 s</td></tr><tr><td>Windows, one core</td><td>0.66 s</td></tr><tr><td>Windows, all cores</td><td>0.19 s</td></tr><tr><td>WebAssembly</td><td>0.73 s</td></tr><tr><td>from Python, one core</td><td>0.70 s</td></tr></table>
+<p>All of it on the same laptop. This is the time you wait: starting Node.js or Python is part of it, and so is waking the card. Only Wine was already running, as Windows itself would be.</p>
+<h3>WebAssembly, step by step</h3>
+<p>A browser turns WebAssembly into commands for the processor twice: first quickly, then well. It changes to the good version when a function is called again. So a program that is asked for one step after another, as on this page, soon gets the fast one. The steps of a page with a window come one by one anyway.</p>
+<p>But <code>app.ent</code> does all its steps in one long call, and never gets there. In Node.js it took 1.84 s instead of 0.73 s.</p>
+<h3>Your own numbers</h3>
+<p>Take the files and try. On another computer the times will be different. The fingerprint should not be.</p>
+<p class="on">Read on: <a href="rain.ent">rain.ent</a> · <a href="app.ent">app.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">speed</a></p>
+</section>
+<section class="topic" id="topic-same" data-about="Let it rain in your own browser.">
+<h2>And everywhere the same rain</h2>
+<div class="try"><canvas id="sky" width="700" height="260" style="width: 100%"></canvas><div class="row"><button type="button" id="let">Let it rain</button></div><output id="rains" aria-live="polite">A million drops, of which you see 2,500.</output></div>
+<p>This is <code>rain.ent</code>, built with <code>--web</code>. The fingerprint is made of the place of every drop. If a single one were off by the smallest step a number can take, it would almost certainly be another.</p>
+<h3>Why it could be different</h3>
+<p>In many languages a compiler may add in another order, or multiply and add in one go, if the processor can do that. The results differ a little, and after a thousand steps a drop is somewhere else. In ent-lang the compiler may not do that.</p>
+<h3>What is not the same everywhere</h3>
+<ul><li>how long it takes</li><li>what comes from outside: the time of day, keys, files</li><li>how a letter looks in a window</li></ul>
+<p class="on">Read on: <a href="rain.ent">rain.ent</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="runs.js"></script>
+</body>
+</html>
