@@ -963,14 +963,15 @@ def loop_times(path, output):
     """How long the loops over entities of each place of the program took
     in the trace at `path`, all their calls' time on their threads
     together, and how long the traced run was (microseconds), written to
-    `output` for --ent-infer-indexes ({"run": .., "places": {"f.ent:l:c":
-    ..}})."""
+    `output` for --ent-infer-indexes and --ent-one-thread ({"run": ..,
+    "places": {"f.ent:l:c": ..}, "calls": ..: how many loops})."""
     try:
         with open(path) as source:
             events = json.load(source)["traceEvents"]
     except (OSError, ValueError, KeyError) as error:
         sys.exit(f"ent: cannot read the trace '{path}': {error}")
     places = {}
+    calls = {}
     first, last = None, None
     for event in events:
         if "ts" in event:
@@ -983,14 +984,16 @@ def loop_times(path, output):
         site, how = key.split("|", 1)
         if how in ("count", "tangle") or site.startswith("send "):
             continue
+        place = site.split(" ", 1)[0]
+        if event["cat"] != "work":
+            calls[place] = calls.get(place, 0) + 1
         # (Its threads' time where it ran on many, its own on one.)
         if event["cat"] != "work" and how != "serial":
             continue
-        place = site.split(" ", 1)[0]
         places[place] = places.get(place, 0.0) + event["dur"]
     with open(output, "w") as out:
         json.dump({"run": (last - first) if first is not None else 0,
-                   "places": places}, out)
+                   "places": places, "calls": calls}, out)
 
 
 def threads_profile(path):
@@ -1890,7 +1893,10 @@ def build(arguments, output, directory):
         + includes)
     # (The indexes that would serve its `for`s, which it does not declare:
     # each said, at the `for`s; with --infer-indexes made, as if declared.)
-    if arguments.infer_indexes or not arguments.no_index_remarks:
+    # (And with --parallel the `for`s that one thread does, for something
+    # short in them, though all could do what is long: --ent-one-thread.)
+    alone = arguments.parallel and not arguments.no_thread_remarks
+    if arguments.infer_indexes or not arguments.no_index_remarks or alone:
         found = os.path.join(directory, stem + ".indexes.ent")
         # (Of a trace: only `for`s whose loops took time there.)
         times = ""
@@ -1899,7 +1905,9 @@ def build(arguments, output, directory):
             loop_times(arguments.tune, times)
             times = " times=" + times
         run([optimise, imported, "--ent-infer-indexes=out=" + found + times
-             + (" remarks=0" if arguments.no_index_remarks else ""),
+             + (" remarks=0" if arguments.no_index_remarks else "")]
+            + (["--ent-one-thread" + ("=" + times.strip() if times else "")]
+               if alone else []) + [
              "--mlir-print-op-on-diagnostic=false", "-o", os.devnull])
         if arguments.infer_indexes and os.path.getsize(found):
             run([translate, "--import-ent", program, "--inferred=" + found,
@@ -4183,6 +4191,9 @@ def program_parser():
     parser.add_argument("--no-index-remarks", action="store_true",
                         help="do not say which indexes would serve the "
                         "program's `for`s")
+    parser.add_argument("--no-thread-remarks", action="store_true",
+                        help="with --parallel: do not say which `for`s do "
+                        "on one thread what all could share")
     parser.add_argument("--shared", action="store_true",
                         help="build a shared library (.so, .dylib) for a "
                         "host to load, of a program without `main`: the C "

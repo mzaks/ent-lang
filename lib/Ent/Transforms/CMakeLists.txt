@@ -7,6 +7,7 @@ add_mlir_library(MLIREntTransforms
   LowerToLoops.cpp
   LowerViews.cpp
   OmpNowait.cpp
+  OneThread.cpp
   PrintAccess.cpp
   Schedule.cpp
   Stops.cpp

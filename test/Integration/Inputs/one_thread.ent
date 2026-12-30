@@ -1,0 +1,63 @@
+// What holds a `for` to one thread, and what else is in it: see
+// one_thread.test, which looks for the hints at these lines.
+import console
+
+component Fish { x: i32 } capacity 20000
+component Crumb { x: i32, near: i32 } capacity 4000
+component Rare { x: i32 } capacity 10
+component Player { x: i32 } capacity 20000
+unique Pond { tick: i32, seen: i32, left: i32 }
+
+world {
+  for i in 0..20 { spawn { Fish { x: i * 3 } } }
+  for i in 0..40 { spawn { Crumb { x: i, near: 0 } } }
+  spawn { Player { x: 6 } }
+}
+
+// Long, and all in one `for`: named.
+system eat() {
+  for e, c: Crumb {
+    var here = 0
+    for f: Fish where f.x == c.x { here += 1 }
+    if here > 0 && Pond.tick == 2 { e.destroy() }
+  }
+}
+// The search has a `for` of its own: not named.
+system search() {
+  for c: mut Crumb {
+    var here = 0
+    for f: Fish where f.x == c.x + 1 { here += 1 }
+    c.near = here
+  }
+}
+system gone() {
+  for e, c: Crumb where c.near > 0 && Pond.tick == 3 { e.destroy() }
+}
+// Too short to be worth it: not named.
+system few() {
+  for e, r: Rare {
+    var here = 0
+    for f: Fish where f.x == r.x { here += 1 }
+    if here > 0 { e.destroy() }
+  }
+}
+// It writes a line, mostly for one: named only where a trace says it is long.
+system look() {
+  for p: Player {
+    var here = 0
+    for f: Fish where f.x == p.x { here += 1 }
+    if here > 1 { put("{here} at {p.x}") }
+    Pond.seen = here
+  }
+}
+system count() { Pond.tick += 1 }
+system tell() {
+  for c: Crumb { Pond.left += 1 }
+  put("{Pond.left} crumbs, {Pond.seen} seen")
+}
+schedule step() { count() eat() search() gone() few() look() }
+schedule end() { tell() }
+main {
+  loop { step() } until Pond.tick == 4
+  end()
+}

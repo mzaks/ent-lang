@@ -1,0 +1,36 @@
+// A `for` that destroys entities runs on one thread, and with it a long
+// search in its body that all could share: with --parallel a remark says
+// so (--ent-one-thread), by the capacities or, with --tune, by a trace.
+// It changes nothing.
+// RUN: %ent run %S/Inputs/one_thread.ent > %t.one 2> %t.one.err
+// RUN: %ent run --parallel %S/Inputs/one_thread.ent > %t.all 2> %t.all.err
+// RUN: cmp %t.one %t.all
+// RUN: FileCheck %s --check-prefix=OUT --input-file=%t.all
+// RUN: FileCheck %s --input-file=%t.all.err
+// RUN: FileCheck %s --check-prefix=NONE --allow-empty --input-file=%t.one.err
+// RUN: %ent run --parallel --no-thread-remarks %S/Inputs/one_thread.ent 2>&1 > %t.quiet | FileCheck %s --check-prefix=NONE --allow-empty
+
+// Of a trace: what took long there, and that only (`eat` did not).
+// RUN: rm -rf %t.dir && mkdir %t.dir && cp %S/Inputs/one_thread.ent %t.dir/o.ent
+// RUN: echo '{"run": 1000, "places": {"o.ent:19:7": 10, "o.ent:46:7": 600}, "calls": {"o.ent:46:7": 4}}' > %t.dir/times.json
+// RUN: ent-translate --import-ent %t.dir/o.ent --mlir-print-debuginfo -I %S/../../devices \
+// RUN:   | ent-opt --ent-one-thread=times=%t.dir/times.json --mlir-print-op-on-diagnostic=false -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=TIMED
+// Long in all, but each call short: not worth many threads.
+// RUN: echo '{"run": 1000, "places": {"o.ent:46:7": 600}, "calls": {"o.ent:46:7": 400}}' > %t.dir/short.json
+// RUN: ent-translate --import-ent %t.dir/o.ent --mlir-print-debuginfo -I %S/../../devices \
+// RUN:   | ent-opt --ent-one-thread=times=%t.dir/short.json --mlir-print-op-on-diagnostic=false -o /dev/null 2>&1 \
+// RUN:   | FileCheck %s --check-prefix=NONE --allow-empty
+
+// OUT: 13 crumbs, 1 seen
+
+// CHECK-NOT: runs on one thread
+// CHECK: one_thread.ent:19:7: remark: runs on one thread, as it destroys entities; the search in line 21, through up to 20000 entities each time, would run on all in a 'for' of its own, that keeps what it finds in a field for this one
+// CHECK: one_thread.ent:22:{{[0-9]+}}: note: this holds it to one thread
+// CHECK-NOT: runs on one thread
+
+// NONE-NOT: runs on one thread
+
+// TIMED-NOT: runs on one thread
+// TIMED: o.ent:46:7: remark: runs on one thread, as it calls console.put (0.6 ms of the 1.0 traced); the search in line 48
+// TIMED-NOT: runs on one thread

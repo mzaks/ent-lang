@@ -61,6 +61,26 @@ maze of 39,600 memristor cells: the build for one core 10.5 s, OpenMP
 cells, where there is little to share: one core 6.6 to 6.7 s, own
 threads 7.1 to 7.5, from their profile 6.6 to 6.8.
 
+### What one thread does alone
+
+A `for` that destroys, spawns or moves entities runs on one thread, and with
+it all else that is in its body. Where that is a long search (a `for` over
+other entities, or over the rows of a buffer), `--parallel` says so where it
+builds the program:
+
+```text
+pond.ent:63:7: remark: runs on one thread, as it destroys entities; the
+search in line 65, through up to 20000 entities each time, would run on all
+in a 'for' of its own, that keeps what it finds in a field for this one
+```
+
+So one `for` searches, on all cores, and a second one destroys. The pond of
+`tools/pages/posters/inside` takes 0.59 s so, where it took 1.07. How long a
+search is, it takes from the capacities. With `--tune` and a trace it goes by
+the times: what took 5% of the run or more, also where something else holds
+it to one thread (a proc called, say).
+`--no-thread-remarks` leaves this out.
+
 ## By what a trace says: --tune
 
 And what it says can choose: `ent build --tune program.trace.json`

@@ -505,4 +505,36 @@ def EntInferIndexes : Pass<"ent-infer-indexes", "ModuleOp"> {
   ];
 }
 
+def EntOneThread : Pass<"ent-one-thread", "ModuleOp"> {
+  let summary = "Say which `for`s do much on one thread that all could share";
+  let description = [{
+    A `for` that destroys, spawns or moves entities, or that acts (calls a
+    proc, gives a unique a value), runs on one thread in a build with
+    --parallel too, and with it all else that is in its body. Where that
+    has a `for` of its own over other entities, or over the rows of a
+    buffer, which only reads and may be long (as many turns as a loop
+    runs on many threads from: `parallel-min-entities`), a remark says so:
+    that search could go into a `for` of its own, which keeps what it
+    finds in a field, and the second one acts on it. Of systems that run
+    over and over only. With `times` (a trace's, `ent build --tune`), only
+    `for`s whose loops took at least `worth` of the traced run and
+    `worth-call` microseconds a call, with or without such a search in
+    them; the remark says how long. It changes nothing.
+  }];
+  let options = [
+    Option<"least", "parallel-min-entities", "int64_t",
+           /*default=*/"1000000",
+           "From how many turns on a search is long">,
+    Option<"times", "times", "std::string", /*default=*/"\"\"",
+           "How long each place's loops took in a trace (a JSON file, "
+           "`ent build --tune`)">,
+    Option<"worth", "worth", "double", /*default=*/"0.05",
+           "With `times`, the share of the traced run a `for`'s loops "
+           "take at least to be named">,
+    Option<"worthCall", "worth-call", "double", /*default=*/"50",
+           "With `times`, the microseconds one call of them takes at "
+           "least">,
+  ];
+}
+
 #endif // ENT_PASSES
