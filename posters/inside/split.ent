@@ -1,0 +1,83 @@
+// The pond with the search in a loop of its own: eat counts the fish at each
+// crumb, on all cores, and gone takes away the crumbs that were reached.
+//
+//   ent run split.ent                   three fish, two crumbs every ten ticks
+//   ent run split.ent -- 20000 300 200   more of all
+import console
+import text
+import wyhash
+
+component Fish { x: f32, y: f32, to_x: f32, to_y: f32 } capacity 20000
+component Crumb { x: f32, y: f32, sinks: f32, near: i32 } capacity 4000
+unique Pond { tick: i32, eaten: i32, fish: i32 = 3, crumbs: i32 = 2, ticks: i32 = 40 }
+
+fn place(seed: u64, n: i32, salt: i32) -> f32 {
+  (wyrand_unit(wyhash64(seed, n as u64), salt) * 100.0) as f32
+}
+fn far(dx: f32, dy: f32) -> f32 { dx * dx + dy * dy }
+
+world {
+  if argument_count() > 2 {
+    Pond.fish = number(argument(0)) as i32
+    Pond.crumbs = number(argument(1)) as i32
+    Pond.ticks = number(argument(2)) as i32
+  }
+  for i in 0..Pond.fish {
+    spawn { Fish { x: place(1, i, 1), y: place(1, i, 2), to_x: 50.0, to_y: 50.0 } }
+  }
+}
+
+system feed() {
+  if Pond.tick % 10 == 0 {
+    for i in 0..Pond.crumbs {
+      let n = Pond.tick * 1000 + i
+      spawn { Crumb { x: place(2, n, 1), y: place(2, n, 2), sinks: 0.2, near: 0 } }
+    }
+  }
+}
+
+system sink() {
+  Pond.tick += 1
+  for c: mut Crumb where c.y < 100.0 { c.y += c.sinks }
+}
+system look() {
+  for f: mut Fish {
+    var best: f32 = 1.0e9
+    for c: Crumb {
+      let d = far(c.x - f.x, c.y - f.y)
+      if d < best {
+        best = d
+        f.to_x = c.x
+        f.to_y = c.y
+      }
+    }
+  }
+}
+system swim() {
+  for f: mut Fish {
+    f.x += (f.to_x - f.x) * 0.1
+    f.y += (f.to_y - f.y) * 0.1
+  }
+}
+system eat() {
+  for c: mut Crumb {
+    var here = 0
+    for f: Fish where far(c.x - f.x, c.y - f.y) < 4.0 { here += 1 }
+    c.near = here
+  }
+}
+system gone() {
+  for e, c: Crumb where c.near > 0 {
+    Pond.eaten += 1
+    e.destroy()
+  }
+}
+system tell() { put("tick {Pond.tick}: {Pond.eaten} crumbs eaten") }
+
+schedule tick() { feed() sink() look() swim() eat() gone() }
+schedule end() { tell() }
+
+main {
+  loop { tick() } until Pond.tick >= Pond.ticks
+  end()
+}
