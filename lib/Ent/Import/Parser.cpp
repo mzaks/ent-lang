@@ -15817,7 +15817,8 @@ FailureOr<mlir::Value> Parser::emitConverted(const Expr &expr, Type expected) {
     // (What a fn gives back of its own is gone when the fn has run: a
     // copy that is kept while the schedule runs.)
     if (givesText)
-      return TextKeepOp::create(builder, loc(expr.loc), expected, seen)
+      return TextKeepOp::create(builder, loc(expr.loc), expected, seen,
+                                /*start=*/Value())
           .getResult();
     return seen;
   }

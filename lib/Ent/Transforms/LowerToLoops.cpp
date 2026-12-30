@@ -25161,6 +25161,8 @@ static void lowerInvoke(IRRewriter &rewriter, InvokeOp invoke,
     auto call = func::CallOp::create(rewriter, loc, function.getCName(),
                                      invoke->getResultTypes(),
                                      invoke.getArgs());
+    if (TextAppends::looks(invoke))
+      call->setAttr(TextAppends::kLooks, rewriter.getUnitAttr());
     rewriter.replaceOp(invoke, call.getResults());
     return;
   }
@@ -25232,9 +25234,11 @@ static void lowerInvoke(IRRewriter &rewriter, InvokeOp invoke,
     } else if (isa<StringType>(arg.getType())) {
       // A text of any length crosses as the address of its block: that
       // of one without bytes where it has none.
-      Value view = UnrealizedConversionCastOp::create(
-                       rewriter, loc, rewriter.getI64Type(), arg)
-                       .getResult(0);
+      auto crossed = UnrealizedConversionCastOp::create(
+          rewriter, loc, rewriter.getI64Type(), arg);
+      if (TextAppends::looks(invoke))
+        crossed->setAttr(TextAppends::kLooks, rewriter.getUnitAttr());
+      Value view = crossed.getResult(0);
       Value shown = func::CallOp::create(rewriter, loc, "ent_text_view",
                                          TypeRange{rewriter.getI64Type()},
                                          ValueRange{view})
@@ -26471,9 +26475,11 @@ static void declareTextRuntime(IRRewriter &rewriter, ModuleOp module,
   declare("ent_text_cut", {i64, i64, i32}, {});
   declare("ent_text_join", {i64, i64}, {i64});
   declare("ent_text_append", {i64, i64}, {i64});
+  declare("ent_text_append_from", {i64, i64, i64}, {i64});
   declare("ent_text_extend", {i64, i64}, {i64});
   declare("ent_text_join_own", {i64, i64}, {i64});
   declare("ent_text_keep", {i64}, {i64});
+  declare("ent_text_keep_from", {i64, i64}, {i64});
   declare("ent_text_release", {}, {});
 }
 
@@ -26703,12 +26709,15 @@ static void handOverTexts(IRRewriter &rewriter, ModuleOp module) {
   TextAppends appends;
   auto handOver = [&](Operation *consumer, unsigned operand) {
     Value text = consumer->getOperand(operand);
-    if (appends.flows(text, consumer))
+    // (One that began as another's: a copy only while it is that one.)
+    Value start;
+    if (appends.flowsFrom(text, consumer, start) && !start)
       return;
     rewriter.setInsertionPoint(consumer);
     consumer->setOperand(
         operand,
-        TextKeepOp::create(rewriter, consumer->getLoc(), text.getType(), text)
+        TextKeepOp::create(rewriter, consumer->getLoc(), text.getType(), text,
+                           start)
             .getResult());
   };
   for (FunctionOp function : module.getOps<FunctionOp>()) {
@@ -26798,7 +26807,8 @@ static void keepStackTexts(IRRewriter &rewriter, ModuleOp module) {
           continue;
         rewriter.setInsertionPoint(yield);
         yield->setOperand(i, TextKeepOp::create(rewriter, yield->getLoc(),
-                                                text.getType(), text)
+                                                text.getType(), text,
+                                                /*start=*/Value())
                                  .getResult());
       }
     });
@@ -26828,7 +26838,10 @@ static void lowerTexts(IRRewriter &rewriter, ModuleOp module,
   }
   versionTextReads(rewriter, module);
   // (Which joins add to their first text, decided before any is lowered.)
+  // (And what one may still be, given as its address right there: the
+  // value itself is replaced as the ops are lowered.)
   DenseMap<Operation *, StringRef> appending;
+  DenseMap<Operation *, Value> beginning;
   {
     TextAppends appends;
     module.walk([&](TextJoinOp join) {
@@ -26838,6 +26851,13 @@ static void lowerTexts(IRRewriter &rewriter, ModuleOp module,
       if (!how.empty())
         appending[join] = how;
     });
+    for (auto [join, start] : appends.from) {
+      rewriter.setInsertionPoint(join);
+      beginning[join] =
+          UnrealizedConversionCastOp::create(rewriter, join->getLoc(),
+                                             rewriter.getI64Type(), start)
+              .getResult(0);
+    }
   }
   SmallVector<Operation *> ops;
   bool makes = false;
@@ -27246,18 +27266,25 @@ static void lowerTexts(IRRewriter &rewriter, ModuleOp module,
                                  rewriter, loc, rewriter.getI1Type(), is)
                                  .getResult());
     } else if (auto join = dyn_cast<TextJoinOp>(op)) {
+      SmallVector<Value> given{address(loc, join.getLhs()),
+                               address(loc, join.getRhs())};
+      if (Value start = beginning.lookup(join))
+        given.push_back(start);
       Value block = call(loc,
                          appending.lookup(join).empty()
                              ? StringRef("ent_text_join")
                              : appending.lookup(join),
-                         {i64},
-                         {address(loc, join.getLhs()),
-                          address(loc, join.getRhs())})
+                         {i64}, given)
                         .getResult(0);
       rewriter.replaceOp(op, view(loc, block));
     } else if (auto keep = dyn_cast<TextKeepOp>(op)) {
-      Value block = call(loc, "ent_text_keep", {i64},
-                         {address(loc, keep.getValue())})
+      SmallVector<Value> given{address(loc, keep.getValue())};
+      if (keep.getStart())
+        given.push_back(address(loc, keep.getStart()));
+      Value block = call(loc,
+                         keep.getStart() ? "ent_text_keep_from"
+                                         : "ent_text_keep",
+                         {i64}, given)
                         .getResult(0);
       rewriter.replaceOp(op, view(loc, block));
     } else if (auto own = dyn_cast<TextOwnOp>(op);
@@ -30443,6 +30470,11 @@ struct EntLowerToLoops
         func.removeArgAttr(i, "ent.owned");
       for (unsigned i = 0; i < func.getNumResults(); ++i)
         func.removeResultAttr(i, rewriter.getStringAttr("ent.owned"));
+    });
+    // (And which calls only look into the texts they are given.)
+    module.walk([&](Operation *op) {
+      if (isa<func::CallOp, UnrealizedConversionCastOp>(op))
+        op->removeAttr(TextAppends::kLooks);
     });
 
     for (Operation &op : llvm::make_early_inc_range(module.getOps()))

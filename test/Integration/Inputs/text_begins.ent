@@ -1,0 +1,134 @@
+// A var that begins as a text something else may have grows where it is
+// from its first copy on, and the other stays as it was; so does one that
+// a fn looks into meanwhile (text_begins.test).
+import console
+import text
+
+component Page { n: i32, words: text } capacity 4
+unique Out: text
+unique Given: text
+unique Count: i32 = 200000
+
+fn add_all(t: text, n: i32) -> text {
+  var all = t
+  for i in 0..n { all += "<{i}>" }
+  all
+}
+fn in_while(t: text, n: i32) -> text {
+  var all = t
+  var j = 0
+  while j < n {
+    if j % 2 == 0 { all += "e" } else { all = all + "o" + "," }
+    j += 1
+  }
+  all
+}
+// By nothing first, then by something.
+fn by_nothing(t: text) -> text {
+  var all = t
+  for i in 0..4 {
+    let piece = if i < 2 { "" } else { "+{i}" }
+    all = all + piece + piece
+  }
+  all
+}
+// Two that began as the same.
+fn twins(t: text) -> text {
+  var a = t
+  var b = t
+  for i in 0..3 {
+    a += "a{i}"
+    b += "b{i}"
+  }
+  a + "|" + b + "|" + t
+}
+// Begun again as it at some turns, in a loop in a loop.
+fn again(t: text) -> text {
+  var out = ""
+  for i in 0..3 {
+    var row = t
+    for j in 0..i + 1 { row += "{i}{j} " }
+    out += row + ";"
+  }
+  out + t
+}
+// Another text at each turn, and the one of the turn before.
+fn before(t: text) -> text {
+  var last = t
+  var out = ""
+  for i in 0..4 {
+    let mine = last + "m{i}"
+    var w = mine
+    for j in 0..2 { if i % 2 == 0 { w += "w{j}" } }
+    last = w
+    last += "."
+    out += "{mine}/{last} "
+  }
+  out
+}
+proc piece(out: mut text, i: i32) { out += "[{i}]" }
+proc handed(t: text) {
+  var all = t
+  for i in 0..3 { piece(all, i) }
+  put("handed {all} from {t}")
+}
+fn count(t: text) -> i32 {
+  var n = 0
+  var at = find(t, "9>", 0)
+  while at >= 0 {
+    n += 1
+    at = find(t, "9>", at + 1)
+  }
+  n
+}
+// Looked into by a fn of C and by one of ent-lang, at every turn.
+fn looked(n: i32) -> text {
+  var all = ","
+  for i in 0..n {
+    if find(all, ",{i % 7},", 0) < 0 { all += "{i % 7}," }
+    if count(all) < 0 { all += "never" }
+  }
+  all
+}
+// A fn that gives the text back is no such fn: `kept` stays.
+fn same(t: text) -> text { t }
+fn gives(n: i32) -> text {
+  var all = "g"
+  var kept = ""
+  for i in 0..n {
+    kept = same(all)
+    all += "{i}"
+  }
+  all + "/" + kept
+}
+
+system go() {
+  var m = "m"
+  for i in 0..3 { m += "{i}" }
+  put("{add_all(m, 4)} {add_all(m, 0)} {add_all(m, 1)} {m}")
+  put("{in_while(m, 5)} {m}")
+  let none = ""
+  put("{by_nothing(m)} {m} {by_nothing(none)}")
+  put(twins(m))
+  put(again(m))
+  put(before(m))
+  handed(m)
+  put("{looked(20)} {gives(4)} {m}")
+  // From a unique, and from an entity's field.
+  put("{add_all(Given, 2)} {Given}")
+  for p: Page { put("{add_all(p.words, 2)} {p.words}") }
+  // Large: a copy at each turn would take minutes and terabytes.
+  Out = add_all(m, Count)
+  var all = m
+  for i in 0..Count {
+    if find(slice(m, 0, 2), "x", 0) < 0 && find(all, "m", 0) == 0 { all += "<{i}>" }
+  }
+  put("{len(Out)} {len(all)} {Out == all} {slice(all, 0, 10)} {m}")
+}
+
+world {
+  Given = "given"
+  spawn { Page { n: 1, words: "words" } }
+}
+schedule run() { go() go() }
+main { run() }

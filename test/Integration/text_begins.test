@@ -1,0 +1,27 @@
+// A var that begins as a text something else may have (`var all = t`, a
+// fn's argument, a unique's) is copied once, where it is first added to
+// (ent_text_append_from), and grows where it is after; the other text stays
+// as it was. And one that only fns look into that give no text back
+// (`find`, one of ent-lang) grows as if they were not there.
+// RUN: rm -rf %t && mkdir -p %t
+// RUN: %ent build %S/Inputs/text_begins.ent -o %t/begins
+// RUN: %ent build --parallel %S/Inputs/text_begins.ent -o %t/begins_parallel
+// (At most 1 GB: each copy kept, the large text would take terabytes.)
+// RUN: env ENT_TEXT_REPORT=1 %python %S/Inputs/run_limited.py 1024 %t/begins > %t/out 2> %t/err
+// RUN: FileCheck %s --input-file=%t/out
+// RUN: FileCheck %s --check-prefix=HELD --input-file=%t/err
+// RUN: %t/begins_parallel | cmp - %t/out
+
+// CHECK:      m012<0><1><2><3> m012 m012<0> m012
+// CHECK-NEXT: m012eo,eo,e m012
+// CHECK-NEXT: m012+2+2+3+3 m012 +2+2+3+3
+// CHECK-NEXT: m012a0a1a2|m012b0b1b2|m012
+// CHECK-NEXT: m01200 ;m01210 11 ;m01220 21 22 ;m012
+// CHECK-NEXT: m012m0/m012m0w0w1. m012m0w0w1.m1/m012m0w0w1.m1. m012m0w0w1.m1.m2/m012m0w0w1.m1.m2w0w1. m012m0w0w1.m1.m2w0w1.m3/m012m0w0w1.m1.m2w0w1.m3.{{ $}}
+// CHECK-NEXT: handed m012[0][1][2] from m012
+// CHECK-NEXT: ,0,1,2,3,4,5,6, g0123/g012 m012
+// CHECK-NEXT: given<0><1> given
+// CHECK-NEXT: words<0><1> words
+// CHECK-NEXT: 1488894 1488894 true m012<0><1> m012
+// HELD:       texts held: 0
+// HELD-NEXT:  texts kept: 0

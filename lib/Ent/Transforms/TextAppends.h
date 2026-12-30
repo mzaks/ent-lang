@@ -25,28 +25,42 @@ namespace mlir::ent {
 /// copied to grow. That is the old value of a var that is added to,
 /// `out = out + piece`, in a loop or not: a value that this join is the
 /// only one to take, others only reading it before (its length, a byte,
-/// a comparison, a copy) or in the other branch of an `if`; and one that
-/// was made by joining (or is a text written out), or that a loop or an
-/// `if` carries from such values, each of them taken by that edge alone,
-/// once each time it is made (not from outside a loop it is in). Not a
-/// text a fn is given or one a call gives back, which another may have.
+/// a comparison, a copy, a fn that gives no text back) or in the other
+/// branch of an `if`; and one that was made by joining (or is a text
+/// written out), or that a loop or an `if` carries from such values, each
+/// of them taken by that edge alone, once each time it is made (not from
+/// outside a loop it is in). Not a text a fn is given or one a call gives
+/// back, which another may have; but a loop may begin with one, which is
+/// then copied where it is first added to (`flowsFrom`).
 struct TextAppends {
   /// The values whose ownership is being looked at: assumed owned, as
   /// what a loop carries from one turn to the next is.
   DenseSet<Value> visiting;
 
-  /// Whether a fn that gives no text back counts as one that only reads
-  /// those it is given. The lowering does not (yet) say so; the remark
-  /// asks with it, as a program has no way around such a call.
-  bool lookersRead = false;
+  /// On what gives a text to a fn that only looks into it, once calls
+  /// are lowered (`marksLook`): the call, or the cast to C's address.
+  static constexpr llvm::StringLiteral kLooks = "ent.looks";
 
-  bool reads(Operation *op) const {
+  /// Whether `invoke` only reads the texts it is given: a fn (which keeps
+  /// nothing and acts on nothing) that gives back nothing a text could be
+  /// in. (`find`, say; not `slice`, whose text might be the one given.)
+  static bool looks(InvokeOp invoke) {
+    return !invoke.getProc() && invoke.getNumResults() &&
+           llvm::all_of(invoke.getResultTypes(), [](Type type) {
+             return type.isIntOrIndexOrFloat() || isa<TextType, EnumType>(type);
+           });
+  }
+
+  static bool reads(Operation *op) {
     if (auto invoke = dyn_cast<InvokeOp>(op))
-      return lookersRead && !invoke.getProc() &&
-             llvm::none_of(invoke.getResultTypes(),
-                           [](Type type) { return isa<StringType>(type); });
+      return looks(invoke);
+    if (isa<func::CallOp, UnrealizedConversionCastOp>(op))
+      return op->hasAttr(kLooks);
+    // (A keep that may give the text itself on takes it.)
+    if (auto keep = dyn_cast<TextKeepOp>(op))
+      return !keep.getStart();
     return isa<TextLengthOp, TextAtOp, TextEqualOp, TextHashOp, TextOwnOp,
-               TextKeepOp, TextCutOp, TextJoinOp>(op);
+               TextCutOp, TextJoinOp>(op);
   }
 
   /// Whether `use` is done before `consumer` runs: before it in its
@@ -76,17 +90,24 @@ struct TextAppends {
     return false;
   }
 
-  /// Whether `value`'s other uses only read it.
-  bool onlyRead(Value value, Operation *passedBack) const {
-    return llvm::all_of(value.getUses(), [&](OpOperand &use) {
-      return reads(use.getOwner()) || use.getOwner() == passedBack;
-    });
+  /// Whether `value`'s other uses only read it, but for `passedBack`, which
+  /// takes it once. (Twice: another var has it too, `b = c` in a loop that
+  /// carries both.)
+  static bool onlyRead(Value value, Operation *passedBack) {
+    unsigned passed = 0;
+    for (OpOperand &use : value.getUses()) {
+      if (use.getOwner() == passedBack)
+        ++passed;
+      else if (!reads(use.getOwner()))
+        return false;
+    }
+    return passed == 1;
   }
 
   /// Whether a loop that takes the text as its operand `operand` (a var
   /// it carries) only reads it and passes it on as it is, and gives it
   /// to nothing after: as a read.
-  bool passesThrough(Operation *loop, unsigned operand) const {
+  static bool passesThrough(Operation *loop, unsigned operand) {
     if (auto forOp = dyn_cast<scf::ForOp>(loop)) {
       unsigned first = forOp.getNumControlOperands();
       if (operand < first)
@@ -161,6 +182,63 @@ struct TextAppends {
     return sole(value, consumer) && once(value, consumer) && owned(value);
   }
 
+  /// While `flowsFrom` asks: texts that loops begin with and that
+  /// something else may have, and the loops gone round to what they carry.
+  bool mayBegin = false;
+  SmallVector<Value> starts;
+  SmallVector<Operation *> rounds;
+
+  /// Whether the text `loop` begins with is its own, or (for `flowsFrom`)
+  /// taken note of as one that is not.
+  bool begins(Value start, Operation *loop) {
+    size_t started = starts.size(), round = rounds.size();
+    Operation *found = inTheWay;
+    if (flows(start, loop))
+      return true;
+    starts.truncate(started);
+    rounds.truncate(round);
+    if (!mayBegin)
+      return false;
+    inTheWay = found;
+    starts.push_back(start);
+    return true;
+  }
+
+  /// As `flows`, or where `value` is either a text nothing else has or
+  /// still the very one a loop began with, `start` (null where it flows):
+  /// `var all = t`, added to in the loop. Who takes it then copies it
+  /// where it is `start`, and has it as its own from there on.
+  bool flowsFrom(Value value, Operation *consumer, Value &start) {
+    start = {};
+    if (flows(value, consumer))
+      return true;
+    Operation *found = inTheWay;
+    inTheWay = nullptr;
+    starts.clear();
+    rounds.clear();
+    mayBegin = true;
+    bool result = flows(value, consumer);
+    mayBegin = false;
+    if (!result) {
+      inTheWay = inTheWay ? inTheWay : found;
+      return false;
+    }
+    if (starts.empty() ||
+        !llvm::all_of(starts, [&](Value one) { return one == starts[0]; }))
+      return false;
+    Value one = starts[0];
+    // (Seen from the consumer; and one text all the while: not made anew
+    // at each turn of a loop that carries one of a turn before.)
+    Operation *at = one.getParentBlock()->findAncestorOpInBlock(*consumer);
+    if (!at || (one.getDefiningOp() && !one.getDefiningOp()->isBeforeInBlock(at)))
+      return false;
+    for (Operation *loop : rounds)
+      if (loop->isAncestor(one.getParentBlock()->getParentOp()))
+        return false;
+    start = one;
+    return true;
+  }
+
   /// Whether nothing else may have the text `value` is.
   bool owned(Value value) {
     if (!visiting.insert(value).second)
@@ -191,7 +269,8 @@ struct TextAppends {
       }
       if (auto loop = dyn_cast<scf::ForOp>(def)) {
         auto yield = cast<scf::YieldOp>(loop.getBody()->getTerminator());
-        return flows(loop.getInitArgs()[i], loop) &&
+        rounds.push_back(loop);
+        return begins(loop.getInitArgs()[i], loop) &&
                flows(yield.getOperand(i), yield);
       }
       if (auto branch = dyn_cast<scf::IfOp>(def)) {
@@ -222,13 +301,16 @@ struct TextAppends {
       if (i < 1 || block != loop.getBody())
         return false;
       auto yield = cast<scf::YieldOp>(loop.getBody()->getTerminator());
-      return flows(loop.getInitArgs()[i - 1], loop) &&
+      rounds.push_back(loop);
+      return begins(loop.getInitArgs()[i - 1], loop) &&
              flows(yield.getOperand(i - 1), yield);
     }
     if (auto loop = dyn_cast_or_null<scf::WhileOp>(parent)) {
-      if (block == loop.getBeforeBody())
-        return flows(loop.getInits()[i], loop) &&
+      if (block == loop.getBeforeBody()) {
+        rounds.push_back(loop);
+        return begins(loop.getInits()[i], loop) &&
                flows(loop.getYieldOp().getOperand(i), loop.getYieldOp());
+      }
       scf::ConditionOp condition = loop.getConditionOp();
       return flows(condition.getArgs()[i], condition);
     }
@@ -243,15 +325,24 @@ struct TextAppends {
   /// written out, which a join copies as it would.
   /// (A text joined just before by `ent_text_append` grows on as it does:
   /// `out = out + a + b`. Joins are looked at in order, defs first.)
+  /// Where it may still be the text a loop began with, `from` has that:
+  /// `ent_text_append_from`, which copies it then.
   DenseMap<Operation *, StringRef> how;
+  DenseMap<Operation *, Value> from;
   StringRef appends(TextJoinOp join) {
     Value lhs = join.getLhs();
     StringRef result;
-    if (!lhs.getDefiningOp<TextConstantOp>() && flows(lhs, join)) {
+    Value start;
+    if (!lhs.getDefiningOp<TextConstantOp>() && flowsFrom(lhs, join, start)) {
       auto before = lhs.getDefiningOp<TextJoinOp>();
-      result = before && how.lookup(before) != "ent_text_append"
-                   ? "ent_text_extend"
-                   : "ent_text_append";
+      if (start) {
+        result = "ent_text_append_from";
+        from[join] = start;
+      } else {
+        result = before && !how.lookup(before).starts_with("ent_text_append")
+                     ? "ent_text_extend"
+                     : "ent_text_append";
+      }
     }
     how[join] = result;
     return result;

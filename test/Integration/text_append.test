@@ -2,7 +2,8 @@
 // nothing else has its old text: in a `for` and a `while`, in the
 // branches of an `if` with the text read before, past a block of its own.
 // Where something has the old text it stays as it was: kept under another
-// name, a fn's argument, what a call gives back, a text joined outside a
+// name, a fn's argument, what a call gives back, one that a loop which only
+// passes it on gives to another var too, a text joined outside a
 // loop and added to in it. Nothing is held or kept at the end.
 // RUN: rm -rf %t && mkdir -p %t
 // RUN: %ent build %S/Inputs/text_append.ent -o %t/text_append
@@ -19,6 +20,7 @@
 // CHECK-NEXT: head h<3> all h<3><0> h<3><1> h<3><2> {{$}}
 // CHECK-NEXT: before g<0><1><2><3><4> g g<0><1><2><3><4>+++ g<0><1><2><3><4>+++A g<0><1><2><3><4>+++B
 // CHECK-NEXT: a<1>;<2>;<3>;<4>
+// CHECK-NEXT: t<3>h t<3>hxy t<3>hx
 // CHECK-NEXT: [<0>,<1>,<2>,<0><1><2>]
 // CHECK-NEXT: 3177782 [<0>,<1>,<2> 98><199999>]
 // HELD:       texts held: 0

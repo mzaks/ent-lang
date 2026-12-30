@@ -604,6 +604,15 @@ uint64_t ent_text_append(uint64_t a, uint64_t b) {
   return (uint64_t)(uintptr_t)both;
 }
 
+// The same for a var that began as `start`, a text something else may
+// have (`var all = t`): copied as a join copies while it is that one, the
+// first time it is added to (also if by nothing: what this gives is the
+// var's own). It is given room when it is copied again, so that one that
+// is added to once costs no more than a join.
+uint64_t ent_text_append_from(uint64_t a, uint64_t b, uint64_t start) {
+  return a == start ? ent_text_join(a, b) : ent_text_append(a, b);
+}
+
 // A copy that is kept as long as a joined text is.
 uint64_t ent_text_keep(uint64_t view) {
   const ent_text *from = ent_text_of(view);
@@ -612,6 +621,12 @@ uint64_t ent_text_keep(uint64_t view) {
   ent_text *kept = ent_text_make(from->length);
   memcpy(kept->bytes, from->bytes, from->length);
   return (uint64_t)(uintptr_t)kept;
+}
+
+// `view`, copied where it still is `start`, which something else may
+// have (else it is what joining made, and its var's own).
+uint64_t ent_text_keep_from(uint64_t view, uint64_t start) {
+  return view == start ? ent_text_keep(view) : view;
 }
 
 void ent_text_release(void) {

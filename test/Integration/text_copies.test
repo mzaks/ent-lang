@@ -13,11 +13,9 @@
 // CHECK: text_copies.ent:63:5: remark: copies the whole text at every turn of the loop, and the copies stay until the schedule is done: something else may still have the old text; a text that only its var has grows where it is
 // CHECK: text_copies.ent:64:5: note: this may still have it
 // CHECK-NOT: copies the whole text
-// CHECK: text_copies.ent:74:5: remark: copies the whole text at every turn of the loop, and the copies stay until the schedule is done: it began as a text that something else may have; begin with "" and add that text to it
+// CHECK: text_copies.ent:102:16: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
 // CHECK-NOT: copies the whole text
-// CHECK: text_copies.ent:101:16: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
-// CHECK-NOT: copies the whole text
-// CHECK: text_copies.ent:104:25: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
+// CHECK: text_copies.ent:105:25: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
 // CHECK-NOT: copies the whole text
 
 // NONE-NOT: copies the whole text

@@ -134,25 +134,11 @@ struct EntTextJoins : public mlir::ent::impl::EntTextJoinsBase<EntTextJoins> {
           !allFrom(join.getLhs(), carried).contains(carried))
         continue;
       TextAppends appends;
-      if (appends.flows(join.getLhs(), join))
-        continue;
-      // (Not where only a fn that looks into it is in the way, `find`, say:
-      // the program cannot do without.)
-      TextAppends lenient;
-      lenient.lookersRead = true;
-      if (lenient.flows(join.getLhs(), join))
+      Value begun;
+      if (appends.flowsFrom(join.getLhs(), join, begun))
         continue;
       if (!said.insert(join.getLoc()).second)
         continue;
-      TextAppends begins;
-      begins.lookersRead = true;
-      if (!begins.flows(start, loop)) {
-        join.emitRemark("copies the whole text at every turn of the loop, "
-                        "and the copies stay until the schedule is done: it "
-                        "began as a text that something else may have; begin "
-                        "with \"\" and add that text to it");
-        continue;
-      }
       InFlightDiagnostic remark =
           join.emitRemark("copies the whole text at every turn of the loop, "
                           "and the copies stay until the schedule is done: "

@@ -1388,16 +1388,18 @@ component is removed or its entity destroyed.
 - A `var` of it grows as it is joined to (`var all = ""`, then
   `all += line + "\n"` in a loop): it holds what joining made, kept as
   that is, till the schedule is done. Where nothing else has its old
-  text (no other name, no fn it was given to unless as `mut text`, see
-  Fns; read before is fine) it grows where it is, given room twice its
+  text (no other name, no fn it was given to that gives a text back,
+  unless as `mut text`, see Fns, and no proc; read before is fine, by
+  `find` and the like too) it grows where it is, given room twice its
   length when it is copied (from 256 bytes on), so a text made of n
   pieces costs time and memory in proportion to its length, not n
-  copies of it; otherwise each `+=` is a copy of all it has. A field
-  that is given it takes its copy.
+  copies of it; otherwise each `+=` is a copy of all it has. One that a
+  loop adds to and that began as a text something else may have (`var all
+  = t`, a fn's argument) is copied where it is first added to, and grows
+  from there. A field that is given it takes its copy.
   Where a `+=` in a loop copies all of its text at every turn (something
-  else may have the old one, the var began as a text it was given, or it is
-  a field that is added to, which keeps no room for more) `ent build` says
-  so in a remark, and what to do instead; `--no-text-remarks` leaves these
+  else may have the old one, or it is a field that is added to, which
+  keeps no room for more) `ent build` says so in a remark, and what to do instead; `--no-text-remarks` leaves these
   out. (Not in a loop of a known few turns; and not in a `for .. in turn`
   that adds to a unique, for which there is no better way.)
 - In the C header such a column is an array of `const ent_text *` (none:

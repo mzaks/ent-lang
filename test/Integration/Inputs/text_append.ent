@@ -34,6 +34,23 @@ fn branches(n: i32) -> text {
   out
 }
 
+// Given to another var in a loop that adds nothing to it: that one keeps
+// it as it was, whatever is added after.
+fn taken(t: text, n: i32) -> text {
+  var b = ""
+  var c = t + "h"
+  var i = 0
+  while i < n {
+    i += 1
+    b = c
+  }
+  c += "x"
+  var d = ""
+  for j in 0..n { d = c }
+  c += "y"
+  b + " " + c + " " + d
+}
+
 system go() {
   // The old text kept under another name: it stays as it was.
   var s = "ab" + piece(1)
@@ -70,6 +87,7 @@ system go() {
   put("before {before} g {g} {ab} {cd}")
 
   put(branches(5))
+  put(taken("t" + piece(3), 3))
   let m = many(3)
   put(m)
 

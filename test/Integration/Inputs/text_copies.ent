@@ -66,12 +66,13 @@ system shows() {
   Out = all
 }
 
-// It begins as a text the caller may have.
+// It begins as a text the caller may have: copied once, where it is first
+// added to. Nothing is said.
 fn begins(t: text, from: i32, to: i32) -> text {
   var all = t
   var j = from
   while j < to {
-    all += "b{j}" // COPIES
+    all += "b{j}"
     j += 1
   }
   all

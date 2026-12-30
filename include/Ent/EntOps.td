@@ -1414,10 +1414,18 @@ def Ent_TextKeepOp : Ent_Op<"text.keep", [NoMemoryEffect]> {
     A view of a block with the bytes of `%t`, kept like one that
     `ent.text.join` makes: for a text whose own bytes do not stay (those
     of a text of a capacity that a fn gives back as one of any length).
+
+    ```mlir
+    %mine = ent.text.keep %t if %start
+    ```
+    A copy only where `%t` still is `%start` (the same block), else `%t`
+    itself: of a var that began as `%start`, which something else may
+    have, and else has what joining made.
   }];
-  let arguments = (ins Ent_StringType:$value);
+  let arguments = (ins Ent_StringType:$value,
+                       Optional<Ent_StringType>:$start);
   let results = (outs Ent_StringType:$result);
-  let assemblyFormat = "$value attr-dict";
+  let assemblyFormat = "$value (`if` $start^)? attr-dict";
 }
 
 def Ent_TextOwnOp : Ent_Op<"text.own", [
