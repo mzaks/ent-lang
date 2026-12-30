@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 124">
+  <path d="M8 104H212" stroke="#78d4ce" stroke-width="4"/>
+  <g transform="rotate(-12 66 60)"><rect x="32" y="26" width="68" height="68" rx="10" fill="#fff5da"/><g fill="#132b38"><circle cx="48" cy="42" r="6"/><circle cx="84" cy="42" r="6"/><circle cx="66" cy="60" r="6"/><circle cx="48" cy="78" r="6"/><circle cx="84" cy="78" r="6"/></g></g>
+  <g transform="rotate(9 154 66)"><rect x="122" y="34" width="64" height="64" rx="10" fill="#ff774c"/><g fill="#fff5da"><circle cx="138" cy="50" r="6"/><circle cx="154" cy="66" r="6"/><circle cx="170" cy="82" r="6"/></g></g>
+</svg>
