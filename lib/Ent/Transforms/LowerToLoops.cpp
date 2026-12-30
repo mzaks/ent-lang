@@ -7105,7 +7105,9 @@ static void lowerLookupsOf(IRRewriter &rewriter, func::FuncOp func,
 /// `a ⊕ b` under an apply's rule, of two values as they are stored; min
 /// and max are signed for integers (or not, for one of a type without a
 /// sign: `noSign`) and IEEE-754 minimum/maximum for floats (-0 below +0, a
-/// NaN wins), a NaN given as the one NaN (oneNaN).
+/// NaN wins), a NaN given as the one NaN (oneNaN). (Of fractions the new
+/// one, `b`, first: LLVM asks the first for its sign, and what came of the
+/// ones before would have to be there for that.)
 static Value combine(IRRewriter &rewriter, Location loc, StringRef rule,
                      Value a, Value b, bool noSign) {
   // (The last one sent.)
@@ -7117,12 +7119,12 @@ static Value combine(IRRewriter &rewriter, Location loc, StringRef rule,
                    : arith::AddIOp::create(rewriter, loc, a, b).getResult();
   if (rule == "min")
     return isFloat  ? oneNaN(rewriter, loc,
-                             arith::MinimumFOp::create(rewriter, loc, a, b))
+                             arith::MinimumFOp::create(rewriter, loc, b, a))
            : noSign ? arith::MinUIOp::create(rewriter, loc, a, b).getResult()
                     : arith::MinSIOp::create(rewriter, loc, a, b).getResult();
   assert(rule == "max" && "the verifier admits add, min and max");
   return isFloat  ? oneNaN(rewriter, loc,
-                           arith::MaximumFOp::create(rewriter, loc, a, b))
+                           arith::MaximumFOp::create(rewriter, loc, b, a))
          : noSign ? arith::MaxUIOp::create(rewriter, loc, a, b).getResult()
                   : arith::MaxSIOp::create(rewriter, loc, a, b).getResult();
 }
@@ -7622,6 +7624,32 @@ static void combineAtRow(IRRewriter &rewriter, Location loc,
     return;
   }
   Value old = memref::LoadOp::create(rewriter, loc, field, ValueRange{row});
+  // (The least or the greatest of fractions: where the new one plainly does
+  // not win, nothing is written, and the next one sent to this entity need
+  // not wait for it. Not of noughts, whose signs count, nor of a NaN.
+  // Where a change shows elsewhere, all is as for any other field.)
+  OpBuilder::InsertionGuard guard(rewriter);
+  if (isa<FloatType>(value.getType()) && (rule == "min" || rule == "max") &&
+      stampsFor(target, Trigger::Changed, component, fieldName).empty() &&
+      llvm::none_of(layout.relations, [&](const WorldRelation &relation) {
+        return relation.orderComponent == component &&
+               relation.orderField == fieldName;
+      })) {
+    Value loses = arith::CmpFOp::create(
+        rewriter, loc,
+        rule == "max" ? arith::CmpFPredicate::OLE : arith::CmpFPredicate::OGE,
+        value, old);
+    Value notNought = arith::CmpFOp::create(
+        rewriter, loc, arith::CmpFPredicate::ONE, old,
+        arith::ConstantOp::create(
+            rewriter, loc,
+            cast<TypedAttr>(rewriter.getZeroAttr(value.getType()))));
+    Value stays = arith::AndIOp::create(rewriter, loc, loses, notNought);
+    Value wins = arith::XOrIOp::create(
+        rewriter, loc, stays, arith::ConstantIntOp::create(rewriter, loc, 1, 1));
+    auto ifWins = scf::IfOp::create(rewriter, loc, wins);
+    rewriter.setInsertionPointToStart(ifWins.thenBlock());
+  }
   Value combined =
       combine(rewriter, loc, rule, old, value,
               hasNoSign(target.find(component, fieldName)->type));
@@ -21733,6 +21761,38 @@ static Operation *keepCells(IRRewriter &rewriter, Operation *loops,
     if (resolution == "reduce")
       reduced.push_back({cell, accumulate.getRule(),
                          hasNoSign(accumulate.getValue().getType())});
+  }
+  // (The least or the greatest of fractions that a `for` in the body looks
+  // for: carried through that one, as keys, see carryCells. What it comes
+  // to is then the body's, to carry on or to leave in the field. Nothing
+  // else in the query sees the field: kUnobservedAttr, kInEachAttr.)
+  SmallVector<Value> fractions;
+  for (AccumulateOp accumulate : accumulates)
+    if (isa<FloatType>(accumulate.getValue().getType()) &&
+        (accumulate.getRule() == "min" || accumulate.getRule() == "max") &&
+        resolveSend(applyFacts(accumulate, sequentialOnly,
+                               /*sliced=*/false)) == "direct") {
+      Value cell = world.resourceField(accumulate.getResourceAttr().getAttr(),
+                                       accumulate.getFieldAttr());
+      if (!llvm::is_contained(fractions, cell))
+        fractions.push_back(cell);
+    }
+  if (!fractions.empty()) {
+    SmallVector<scf::ForOp> inner;
+    loops->walk([&](scf::ForOp each) {
+      auto around = each->getParentOfType<scf::ForOp>();
+      if (around && loops->isAncestor(around) &&
+          !each->getParentOfType<scf::ParallelOp>())
+        inner.push_back(each);
+    });
+    for (scf::ForOp each : inner) {
+      SmallVector<Value> extremes;
+      for (Value cell : fractions)
+        if (!extremeOnly(*each.getBody(), cell).empty())
+          extremes.push_back(cell);
+      if (!extremes.empty())
+        carryCells(rewriter, each, extremes);
+    }
   }
   SmallVector<scf::ForOp> sequential;
   SmallVector<scf::ParallelOp> parallel;
