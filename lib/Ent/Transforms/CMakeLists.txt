@@ -11,6 +11,7 @@ add_mlir_library(MLIREntTransforms
   PrintAccess.cpp
   Schedule.cpp
   Stops.cpp
+  TextJoins.cpp
   Trace.cpp
   WorldMap.cpp
 

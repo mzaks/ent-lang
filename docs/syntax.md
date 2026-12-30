@@ -1394,6 +1394,12 @@ component is removed or its entity destroyed.
   pieces costs time and memory in proportion to its length, not n
   copies of it; otherwise each `+=` is a copy of all it has. A field
   that is given it takes its copy.
+  Where a `+=` in a loop copies all of its text at every turn (something
+  else may have the old one, the var began as a text it was given, or it is
+  a field that is added to, which keeps no room for more) `ent build` says
+  so in a remark, and what to do instead; `--no-text-remarks` leaves these
+  out. (Not in a loop of a known few turns; and not in a `for .. in turn`
+  that adds to a unique, for which there is no better way.)
 - In the C header such a column is an array of `const ent_text *` (none:
   no bytes), which C reads and leaves to the program to change.
 - The module `text` keeps the bytes (`devices/text.ent`, with its C): a

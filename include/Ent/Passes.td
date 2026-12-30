@@ -537,4 +537,24 @@ def EntOneThread : Pass<"ent-one-thread", "ModuleOp"> {
   ];
 }
 
+def EntTextJoins : Pass<"ent-text-joins", "ModuleOp"> {
+  let summary = "Say which `+=` in a loop copies all the text it adds to";
+  let description = [{
+    A text made of n pieces in a loop takes time in proportion to its length
+    where each piece is added to it where it is, and to n times its length
+    where all of it is copied for each. A remark at the `+=` (or the join)
+    says where it is copied: the text of a var that something else may still
+    have (as the lowering decides it: TextAppends.h), whose copies also stay
+    until the schedule is done; and a field's or a unique's, which keeps no
+    room for more. Not of a loop that is known to be short, nor of a text
+    that the loop begins anew at some turns; and not of a `for` over
+    entities in turn that adds to a unique, for which there is no better
+    way. It changes nothing.
+  }];
+  let options = [
+    Option<"least", "least-turns", "int64_t", /*default=*/"100",
+           "From how many turns on a loop whose turns are known is long">,
+  ];
+}
+
 #endif // ENT_PASSES

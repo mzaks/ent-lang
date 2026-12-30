@@ -1900,8 +1900,11 @@ def build(arguments, output, directory):
     # each said, at the `for`s; with --infer-indexes made, as if declared.)
     # (And with --parallel the `for`s that one thread does, for something
     # short in them, though all could do what is long: --ent-one-thread.)
+    # (And the texts that a loop copies at every turn: --ent-text-joins.)
     alone = arguments.parallel and not arguments.no_thread_remarks
-    if arguments.infer_indexes or not arguments.no_index_remarks or alone:
+    copies = not arguments.no_text_remarks
+    if (arguments.infer_indexes or not arguments.no_index_remarks or alone
+            or copies):
         found = os.path.join(directory, stem + ".indexes.ent")
         # (Of a trace: only `for`s whose loops took time there.)
         times = ""
@@ -1912,7 +1915,8 @@ def build(arguments, output, directory):
         run([optimise, imported, "--ent-infer-indexes=out=" + found + times
              + (" remarks=0" if arguments.no_index_remarks else "")]
             + (["--ent-one-thread" + ("=" + times.strip() if times else "")]
-               if alone else []) + [
+               if alone else [])
+            + (["--ent-text-joins"] if copies else []) + [
              "--mlir-print-op-on-diagnostic=false", "-o", os.devnull])
         if arguments.infer_indexes and os.path.getsize(found):
             run([translate, "--import-ent", program, "--inferred=" + found,
@@ -4227,6 +4231,9 @@ def program_parser():
     parser.add_argument("--no-thread-remarks", action="store_true",
                         help="with --parallel: do not say which `for`s do "
                         "on one thread what all could share")
+    parser.add_argument("--no-text-remarks", action="store_true",
+                        help="do not say which '+=' in a loop copies all of "
+                        "the text it adds to")
     parser.add_argument("--shared", action="store_true",
                         help="build a shared library (.so, .dylib) for a "
                         "host to load, of a program without `main`: the C "

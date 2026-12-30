@@ -1,0 +1,111 @@
+// Which `+=` in a loop copies all of its text (text_copies.test).
+import console
+import text
+
+component Page { n: i32, words: text } capacity 10
+unique Out: text
+unique Old: text
+unique Count: i32 = 200
+
+proc add(out: mut text, i: i32) { out += "<{i}>" }
+proc show(t: text) { if len(t) == 3 { put(t) } }
+
+// Grows where it is: nothing is said.
+system grows() {
+  var all = ""
+  for i in 0..Count { all += "line {i}\n" }
+  for i in 0..Count { if i % 2 == 0 { all = all + "a" + "b" } else { add(all, i) } }
+  var j = 0
+  while j < Count {
+    if len(all) > 5 { all += "," }
+    j += 1
+  }
+  Out = all
+}
+
+// A few turns only, or begun anew: nothing is said.
+system short() {
+  Out = ""
+  for i in 0..10 { Out += "{i}" }
+  for i in 0..Count {
+    Old = ""
+    Old += "{i}"
+    Old += "."
+  }
+  var word = ""
+  var last = ""
+  for i in 0..Count {
+    if i % 7 == 0 {
+      last = word
+      word = ""
+    } else {
+      word += "x"
+    }
+  }
+  Out += last
+}
+
+// The old text is kept as well.
+system keeps() {
+  var all = ""
+  var before = ""
+  for i in 0..Count {
+    before = all
+    all += "k{i}" // COPIES
+  }
+  Out = all + before
+}
+
+// A proc is given it each time.
+system shows() {
+  var all = ""
+  for i in 0..Count {
+    all += "s{i}" // COPIES
+    show(all)
+  }
+  Out = all
+}
+
+// It begins as a text the caller may have.
+fn begins(t: text, from: i32, to: i32) -> text {
+  var all = t
+  var j = from
+  while j < to {
+    all += "b{j}" // COPIES
+    j += 1
+  }
+  all
+}
+
+// Only looked into: there is no other way to write it, nothing is said.
+system looks() {
+  var all = ","
+  for i in 0..Count {
+    var seen = 0
+    var at = find(all, ",{i % 9},", 0)
+    while at >= 0 {
+      seen += 1
+      at = find(all, ",{i % 9},", at + 1)
+    }
+    if seen < 2 { all += "{i % 9}," }
+  }
+  Out = all
+}
+
+system more() { Out = begins("m", 0, Count) }
+
+// A unique and a field.
+system fields() {
+  Out = ""
+  for i in 0..Count {
+    if i > 2 { Out += "f{i}" } // COPIES
+  }
+  for p: mut Page {
+    for i in 0..Count { p.words += "p{i}" } // COPIES
+    p.words += "."
+  }
+}
+
+world { spawn { Page { n: 1, words: "" } } }
+schedule run() { grows() short() keeps() shows() more() looks() fields() }
+main { run() }

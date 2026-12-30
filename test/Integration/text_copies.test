@@ -1,0 +1,23 @@
+// A `+=` in a loop that copies all of the text it adds to is named in a
+// remark (--ent-text-joins), with what to do instead; one that grows its
+// text where it is, in a short loop, or that begins anew is not.
+// RUN: %ent run %S/Inputs/text_copies.ent > %t.out 2> %t.err
+// RUN: FileCheck %s --input-file=%t.err
+// RUN: %ent run --no-text-remarks %S/Inputs/text_copies.ent 2> %t.quiet > %t.out2
+// RUN: cmp %t.out %t.out2
+// RUN: FileCheck %s --check-prefix=NONE --allow-empty --input-file=%t.quiet
+
+// CHECK-NOT: copies the whole text
+// CHECK: text_copies.ent:54:5: remark: copies the whole text at every turn of the loop, and the copies stay until the schedule is done: something else may still have the old text; a text that only its var has grows where it is
+// CHECK-NOT: copies the whole text
+// CHECK: text_copies.ent:63:5: remark: copies the whole text at every turn of the loop, and the copies stay until the schedule is done: something else may still have the old text; a text that only its var has grows where it is
+// CHECK: text_copies.ent:64:5: note: this may still have it
+// CHECK-NOT: copies the whole text
+// CHECK: text_copies.ent:74:5: remark: copies the whole text at every turn of the loop, and the copies stay until the schedule is done: it began as a text that something else may have; begin with "" and add that text to it
+// CHECK-NOT: copies the whole text
+// CHECK: text_copies.ent:101:16: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
+// CHECK-NOT: copies the whole text
+// CHECK: text_copies.ent:104:25: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop
+// CHECK-NOT: copies the whole text
+
+// NONE-NOT: copies the whole text
