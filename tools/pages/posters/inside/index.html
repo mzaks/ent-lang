@@ -69,14 +69,14 @@ Live entities: 5
 <div style="position: absolute; left: 44px; top: 894px; width: 1499px; height: 3px; background: #15191c"></div>
 <div style="position: absolute; left: 44px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">The build can learn from it</div>
 <svg role="img" aria-label="1.20 seconds without, 0.11 with --tune" width="361" height="52" viewBox="0 0 361 52" style="position: absolute; left: 44px; top: 940px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">without</text><rect x="76" y="0" width="198.0" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="280.0" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">1.20 s</text><text x="0" y="45" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">--tune</text><rect x="76" y="28" width="17.490000000000002" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="99.49000000000001" y="45" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.11 s</text></svg>
-<div style="position: absolute; left: 44px; top: 998px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">200 entities, each with much to do. That looks like little, so one thread did it all. The trace knows better. For the pond it hardly helped.</div>
+<div style="position: absolute; left: 44px; top: 998px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">200 entities, each with much to do: that looked like little, but the trace knows better. A warehouse went from 2.05 s to 0.64. The pond hardly gained.</div>
 <div style="position: absolute; left: 430px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">A system can look too</div>
 <div style="position: absolute; left: 430px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Every system may read the whole world. So write one that prints or draws what you want to see, put it into the schedule, and take it out again. The others do not notice.</div>
 <div style="position: absolute; left: 806px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It happens again</div>
 <div style="position: absolute; left: 806px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The same input gives the same run. So what you saw once, you find again at the same tick. Or save the world shortly before, and begin there every time.</div>
 <div style="position: absolute; left: 1182px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
 <div style="position: absolute; left: 1182px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The debugger cannot go back, does not stop inside a fn, and runs on one thread only. It shows values, but you cannot change them there.</div>
-<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">All that is shown was printed or recorded by the tools, some numbers shortened. Times: a laptop with 24 threads, 29 December 2026. The programs are pond.ent, split.ent and few.ent.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">All that is shown was printed or recorded by the tools, some numbers shortened. Times: a laptop with 24 threads, 29 and 30 December 2026. The programs are pond.ent, split.ent and few.ent.</div>
 <a class="hot" href="#stop" aria-label="More on: Stop, and look around" style="left: 34px; top: 130px; width: 756px; height: 464px"></a>
 <a class="hot" href="#time" aria-label="More on: Where did the time go?" style="left: 810px; top: 130px; width: 743px; height: 464px"></a>
 <a class="hot" href="#who" aria-label="More on: Who touches what?" style="left: 34px; top: 650px; width: 499px; height: 240px"></a>
@@ -140,6 +140,11 @@ system gone() {
   }
 }</pre>
 <p>All 400 ticks took 1.07 s before and 0.59 s after. The result is the same: 11,174 crumbs eaten.</p>
+<p>Since then the compiler says it by itself. With <code>--parallel</code> it names such a loop, and the line of the search in it:</p>
+<pre>pond.ent:63:7: remark: runs on one thread, as it destroys entities;
+the search in line 65, through up to 20000 entities each time, would
+run on all in a 'for' of its own, that keeps what it finds in a field
+for this one</pre>
 <p>An index would save even more, as then a crumb would not ask all fish. That is another poster.</p>
 <h3>The whole line in time</h3>
 <p>All of it is also written to a file. <a href="https://ui.perfetto.dev">ui.perfetto.dev</a> draws it, and you can go in as far as you like. <code>ent map --trace</code> shows it too.</p>
@@ -181,18 +186,21 @@ system gone() {
 <pre>ent build --parallel --trace few.ent
 ./few
 ent build --parallel --tune few.trace.json few.ent</pre>
-<p>To share a loop among threads costs a little time. So the compiler has to guess whether it is worth it, and it goes mostly by the number of entities. 200 are few, so it stays on one thread. But here each of them has thousands of steps to do:</p>
+<p>To share a loop among threads costs a little time. So the compiler has to guess whether it is worth it, and it goes mostly by the number of entities: about a million, or fewer if each has other entities to look at. 200 are few, so it stays on one thread. But here each of them has thousands of steps to do:</p>
 <pre>system work() {
   for j: mut Job {
     for i in 0..j.size { j.sum += sin(i as f32 + j.sum) }
   }
 }</pre>
 <p>In the trace stands how long it took. With that the compiler need not guess.</p>
-<table><thead><tr><th></th><th>without</th><th>with --tune</th></tr></thead><tbody>
+<table><thead><tr><th></th><th>without</th><th>with <code>--tune</code></th></tr></thead><tbody>
 <tr><td>few.ent, 200 entities with much to do</td><td>1.20 s</td><td>0.11 s</td></tr>
+<tr><td>a dish with neurons, 5,000 steps</td><td>1.19 s</td><td>0.18 s</td></tr>
+<tr><td>a warehouse, 100,000 robots</td><td>2.05 s</td><td>0.64 s</td></tr>
+<tr><td>cars on a ring road</td><td>0.52 s</td><td>0.37 s</td></tr>
 <tr><td>pond.ent, 20,000 fish</td><td>1.07 s</td><td>1.04 s</td></tr>
 <tr><td>a city with a million people, one day</td><td>11.0 ms</td><td>10.7 ms</td></tr></tbody></table>
-<p>So mostly the guess is good, and you gain little. It is worth it when a trace shows a long loop with “one thread” behind it.</p>
+<p>So it depends. For the last two the guess was good. For the others it was too careful: a hundred thousand robots are far from a million, and still enough to share. We would like the compiler to guess better there. Until then: if a trace shows a long loop with “one thread” behind it, try <code>--tune</code>.</p>
 <p>What the program computes stays the same, to the bit. Also, <code>--tune</code> cannot help <code>eat</code> in the pond. That loop may not run on many threads, so you have to change it yourself.</p>
 <p class="on">Read on: <a href="few.ent">few.ent</a> · <a href="../threads/">Who does the work?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#by-what-a-trace-says---tune">tuning</a></p>
 </section>
