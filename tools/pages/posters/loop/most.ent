@@ -1,0 +1,38 @@
+// Birds and leaves in the wind: two systems, a million things.
+import console
+
+component Place { x: f32, y: f32 } capacity 1000000
+component Speed { dx: f32, dy: f32 } capacity 1000000
+component Name { number: i32 } capacity 1000000
+unique Wind { x: f32 = 0.25, days: i32 }
+unique Sum { x: f64, all: f32 }
+
+world {
+  for i in 0..500000 {
+    spawn { Place { x: i as f32 * 0.001, y: 0.0 }, Speed { dx: 0.5, dy: 0.0 }, Name { number: i } }
+    spawn { Place { x: i as f32 * 0.002, y: 0.0 }, Speed { dx: 0.0, dy: 0.0 } }
+  }
+}
+
+system fly() {
+  for p: mut Place, s: Speed { p.x += s.dx + Wind.x  Sum.all max= p.x }
+}
+
+system turn() {
+  for p: mut Place { if p.x > 100.0 { p.x -= 100.0 } }
+}
+
+system count() { Wind.days += 1 }
+
+system tell() {
+  for p: Place { Sum.x += p.x as f64 }
+  put("{Wind.days} days, {Sum.x}")
+}
+
+schedule day() { fly() turn() count() }
+schedule last() { tell() }
+
+main {
+  loop { day() } until Wind.days == 1000
+  last()
+}
