@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Looking inside: a one-page design</title>
+<meta name="description" content="How to see what an ent-lang program does: the debugger, the trace, the map of its world, and a build that learns from a trace.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 14</small>Looking inside</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A program runs, and you want to know what it does. Stop it and look around, see where its time goes, or ask where a value comes from. <b>It is easy because everything the program knows is in one place, the world.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Stop, and look around</div>
+<div style="position: absolute; left: 44px; top: 182px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A pond: fish swim to the nearest crumb and eat it. <b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent run --debug pond.ent</span></b> stops before the first schedule, and you go on line by line. Here it has stopped inside the system look, at fish number 0.</div>
+<div style="position: absolute; left: 44px; top: 254px; width: 330px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system look() {
+  for f: mut Fish {
+    var best: f32 = 1.0e9
+    for c: Crumb {
+      let d = far(c.x - f.x, …)
+      if d &lt; best {
+        best = d
+<b style="color: #d1431c">▶       f.to_x = c.x</b>
+        f.to_y = c.y
+      }
+    }
+  }
+}</div>
+<div style="position: absolute; left: 388px; top: 254px; width: 396px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3"><b style="color: #d1431c">ent> current</b>
+#0  Fish x=10.05 y=59.79 to_x=50
+<b style="color: #d1431c">ent> print best</b>
+best  f32  5888.55
+<b style="color: #d1431c">ent> world</b>
+  Pond.tick = 1
+  Pond.eaten = 0
+  [3] Fish
+  [2] Crumb
+Live entities: 5
+<b style="color: #d1431c">ent> s</b></div>
+<div style="position: absolute; left: 388px; top: 476px; width: 396px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>s</b> goes one line on, <b>n</b> one schedule, <b>c</b> to the next stop.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Where did the time go?</div>
+<div style="position: absolute; left: 820px; top: 182px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">20,000 fish, and the program built with <b><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--trace</span></b>. This is one tick. Each row is a thread. Where it is pale, the thread waits.</div>
+<svg role="img" aria-label="One tick on 23 threads. First look runs on all of them and eat on one, 3.5 milliseconds. With the search in a loop of its own both run on all, 1.8 milliseconds" width="723" height="346" viewBox="0 0 723 346" style="position: absolute; left: 820px; top: 238px; display: block; overflow: visible"><rect x="0" y="22" width="720.212752840909" height="115" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="0.7" y="22" width="108.5" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="306.8" y="22" width="3.7" height="4.2" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="310.5" y="22" width="408.8" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.7" y="27" width="202.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.7" y="32" width="202.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.7" y="37" width="202.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.7" y="42" width="202.4" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.7" y="47" width="202.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.7" y="52" width="202.2" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="57" width="301.1" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="62" width="301.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="67" width="301.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="72" width="301.1" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="77" width="302.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="82" width="301.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="87" width="296.9" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="92" width="301.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="97" width="300.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="102" width="301.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="107" width="301.1" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="112" width="301.5" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="117" width="301.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="122" width="301.4" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="127" width="305.7" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="0.8" y="132" width="301.2" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="0" y="14" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">as we wrote it: 3.5 ms</text><text x="150" y="162" fill="#0a6b86" text-anchor="middle" style="font: 600 16px Barlow">look</text><text x="516" y="162" fill="#d1431c" text-anchor="middle" style="font: 600 16px Barlow">eat, on one thread</text><rect x="0" y="200" width="362.74121846590907" height="115" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="0.5" y="200" width="111.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="304.6" y="200" width="4.9" height="4.2" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="309.6" y="200" width="20.1" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="205" width="209.7" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="205" width="38.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="210" width="303.7" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="210" width="51.9" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="215" width="209.8" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="215" width="38.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="220" width="210.1" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="220" width="38.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="225" width="210.0" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="225" width="38.1" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="230" width="209.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="230" width="38.1" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="235" width="209.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="235" width="38.1" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="240" width="303.4" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="240" width="51.6" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="245" width="303.8" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="245" width="52.4" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="250" width="303.8" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="250" width="51.8" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="255" width="303.5" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="255" width="51.9" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="260" width="303.4" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="260" width="51.8" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="265" width="303.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="265" width="52.6" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="270" width="303.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="270" width="51.8" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="275" width="303.4" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="275" width="51.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="280" width="303.3" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="280" width="51.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="285" width="303.8" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="285" width="52.5" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="290" width="303.6" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="290" width="52.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="295" width="303.9" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="295" width="51.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="300" width="303.7" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="300" width="52.7" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.6" y="305" width="303.7" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="305" width="52.6" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="0.5" y="310" width="303.8" height="4.2" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="309.6" y="310" width="51.9" height="4.2" fill="#d1431c" stroke="none" stroke-width="2"/><text x="0" y="192" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">the search in a loop of its own: 1.8 ms</text><text x="150" y="340" fill="#0a6b86" text-anchor="middle" style="font: 600 16px Barlow">look</text><text x="336" y="340" fill="#d1431c" text-anchor="middle" style="font: 600 16px Barlow">eat</text></svg>
+<div style="position: absolute; left: 1226px; top: 428px; width: 317px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>We had not expected this.</b> A loop that removes entities runs on one thread. In eat that was the short part, but the long search was in the same loop.</div>
+<div style="position: absolute; left: 1226px; top: 518px; width: 317px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">All 400 ticks: 1.07 s before, 0.59 s after.</div>
+<div style="position: absolute; left: 44px; top: 512px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">You see everything there is: which entities live, what each has, and all uniques. Nothing is hidden in an object somewhere.</div>
+<div style="position: absolute; left: 44px; top: 562px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">It works in Zed and VS Code too, with a click next to the line.</div>
+<div style="position: absolute; left: 44px; top: 600px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 610px; width: 1499px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">The map: what the compiler knows about your program</div>
+<div style="position: absolute; left: 1064px; top: 622px; width: 479px; font: 400 13px/17px Barlow; color: #50595f; text-align: right; font-size: 15px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent map pond.ent</span> opens it. The program need not run.</div>
+<div style="position: absolute; left: 44px; top: 656px; width: 479px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">Who touches what?</div>
+<div style="position: absolute; left: 554px; top: 656px; width: 479px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">Where does a value come from?</div>
+<div style="position: absolute; left: 1064px; top: 656px; width: 479px; font: 600 26px/30px 'Barlow Condensed'; white-space: nowrap">What takes the room?</div>
+<svg role="img" aria-label="Five systems and what each reads and writes: feed, sink, look, swim and eat against Pond, entities, Fish and Crumb" width="479" height="170" viewBox="0 0 479 170" style="position: absolute; left: 44px; top: 692px; display: block; overflow: visible"><text x="112" y="14" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">Pond</text><text x="206" y="14" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">entities</text><text x="300" y="14" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">Fish</text><text x="394" y="14" fill="#15191c" text-anchor="middle" style="font: 600 15px Barlow">Crumb</text><text x="0" y="39" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">feed</text><rect x="67" y="22" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="161" y="22" width="90" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="255" y="22" width="90" height="22" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="349" y="22" width="90" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="0" y="64" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">sink</text><rect x="67" y="47" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="112" y="47" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="161" y="47" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="255" y="47" width="90" height="22" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="349" y="47" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="394" y="47" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="0" y="89" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">look</text><rect x="67" y="72" width="90" height="22" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="161" y="72" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="255" y="72" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="300" y="72" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="349" y="72" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="0" y="114" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">swim</text><rect x="67" y="97" width="90" height="22" fill="#eef1f2" stroke="none" stroke-width="2"/><rect x="161" y="97" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="255" y="97" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="300" y="97" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="349" y="97" width="90" height="22" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="0" y="139" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">eat</text><rect x="67" y="122" width="90" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="161" y="122" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="206" y="122" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="255" y="122" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="349" y="122" width="90" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="394" y="122" width="45" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="67" y="154" width="14" height="14" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="87" y="166" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">reads</text><rect x="161" y="154" width="14" height="14" fill="#d1431c" stroke="none" stroke-width="2"/><text x="181" y="166" fill="#15191c" text-anchor="start" style="font: 600 14px Barlow">writes</text></svg>
+<svg role="img" aria-label="Fish.to_x is made in look, line 50, from Crumb.x, depending on Fish.x, Fish.y and Crumb.y. It goes into swim, line 58" width="479" height="170" viewBox="0 0 479 170" style="position: absolute; left: 554px; top: 692px; display: block; overflow: visible"><rect x="0" y="4" width="118" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="59.0" y="24" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Crumb.x</text><rect x="0" y="64" width="118" height="30" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="59.0" y="84" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Fish.x</text><rect x="0" y="98" width="118" height="30" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="59.0" y="118" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Fish.y</text><rect x="0" y="132" width="118" height="30" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="59.0" y="152" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Crumb.y</text><text x="59" y="55" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">and which one, by</text><line x1="122" y1="19" x2="179.5" y2="45.9" stroke="#15191c" stroke-width="2"/><polygon points="184,48 178.9,41.8 176.0,48.1" fill="#15191c"/><line x1="122" y1="79" x2="179.2" y2="61.5" stroke="#aab4b9" stroke-width="2"/><polygon points="184,60 176.1,58.8 178.1,65.4" fill="#aab4b9"/><line x1="122" y1="113" x2="180.0" y2="70.9" stroke="#aab4b9" stroke-width="2"/><polygon points="184,68 176.1,69.4 180.2,75.0" fill="#aab4b9"/><line x1="122" y1="147" x2="180.7" y2="79.8" stroke="#aab4b9" stroke-width="2"/><polygon points="184,76 176.6,79.1 181.9,83.7" fill="#aab4b9"/><rect x="188" y="34" width="100" height="56" fill="#15191c" stroke="none" stroke-width="2"/><text x="238" y="58" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">look</text><text x="238" y="78" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">line 50</text><line x1="292" y1="62" x2="339.0" y2="62.0" stroke="#15191c" stroke-width="2"/><polygon points="344,62 336.8,58.5 336.8,65.5" fill="#15191c"/><rect x="348" y="47" width="131" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><text x="413.5" y="67" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Fish.to_x</text><line x1="413" y1="81" x2="413.0" y2="107.0" stroke="#15191c" stroke-width="2"/><polygon points="413,112 416.5,104.8 409.5,104.8" fill="#15191c"/><rect x="363" y="116" width="100" height="46" fill="#15191c" stroke="none" stroke-width="2"/><text x="413" y="136" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">swim</text><text x="413" y="154" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">line 58</text></svg>
+<svg role="img" aria-label="The world of the pond as boxes: Fish 396 KB, Crumb 83 KB, the table of entities 190 KB, the rest 51 KB" width="479" height="166" viewBox="0 0 479 166" style="position: absolute; left: 1064px; top: 692px; display: block; overflow: visible"><rect x="0" y="0" width="261.41881510416664" height="166" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="131.70940755208332" y="76" fill="#fff" text-anchor="middle" style="font: 600 18px Barlow">Fish</text><text x="131.70940755208332" y="98" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">396 KB</text><rect x="263.41881510416664" y="0" width="53.51431206597222" height="166" fill="#d1431c" stroke="none" stroke-width="2"/><text transform="translate(295 83.0) rotate(-90)" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">Crumb 83 KB</text><rect x="318.93312717013885" y="0" width="160.06687282986115" height="128.84014676754228" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="398.9665635850694" y="61.42007338377114" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">which entity</text><text x="398.9665635850694" y="79.42007338377114" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">is where 190 KB</text><rect x="318.93312717013885" y="130.84014676754228" width="160.06687282986115" height="35.15985323245772" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="398.9665635850694" y="153.42007338377113" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">the rest 51 KB</text></svg>
+<div style="position: absolute; left: 44px; top: 864px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">This is how the compiler knows what may run at the same time.</div>
+<div style="position: absolute; left: 554px; top: 864px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Click from one value to the next, back to where it began.</div>
+<div style="position: absolute; left: 1064px; top: 864px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Each box is as big as what it holds, here with room for 20,000 fish.</div>
+<div style="position: absolute; left: 44px; top: 894px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">The build can learn from it</div>
+<svg role="img" aria-label="1.20 seconds without, 0.11 with --tune" width="361" height="52" viewBox="0 0 361 52" style="position: absolute; left: 44px; top: 940px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">without</text><rect x="76" y="0" width="198.0" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="280.0" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">1.20 s</text><text x="0" y="45" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">--tune</text><rect x="76" y="28" width="17.490000000000002" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="99.49000000000001" y="45" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.11 s</text></svg>
+<div style="position: absolute; left: 44px; top: 998px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">200 entities, each with much to do. That looks like little, so one thread did it all. The trace knows better. For the pond it hardly helped.</div>
+<div style="position: absolute; left: 430px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">A system can look too</div>
+<div style="position: absolute; left: 430px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Every system may read the whole world. So write one that prints or draws what you want to see, put it into the schedule, and take it out again. The others do not notice.</div>
+<div style="position: absolute; left: 806px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It happens again</div>
+<div style="position: absolute; left: 806px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The same input gives the same run. So what you saw once, you find again at the same tick. Or save the world shortly before, and begin there every time.</div>
+<div style="position: absolute; left: 1182px; top: 902px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 942px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The debugger cannot go back, does not stop inside a fn, and runs on one thread only. It shows values, but you cannot change them there.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">All that is shown was printed or recorded by the tools, some numbers shortened. Times: a laptop with 24 threads, 29 December 2026. The programs are pond.ent, split.ent and few.ent.</div>
+<a class="hot" href="#stop" aria-label="More on: Stop, and look around" style="left: 34px; top: 130px; width: 756px; height: 464px"></a>
+<a class="hot" href="#time" aria-label="More on: Where did the time go?" style="left: 810px; top: 130px; width: 743px; height: 464px"></a>
+<a class="hot" href="#who" aria-label="More on: Who touches what?" style="left: 34px; top: 650px; width: 499px; height: 240px"></a>
+<a class="hot" href="#from" aria-label="More on: Where does a value come from?" style="left: 544px; top: 650px; width: 499px; height: 240px"></a>
+<a class="hot" href="#room" aria-label="More on: What takes the room?" style="left: 1054px; top: 650px; width: 499px; height: 240px"></a>
+<a class="hot" href="#tune" aria-label="More on: The build can learn from it" style="left: 34px; top: 898px; width: 374px; height: 182px"></a>
+<a class="hot" href="#show" aria-label="More on: A system can look too" style="left: 420px; top: 898px; width: 374px; height: 182px"></a>
+<a class="hot" href="#again" aria-label="More on: It happens again" style="left: 796px; top: 898px; width: 374px; height: 182px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 898px; width: 381px; height: 182px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-stop" data-about="The debugger, with what it really said.">
+<h2>Stop, and look around</h2>
+<p>Below is a real session, recorded line by line. Go on with the buttons, and choose what you want to see.</p>
+<div class="try"><div class="row"><button type="button" data-go="s">s: next line</button><button type="button" data-go="n">n: to the end of the tick</button><button type="button" data-go="c">c: run to the breakpoint</button><button type="button" data-go="0">Start again</button></div>
+<pre id="src" style="font-size: 13px; line-height: 18px"></pre>
+<div class="row"><button type="button" data-ask="world">world</button><button type="button" data-ask="entities">entities</button><button type="button" data-ask="current">current</button><button type="button" data-ask="locals">locals</button></div>
+<pre id="says" aria-live="polite" style="min-height: 15em; font-size: 13px"></pre></div>
+<p>The breakpoint is on <code>e.destroy()</code>. The first crumb is eaten in tick 23.</p>
+<h3>How to begin</h3>
+<pre>ent run --debug pond.ent        # stop before the first schedule
+ent run --break 68 pond.ent     # stop at line 68
+ent test --debug                # stop where a test fails</pre>
+<h3>Why there is so little to learn</h3>
+<p>In many programs you go from object to object to find out what is going on. Here you ask <code>world</code>, and that is all there is. A line shows its values <b>before</b> it runs.</p>
+<h3>In the editor</h3>
+<p>In Zed and VS Code you click next to a line. Then you see the same: the entities, the uniques and the names around you.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#debugging-programs">the debugger</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/editors/README.md">your editor</a> · <a href="pond.ent">pond.ent</a> · <a href="../break/">Try to break it</a></p>
+</section>
+<section class="topic" id="topic-time" data-about="One tick of the pond, on 23 threads.">
+<h2>Where did the time go?</h2>
+<div class="try"><div class="row"><button type="button" data-lane="pond">As we wrote it</button><button type="button" data-lane="split">The search on its own</button></div>
+<div id="lanes" style="margin-top: 14px"></div><pre id="table" style="font-size: 12px; line-height: 18px"></pre><output id="lanesay" aria-live="polite"></output></div>
+<h3>What we did</h3>
+<pre>ent build --parallel --trace pond.ent
+./pond 20000 300 400</pre>
+<p>When the program ends, it prints the table. We looked at it to have an example for this page, and found something we had not thought of. <code>eat</code> took more than half of the time, although it goes over a few hundred crumbs only.</p>
+<pre>for e, c: Crumb {
+  var here = 0
+  for f: Fish where far(c.x - f.x, c.y - f.y) &lt; 4.0 { here += 1 }
+  if here > 0 {
+    Pond.eaten += 1
+    e.destroy()
+  }
+}</pre>
+<p>“one thread” is the word to look for. A loop that destroys entities goes one after another. And the search through all fish is in that loop.</p>
+<h3>What we changed</h3>
+<pre>system eat() {
+  for c: mut Crumb {
+    var here = 0
+    for f: Fish where far(c.x - f.x, c.y - f.y) &lt; 4.0 { here += 1 }
+    c.near = here
+  }
+}
+system gone() {
+  for e, c: Crumb where c.near > 0 {
+    Pond.eaten += 1
+    e.destroy()
+  }
+}</pre>
+<p>All 400 ticks took 1.07 s before and 0.59 s after. The result is the same: 11,174 crumbs eaten.</p>
+<p>An index would save even more, as then a crumb would not ask all fish. That is another poster.</p>
+<h3>The whole line in time</h3>
+<p>All of it is also written to a file. <a href="https://ui.perfetto.dev">ui.perfetto.dev</a> draws it, and you can go in as far as you like. <code>ent map --trace</code> shows it too.</p>
+<h3>Does looking cost time?</h3>
+<p>Little. The pond took 1.07 s with and without it, the second version 0.64 and not 0.59.</p>
+<p class="on">Read on: <a href="split.ent">split.ent</a> · <a href="../threads/">Who does the work?</a> · <a href="../find/">Don’t ask everyone</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">making a program fast</a></p>
+</section>
+<section class="topic" id="topic-who" data-about="Click on a field, and see what the compiler knows of it.">
+<h2>Who touches what?</h2>
+<div class="try"><div id="grid" style="overflow-x: auto"></div><output id="cellsay" aria-live="polite">Click on a field or on a system.</output></div>
+<p>You never write this down. The compiler reads it from the bodies of the systems. It needs it anyway, to know what may run at the same time.</p>
+<h3>What it is good for</h3>
+<ul><li>A value is wrong. Who writes it at all? Go down its column.</li><li>Two systems do not run together. The map says which value keeps them apart.</li><li>You come to a program you do not know. Here you see what belongs together.</li></ul>
+<h3>So it looks in the window</h3>
+<p><img src="who.webp" width="1400" height="900" alt="The map window: systems as rows, components as columns, blue for reads and orange for writes" style="width: 100%; height: auto"></p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#the-map-ent-map">the map</a></p>
+</section>
+<section class="topic" id="topic-from" data-about="Click your way back to where it began.">
+<h2>Where does a value come from?</h2>
+<div class="try"><div class="row" id="vals"></div><div id="prov" aria-live="polite"></div></div>
+<h3>Made from, and depending on</h3>
+<p>Two things are kept apart. <code>Fish.to_x</code> is <b>made from</b> the x of a crumb. But <b>which</b> crumb, depends on where the fish is. Both can be the reason for a wrong value.</p>
+<h3>What it does not say</h3>
+<p>It shows what <b>can</b> give a value, from the text of the program. What did give it in tick 23, you see in the debugger.</p>
+<p>And it misses something. Click on <code>Pond.eaten</code>: that goes up only if a fish is near, so it depends on where the fish are. The map does not say so. The count is made in a loop within the loop, and there it loses the trail.</p>
+<p class="on">Read on: <a href="../data/">The data is the API</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#the-map-ent-map">the map</a></p>
+</section>
+<section class="topic" id="topic-room" data-about="The memory of the world, as boxes.">
+<h2>What takes the room?</h2>
+<div class="try"><div class="row"><button type="button" id="out">Out</button><span id="path"></span></div><div id="tree" style="position: relative; height: 380px; margin-top: 12px"></div><output id="boxsay" aria-live="polite">Click on a box to go in.</output></div>
+<p>The world is laid out once, before anything runs. So the map can show it to the byte without starting the program.</p>
+<p>It shows what is <b>set aside</b>, not what is used. There is room for 20,000 fish and 4,000 crumbs here, even if only three fish swim. If a box is much bigger than you thought, look at its <code>capacity</code>.</p>
+<h3>So it looks in the window</h3>
+<p><img src="room.webp" width="1400" height="900" alt="The map window: the memory of the world as boxes, the fields of Fish are the largest" style="width: 100%; height: auto"></p>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#the-map-ent-map">the map</a></p>
+</section>
+<section class="topic" id="topic-tune" data-about="The trace goes back into the compiler.">
+<h2>The build can learn from it</h2>
+<pre>ent build --parallel --trace few.ent
+./few
+ent build --parallel --tune few.trace.json few.ent</pre>
+<p>To share a loop among threads costs a little time. So the compiler has to guess whether it is worth it, and it goes mostly by the number of entities. 200 are few, so it stays on one thread. But here each of them has thousands of steps to do:</p>
+<pre>system work() {
+  for j: mut Job {
+    for i in 0..j.size { j.sum += sin(i as f32 + j.sum) }
+  }
+}</pre>
+<p>In the trace stands how long it took. With that the compiler need not guess.</p>
+<table><thead><tr><th></th><th>without</th><th>with --tune</th></tr></thead><tbody>
+<tr><td>few.ent, 200 entities with much to do</td><td>1.20 s</td><td>0.11 s</td></tr>
+<tr><td>pond.ent, 20,000 fish</td><td>1.07 s</td><td>1.04 s</td></tr>
+<tr><td>a city with a million people, one day</td><td>11.0 ms</td><td>10.7 ms</td></tr></tbody></table>
+<p>So mostly the guess is good, and you gain little. It is worth it when a trace shows a long loop with “one thread” behind it.</p>
+<p>What the program computes stays the same, to the bit. Also, <code>--tune</code> cannot help <code>eat</code> in the pond. That loop may not run on many threads, so you have to change it yourself.</p>
+<p class="on">Read on: <a href="few.ent">few.ent</a> · <a href="../threads/">Who does the work?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md#by-what-a-trace-says---tune">tuning</a></p>
+</section>
+<section class="topic" id="topic-show" data-about="The simplest tool is a loop of your own.">
+<h2>A system can look too</h2>
+<pre>system show() {
+  for f: Fish { put("{f.x} {f.y} swims to {f.to_x} {f.to_y}") }
+}
+schedule tick() { feed() sink() look() swim() eat() show() }</pre>
+<p>It says:</p>
+<pre>44.012646 4.408857 swims to 41.223526 4.086505
+44.754242 4.127112 swims to 41.223526 4.086505
+95.500656 93.821091 swims to 96.741592 95.792343</pre>
+<p>No getter has to be written for it, and nothing made public. It only reads, so the fish swim as before.</p>
+<h3>Draw it</h3>
+<p>Often a picture says more than numbers. A system that draws a line from each fish to its crumb is as short as this one, only with <code>line</code> from the window module and not <code>put</code>.</p>
+<h3>Only when something happens</h3>
+<p>Such a system can also wait for something: <code>on added</code> or <code>on changed</code>. Then it speaks only about what is new.</p>
+<p class="on">Read on: <a href="show.ent">show.ent</a> · <a href="../programs/">One world, many programs</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-again" data-about="To look a second time, the same thing has to happen a second time.">
+<h2>It happens again</h2>
+<p>In many programs a fault is gone as soon as you look. The threads meet in another order, or a random number is another one.</p>
+<p>Here the same input gives the same run. In the pond the first crumb is eaten in tick 23, today and tomorrow, in the debugger and at full speed. So you can stop there as often as you want.</p>
+<h3>If it takes long to get there</h3>
+<p>Save the world shortly before. Then load it, and begin there each time. And if you change a system meanwhile, the saved world still fits, as long as the components stay as they are.</p>
+<h3>What has to be the same</h3>
+<p>All that comes from outside: what was typed, the time, the answers of a server. If your program uses these, write them down as well.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../back/">Go back in time</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="Where you still look in vain.">
+<h2>What is not so nice</h2>
+<ul><li><b>No way back.</b> The debugger goes forward only. If you went too far, you start again, or load a saved world.</li>
+<li><b>Not inside a fn.</b> It runs through in one go. You see what goes in and what comes out.</li>
+<li><b>One thread.</b> The debugged program does not run on all cores, so it is slow for a big world. The result is the same, so what you look for is there too.</li>
+<li><b>Look, but not touch.</b> You cannot change a value while it stands still, and <code>print</code> takes a name, not a sum. Of an enum you see the number and not the name.</li>
+<li><b>Not all is shown.</b> In a loop within a loop the inner entity is only <code>&lt;unavailable&gt;</code>. You see its fields once you have put them into a <code>let</code>.</li>
+<li><b>Names in the trace.</b> The compiler makes one loop out of several. Then the trace names the schedule and not the system, and in one of our programs even a file that only the compiler knows: <code>few.mlir:5684</code>.</li>
+<li><b>What C does</b> is outside. For that you need the tools for C.</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#debugging-programs">the debugger</a> · <a href="../kinds/">Who may do what?</a> · <a href="../devices/">The world stays inside</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="inside.js"></script>
+</body>
+</html>
