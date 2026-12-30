@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the compiler tells you: a one-page design</title>
+<meta name="description" content="Errors that say what to write, warnings about what never happens, and hints on what could be faster: the messages of the ent-lang compiler.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre, code { font-variant-ligatures: none; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 15</small>What the compiler tells you</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>The compiler reads all of your program: what is in the world, and what each system does with it. <b>So it can tell you more than where a bracket is missing.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It says what to write</div>
+<div style="position: absolute; left: 44px; top: 186px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: Sheep { <b style="color: #d1431c">s.hunger</b> += 1 }</div>
+<div style="position: absolute; left: 340px; top: 186px; width: 448px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #d1431c">'s' is not 'mut': bind it as 's: mut Sheep' to write it</div>
+<div style="position: absolute; left: 340px; top: 206px; width: 448px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">So it is seen at the start of a loop what the loop will change.</div>
+<div style="position: absolute; left: 44px; top: 254px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: mut Sheep { s.<b style="color: #d1431c">hungr</b> += 1 }</div>
+<div style="position: absolute; left: 340px; top: 254px; width: 448px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #d1431c">component 'Sheep' has no field 'hungr'</div>
+<div style="position: absolute; left: 340px; top: 274px; width: 448px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #0a6b86">help: Replace 'hungr' with 'hunger'</div>
+<div style="position: absolute; left: 44px; top: 322px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3"><b style="color: #d1431c">put</b>("a sheep, hunger {s.hunger}")</div>
+<div style="position: absolute; left: 340px; top: 322px; width: 448px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #d1431c">unknown name 'put'</div>
+<div style="position: absolute; left: 340px; top: 342px; width: 448px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #0a6b86">help: Import 'console' for 'put'</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Three kinds of message</div>
+<div style="position: absolute; left: 820px; top: 186px; width: 108px; height: 50px; background: #d1431c; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">error</div>
+<div style="position: absolute; left: 944px; top: 189px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>It cannot be right.</b></div>
+<div style="position: absolute; left: 944px; top: 212px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">No program is made until you have changed it.</div>
+<div style="position: absolute; left: 820px; top: 254px; width: 108px; height: 50px; background: #15191c; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">warning</div>
+<div style="position: absolute; left: 944px; top: 257px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>It will run, but probably not as you think.</b></div>
+<div style="position: absolute; left: 944px; top: 280px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Something in it never happens, or happens again and again.</div>
+<div style="position: absolute; left: 820px; top: 322px; width: 108px; height: 50px; background: #0a6b86; color: #fff; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 17px; line-height: 50px; text-align: center">remark</div>
+<div style="position: absolute; left: 944px; top: 325px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>It is right, and could be faster.</b></div>
+<div style="position: absolute; left: 944px; top: 348px; width: 599px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A hint. You may leave it as it is.</div>
+<div style="position: absolute; left: 44px; top: 396px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 406px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It knows the whole program</div>
+<svg role="img" aria-label="Sheep are made by the world and changed by graze. Wool is made by the world, changed by nobody, removed by nobody. Friend is made by nobody" width="590" height="126" viewBox="0 0 590 126" style="position: absolute; left: 44px; top: 452px; display: block; overflow: visible"><text x="190" y="14" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">made by</text><text x="350" y="14" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">changed by</text><text x="510" y="14" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">removed by</text><text x="0" y="44" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">Sheep</text><rect x="112" y="24" width="156" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="190" y="44" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><rect x="272" y="24" width="156" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="350" y="44" fill="#fff" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">graze</text><rect x="432" y="24" width="156" height="30" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="510" y="44" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">–</text><text x="0" y="78" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">Wool</text><rect x="112" y="58" width="156" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="190" y="78" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><rect x="272" y="58" width="156" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><text x="350" y="78" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">nobody</text><rect x="432" y="58" width="156" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><text x="510" y="78" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">nobody</text><text x="0" y="112" fill="#15191c" text-anchor="start" style="font: 500 15px 'JetBrains Mono', monospace">Friend</text><rect x="112" y="92" width="156" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><text x="190" y="112" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">nobody</text><rect x="272" y="92" width="156" height="30" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="350" y="112" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">–</text><rect x="432" y="92" width="156" height="30" fill="#eef1f2" stroke="none" stroke-width="2"/><text x="510" y="112" fill="#50595f" text-anchor="middle" style="font: 600 15px Barlow">–</text></svg>
+<div style="position: absolute; left: 44px; top: 588px; width: 330px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: mut Sheep on <b style="color: #d1431c">removed Wool</b> { … }</div>
+<div style="position: absolute; left: 390px; top: 588px; width: 394px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #15191c">reacts to removed @Wool, but no system removes it; this trigger never fires</div>
+<div style="position: absolute; left: 44px; top: 634px; width: 740px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Each line alone is fine. Only who has read all the others can know that this one waits for nothing.</div>
+<div style="position: absolute; left: 820px; top: 406px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It leaves nothing to chance</div>
+<div style="position: absolute; left: 820px; top: 456px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: Sheep, f: Friend { <b style="color: #d1431c">Sheep(f.who).hunger =</b> s.hunger }</div>
+<div style="position: absolute; left: 820px; top: 500px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #d1431c">which write lands last would depend on the order</div>
+<div style="position: absolute; left: 820px; top: 520px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Two sheep may have the same friend. With <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">max=</span> or <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">+=</span> it does not matter who comes first.</div>
+<div style="position: absolute; left: 820px; top: 550px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: mut Sheep { for <b style="color: #d1431c">o: Sheep</b> { s.hunger += o.hunger } }</div>
+<div style="position: absolute; left: 820px; top: 594px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #d1431c">some would be set already and some not</div>
+<div style="position: absolute; left: 820px; top: 614px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">With <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">o: old Sheep</span> each one sees the others as they were before the loop began. In both cases the threads could otherwise change the result from run to run.</div>
+<div style="position: absolute; left: 44px; top: 668px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 678px; width: 1000px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It sees what could be faster</div>
+<div style="position: absolute; left: 44px; top: 726px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: mut Sheep {
+  <b style="color: #d1431c">for o: Sheep where</b> (o.x - s.x) * (o.x - s.x) + … &lt;= REACH * REACH { … }</div>
+<div style="position: absolute; left: 44px; top: 790px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #0a6b86">visits every entity to find those within 2.0 of a place; an index would find them: 'index SheepNear of Sheep grid (x, y) cell 2.0' …</div>
+<svg role="img" aria-label="2.83 seconds as written, 0.08 with the index" width="700" height="56" viewBox="0 0 700 56" style="position: absolute; left: 44px; top: 836px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">as written</text><rect x="180" y="0" width="400.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="588.0" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">2.83 s</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">with the index</text><rect x="180" y="30" width="10.883392226148409" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="198.8833922261484" y="47" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.08 s</text></svg>
+<div style="position: absolute; left: 44px; top: 898px; width: 740px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">30,000 sheep, 30 days, on one core. With <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--infer-indexes</span> the compiler makes the index itself.</div>
+<div style="position: absolute; left: 820px; top: 726px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for me, s: Sheep {
+  for g: Grass { near = min(near, …) }     if near > 20.0 { <b style="color: #d1431c">me.destroy()</b> … }</div>
+<div style="position: absolute; left: 820px; top: 790px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; color: #0a6b86">runs on one thread, as it destroys entities; the search in line 22 … would run on all in a 'for' of its own …</div>
+<svg role="img" aria-label="1.28 seconds in one loop, 0.12 in two" width="700" height="56" viewBox="0 0 700 56" style="position: absolute; left: 820px; top: 836px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">in one loop</text><rect x="180" y="0" width="180.63604240282686" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="368.6360424028269" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">1.28 s</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">in two loops</text><rect x="180" y="30" width="16.67844522968198" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="204.67844522968198" y="47" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.12 s</text></svg>
+<div style="position: absolute; left: 820px; top: 898px; width: 723px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The search is long and could be shared, the leaving is short and cannot. 24 threads.</div>
+<div style="position: absolute; left: 44px; top: 928px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Before you have saved</div>
+<div style="position: absolute; left: 44px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">In Zed and VS Code the same messages stand under the line while you type. For some, one click puts it right.</div>
+<div style="position: absolute; left: 430px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">When it runs</div>
+<div style="position: absolute; left: 430px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Some things nobody can know before: the capacity was 100, and then came one more. The program stops, and says which one was full.</div>
+<div style="position: absolute; left: 806px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Look at the first one</div>
+<div style="position: absolute; left: 806px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><b>ent check</b> shows several mistakes at once. Often the first is the cause of the others. So begin at the top.</div>
+<div style="position: absolute; left: 1182px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is not so nice</div>
+<div style="position: absolute; left: 1182px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Some words are the compiler’s and not yours, like “archetype” or “query”. And it finds a slow search only if it is written in a way it knows.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">All messages were printed by the compiler; “…” is where one was shortened. Times: near.ent, hungry.ent and split.ent, a laptop with 24 threads, 30 December 2026.</div>
+<a class="hot" href="#write" aria-label="More on: It says what to write" style="left: 34px; top: 130px; width: 756px; height: 262px"></a>
+<a class="hot" href="#kinds" aria-label="More on: Three kinds of message" style="left: 810px; top: 130px; width: 743px; height: 262px"></a>
+<a class="hot" href="#whole" aria-label="More on: It knows the whole program" style="left: 34px; top: 400px; width: 756px; height: 264px"></a>
+<a class="hot" href="#order" aria-label="More on: It leaves nothing to chance" style="left: 810px; top: 400px; width: 743px; height: 264px"></a>
+<a class="hot" href="#near" aria-label="More on: It sees what could be faster: a search" style="left: 34px; top: 672px; width: 756px; height: 252px"></a>
+<a class="hot" href="#alone" aria-label="More on: It sees what could be faster: one thread" style="left: 810px; top: 672px; width: 743px; height: 252px"></a>
+<a class="hot" href="#editor" aria-label="More on: Before you have saved" style="left: 34px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#runs" aria-label="More on: When it runs" style="left: 420px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#first" aria-label="More on: Look at the first one" style="left: 796px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#limits" aria-label="More on: What is not so nice" style="left: 1172px; top: 932px; width: 381px; height: 146px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-write" data-about="A program with four mistakes. Do what the compiler says.">
+<h2>It says what to write</h2>
+<div class="try"><pre id="code"></pre><div class="row"><button type="button" id="mend">Do what it says</button><button type="button" id="again">From the start</button><span id="count"></span></div>
+<output id="said" aria-live="polite" style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-variant-ligatures: none; white-space: pre-wrap"></output></div>
+<p>These are the real answers of <code>ent check</code>, one for each state of the program.</p>
+<h3>Three at once, and one behind</h3>
+<p>There are four mistakes in it, but at first you see three. Two are in the same line. The compiler does not know the field <code>hungr</code>, so it cannot say yet that the loop may not write it either. That comes once the name is right.</p>
+<h3>Why say mut at all?</h3>
+<p>The compiler could find out itself what a loop writes, and it does. But you want to see it too, at the start of the loop, without reading to the end.</p>
+<p class="on">Read on: <a href="sheep.ent">sheep.ent, all mended</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#checking-and-formatting">ent check</a> · <a href="../kinds/">Who may do what?</a></p>
+</section>
+<section class="topic" id="topic-kinds" data-about="What each of them means for you.">
+<h2>Three kinds of message</h2>
+<h3>An error stops the build</h3>
+<p>The compiler has found something it cannot make a program of, or not one that always gives the same result.</p>
+<h3>A warning does not</h3>
+<p>The program is made and runs. But something in it is there for nothing, such as a system that waits for what never comes. That is mostly a mistake, or something not finished yet.</p>
+<h3>A remark is a hint</h3>
+<p>The program is right. The compiler has only seen that something would go faster in another way, and how. Whether it is worth it, you know better: for a hundred sheep it is not.</p>
+<h3>If you have heard it already</h3>
+<pre>ent build --no-index-remarks game.ent
+ent build --parallel --no-thread-remarks game.ent</pre>
+<p>Then the hints stay away. Errors and warnings stay.</p>
+<h3>Where to find them</h3>
+<table><tr><th></th><th>errors</th><th>warnings</th><th>hints on speed</th></tr>
+<tr><td><code>ent build</code></td><td>the first</td><td>yes</td><td>yes</td></tr>
+<tr><td><code>ent check</code></td><td>several</td><td>yes</td><td>no</td></tr></table>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#checking-and-formatting">ent check</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">speed</a></p>
+</section>
+<section class="topic" id="topic-whole" data-about="Four loops that run, and do nothing or too much.">
+<h2>It knows the whole program</h2>
+<div class="try" data-host><div class="row"><button type="button" data-case="removed" aria-pressed="true">nobody removes it</button><button type="button" data-case="changed" aria-pressed="false">nobody changes it</button><button type="button" data-case="friend" aria-pressed="false">nobody has it</button><button type="button" data-case="self" aria-pressed="false">it wakes itself</button></div><pre data-code></pre><output data-said aria-live="polite" style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-variant-ligatures: none; white-space: pre-wrap"></output></div>
+<p>For these the compiler has to know all systems and all places where something is made. In ent-lang it does: the program says in plain sight what each system reads and writes, and nothing new is added while it runs.</p>
+<h3>“Matches no archetype”</h3>
+<p>An archetype is a set of components that some entity has. Here no entity is ever made with both <code>Sheep</code> and <code>Friend</code>. So the loop has nobody to visit, and the compiler leaves it out.</p>
+<h3>The one that wakes itself</h3>
+<p>A system that waits for a change and makes the same change has something to do again every day, for ever. That can be meant. But then it can as well run every day and wait for nothing.</p>
+<h3>Two worlds, one field</h3>
+<p>There is one more of this kind: two modules set the same field at the start, and neither knows the other. Then the order of the imports decides which value stays.</p>
+<p class="on">Read on: <a href="../changed/">Only what changed</a> · <a href="../begin/">Who goes first?</a> · <a href="../things/">A thing is what it has</a></p>
+</section>
+<section class="topic" id="topic-order" data-about="Three loops whose result would depend on who comes first.">
+<h2>It leaves nothing to chance</h2>
+<div class="try" data-host><div class="row"><button type="button" data-case="last" aria-pressed="true">who writes last?</button><button type="button" data-case="some" aria-pressed="false">old or new?</button><button type="button" data-case="outer" aria-pressed="false">all into one</button></div><pre data-code></pre><output data-said aria-live="polite" style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-variant-ligatures: none; white-space: pre-wrap"></output></div>
+<p>In many languages these three are allowed. On one thread they always give the same result, so nobody notices. On many threads it is another one now and then, and such a mistake is hard to find.</p>
+<p>Here it is no program. The compiler says what is open, and mostly how to say it instead:</p>
+<table><tr><th>not</th><th>but</th></tr>
+<tr><td><code>Sheep(f.who).hunger = s.hunger</code></td><td><code>Sheep(f.who).hunger max= s.hunger</code></td></tr>
+<tr><td><code>for o: Sheep</code></td><td><code>for o: old Sheep</code></td></tr>
+<tr><td><code>most = max(most, s.hunger)</code></td><td><code>Farm.sum max= s.hunger</code></td></tr></table>
+<p>All three on the right were built, and run on any number of threads.</p>
+<p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../step/">One step after another</a> · <a href="../threads/">Who does the work?</a></p>
+</section>
+<section class="topic" id="topic-near" data-about="Each sheep looks at all the others.">
+<h2>It sees what could be faster: a search</h2>
+<pre>system look() {
+  for s: mut Sheep {
+    var close = 0
+    for o: Sheep where (o.x - s.x) * (o.x - s.x) + (o.y - s.y) * (o.y - s.y) &lt;= REACH * REACH { close += 1 }
+    s.close = close
+  }
+}</pre>
+<p>30,000 sheep look at 30,000 each, every day. The compiler sees that the question is “who is near?”, and that there is an index for it:</p>
+<pre style="white-space: pre-wrap">remark: visits every entity to find those within 2.0 of a place; an index would find them: 'index SheepNear of Sheep grid (x, y) cell 2.0', and 'near (s.x, s.y) within 2.0 * 1.000001 in SheepNear'</pre>
+<p>You can write it into the program like that. Or you leave it to the compiler:</p>
+<pre>ent build --infer-indexes near.ent</pre>
+<table><tr><th></th><th>as written</th><th>with the index</th></tr>
+<tr><td>on one core</td><td>2.83 s</td><td>0.08 s</td></tr>
+<tr><td>on 24 threads</td><td>0.37 s</td><td>0.02 s</td></tr></table>
+<p>The result is the same in all four: 118,692. The index is an answer found faster, not another answer.</p>
+<p>Look at the two numbers in the middle, too: one core with an index is faster than 24 threads without.</p>
+<h3>Why does it not just do it?</h3>
+<p>Because an index has a price. It takes memory and has to be kept up to date. If you ask rarely, or have few entities, it does not pay. How many there will be, you know and the compiler does not.</p>
+<p class="on">Read on: <a href="near.ent">near.ent</a> · <a href="../find/">Don’t ask everyone</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/indexes.md">indexes</a></p>
+</section>
+<section class="topic" id="topic-alone" data-about="The long part waits because of the short one.">
+<h2>It sees what could be faster: one thread</h2>
+<pre>system leave() {
+  for me, s: Sheep {
+    var near: f32 = 1.0e9
+    for g: Grass { near = min(near, (g.gx - s.x) * (g.gx - s.x) + (g.gy - s.y) * (g.gy - s.y)) }
+    if near > 20.0 { me.destroy()  Farm.left += 1 }
+  }
+}</pre>
+<p>Sheep that find no grass close by leave. To destroy an entity moves others about, so one thread does that. But the long search is in the same loop, and so one thread does it as well. The compiler says:</p>
+<pre style="white-space: pre-wrap">remark: runs on one thread, as it destroys entities; the search in line 22, through up to 5000 entities each time, would run on all in a 'for' of its own, that keeps what it finds in a field for this one</pre>
+<h3>Done as it says</h3>
+<pre>system search() {
+  for s: mut Sheep {
+    var near: f32 = 1.0e9
+    for g: Grass { near = min(near, (g.gx - s.x) * (g.gx - s.x) + (g.gy - s.y) * (g.gy - s.y)) }
+    s.near = near
+  }
+}
+system leave() {
+  for me, s: Sheep { if s.near > 20.0 { me.destroy()  Farm.left += 1 } }
+}</pre>
+<table><tr><th>30,000 sheep, 5,000 tufts of grass, 30 days</th><th></th></tr><tr><td>in one loop</td><td>1.28 s</td></tr><tr><td>in two loops</td><td>0.12 s</td></tr></table>
+<p>Both say that 9,496 sheep have left.</p>
+<h3>Where it comes from</h3>
+<p>We had made this mistake ourselves, in the pond of the page <a href="../inside/">Looking inside</a>, and found it only by looking at a trace. Since then the compiler looks for it.</p>
+<p class="on">Read on: <a href="hungry.ent">hungry.ent</a> · <a href="split.ent">split.ent</a> · <a href="../inside/">Looking inside</a> · <a href="../threads/">Who does the work?</a></p>
+</section>
+<section class="topic" id="topic-editor" data-about="The same compiler, while you type.">
+<h2>Before you have saved</h2>
+<p>Zed and VS Code ask the compiler while you write. So the errors and warnings there are the same as in the terminal, and not those of a second program that knows the language only half.</p>
+<h3>One click</h3>
+<p>For these mistakes the editor offers to put it right:</p>
+<ul><li>a <code>mut</code> is missing</li><li>a name is misspelled</li><li>a module is not imported</li></ul>
+<p>It shows you the change, and you say yes.</p>
+<h3>Without an editor</h3>
+<pre>ent check game.ent</pre>
+<p>That builds nothing and runs nothing. It ends with 1 if there is an error, so a script can ask it before each commit.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/editors/README.md">the editors</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#checking-and-formatting">ent check</a></p>
+</section>
+<section class="topic" id="topic-runs" data-about="What can be known only then, is said then.">
+<h2>When it runs</h2>
+<p>There is room for two sheep, and the world makes three:</p>
+<pre>component Sheep { x: f32, hunger: i32 } capacity 2
+world { for i in 0..3 { spawn { Sheep { x: i as f32, hunger: i } } } }</pre>
+<p>The compiler lets that pass. How many are made is mostly known only when the program runs. So the program itself says it, and ends:</p>
+<pre style="white-space: pre-wrap">ent: no room for another entity: ent.spawn exceeds the capacity of @Sheep_archetype (2); 'capacity' gives more</pre>
+<p>It does not go on with a sheep less, and does not write past the end. The exit status is 3, so a script can tell it from other failures.</p>
+<h3>What it does see before</h3>
+<p>If a component has no capacity at all, that is an error of the build, with the hint to write one.</p>
+<p class="on">Read on: <a href="full.ent">full.ent</a> · <a href="../memory/">Memory in ent-lang</a></p>
+</section>
+<section class="topic" id="topic-first" data-about="Why there are sometimes ten, and only one is meant.">
+<h2>Look at the first one</h2>
+<p>If a component is written wrong, everything that uses it is wrong too. Then <code>ent check</code> shows many errors, and one change makes them all go away. So look at the first, mend it, and ask again.</p>
+<p>It shows up to eight. <code>ent build</code> stops at the first.</p>
+<h3>What stands in a message</h3>
+<pre>sheep.ent:10:20: error: component 'Sheep' has no field 'hungr'
+  for s: Sheep { s.hungr += 1 }
+                   ^~~~~
+help: Replace 'hungr' with 'hunger'</pre>
+<ul><li>the file, line 10, letter 20</li><li>what is wrong</li><li>the line, and a mark below it</li><li>what would help, if the compiler has an idea</li></ul>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#checking-and-formatting">ent check</a></p>
+</section>
+<section class="topic" id="topic-limits" data-about="Where the messages could be better.">
+<h2>What is not so nice</h2>
+<ul><li><b>The compiler’s own words.</b> It says “query” for a loop over entities, “archetype” for a set of components, and puts an <code>@</code> before names in some messages.</li>
+<li><b>Hints only for what it knows.</b> It sees the slow search if the distance stands in the loop. If you put it into a function of your own, <code>where far(…) &lt;= …</code>, it says nothing, though it is the same search.</li>
+<li><b>One after the other.</b> A mistake can hide another. Sometimes you mend three and get a fourth.</li>
+<li><b>It does not know what you want.</b> A sheep that gets hungrier when it eats is no mistake to the compiler. For that you write tests.</li></ul>
+<p class="on">Read on: <a href="../break/">Try to break it</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/indexes.md">indexes</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="tells.js"></script>
+</body>
+</html>

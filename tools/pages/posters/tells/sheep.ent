@@ -1,0 +1,15 @@
+import console
+component Sheep { x: f32, hunger: i32 } capacity 100
+component Friend { who: entity } capacity 100
+component Wool { long: i32 } capacity 100
+unique Farm { day: i32, sum: i32 }
+
+world { for i in 0..3 { spawn { Sheep { x: i as f32, hunger: i }, Wool { long: 1 } } } }
+
+system graze() {
+  Farm.day += 1
+  for s: mut Sheep { s.hunger += 1 }
+}
+system tell() { for s: Sheep { put("a sheep, hunger {s.hunger}") } }
+schedule day() { graze() tell() }
+main { loop { day() } until Farm.day == 2 }

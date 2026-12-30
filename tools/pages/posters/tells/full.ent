@@ -1,0 +1,14 @@
+// More sheep than there is room for: the program says so and ends (status 3).
+import console
+component Sheep { x: f32, hunger: i32 } capacity 2
+unique Farm { day: i32, sum: i32 }
+
+world { for i in 0..3 { spawn { Sheep { x: i as f32, hunger: i } } } }
+
+system graze() {
+  Farm.day += 1
+  for s: mut Sheep { s.hunger += 1 }
+}
+system tell() { for s: Sheep { put("a sheep, hunger {s.hunger}") } }
+schedule day() { graze() tell() }
+main { loop { day() } until Farm.day == 2 }
