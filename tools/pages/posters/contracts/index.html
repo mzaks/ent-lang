@@ -120,7 +120,7 @@ Count.came = Harbour.came
 <pre>system room_enough() {
   for s: Ship { assert s.crates &lt;= s.room }
 }</pre>
-<p>A <code>for</code>, a question, and an <code>assert</code>. If it does not hold, the program ends with exit status 3 and names the file, the line and the rule. It does not name the ship. If you need that, mark it, see “And if one is broken?”.</p>
+<p>A <code>for</code>, a question, and an <code>assert</code>. If it does not hold, the program ends with exit status 3 and names the file, the line and the rule. It does not name the ship. The debugger does, see “And if one is broken?”.</p>
 <h3>Why not in the system that loads?</h3>
 <p><code>load</code> asks whether there is room before it puts a crate on a ship. But it is not the only one who can write <code>crates</code>. Next month somebody writes a crane. The rule is about the ship, so it does not matter who did it.</p>
 <h3>Who can have done it?</h3>
@@ -183,7 +183,14 @@ assert Count.broken == 0</pre>
 <section class="topic" id="topic-broken" data-about="Stop, mark or count.">
 <h2>And if one is broken?</h2>
 <h3>Stop</h3>
-<p>Good while you work, and in tests. The program is gone then, in the debugger too: it does not stop at a broken rule by itself. If you want to look around in the world, mark the ship and set a breakpoint behind that.</p>
+<p>Good while you work, and in tests. With <code>ent run --debug</code> the program pauses there before it ends, and the ship is still at hand:</p>
+<pre>ent: rules.ent:10:17: does not hold: assert s.crates &lt;= s.room
+
+Failed check  rules.ent:10:17  main
+  for s: Ship { assert s.crates &lt;= s.room }
+ent&gt; current
+#65  Ship n=2 crates=6 room=4  Captain years=2  Trip days=1</pre>
+<p>It is ship 2, with six crates and room for four. <code>world</code> and <code>entities Berth</code> show the rest.</p>
 <h3>Mark</h3>
 <pre>system mark() {
   for me, s: Ship without Broken where s.crates > s.room { me.add(Broken) }
@@ -271,8 +278,14 @@ main {
 <p>One mistake turned <code>Quay.crates &gt; 0</code> into <code>&gt;= 0</code>, and our rules let it pass. A ship took a crate that was not there. The sum was still right, with −1 on the quay. So now there is this one:</p>
 <pre>system none_owed() { assert Quay.crates >= 0 }</pre>
 <p>Two are still not noticed: that a ship sails before it is full, and that the days of a trip count backwards.</p>
-<h3>Not so good yet</h3>
-<p>When a test’s own <code>assert</code> fails, <code>ent test</code> looks for a smaller case that fails too. When a contract stops the test, it does not. It shows the values, but you get all five ships and not the one that matters.</p>
+<h3>The smallest harbour that is wrong</h3>
+<p>We let ships load one crate too many: <code>&lt;=</code> in place of <code>&lt;</code>. The test stopped at a harbour with five ships and 30 crates on them. Then <code>ent test</code> tried smaller ones, as long as the same rule was broken:</p>
+<pre>reduced inputs (9 reductions in 15 attempts):
+quay = 1
+ships = 1
+room = 1
+aboard = 1</pre>
+<p>One full ship, and one crate on the quay. More is not needed to see the mistake.</p>
 <p class="on">Read on: <a href="harbour_test.ent">harbour_test.ent</a> · <a href="../break/">Try to break it</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">property tests</a></p>
 </section>
 <section class="topic" id="topic-none" data-about="Better than watching is that it cannot happen.">
