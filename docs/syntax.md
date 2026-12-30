@@ -3307,7 +3307,8 @@ than systems change the relation. And at a `for` inside a `for` over every entit
 whose `where` asks how far they are from the place of the one the `for`
 around visits (`(b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
 <= Box.r * Box.r`, two or three fields of an f32, an f64 or an i64, the
-radius a unique's field or a number, `&&` other things): a grid (`index
+radius a unique's field or a number, or its square written out, `< 4.0`
+for within 2.0; `&&` other things): a grid (`index
 PNear of P grid (x, y) cell Box.r`, of the other components the `for`
 binds too), and the `near` it would read
 (`near (a.x, a.y) within Box.r in PNear`, the `where` still asked); only

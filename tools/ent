@@ -2274,7 +2274,9 @@ def build(arguments, output, directory):
     if arguments.web:
         cflags.append("--target=" + WEB)
     features = machine_features(clang, cflags)
-    run([optimise, module] + passes +
+    # (What it warns of is said by the lines of the program, without the op
+    # the compiler has for them.)
+    run([optimise, module, "--mlir-print-op-on-diagnostic=false"] + passes +
         # (What the lowering wrote more than once, once, and the columns
         # read and written by their addresses: less to turn into LLVM's
         # IR, and for LLVM to read.)

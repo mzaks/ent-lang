@@ -43,8 +43,11 @@
 // Grids: a `for` inside a `for` by how far, read with `near`.
 // RUN: %ent run %S/Inputs/infer_near.ent > %t.near 2> %t.near.err
 // RUN: FileCheck %s --check-prefix=NEAR --input-file=%t.near.err
+// RUN: FileCheck %s --check-prefix=NEAR-ONLY --input-file=%t.near.err
 // RUN: %ent run %S/Inputs/infer_near.ent --infer-indexes > %t.near.inferred
 // RUN: cmp %t.near %t.near.inferred
+// RUN: %ent run %S/Inputs/infer_near.ent --parallel --infer-indexes > %t.near.threads
+// RUN: cmp %t.near %t.near.threads
 
 // Relations, and a component's room from another.
 // RUN: %ent run %S/Inputs/infer_edges.ent > %t.edges 2> %t.edges.err
@@ -76,8 +79,12 @@
 // SORTED-NOT: by at
 // BYINDEX-COUNT-2: by_index = @DotByKey
 // BYINDEX-NOT: by_index
-// NEAR: infer_near.ent:24:9: remark: visits every entity to find those within Box.r of a place; an index would find them: 'index PNear of P grid (x, y) cell Box.r', and 'near (a.x, a.y) within Box.r * 1.000001 in PNear'
-// NEAR-NOT: within
+// (Of a number written out, not squared, its root.)
+// NEAR-DAG: infer_near.ent:26:9: remark: visits every entity to find those within Box.r of a place; an index would find them: 'index PNear of P grid (x, y) cell Box.r', and 'near (a.x, a.y) within Box.r * 1.000001 in PNear'
+// NEAR-DAG: infer_near.ent:53:9: remark: visits every entity to find those within 3 of a place; an index would find them: 'index QNear of Q grid (col, row) cell 3', and 'near (q.col, q.row) within 3 in QNear'
+// NEAR-DAG: infer_near.ent:58:9: remark: visits every entity to find those within 1.4142136 of a place; an index would find them: 'index PNear of P grid (x, y) cell Box.r', and 'near (a.x, a.y) within 1.4142136 * 1.000001 in PNear'
+// NEAR-ONLY-COUNT-3: visits every entity to find those within
+// NEAR-ONLY-NOT: visits every entity to find those within
 // EDGES-DAG: infer_edges.ent:22:9: remark: sorts an entity's edges by w each time it runs, and more such loops run than systems change them; an index would keep them in order: 'index LinkByW of Link by w'
 // EDGES-DAG: infer_edges.ent:30:9: remark: holds each of an entity's edges against the entity at their other end each time it runs, and more such loops run than systems change the relation; an index would find those by halving: 'index LinkEnds of Link by source, target'
 // EDGES-DAG: infer_edges.ent:33:7: remark: visits every entity to find those whose m is of some values; an index would find them: 'index MoodByM of Mood, Node by m partition'

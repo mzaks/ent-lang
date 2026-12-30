@@ -14,6 +14,10 @@
 #include "llvm/Support/Path.h"
 #include "llvm/Support/raw_ostream.h"
 
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
 namespace mlir::ent {
 #define GEN_PASS_DEF_ENTINDEXES
 #define GEN_PASS_DEF_ENTINFERINDEXES
@@ -209,6 +213,31 @@ llvm::SmallDenseSet<Attribute> holdersOf(ArrayRef<ArchetypeOp> archetypes,
         }))
       held.insert(archetype.getSymNameAttr());
   return held;
+}
+
+/// The root of the number `written`, as a program writes it: of a fraction
+/// the shortest that is right to one in five million, which is less than
+/// what is added to a radius for rounding (see `within`); of a whole number
+/// the next whole one up. None of zero, or of a number so large or small
+/// that it is better written by hand.
+static std::string rootOf(Attribute written) {
+  double square = 0;
+  if (auto fraction = dyn_cast<FloatAttr>(written))
+    square = fraction.getValueAsDouble();
+  else if (auto whole = dyn_cast<IntegerAttr>(written))
+    square = double(whole.getValue().getSExtValue());
+  if (!(square >= 1e-8 && square <= 1e12))
+    return "";
+  double root = std::sqrt(square);
+  if (isa<IntegerAttr>(written))
+    return std::to_string(int64_t(std::ceil(root)));
+  for (int digits = 1;; ++digits) {
+    char text[64];
+    std::snprintf(text, sizeof(text), "%.*f", digits, root);
+    if (digits == 12 ||
+        std::abs(std::strtod(text, nullptr) - root) <= root * 2e-7)
+      return text;
+  }
 }
 
 /// Whether the body of `query` sends to one field from two places or
@@ -955,6 +984,8 @@ struct EntInferIndexes
     /// The `for`s it serves (and of a grid's, the `near` each is to read).
     SmallVector<Operation *> serves;
     llvm::DenseMap<Operation *, std::string> near;
+    /// (How far each asks: the cells are as wide as the first does.)
+    llvm::DenseMap<Operation *, std::string> radius;
   };
 
   void runOnOperation() override {
@@ -1236,7 +1267,8 @@ struct EntInferIndexes
     // numbers (a sum of fractions would be rounded otherwise); and the
     // system neither moves the entities nor changes which there are (the
     // grid has them as they were when it started). Of the component's own
-    // module; the radius a unique's field or a number, written so.
+    // module; the radius a unique's field or a number, written so, or
+    // the root of a number (`< 4.0`: within 2.0).
     llvm::StringMap<std::unique_ptr<llvm::MemoryBuffer>> sources;
     // (What is written at a place of the source: a name, a field of one,
     // or a number.)
@@ -1456,7 +1488,8 @@ struct EntInferIndexes
                    type;
           }))
         return;
-      // (The radius: what is squared, as written.)
+      // (The radius: what is squared, as written; of a number written out,
+      // `< 4.0`, its root.)
       std::string radius;
       Operation *squared = bound.getDefiningOp();
       if (isa_and_nonnull<arith::MulFOp, arith::MulIOp>(squared)) {
@@ -1472,6 +1505,8 @@ struct EntInferIndexes
              OperationEquivalence::isEquivalentTo(
                  one, other, OperationEquivalence::Flags::IgnoreLocations)))
           radius = writtenAt(one->getLoc());
+      } else if (auto number = dyn_cast_or_null<arith::ConstantOp>(squared)) {
+        radius = rootOf(number.getValue());
       }
       if (radius.empty())
         return;
@@ -1514,6 +1549,7 @@ struct EntInferIndexes
       if (isa<FloatType>(type))
         within += " * 1.000001";
       one.serves.push_back(each);
+      one.radius[each] = radius;
       one.near[each] = "near (" + llvm::join(place, ", ") + ") within " +
                        within + " in " + one.name;
     });
@@ -1629,7 +1665,7 @@ struct EntInferIndexes
                  << " each time it runs, and more such 'for's run than "
                     "systems change them";
         else if (one.grid)
-          remark << one.cell << " of a place";
+          remark << one.radius.lookup(query) << " of a place";
         else
           remark << one.field.getValue()
                  << (one.partition ? " is of some values" : " is one value");

@@ -1,0 +1,26 @@
+// What `ent build` warns of is said by the line of the program, as `ent
+// check` says it, without the compiler's op for it.
+// RUN: split-file %s %t
+// RUN: %ent build --no-cache %t/sheep.ent -o %t.out 2> %t.err
+// RUN: FileCheck %s --input-file=%t.err
+// RUN: %ent build --no-cache --parallel %t/sheep.ent -o %t.out 2> %t.err
+// RUN: FileCheck %s --input-file=%t.err
+
+// CHECK-NOT: ent.query
+// CHECK: sheep.ent:8:22: warning: matches no archetype; the query is removed
+// CHECK-NEXT: system graze() { for s: mut Sheep, a: Asleep { s.hunger += 1 } }
+// CHECK-NOT: see current operation
+// CHECK-NOT: ent.query
+
+//--- sheep.ent
+import console
+
+component Sheep { hunger: i32 } capacity 100
+component Asleep {} capacity 100
+
+world { spawn { Sheep { hunger: 1 } } }
+
+system graze() { for s: mut Sheep, a: Asleep { s.hunger += 1 } }
+system tell() { for s: Sheep { put("{s.hunger}") } }
+schedule day() { graze() tell() }
+main { day() }

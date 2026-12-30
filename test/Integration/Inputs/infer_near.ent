@@ -3,12 +3,14 @@
 // does; none where it sums fractions, nor where the system moves them.
 import console
 component P { x: f64, y: f64, n: i32, id: i32, f: f64 } capacity 3000
+component Q { col: i64, row: i64, n: i32 } capacity 3000
 unique Box { r: f64 }
 unique T { step: i32, sum: i64, f: f64 }
 world {
   Box.r = 4.0
   for i in 0..3000 {
     spawn { P { x: ((i * 7919) % 1000) as f64 * 0.11, y: ((i * 104729) % 997) as f64 * 0.09, n: 0, id: i, f: 0.0 } }
+    spawn { Q { col: (i * 7919 % 101) as i64, row: (i * 104729 % 97) as i64, n: 0 } }
   }
 }
 system move() {
@@ -43,10 +45,25 @@ system near_and_move() {
     a.n += k
   }
 }
+// How far as a number written out, not as something squared: its root, of
+// whole numbers the next one up (of 5: 3, as 2 to the side and 1 up is in).
+system written() {
+  for q: mut Q {
+    var k = 0
+    for o: Q where (o.col - q.col) * (o.col - q.col) + (o.row - q.row) * (o.row - q.row) <= 5 { k += 1 }
+    q.n = k
+  }
+  for a: mut P {
+    var k = 0
+    for b: P where (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) < 2.0 { k += 1 }
+    a.n += k
+  }
+}
 system tally() {
+  for q: Q { T.sum += q.n as i64 * 1000 }
   for p: P { T.sum += p.n as i64 T.f += p.f }
   T.step += 1
   put("step {T.step}: {T.sum} {T.f}")
 }
-schedule step() { move() count() pull() near_and_move() tally() }
+schedule step() { move() count() pull() near_and_move() written() tally() }
 main { loop { step() } until T.step == 3 }
