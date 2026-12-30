@@ -6566,10 +6566,11 @@ LogicalResult Parser::finishIndexOrders() {
                 "default_capacity)";
     buffer.setCapacityAttr(builder.getI64IntegerAttr(capacity.getInt()));
     // A hash index: room for its slots twice as many as there may be
-    // entities, at least, a power of two; its list as many as there may
-    // be entities.
+    // entities, at least, a power of two, and no fewer than the 64 it is
+    // made with at first (`N_build`); its list as many as there may be
+    // entities.
     if (found->second.hashed) {
-      int64_t slots = 1;
+      int64_t slots = 64;
       while (slots < 2 * capacity.getInt())
         slots *= 2;
       buffer.setCapacityAttr(builder.getI64IntegerAttr(slots));

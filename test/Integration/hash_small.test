@@ -1,0 +1,80 @@
+// A hash index of a component with room for a few entities only: it is made
+// with 64 slots at first, and has room for them (it stopped the program,
+// "no room for so many rows", at a capacity of 16 or less). Entities come,
+// go and change their keys, and each key is asked by the index and by going
+// through all.
+// RUN: rm -rf %t && split-file %s %t
+// RUN: %python %t/run.py %t %ent | FileCheck %s
+// CHECK: 1: the same 68
+// CHECK: 3: the same 221
+// CHECK: 8: the same 585
+// CHECK: 16: the same 1226
+// CHECK: 17: the same 1318
+// CHECK: twice: ent: a unique index has two entities of one key: 0 and 1 have 5
+
+//--- run.py
+import subprocess, sys
+from pathlib import Path
+
+folder, ent = Path(sys.argv[1]), sys.argv[2:]
+
+def run(name, source, *how):
+    path = folder / f"{name}.ent"
+    path.write_text(source)
+    r = subprocess.run([*ent, "run", *how, path], capture_output=True, text=True)
+    return r.returncode, r.stdout.strip(), r.stderr.strip().split("\n")[-1]
+
+rounds = (folder / "rounds.txt").read_text()
+for room in (1, 3, 8, 16, 17):
+    asked = " ".join(f"by_index({k}) by_all({k})" for k in range(min(room, 6)))
+    source = rounds.replace("ROOM", str(room)).replace("ASKED", asked)
+    answers = [run(f"rounds{room}", source),
+               run(f"again{room}", source.replace("n hash", "n hash rebuild")),
+               run(f"many{room}", source, "--parallel")]
+    same = all(a[:2] == (0, answers[0][1]) for a in answers)
+    print(f"{room}:", f"the same {answers[0][1]}" if same else answers)
+print("twice:", run("twice", (folder / "twice.txt").read_text())[2])
+
+//--- rounds.txt
+import wyhash
+import console
+component A { n: i32, v: i32, id: i32 } capacity ROOM
+index ByN of A by n hash
+unique R: i32
+unique Sum { a: i64, b: i64, next: i32 }
+system come() {
+  let have = for a: A { }
+  for i in 0..ROOM - have {
+    if wyrand_below(2, (i * 97 + R) as i64, 2) == 0 {
+      Sum.next += 1
+      spawn { A { n: wyrand_below(3, Sum.next as i64, ROOM) as i32, v: Sum.next, id: Sum.next } }
+    }
+  }
+}
+system go() {
+  for me, a: A where wyrand_below(1, (a.id * 131 + R) as i64, 3) == 0 { me.destroy() }
+}
+system turn() {
+  for a: mut A where a.id % 4 == R % 4 { a.n = wyrand_below(4, (a.id * 7 + R) as i64, ROOM) as i32 }
+}
+system by_index(k: i32) {
+  for a: A where a.n == k { Sum.a += (a.v as i64) * ((k + R) as i64) }
+}
+system by_all(k: i32) {
+  for a: A { if a.n == k { Sum.b += (a.v as i64) * ((k + R) as i64) } }
+}
+system same() { assert Sum.a == Sum.b R += 1 }
+schedule ask() { ASKED }
+schedule round() { come() ask() go() turn() ask() same() }
+system say() { put("{Sum.next}") }
+schedule end() { say() }
+main { loop { round() } until R >= 300 end() }
+
+//--- twice.txt
+component A { n: i32 } capacity 3
+index ByN of A by n hash unique
+unique Found: bool
+system two() { spawn { A { n: 5 } } spawn { A { n: 5 } } }
+system find() { if let n = A(ByN.get(5)).n { Found = n == 5 } }
+schedule all() { two() find() }
+main { all() }
