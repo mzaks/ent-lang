@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From objects to systems: a one-page design</title>
+<meta name="description" content="For people who know classes: the same small pond in Java and in ent-lang, what becomes of fields, methods, inheritance and references, what gets easier, and what you will miss.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 30</small>From objects to systems</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>You know classes, and now there are none. Where do the fields go, and where the methods? <b>Here is one small pond, once in Java and once in ent-lang.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">1&ensp;With classes</div>
+<div style="position: absolute; left: 44px; top: 184px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">class Fish extends Animal {
+  void step() { x += speed; tire(0.5f); }
+}
+class Bird extends Animal {
+  void step() { x += 2 * speed; tire(1.5f); }
+}
+class Duck extends Bird {              // and a fish?
+  void step() { <b style="color: #d1431c">x += speed; tire(0.5f);</b> super.step(); }
+}</div>
+<div style="position: absolute; left: 44px; top: 378px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">An animal is one thing, with its data and what it does. A duck swims like a fish and flies like a bird, but it can only have <b>one parent</b>. So what a fish does stands there a second time, in red.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">2&ensp;With components and systems</div>
+<div style="position: absolute; left: 820px; top: 184px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system swim() {
+  for p: mut Place, e: mut Energy, s: Swims {
+    p.x += s.speed
+    e.left -= 0.5
+    if e.left &lt; 10.0 { e.left = 100.0 }
+  }
+}
+// and fly(), the same way for whoever has Flies</div>
+<div style="position: absolute; left: 820px; top: 359px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">What an animal has is a row of cards. What happens is a system, and it asks only for the cards it needs. <b>There is no duck.</b> There is something that swims and flies.</div>
+<div style="position: absolute; left: 44px; top: 436px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 444px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">3&ensp;Who has what, and who is meant</div>
+<svg role="img" aria-label="Fish, bird and duck with their cards. swim takes fish and duck, fly takes bird and duck" width="740" height="186" viewBox="0 0 740 186" style="position: absolute; left: 44px; top: 494px; display: block; overflow: visible"><text x="136" y="18" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Place</text><text x="234" y="18" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Energy</text><text x="332" y="18" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Swims</text><text x="430" y="18" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Flies</text><text x="0" y="55" fill="#15191c" text-anchor="start" style="font: 600 18px Barlow">fish</text><rect x="92" y="30" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="136" y="54" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">x</text><rect x="190" y="30" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="234" y="54" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">left</text><rect x="288" y="30" width="88" height="36" fill="#0a6b86" stroke="none" stroke-width="1.5"/><text x="332" y="54" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">speed</text><rect x="386" y="30" width="88" height="36" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><text x="0" y="103" fill="#15191c" text-anchor="start" style="font: 600 18px Barlow">bird</text><rect x="92" y="78" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="136" y="102" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">x</text><rect x="190" y="78" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="234" y="102" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">left</text><rect x="288" y="78" width="88" height="36" fill="#fff" stroke="#aab4b9" stroke-width="1.5"/><rect x="386" y="78" width="88" height="36" fill="#d1431c" stroke="none" stroke-width="1.5"/><text x="430" y="102" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">speed</text><text x="0" y="151" fill="#15191c" text-anchor="start" style="font: 600 18px Barlow">duck</text><rect x="92" y="126" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="136" y="150" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">x</text><rect x="190" y="126" width="88" height="36" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="234" y="150" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">left</text><rect x="288" y="126" width="88" height="36" fill="#0a6b86" stroke="none" stroke-width="1.5"/><text x="332" y="150" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">speed</text><rect x="386" y="126" width="88" height="36" fill="#d1431c" stroke="none" stroke-width="1.5"/><text x="430" y="150" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">speed</text><rect x="610" y="28" width="124" height="40" fill="#fff" stroke="#0a6b86" stroke-width="2.5"/><text x="672" y="53" fill="#0a6b86" text-anchor="middle" style="font: 500 16px 'JetBrains Mono', monospace">swim()</text><line x1="486" y1="42" x2="601.0" y2="47.8" stroke="#0a6b86" stroke-width="2"/><polygon points="606,48 599.0,44.2 598.6,51.1" fill="#0a6b86"/><line x1="486" y1="138" x2="602.0" y2="51.0" stroke="#0a6b86" stroke-width="2"/><polygon points="606,48 598.1,49.5 602.3,55.1" fill="#0a6b86"/><rect x="610" y="100" width="124" height="40" fill="#fff" stroke="#d1431c" stroke-width="2.5"/><text x="672" y="125" fill="#d1431c" text-anchor="middle" style="font: 500 16px 'JetBrains Mono', monospace">fly()</text><line x1="486" y1="102" x2="601.1" y2="119.3" stroke="#d1431c" stroke-width="2"/><polygon points="606,120 599.4,115.5 598.4,122.4" fill="#d1431c"/><line x1="486" y1="150" x2="601.1" y2="121.2" stroke="#d1431c" stroke-width="2"/><polygon points="606,120 598.2,118.4 599.9,125.1" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 44px; top: 688px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">You never write down that ducks go to both. They have the cards, so both systems find them. An animal that you think of next year is found as well.</div>
+<div style="position: absolute; left: 820px; top: 444px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">4&ensp;A small dictionary</div>
+<svg role="img" aria-label="What becomes of what: fields of a class: component Energy { left: f32 }; a method: system swim() { for .. }; new Duck(3): spawn { duck(3.0) }; extends, implements: one more component; instanceof Fish: with Swims; a reference: mother: entity; a listener: on changed Energy.left; a singleton: unique Weather { cold: bool }; private: contracts, but nothing is hidden" width="723" height="246" viewBox="0 0 723 246" style="position: absolute; left: 820px; top: 492px; display: block; overflow: visible"><rect x="0" y="0" width="723" height="27" fill="#eef6f8" stroke="none" stroke-width="2"/><text x="10" y="19" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">fields of a class</text><text x="300" y="19" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">component Energy { left: f32 }</text><text x="10" y="46" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">a method</text><text x="300" y="46" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">system swim() { for .. }</text><rect x="0" y="54" width="723" height="27" fill="#eef6f8" stroke="none" stroke-width="2"/><text x="10" y="73" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">new Duck(3)</text><text x="300" y="73" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">spawn { duck(3.0) }</text><text x="10" y="100" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">extends, implements</text><text x="300" y="100" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">one more component</text><rect x="0" y="108" width="723" height="27" fill="#eef6f8" stroke="none" stroke-width="2"/><text x="10" y="127" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">instanceof Fish</text><text x="300" y="127" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">with Swims</text><text x="10" y="154" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">a reference</text><text x="300" y="154" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">mother: entity</text><rect x="0" y="162" width="723" height="27" fill="#eef6f8" stroke="none" stroke-width="2"/><text x="10" y="181" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">a listener</text><text x="300" y="181" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">on changed Energy.left</text><text x="10" y="208" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">a singleton</text><text x="300" y="208" fill="#0a6b86" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">unique Weather { cold: bool }</text><rect x="0" y="216" width="723" height="27" fill="#eef6f8" stroke="none" stroke-width="2"/><text x="10" y="235" fill="#15191c" text-anchor="start" style="font: 500 14px 'JetBrains Mono', monospace">private</text><text x="300" y="235" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">contracts, but nothing is hidden</text></svg>
+<div style="position: absolute; left: 44px; top: 752px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 760px; width: 479px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">5&ensp;What gets easy</div>
+<div style="position: absolute; left: 44px; top: 808px; width: 479px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">A fish learns to fly</div>
+<div style="position: absolute; left: 44px; top: 842px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">e.add(Flies { speed: 0.5 })</div>
+<div style="position: absolute; left: 44px; top: 886px; width: 479px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">While the program runs. An object keeps its class for life.</div>
+<div style="position: absolute; left: 44px; top: 944px; width: 479px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">It gets cold</div>
+<div style="position: absolute; left: 44px; top: 978px; width: 479px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for e: mut Energy { e.left -= 0.25 }</div>
+<div style="position: absolute; left: 44px; top: 1022px; width: 479px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">One new system for all, and no class is touched.</div>
+<div style="position: absolute; left: 554px; top: 760px; width: 479px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">6&ensp;A million animals, one step</div>
+<svg role="img" aria-label="Milliseconds for a step: Java, objects one core 3.3, Java, arrays one core 0.7, ent-lang with switches 0.17, ent-lang one core 0.17, ent-lang all cores 0.05" width="479" height="140" viewBox="0 0 479 140" style="position: absolute; left: 554px; top: 808px; display: block; overflow: visible"><text x="0" y="18" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Java, objects</text><text x="102" y="18" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">one core</text><rect x="200" y="4" width="206.0" height="19" fill="#d1431c" stroke="none" stroke-width="2"/><text x="414.0" y="19" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">3.3 ms</text><text x="0" y="45" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Java, arrays</text><text x="102" y="45" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">one core</text><rect x="200" y="31" width="43.696969696969695" height="19" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="251.6969696969697" y="46" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.7 ms</text><text x="0" y="72" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow"></text><text x="102" y="72" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">with switches</text><rect x="200" y="58" width="10.612121212121213" height="19" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="218.61212121212122" y="73" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.17 ms</text><text x="0" y="99" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">ent-lang</text><text x="102" y="99" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">one core</text><rect x="200" y="85" width="10.612121212121213" height="19" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="218.61212121212122" y="100" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">0.17 ms</text><text x="0" y="126" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow"></text><text x="102" y="126" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">all cores</text><rect x="200" y="112" width="3.1212121212121215" height="19" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="211.12121212121212" y="127" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">0.05 ms</text></svg>
+<div style="position: absolute; left: 554px; top: 948px; width: 479px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">It is how the data lies, not the language. In arrays the numbers stand side by side. Java can then take several at a time, if you tell its compiler to, and is as fast as ent-lang on one core. The results are the same everywhere.</div>
+<div style="position: absolute; left: 1064px; top: 760px; width: 479px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">7&ensp;What you will miss</div>
+<div style="position: absolute; left: 1064px; top: 808px; width: 479px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">One place for a duck</div>
+<div style="position: absolute; left: 1064px; top: 838px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">What a duck does is spread over the systems. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">ent map</span> shows who touches what.</div>
+<div style="position: absolute; left: 1064px; top: 890px; width: 479px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Hidden fields</div>
+<div style="position: absolute; left: 1064px; top: 920px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Any system may write to <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Energy</span>. Contracts watch over it.</div>
+<div style="position: absolute; left: 1064px; top: 972px; width: 479px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Doing it at once</div>
+<div style="position: absolute; left: 1064px; top: 1002px; width: 479px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">You have to say what comes first, swimming or flying. Objects make you do that, too, but in another place.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">The best of many steps, the middle of five runs, on the fast cores of a laptop with 24 threads. Java 26, warmed up, with the animals mixed in one list. Constructors are left out in 1. 30 December 2026.</div>
+<a class="hot" href="#classes" aria-label="More on: With classes" style="left: 34px; top: 130px; width: 756px; height: 302px"></a>
+<a class="hot" href="#systems" aria-label="More on: With components and systems" style="left: 810px; top: 130px; width: 743px; height: 302px"></a>
+<a class="hot" href="#learn" aria-label="More on: Who has what, and who is meant" style="left: 34px; top: 440px; width: 756px; height: 308px"></a>
+<a class="hot" href="#words" aria-label="More on: A small dictionary" style="left: 810px; top: 440px; width: 743px; height: 308px"></a>
+<a class="hot" href="#easy" aria-label="More on: What gets easy" style="left: 34px; top: 756px; width: 499px; height: 326px"></a>
+<a class="hot" href="#time" aria-label="More on: A million animals, one step" style="left: 544px; top: 756px; width: 499px; height: 326px"></a>
+<a class="hot" href="#miss" aria-label="More on: What you will miss" style="left: 1054px; top: 756px; width: 499px; height: 326px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-classes" data-about="The pond in Java.">
+<h2>With classes</h2>
+<pre>abstract class Animal {
+  protected float x;
+  protected float speed;
+  private float energy = 100;
+
+  Animal(float x, float speed) { this.x = x; this.speed = speed; }
+
+  abstract void step();
+
+  protected void tire(float by) {
+    energy -= by;
+    if (energy &lt; 10) energy = 100;  // it eats
+  }
+  float energy() { return energy; }
+}
+
+class Fish extends Animal {
+  Fish(float x, float speed) { super(x, speed); }
+  void step() { x += speed; tire(0.5f); }
+}
+
+class Bird extends Animal {
+  Bird(float x, float speed) { super(x, speed); }
+  void step() { x += 2 * speed; tire(1.5f); }
+}
+
+// It swims like a fish and flies like a bird, but it can only have one
+// parent. So what a fish does stands here once more.
+class Duck extends Bird {
+  Duck(float x, float speed) { super(x, speed); }
+  void step() { x += speed; tire(0.5f); super.step(); }
+}</pre>
+<p>That is not bad code. It is easy to read, and each class is short. The trouble begins with the second kind of likeness: a duck is like a bird, and like a fish.</p>
+<h3>“You would not do it like that”</h3>
+<p>True. A good Java program would give the duck a part that swims and a part that flies. Many books say: rather put things together than inherit. ent-lang takes that advice and leaves out the rest. All things are put together from parts, and there is nothing else.</p>
+<p>What is still missing in Java then is the other half: somebody who goes through <b>all</b> parts that swim, one after the other in memory.</p>
+<p class="on">Read on: <a href="Pond.java">Pond.java</a> · <a href="../things/">A thing is what it has</a></p>
+</section>
+<section class="topic" id="topic-systems" data-about="The pond in ent-lang.">
+<h2>With components and systems</h2>
+<pre>// The pond with components and systems.
+component Place { x: f32 } capacity 1000000
+component Energy { left: f32 } capacity 1000000
+component Swims { speed: f32 } capacity 1000000
+component Flies { speed: f32 } capacity 1000000
+
+system swim() {
+  for p: mut Place, e: mut Energy, s: Swims {
+    p.x += s.speed
+    e.left -= 0.5
+    if e.left &lt; 10.0 { e.left = 100.0 }
+  }
+}
+
+system fly() {
+  for p: mut Place, e: mut Energy, f: Flies {
+    p.x += 2.0 * f.speed
+    e.left -= 1.5
+    if e.left &lt; 10.0 { e.left = 100.0 }
+  }
+}
+
+schedule step() { swim() fly() }</pre>
+<h3>The loop has moved</h3>
+<p>In Java the loop is outside: <code>for (Animal a : animals) a.step()</code>. Every object is asked to do its part. Here the loop is in the system, and the system does its part for all.</p>
+<h3>And the animals?</h3>
+<pre>prefab duck(x: f32) {
+  Place { x: x }, Energy { left: 100.0 },
+  Swims { speed: 0.5 }, Flies { speed: 0.5 }
+}
+spawn { duck(3.0) }</pre>
+<p>A <code>prefab</code> is only a short way to write these four cards. The program does not remember that it was a duck. If you have to know, give it one more card, <code>tag Duck</code>.</p>
+<p class="on">Read on: <a href="pond.ent">pond.ent</a> · <a href="../begin/">how a world begins</a> · <a href="../kinds/">Who may do what?</a></p>
+</section>
+<section class="topic" id="topic-learn" data-about="Teach a fish to fly.">
+<h2>Who has what, and who is meant</h2>
+<div class="try"><canvas id="pond" width="700" height="240" style="width: 100%"></canvas>
+<div class="row"><button type="button" id="next">The next animal</button><button type="button" id="swims">Give it Swims</button><button type="button" id="flies">Give it Flies</button></div>
+<output id="who">Twelve animals. Click one, or a button.</output></div>
+<p>This is <code>pond.ent</code> with twelve animals. The systems <code>swim</code> and <code>fly</code> do not know about the buttons. When an animal gets a card, the system for it finds it in the next step.</p>
+<p>Take both cards away. The animal is still there, with its place and its energy, but no system moves it any more.</p>
+<h3>What it costs</h3>
+<p>The animal moves to another table in memory, with all its cards. That is quick, but it is more than setting a field. For something that changes in every step, a <code>bool</code> is better.</p>
+<p class="on">Read on: <a href="pool.ent">pool.ent</a> · <a href="host.c">host.c</a> · <a href="objects.js">objects.js</a></p>
+</section>
+<section class="topic" id="topic-words" data-about="What becomes of what.">
+<h2>A small dictionary</h2>
+<table><tr><th>with classes</th><th>in ent-lang</th></tr><tr><td>fields</td><td><code>component Energy { left: f32 }</code>, a few that belong together</td></tr><tr><td>a method that changes something</td><td><code>system</code>, for all at once</td></tr><tr><td>a method that only computes</td><td><code>fn</code></td></tr><tr><td><code>new Duck(3)</code></td><td><code>spawn { duck(3.0) }</code>, with a <code>prefab</code></td></tr><tr><td>a destructor, or the garbage collector</td><td><code>e.destroy()</code>. You say when</td></tr><tr><td><code>extends</code>, <code>implements</code></td><td>one more component</td></tr><tr><td><code>x instanceof Fish</code></td><td><code>with Swims</code>, or <code>e.has(Swims)</code></td></tr><tr><td>a list of all fish</td><td>you need none: <code>for .. s: Swims</code></td></tr><tr><td>a reference</td><td><code>mother: entity</code>, or a relation</td></tr><tr><td><code>null</code></td><td><code>if let x = Place(c.mother).x { .. }</code>, also when the mother is gone</td></tr><tr><td>a listener</td><td><code>on changed Energy.left</code></td></tr><tr><td>a singleton</td><td><code>unique Weather { cold: bool }</code></td></tr><tr><td><code>private</code></td><td>nothing is hidden. A contract says what must be true</td></tr><tr><td>a package</td><td><code>import pond</code></td></tr></table>
+<h3>In which order?</h3>
+<p>If you take a program apart, begin with the data. Write down the fields of all classes, and see which of them are used together. Those are your components. Then take one method after the other and ask what it really reads. That is the head of the <code>for</code>.</p>
+<p class="on">Read on: <a href="../arrows/">references and relations</a> · <a href="../changed/">Only what changed</a> · <a href="../contracts/">What must always be true</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tutorial.md">tutorial</a></p>
+</section>
+<section class="topic" id="topic-easy" data-about="Changes you did not plan for.">
+<h2>What gets easy</h2>
+<h3>A fish learns to fly</h3>
+<pre>for e, p: Place with Swims without Flies where p.x > 900.0 {
+  e.add(Flies { speed: 0.5 })
+}</pre>
+<p>In Java you would make a new object of another class, copy its fields, and find everybody who still holds the old one.</p>
+<h3>It gets cold</h3>
+<pre>system freeze() {
+  for e: mut Energy { e.left -= 0.25 }
+}
+schedule day() { freeze() run_if Weather.cold step() }</pre>
+<p>In Java that is a new method in <code>Animal</code>, and somebody has to call it. That works too. But if a stove also loses energy, it would have to become an animal, or both need a common parent.</p>
+<h3>What was hard in ent-lang</h3>
+<p>For the page every animal has a card that is drawn. My first try let the animals write to their card. The compiler refused, as two of them could mean the same card, and then it is open who comes last. So now each card asks its animal.</p>
+<p class="on">Read on: <a href="../data/">The data is the API</a> · <a href="pool.ent">pool.ent</a></p>
+</section>
+<section class="topic" id="topic-time" data-about="Where the time goes.">
+<h2>A million animals, one step</h2>
+<table><tr><th>one step</th><th>ms</th></tr><tr><td>Java, a list of objects</td><td>3.3</td></tr><tr><td>Java, arrays of numbers</td><td>0.70</td></tr><tr><td>the same, with switches for its compiler</td><td>0.17</td></tr><tr><td>ent-lang, one core</td><td>0.17</td></tr><tr><td>ent-lang, all cores</td><td>0.05</td></tr></table>
+<h3>Why are the objects slower?</h3>
+<ul><li>The list holds only references. Every animal is a trip to another place in memory.</li><li>For each animal the program has to find out which <code>step</code> is meant.</li><li>So it goes one by one. In ent-lang the numbers lie next to each other, and the processor takes several at a time.</li></ul>
+<h3>Is this fair?</h3>
+<p>We gave Java time to warm up, and took its best step. With each class in a list of its own it was slower, 5.2 ms, and we do not know why. With arrays it came to 0.70 ms. The <code>if</code> for eating kept it from taking several numbers at a time. There are switches for that, and with them it came to 0.17, <b>as fast as ent-lang</b>:</p>
+<pre>java -XX:+UnlockDiagnosticVMOptions \
+     -XX:+UnlockExperimentalVMOptions \
+     -XX:+UseCMoveUnconditionally \
+     -XX:+UseVectorCmov Ways arrays 800</pre>
+<p>So it can be done in Java. But then there are no animals left in the program, only columns of numbers. ent-lang lays them out like that for you, and you still write <code>e.left</code>.</p>
+<h3>On which core?</h3>
+<p>This laptop has fast cores and small ones. All numbers for one core are from the fast ones. On the small ones each of them takes one and a half times to nearly twice as long.</p>
+<p>These animals do very little. If each step were a long computation, the difference would be much smaller. And with a hundred animals you would not notice any of it.</p>
+<p class="on">Read on: <a href="Pond.java">Pond.java</a> · <a href="Ways.java">Ways.java</a> · <a href="app.ent">app.ent</a> · <a href="../places/">where the numbers lie</a></p>
+</section>
+<section class="topic" id="topic-miss" data-about="And what helps.">
+<h2>What you will miss</h2>
+<h3>One place for a duck</h3>
+<p>In Java you open <code>Duck.java</code> and read what a duck does. Here you look for all systems that ask for its cards. <code>ent map</code> draws that for you, and the debugger shows all cards of one entity.</p>
+<h3>Hidden fields</h3>
+<p><code>private</code> promises that only one class changes the energy. In ent-lang anybody may. You can ask the compiler who does it, and a contract can say that energy is never below zero.</p>
+<h3>Your editor’s dot</h3>
+<p>You type <code>duck.</code> and see what it can do. That is gone, as an entity can do nothing by itself.</p>
+<h3>When classes are the better choice</h3>
+<p>If there are a few things, each different and each with much to say: the parts of a compiler, a form with ten fields. ent-lang is made for many things of a few kinds.</p>
+<p class="on">Read on: <a href="../inside/">Looking inside</a> · <a href="../notfor/">When not to use ent-lang</a> · <a href="../data/">The data is the API</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="objects.js"></script>
+</body>
+</html>

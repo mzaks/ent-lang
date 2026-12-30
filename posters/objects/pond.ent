@@ -1,0 +1,23 @@
+// The pond with components and systems.
+component Place { x: f32 } capacity 1000000
+component Energy { left: f32 } capacity 1000000
+component Swims { speed: f32 } capacity 1000000
+component Flies { speed: f32 } capacity 1000000
+
+system swim() {
+  for p: mut Place, e: mut Energy, s: Swims {
+    p.x += s.speed
+    e.left -= 0.5
+    if e.left < 10.0 { e.left = 100.0 }
+  }
+}
+
+system fly() {
+  for p: mut Place, e: mut Energy, f: Flies {
+    p.x += 2.0 * f.speed
+    e.left -= 1.5
+    if e.left < 10.0 { e.left = 100.0 }
+  }
+}
+
+schedule step() { swim() fly() }
