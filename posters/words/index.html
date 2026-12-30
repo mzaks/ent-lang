@@ -64,7 +64,7 @@ for i in 0..20000 {
 }</div>
 <div style="position: absolute; left: 1064px; top: 926px; width: 479px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Somebody still has the old text, so each step makes a new one. All of them stay until the schedule is done: <b>nearly 2 GB</b>.</div>
 <svg role="img" aria-label="0.44 ms, 53 ms and 280 ms" width="1499" height="32" viewBox="0 0 1499 32" style="position: absolute; left: 44px; top: 1000px; display: block; overflow: visible"><rect x="0" y="4" width="3" height="22" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="11" y="21" fill="#0a6b86" text-anchor="start" style="font: 600 16px Barlow">0.44 ms</text><rect x="510" y="4" width="71.92857142857143" height="22" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="589.9285714285714" y="21" fill="#5b9db0" text-anchor="start" style="font: 600 16px Barlow">53 ms</text><rect x="1020" y="4" width="380.0" height="22" fill="#d1431c" stroke="none" stroke-width="2"/><text x="1408.0" y="21" fill="#d1431c" text-anchor="start" style="font: 600 16px Barlow">280 ms</text></svg>
-<div style="position: absolute; left: 44px; top: 1044px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The first two make the same text of 20,000 lines, 209 KB. The three programs look much alike, and the compiler does not warn you of the last two.</div>
+<div style="position: absolute; left: 44px; top: 1044px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The first two make the same text of 20,000 lines, 209 KB. The three programs look much alike. When you build them, the compiler names the last two and says what to do instead.</div>
 <div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">3: the best of 50 questions, the middle one of five runs, with the index the mean of 200,000. 5: the middle one of five runs. On a fast core of a laptop, 30 December 2026.</div>
 <a class="hot" href="#row" aria-label="More on: Short words: in the row" style="left: 34px; top: 130px; width: 756px; height: 290px"></a>
 <a class="hot" href="#free" aria-label="More on: Long ones: a room of their own" style="left: 810px; top: 130px; width: 743px; height: 290px"></a>
@@ -174,6 +174,10 @@ system keep_old() {
 <p>A text that you join belongs to nobody. It is kept until the schedule that runs is done, and then all of them go at once. That is quick, and nothing can point to a text that is gone. But if one system makes 20,000 long ones, they are all there at the same time.</p>
 <table><tr><th>pieces</th><th>grows</th><th>old one kept</th><th>memory</th></tr><tr><td>1,000</td><td>0.05 ms</td><td>1.2 ms</td><td></td></tr><tr><td>10,000</td><td>0.2 ms</td><td>73 ms</td><td>469 MB</td></tr><tr><td>20,000</td><td>0.44 ms</td><td>280 ms</td><td>1,937 MB</td></tr></table>
 <p>Twice as many pieces take four times the memory. That way a program that was fine in the test can fail with the first big file.</p>
+<h3>The compiler tells you</h3>
+<pre style="white-space: pre-wrap">join.ent:22:23: remark: copies the whole text at every turn of the loop: a field keeps no room for more; add to a var, and give the field its text after the loop</pre>
+<p>It also names a text that began as somebody else’s, such as <code>var all = t</code>. Begin with <code>var all = ""</code> and add <code>t</code> to it. For 20,000 pieces that took 0.3 ms instead of 179.</p>
+<p>One case it leaves out: a <code>for .. in turn</code> over entities that adds to a <code>unique</code>. That copies, too, but we know no better way to write it.</p>
 <h3>Over several procs</h3>
 <p>Hand the text on as <code>mut text</code>. Then all of them add to the same one:</p>
 <pre>proc line(out: mut text, i: i32) { out += "line {i}\n" }</pre>
