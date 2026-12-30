@@ -4,6 +4,8 @@
 // RUN:   | FileCheck %s --check-prefix=ALWAYS
 // RUN: ent-opt %s "--ent-lower-to-loops=parallel-entities=1 fuse-systems=1" \
 // RUN:   | FileCheck %s --check-prefix=FUSED
+// RUN: ent-opt %s "--ent-lower-to-loops=parallel-entities=1 fuse-systems=1 own-threads=1" \
+// RUN:   | FileCheck %s --check-prefix=OWN
 
 ent.component @S (x: f32)
 ent.component @L (x: f32)
@@ -150,6 +152,21 @@ ent.system @walkSmall() reads [@Cells] writes [@S] {
 // DEFAULT:       %[[BIG:.*]] = arith.cmpi sge, %[[W]], %[[T]] : index
 // DEFAULT:       scf.if %[[BIG]] {
 // DEFAULT:         scf.parallel
+// In a fused loop too, for our own threads, where the turns of all its
+// bodies add up: this one and the next, which calls out. OpenMP's threads
+// are left out of it: beside other work they lose more than they gain.
+// OWN:           call @walkSmall(
+// OWN:           %[[OK:.*]] = arith.constant 65 : index
+// OWN:           %[[OW:.*]] = arith.muli %{{.*}}, %[[OK]] : index
+// OWN:           arith.cmpi sge, %[[OW]], %{{.*}} : index
+// OWN:           call @ent_loop_many(
+// OWN:           scf.parallel
+// OWN:             scf.for
+// OWN:             call @ent_wave(
+// OWN:           } else {
+// OWN-NOT:       scf.parallel
+// FUSED:         call @walkSmall(
+// FUSED-NOT:     scf.parallel
 ent.system @loopMid() writes [@M] {
   ent.query (%m: !ent.ref<@M, mut>) {
     %n = ent.get %m "n" : !ent.ref<@M, mut> -> i32
@@ -166,6 +183,19 @@ ent.system @loopMid() writes [@M] {
   }
 }
 
+ent.function @wave(f32) -> f32
+
+// DEFAULT-LABEL: func.func private @callMid(
+// DEFAULT:       arith.constant 33 : index
+// DEFAULT:       scf.parallel
+ent.system @callMid() writes [@M] {
+  ent.query (%m: !ent.ref<@M, mut>) {
+    %x = ent.get %m "x" : !ent.ref<@M, mut> -> f32
+    %y = ent.invoke @wave(%x) : (f32) -> f32
+    ent.set %m "x", %y : !ent.ref<@M, mut>, f32
+  }
+}
+
 ent.schedule @frame(%d: f32) {
   ent.run @shiftSmall(%d) : f32
   ent.run @shiftLarge(%d) : f32
@@ -174,4 +204,5 @@ ent.schedule @frame(%d: f32) {
   ent.run @sharedScratch()
   ent.run @walkSmall()
   ent.run @loopMid()
+  ent.run @callMid()
 }

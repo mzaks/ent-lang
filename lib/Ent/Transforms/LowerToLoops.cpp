@@ -1392,6 +1392,57 @@ static bool isEntityLocal(QueryOp query) {
   return !whyNotEntityLocal(query);
 }
 
+/// The buffer whose rows a loop in a body goes over, `for r in 0..len(B)`
+/// or a walk over the cells of an index, by where it asks how many: none,
+/// where it is another loop.
+static BufferLenOp bufferLooped(Operation *op) {
+  BufferLenOp len;
+  if (auto loop = dyn_cast<scf::WhileOp>(op)) {
+    loop.getBefore().walk([&](BufferLenOp found) {
+      len = found;
+      return WalkResult::interrupt();
+    });
+    return len;
+  }
+  Value bound = cast<scf::ForOp>(op).getUpperBound();
+  while (Operation *from = bound.getDefiningOp()) {
+    if ((len = dyn_cast<BufferLenOp>(from)) ||
+        !isa<arith::IndexCastOp, arith::IndexCastUIOp, arith::ExtSIOp,
+             arith::ExtUIOp>(from))
+      break;
+    bound = from->getOperand(0);
+  }
+  return len;
+}
+
+/// What the body of `query` adds to `bodyWeight`: for each call out of it,
+/// and for each loop in it of a count known only as it runs, `for i in
+/// 0..c.n`. (One of a count the program says, `0..64`, too: its bounds are
+/// casts of constants here, not yet folded. Loops over the rows of a buffer count as those rows, and what
+/// is in a `for` over other entities as those: see lowerQuery.)
+static int64_t extraWeight(QueryOp query) {
+  int64_t weight = 0;
+  query.walk([&](Operation *op) {
+    if (op->getParentOfType<EachOp>())
+      return;
+    if (auto invoke = dyn_cast<InvokeOp>(op)) {
+      auto callee = SymbolTable::lookupNearestSymbolFrom<FunctionOp>(
+          invoke, invoke.getCalleeAttr());
+      if (callee && !callee.isDefined())
+        weight += 32;
+      return;
+    }
+    if (!isa<scf::WhileOp, scf::ForOp>(op) || bufferLooped(op))
+      return;
+    if (auto loop = dyn_cast<scf::ForOp>(op))
+      if (getConstantIntValue(loop.getLowerBound()) &&
+          getConstantIntValue(loop.getUpperBound()))
+        return;
+    weight += 32;
+  });
+  return weight;
+}
+
 /// Whether the loop over the entities of `archetype` is never a parallel
 /// one, however many there are: the most work it can be (with a `for`
 /// over other entities in the body, the two numbers multiplied; with
@@ -22948,15 +22999,7 @@ static void lowerQuery(IRRewriter &rewriter, QueryOp query,
   if (auto least = query->getAttrOfType<IntegerAttr>(kParallelMinAttr))
     options.parallelMinEntities =
         std::min(options.parallelMinEntities, least.getInt());
-  // (Calls out of the body, for each entity: see `bodyWeight`.)
-  query.walk([&](InvokeOp invoke) {
-    if (invoke->getParentOfType<EachOp>())
-      return;
-    auto callee = SymbolTable::lookupNearestSymbolFrom<FunctionOp>(
-        invoke, invoke.getCalleeAttr());
-    if (callee && !callee.isDefined())
-      options.bodyWeight += 32;
-  });
+  options.bodyWeight += extraWeight(query);
   // (Its edges: as many as their relation may have, between them.)
   query.walk([&](EdgesOp edges) {
     const WorldRelation &relation =
@@ -22977,37 +23020,14 @@ static void lowerQuery(IRRewriter &rewriter, QueryOp query,
   });
   // (Loops in it over the rows of a buffer: a walk over the cells of an
   // index, `for r in 0..len(B)`; as many as the buffer has, for each
-  // entity, as of a `for` over other entities. Other loops of a count
-  // known only as it runs, `for i in 0..c.n`, as a call out: see
-  // `bodyWeight`. Not those of a `for` over other entities in it, which
-  // count as that.)
+  // entity, as of a `for` over other entities. Not those of a `for` over
+  // other entities in it, which count as that.)
   query.walk([&](Operation *op) {
     if (!isa<scf::WhileOp, scf::ForOp>(op) || op->getParentOfType<EachOp>())
       return;
-    BufferLenOp len;
-    bool known = false;
-    if (auto loop = dyn_cast<scf::WhileOp>(op))
-      loop.getBefore().walk([&](BufferLenOp found) {
-        len = found;
-        return WalkResult::interrupt();
-      });
-    else if (auto loop = dyn_cast<scf::ForOp>(op)) {
-      known = getConstantIntValue(loop.getLowerBound()) &&
-              getConstantIntValue(loop.getUpperBound());
-      Value bound = loop.getUpperBound();
-      while (Operation *from = bound.getDefiningOp()) {
-        if ((len = dyn_cast<BufferLenOp>(from)) ||
-            !isa<arith::IndexCastOp, arith::IndexCastUIOp, arith::ExtSIOp,
-                 arith::ExtUIOp>(from))
-          break;
-        bound = from->getOperand(0);
-      }
-    }
-    if (!len) {
-      if (!known)
-        options.bodyWeight += 32;
+    BufferLenOp len = bufferLooped(op);
+    if (!len)
       return;
-    }
     const WorldBuffer &buffer = layout.getBuffer(len.getBufferAttr().getAttr());
     options.innerCapacity += buffer.capacity;
     rewriter.setInsertionPoint(query);
@@ -24346,6 +24366,15 @@ static void fuseRuns(IRRewriter &rewriter, MutableArrayRef<RunOp> runs,
     // A loop that never runs in parallel visits the entities in the order
     // sends are combined in (see lowerQuery).
     LoopOptions here = sitedOptions(rewriter, loc, options, archetype);
+    // (Its turn is that of all the bodies in it. Only our own threads are
+    // told: they find out whether it pays. OpenMP's would share out more
+    // loops of a program unasked, which is a little faster on a quiet
+    // machine and three times slower beside other work: the warehouse of
+    // 100,000 robots 0.91 to 0.81 s, and 2.3 to 6.5 beside 12 busy
+    // processes.)
+    if (loopThreadsOwn)
+      for (auto [query, index] : bodies)
+        here.bodyWeight += extraWeight(query);
     bool sequentialOnly = options.directApplies &&
                           neverParallel(archetype, here, /*entityLocal=*/true);
     if (sequentialOnly)

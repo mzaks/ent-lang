@@ -7,8 +7,10 @@
 // light one, fused into the schedule: the heavy one's two runs are chosen
 // for many threads, the light ones not; what `spread` sends (4,096 values
 // a run) was combined one group after another, and is from now on. The
-// program says the same either way.
-// RUN: %ent build --parallel --trace %S/Inputs/tune.ent -o %t.traced
+// program says the same either way. (Traced with OpenMP's threads, which
+// go by those rules alone; our own would try the heavy loop on many by
+// themselves.)
+// RUN: %ent build --parallel --threads=openmp --trace %S/Inputs/tune.ent -o %t.traced
 // RUN: env ENT_TRACE=%t.json %t.traced > %t.one 2> %t.said
 // RUN: FileCheck %s --check-prefix=TRACED --input-file=%t.said
 // RUN: rm -rf %t.dir

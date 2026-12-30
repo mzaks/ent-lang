@@ -45,7 +45,10 @@ slower, with what the program does on one thread after it, and runs on
 the number that took least (where the loop is longer than 50
 microseconds, fewer are tried only if its work would not take twice as
 long on them); a loop over fewer than a million entities,
-from 2048 on, is tried as the plain loop too. `OMP_NUM_THREADS`,
+from 2048 on, is tried as the plain loop too. An entity whose body calls
+a C function, or has a loop in it, counts as 33 (and 32 more for each
+further one), as it has more to do: 200 entities with a long loop each
+are tried, 30 are not, and there `--tune` says it. `OMP_NUM_THREADS`,
 `OMP_PLACES` and `KMP_BLOCKTIME` are read as for OpenMP;
 `ENT_THREADS_SAY=1` says as the program ends how many loops ran on how
 many threads, and `ENT_THREADS_SAY=2` that of each loop, with its times; `ENT_THREADS_ARM=n` holds every loop to n.
