@@ -79,7 +79,7 @@ a CPU busy each:
 | cars on a ring road (`flow.ent`) | 520 | 319 | |
 | epidemic, 100,000 people | 350 | 281 | 691 |
 | pond (`tools/pages/posters/inside`) | 128 | 120 | 242 |
-| crowd, each with each (`examples/infer`) | 12,000 to 12,900 | 10,400 | |
+| crowd, each with each (`examples/infer`) | 12,900 (10,800 to 13,200) | 9,900 (9,500 to 10,100) | |
 | training a small network (`toy.ent`) | 406 | 418 | |
 | LJ melt, 100 steps | 184 | 195 | 471 |
 | bees, a year | 23 | 24 | |

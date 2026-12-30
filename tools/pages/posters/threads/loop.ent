@@ -6,7 +6,7 @@
 //   export ENT_CFLAGS=-march=native
 //   tools/ent build tools/pages/posters/threads/loop.ent -o one
 //   tools/ent build --parallel --threads=openmp tools/pages/posters/threads/loop.ent -o openmp
-//   tools/ent build --parallel --threads=ent tools/pages/posters/threads/loop.ent -o own
+//   tools/ent build --parallel tools/pages/posters/threads/loop.ent -o own
 import console
 import clock
 component Pos { x: f32, y: f32 }
