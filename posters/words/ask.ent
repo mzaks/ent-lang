@@ -1,0 +1,17 @@
+// Asking a million names, one after another and with an index.
+import clock
+import console
+
+component Person { n: i32, name: text[14] } capacity 1000000
+unique T { from: f64, all: f64 = 9.0, index: f64, found: i64, round: i32 }
+
+system fill() { for i in 0..1000000 { spawn { Person { n: i, name: "name {i}" } } } }
+system start() { T.from = wait_until(0.0) }
+system look() { for p: Person where p.name == "name 777777" { T.found += 1 } }
+system looked() { T.all = min(T.all, wait_until(0.0) - T.from) T.round += 1 }
+system say() { put("one question {T.all * 1000.0} ms, found {T.found}") }
+
+schedule set() { fill() }
+schedule once() { start() look() looked() }
+schedule done() { say() }
+main { set() loop { once() } until T.round >= 50 done() }

@@ -1,0 +1,19 @@
+// What the reader types, put into a text of six bytes and into one of any
+// length (the host is words.js).
+import text
+
+unique Typed: text[62]
+unique Tight: text[6]
+unique Loose: text
+unique Look { typed: i32, tight: i32, at: i32, loose_same: bool }
+
+system take() {
+  Loose = Typed
+  Tight = Loose
+  Look.typed = len(Loose)
+  Look.tight = len(Tight)
+  Look.at = find(Loose, "ü", 0)
+  Look.loose_same = Tight == Loose
+}
+
+schedule took() { take() }
