@@ -1,0 +1,53 @@
+// A small pond for a host (objects.js): twelve animals, of which any may
+// learn or forget something while the pond is running.
+import pond
+
+component Name { n: i32 } capacity 100
+unique Wish { who: i32 = -1, swims: bool, flies: bool }
+
+// What the page draws of each.
+component Card { of: entity, x: f32, left: f32, swims: bool, flies: bool } capacity 100
+
+system settle() {
+  for i in 0..12 {
+    let x = (i * 83 + 20) as f32
+    let speed = 0.25 * (i % 4 + 1) as f32
+    if i % 3 == 0 {
+      let fish = spawn { Name { n: i }, Place { x: x }, Energy { left: 100.0 }, Swims { speed: speed } }
+      spawn { Card { of: fish, x: x, left: 100.0, swims: true, flies: false } }
+    }
+    if i % 3 == 1 {
+      let bird = spawn { Name { n: i }, Place { x: x }, Energy { left: 100.0 }, Flies { speed: speed } }
+      spawn { Card { of: bird, x: x, left: 100.0, swims: false, flies: true } }
+    }
+    if i % 3 == 2 {
+      let duck =
+      spawn { Name { n: i }, Place { x: x }, Energy { left: 100.0 }, Swims { speed: speed }, Flies { speed: speed } }
+      spawn { Card { of: duck, x: x, left: 100.0, swims: true, flies: true } }
+    }
+  }
+}
+
+system learn() {
+  for e, n: Name where n.n == Wish.who {
+    if Wish.swims && !e.has(Swims) { e.add(Swims { speed: 0.5 }) }
+    if !Wish.swims && e.has(Swims) { e.remove(Swims) }
+    if Wish.flies && !e.has(Flies) { e.add(Flies { speed: 0.5 }) }
+    if !Wish.flies && e.has(Flies) { e.remove(Flies) }
+  }
+  Wish.who = -1
+}
+
+system look() {
+  for c: mut Card {
+    if let x = Place(c.of).x { c.x = x }
+    if let left = Energy(c.of).left { c.left = left }
+    c.swims = false
+    c.flies = false
+    if let speed = Swims(c.of).speed { c.swims = speed > 0.0 }
+    if let speed = Flies(c.of).speed { c.flies = speed > 0.0 }
+  }
+}
+
+schedule begin() { settle() }
+schedule frame() { learn() step() look() }
