@@ -30,27 +30,29 @@ most loops' time.
 
 ## Many threads: --parallel
 
-`--parallel --threads=ent` runs the loops on threads of the program's
-own (`devices/threads.c`) in place of the OpenMP runtime's
-(`--threads=openmp`, the default; `ENT_THREADS` chooses where the option
-is not given). The loops are the same ones and what the program computes
-is the same. A loop is cut in pieces; a thread takes the one it had the
+`--parallel` runs the loops on threads of the program's own
+(`devices/threads.c`); `--threads=openmp` takes the OpenMP runtime's in
+their place (`ENT_THREADS` chooses where the option is not given), which
+was the default until 30 December 2026. The loops are the same ones and
+what the program computes is the same. A loop is cut in pieces; a thread takes the one it had the
 last time, whose rows are often in its cache yet, and when it is free
 again whichever is left; the thread that began it never waits for another
-to arrive.
+to arrive. A loop of more than 200 microseconds is cut finer, eight pieces
+a thread, since cores are not all as fast nor all rows as much work.
 How many threads a loop gets is found as the program runs: each loop is
 timed on all its threads, then on 8, 4, 2 and 1 while fewer are not
 slower, with what the program does on one thread after it, and runs on
-the number that took least; a loop over fewer than a million entities,
+the number that took least (where the loop is longer than 50
+microseconds, fewer are tried only if its work would not take twice as
+long on them); a loop over fewer than a million entities,
 from 2048 on, is tried as the plain loop too. `OMP_NUM_THREADS`,
 `OMP_PLACES` and `KMP_BLOCKTIME` are read as for OpenMP;
 `ENT_THREADS_SAY=1` says as the program ends how many loops ran on how
-many threads, `ENT_THREADS_ARM=n` holds every loop to n.
+many threads, and `ENT_THREADS_SAY=2` that of each loop, with its times; `ENT_THREADS_ARM=n` holds every loop to n.
 
 The trying costs a program of few loop calls, and `--tune` takes it
 away: run with `ENT_THREADS_PROFILE=file`, the program writes there what
-each loop ran on most often, and `ent build --parallel --threads=ent
---tune file` gives each loop that number from its first call, nothing
+each loop ran on most often, and `ent build --parallel --tune file` gives each loop that number from its first call, nothing
 tried (`--tune` tells such a file from a trace by its first line). The
 profile is of that run: a program built from it chooses nothing, and
 built from the profile of another kind of run it may take up to twice as
@@ -59,7 +61,34 @@ long. The epidemic, a million people 100 days, `-march=native`: OpenMP
 maze of 39,600 memristor cells: the build for one core 10.5 s, OpenMP
 11.4, own threads 5.9, from their profile 5.9; Pac-Man's maze of 640
 cells, where there is little to share: one core 6.6 to 6.7 s, own
-threads 7.1 to 7.5, from their profile 6.6 to 6.8.
+threads 7.1 to 7.5, from their profile 6.6 to 6.8. (Measured before the
+changes of 30 December 2026.)
+
+Against OpenMP's, on a laptop with 12 cores (4 fast, 8 slower) and 24
+threads, 30 December 2026, medians of 3 to 11 runs, milliseconds; the
+last column with the program's own threads while 12 other processes keep
+a CPU busy each:
+
+| Program | OpenMP | own | own, busy machine |
+|---|---|---|---|
+| warehouse, 100,000 robots, 150 frames | 858 | 275 | 884 |
+| warehouse, 10,000 robots, 600 frames | 323 | 154 | 280 |
+| warehouse, 500 robots, 5,000 frames | 110 | 109 | |
+| dish of neurons, 1,024 | 624 | 102 | |
+| dish of neurons, 300 | 28 | 14 | 32 |
+| cars on a ring road (`flow.ent`) | 520 | 319 | |
+| epidemic, 100,000 people | 350 | 281 | 691 |
+| pond (`tools/pages/posters/inside`) | 128 | 120 | 242 |
+| crowd, each with each (`examples/infer`) | 12,000 to 12,900 | 10,400 | |
+| training a small network (`toy.ent`) | 406 | 418 | |
+| LJ melt, 100 steps | 184 | 195 | 471 |
+| bees, a year | 23 | 24 | |
+
+Where they are behind, it is by what the trying costs once, some
+milliseconds. OpenMP's threads wait for one another at the end of each
+loop, so where other programs run too, one without a core holds up all:
+the warehouse of 100,000 took 2,260 there, and the ring road was stopped
+after 5 seconds.
 
 ### What one thread does alone
 

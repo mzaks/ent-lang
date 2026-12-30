@@ -35,8 +35,8 @@ which is then one file to take along.
 `ent build --windows` makes
 the program for 64-bit Windows on Linux, an `.exe`, with llvm-mingw's
 clang (`x86_64-w64-mingw32-clang` on the PATH) and raylib built for
-Windows; with `--parallel` it needs llvm-mingw's `libomp.dll` next to
-it. `ent run --windows` starts it with Wine.
+Windows; with `--parallel --threads=openmp` it needs llvm-mingw's
+`libomp.dll` next to it. `ent run --windows` starts it with Wine.
 
 ## Web pages
 

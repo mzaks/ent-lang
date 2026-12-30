@@ -7,7 +7,7 @@ working on the compiler itself. How the packages of a release are made is in
 ## Build
 
 Requires Homebrew's `llvm@22` (tested with 22.1.8, which ships MLIR, FileCheck
-and `mlir-runner`), `libomp` for programs built with `--parallel`, and CMake. `lit` lives in a local venv.
+and `mlir-runner`), CMake, and `libomp` where programs are built with `--parallel --threads=openmp` (as some tests are). `lit` lives in a local venv.
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install lit

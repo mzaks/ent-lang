@@ -766,7 +766,8 @@ different archetypes share no columns. Two consequences the lowering uses:
   it, parallel loops pay off from about 2e5 entities in the fused example
   and 4e5 unfused (`bench/RESULTS.md`), and the default is not lowered
   yet. With threads of the program's own (`own-threads=1`, which
-  `tools/ent --threads=ent` passes with `parallel-min-entities=2048`)
+  `tools/ent` passes with `parallel-min-entities=2048`, but with
+  `--threads=openmp`)
   the program asks the threads above that number whether to
   (`ent_loop_many`, once for all the archetypes of a query), which they
   find by timing both ways.

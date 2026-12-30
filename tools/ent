@@ -64,7 +64,7 @@ A big program is optimised whole and then made into machine code in pieces,
 on a core each: one piece for every two megabytes of its LLVM IR, up to
 sixteen. ENT_PIECES says how many instead (1: all in one).
 
-With --parallel the program runs its systems on all cores (OpenMP): a
+With --parallel the program runs its systems on all cores: a
 thread on each CPU it may run on (`taskset` says which; each hardware
 thread of a core), bound to it, but for the others of the first one's
 core, where one waiting for work would slow the first, which runs what
@@ -78,7 +78,11 @@ after a short stretch on one core, and what the program does on one core
 for longer (drawing, say) has the machine to itself (on a Mac, and in
 a program with a window or the http device, it sleeps at once). OMP_NUM_THREADS,
 OMP_PLACES, OMP_PROC_BIND or KMP_AFFINITY, and KMP_BLOCKTIME or
-OMP_WAIT_POLICY, where the program runs, say otherwise. A loop runs on many threads from a million entities on (fewer
+OMP_WAIT_POLICY, where the program runs, say otherwise. The threads are
+ent's own (devices/threads.c): of a loop over 2048 entities or more they
+find out, as the program runs, on how many of them it is done soonest.
+--threads=openmp takes the OpenMP runtime's instead; there
+a loop runs on many threads from a million entities on (fewer
 where its body calls out or has a loop of a count known as it runs, or loops
 over other entities or over the rows of a buffer, so many times fewer), and the events a reactive one walks from 16384
 on; what was sent from loops in its body may be combined on many threads
@@ -531,7 +535,7 @@ def cache_key(arguments):
     if arguments.tuned_threads is not None:
         if not (arguments.parallel and arguments.threads == "ent"):
             sys.exit("ent: --tune with a threads profile: only with "
-                     "--parallel --threads=ent")
+                     "--parallel, and not with --threads=openmp")
         arguments.tune = None
     if arguments.profile:
         for path in profiles(arguments.profile):
@@ -2040,16 +2044,19 @@ def build(arguments, output, directory):
                                            for prefix in homebrew())
                      if os.path.isfile(os.path.join(folder, runtime))]
             if not apart:
-                sys.exit("ent: --parallel needs OpenMP: 'brew install libomp', "
-                         "or build with --threads=ent")
+                sys.exit("ent: --threads=openmp needs OpenMP: 'brew install "
+                         "libomp', or build without it")
             library = apart[0]
         link = [os.path.join(library, runtime), "-Wl,-rpath," + library]
-        # (--threads=ent: devices/threads.c in OpenMP's place, which
+        # (Unless --threads=openmp: devices/threads.c in its place, which
         # defines what the program calls of it.)
         if arguments.threads == "ent":
             link = ["-lpthread"]
-        # (For Windows, MinGW's: llvm-mingw has one.)
-        if arguments.windows:
+        # (For Windows, MinGW's: llvm-mingw has one. And its threads in the
+        # program itself, no .dll to take along.)
+        if arguments.windows and arguments.threads == "ent":
+            link = ["-Wl,-Bstatic", "-lpthread", "-Wl,-Bdynamic"]
+        elif arguments.windows:
             link = ["-lomp"]
 
     files, assets = made_of(arguments)
@@ -3913,7 +3920,7 @@ def test_sources(argv, driver):
     parser.add_argument("--no-cache", action="store_true",
                         help="build anew, and keep nothing of it")
     parser.add_argument("--parallel", action="store_true", help="enable parallel systems within each test")
-    parser.add_argument("--threads", choices=["openmp", "ent"], default=os.environ.get("ENT_THREADS", "openmp"))
+    parser.add_argument("--threads", choices=["ent", "openmp"], default=os.environ.get("ENT_THREADS", "ent"))
     options = parser.parse_args(argv)
     options.step = options.step or options.step_into or bool(options.breakpoints)
     options.debug = options.debug or options.step
@@ -4134,14 +4141,14 @@ def program_parser():
                         help="a directory to find imported modules in")
     parser.add_argument("--parallel", action="store_true",
                         help="stage and fuse systems and run them on all "
-                        "cores (OpenMP)")
-    parser.add_argument("--threads", choices=["openmp", "ent"],
-                        default=os.environ.get("ENT_THREADS", "openmp"),
+                        "cores")
+    parser.add_argument("--threads", choices=["ent", "openmp"],
+                        default=os.environ.get("ENT_THREADS", "ent"),
                         help="whose threads run a --parallel program's "
-                        "loops: OpenMP's (the default) or ent's own "
-                        "(devices/threads.c: pieces taken by whichever "
-                        "thread is free, as many threads a loop as its "
-                        "work measured as it runs is worth)")
+                        "loops: ent's own (the default; devices/threads.c: "
+                        "pieces taken by whichever thread is free, as many "
+                        "threads a loop as its work measured as it runs is "
+                        "worth) or OpenMP's")
     parser.add_argument("--gpu", action="store_true",
                         help="run the `for`s of `gpu system`s on the "
                         "machine's NVIDIA GPU")

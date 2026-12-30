@@ -3324,7 +3324,7 @@ declared each before the first code after its component; what the program does i
 index (docs/indexes.md, step 12). Built with `--tune trace.json` (a
 trace of a run built with `--trace`), only the `for`s whose loops took
 at least 1% of the traced run are named, each with how long they took. (With
-`--threads=ent`, `--tune` also takes what a run wrote of its loops'
+`--parallel`, `--tune` also takes what a run wrote of its loops'
 threads, `ENT_THREADS_PROFILE=file`: see performance.md. That names no
 indexes.)
 

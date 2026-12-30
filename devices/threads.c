@@ -1,4 +1,5 @@
-// The threads of a program built with --parallel --threads=ent: what the
+// The threads of a program built with --parallel (and not with
+// --threads=openmp): what the
 // compiled program calls for a loop on many threads (the OpenMP runtime's
 // entry points, which the compiler's lowering still names), done by a pool
 // of our own in place of libomp.
@@ -8,7 +9,10 @@
 // A parallel loop is cut in pieces (as many as threads are asked to it),
 // and a piece is not any thread's: a thread takes the one of its own number
 // first, if it is still there (the rows it had the last time, which are
-// often in its cache yet), and then whichever is left.
+// often in its cache yet), and then whichever is left. A loop that takes
+// long is cut finer, several pieces a thread, next to each other: cores
+// are not all as fast, nor are all rows as much work, and a thread that
+// is done with its own takes what is left of the others'.
 // The thread that began the loop takes pieces at once and never waits for
 // another to arrive; when no piece is left it waits only for those being
 // worked on. So a loop of a few microseconds is done by the one thread
@@ -50,6 +54,11 @@
 #ifdef __linux__
 #include <sched.h>
 #endif
+#ifdef _WIN32
+#include <malloc.h>
+#else
+#include <unistd.h>
+#endif
 #if defined(__x86_64__) || defined(__i386__)
 #include <immintrin.h>
 #define ENT_PAUSE() _mm_pause()
@@ -64,6 +73,10 @@ typedef void (*ent_micro)(int32_t *, int32_t *, void *);
 #define ENT_THREADS_MOST 1024
 #define ENT_LOOPS 4
 #define ENT_SITES 4096
+// (A loop that took so many microseconds the last times is cut in so many
+// pieces a thread.)
+#define ENT_LONG 200
+#define ENT_FINER 8
 
 static int64_t ent_clock(void) {
   struct timespec now;
@@ -73,14 +86,32 @@ static int64_t ent_clock(void) {
 // The time, in ticks: the processor's count where it has one (a loop is
 // timed twice each time it runs, and the clock takes three times as
 // long to read), nanoseconds otherwise; ent_ticks_ms of them a
-// millisecond, measured as the threads start.
-static int64_t ent_ticks_ms = 1000000;
+// millisecond: about, as the threads start, and measured once the program
+// has run for two milliseconds more (ent_ticks_measured).
+#if defined(__x86_64__)
+static _Atomic int64_t ent_ticks_ms = 3000000;
+#else
+static _Atomic int64_t ent_ticks_ms = 1000000;
+#endif
 static int64_t ent_now(void) {
 #if defined(__x86_64__)
   return (int64_t)__rdtsc();
 #else
   return ent_clock();
 #endif
+}
+
+static int64_t ent_first_clock, ent_first_ticks;
+static int ent_measured = 0;
+static void ent_ticks_measured(void) {
+#if defined(__x86_64__)
+  if (ent_measured) return;
+  int64_t clock = ent_clock() - ent_first_clock;
+  if (clock < 2000000) return;
+  int64_t ticks = (int64_t)((double)(ent_now() - ent_first_ticks) * 1e6 / clock);
+  atomic_store(&ent_ticks_ms, ticks < 1 ? 1 : ticks);
+#endif
+  ent_measured = 1;
 }
 
 // The loop being run on many threads: one at a time. `epoch` is odd while
@@ -90,7 +121,7 @@ static int64_t ent_now(void) {
 typedef struct {
   _Alignas(64) _Atomic uint64_t epoch;
   _Atomic int32_t asked;       // threads asked to it (workers below this)
-  int32_t pieces;
+  int32_t pieces, each;        // so many, and how many of them a thread's
   ent_micro body;
   void *given;
   _Alignas(64) _Atomic int32_t next;  // the next piece to look at
@@ -192,10 +223,11 @@ static ent_site *ent_site_of(ent_micro body) {
 // with another epoch they would look free.)
 static void ent_pieces_taken(ent_region *region, uint64_t epoch) {
   ent_at before = ent_mine;
-  for (int own = 1;; own = 0) {
-    int32_t piece = own ? before.number : atomic_fetch_add(&region->next, 1);
+  for (int32_t own = 0;; own++) {
+    int32_t piece = own < region->each ? before.number * region->each + own
+                                       : atomic_fetch_add(&region->next, 1);
     if (piece >= region->pieces) {
-      if (own) continue;
+      if (own < region->each) continue;
       break;
     }
     _Atomic uint64_t *taken = &ent_taken[piece].epoch;
@@ -227,7 +259,14 @@ static void *ent_worker(void *given) {
       if (number < atomic_load(&region->asked)) {
         atomic_fetch_add(&region->inside, 1);
         if (atomic_load(&region->epoch) == epoch) ent_pieces_taken(region, epoch);
-        atomic_fetch_sub(&region->inside, 1);
+        // (The last one out wakes the one that began the loop, if it
+        // went to sleep over it.)
+        if (atomic_fetch_sub(&region->inside, 1) == 1 &&
+            atomic_load(&ent_beds[0].asleep)) {
+          pthread_mutex_lock(&ent_beds[0].lock);
+          pthread_cond_signal(&ent_beds[0].woken);
+          pthread_mutex_unlock(&ent_beds[0].lock);
+        }
         idle_since = ent_now();
         turns = 0;
         continue;
@@ -288,6 +327,7 @@ static void ent_threads_written(void) {
 
 static void ent_threads_said(void) {
   if (!ent_say) return;
+  ent_ticks_measured();
   int64_t on[ENT_ARMS] = {0}, spent[ENT_ARMS] = {0};
   for (int at = 0; at < ENT_SITES; at++)
     for (int arm = 0; ent_sites[at].body && arm < ent_arm_count; arm++) {
@@ -299,35 +339,52 @@ static void ent_threads_said(void) {
     fprintf(stderr, "%s on %d: %lld (%.3f s)", arm ? "," : "", ent_arms[arm],
             (long long)on[arm], spent[arm] / 1e3 / ent_ticks_ms);
   fprintf(stderr, "\n");
+  // (ENT_THREADS_SAY=2: and each loop, how often it ran on each number and
+  // how long it takes there, microseconds.)
+  if (ent_say < 2) return;
+  for (int at = 0; at < ENT_SITES; at++) {
+    const ent_site *site = &ent_sites[at];
+    if (!site->body) continue;
+    int64_t all = 0;
+    for (int arm = 0; arm < ent_arm_count; arm++) all += site->spent[arm];
+    if (all < ent_ticks_ms) continue;
+    fprintf(stderr, "ent threads: loop %lld, %.2f ms:",
+            (uintptr_t)site->body & 1 ? (long long)((uintptr_t)site->body / 2) : -1ll,
+            (double)all / ent_ticks_ms);
+    for (int arm = 0; arm < ent_arm_count; arm++)
+      if (site->tried[arm])
+        fprintf(stderr, "  %d%s %lldx %.1f", ent_arms[arm],
+                site->chosen == arm + 1 ? "*" : "", (long long)site->tried[arm],
+                site->took[arm] * 1e3 / ent_ticks_ms);
+    fprintf(stderr, "\n");
+  }
 }
 
 static void ent_threads_started(void) {
-#if defined(__x86_64__)
-  {
-    int64_t clock = ent_clock(), ticks = ent_now();
-    while (ent_clock() - clock < 2000000) ENT_PAUSE();
-    ent_ticks_ms = (ent_now() - ticks) * 1000000 / (ent_clock() - clock);
-    if (ent_ticks_ms < 1) ent_ticks_ms = 1;
-  }
-#endif
+  ent_first_clock = ent_clock();
+  ent_first_ticks = ent_now();
   const char *said = getenv("OMP_NUM_THREADS");
   int count = ent_threads_set ? ent_threads_set : said ? atoi(said) : 0;
   if (count <= 0) {
 #ifdef __linux__
     cpu_set_t mask;
     count = sched_getaffinity(0, sizeof mask, &mask) == 0 ? CPU_COUNT(&mask) : 1;
+#elif defined(_WIN32)
+    count = pthread_num_processors_np();
 #else
-    count = 4;
+    count = (int)sysconf(_SC_NPROCESSORS_ONLN);
 #endif
+    if (count < 1) count = 1;
   }
   if (count > ENT_THREADS_MOST) count = ENT_THREADS_MOST;
   const char *wait = getenv("KMP_BLOCKTIME");
   if (getenv("OMP_WAIT_POLICY") && !strcmp(getenv("OMP_WAIT_POLICY"), "passive"))
     ent_blocktime = 0;
   else if (wait)
-    ent_blocktime = !strcmp(wait, "infinite") ? INT64_MAX / 2 / ent_ticks_ms
+    ent_blocktime = !strcmp(wait, "infinite") ? INT64_MAX / 100000000
                                               : (int64_t)atoi(wait);
-  ent_say = getenv("ENT_THREADS_SAY") != 0;
+  ent_say = getenv("ENT_THREADS_SAY") ? 1 : 0;
+  if (ent_say && atoi(getenv("ENT_THREADS_SAY")) == 2) ent_say = 2;
   if (getenv("ENT_THREADS_FLIP"))
     sscanf(getenv("ENT_THREADS_FLIP"), "%d,%d,%d", &ent_flip, &ent_flip_of,
            &ent_flip_is);
@@ -344,7 +401,11 @@ static void ent_threads_started(void) {
       if (*at == '{') cpus[known++] = atoi(at + 1);
   }
   ent_threads = count;
+#ifdef _WIN32
+  ent_beds = _aligned_malloc((size_t)count * sizeof(ent_bed), 64);
+#else
   ent_beds = aligned_alloc(64, (size_t)count * sizeof(ent_bed));
+#endif
   for (int number = 0; number < count; number++) {
     pthread_mutex_init(&ent_beds[number].lock, 0);
     pthread_cond_init(&ent_beds[number].woken, 0);
@@ -393,6 +454,7 @@ static void ent_threads_started(void) {
 // what the program did on one thread after it, which is slower where the
 // loop's rows are left in other cores' caches.)
 static void ent_before_noted(int64_t now) {
+  ent_ticks_measured();
   if (!ent_before) return;
   ent_site *site = ent_before;
   int arm = ent_before_arm;
@@ -400,9 +462,12 @@ static void ent_before_noted(int64_t now) {
   // (A time can only be longer than what the loop takes, the machine
   // doing something else meanwhile, and the first on all threads has
   // their waking in it: the second replaces the first where it is less,
-  // one below what is known counts for half, one above for an eighth.)
+  // one below what is known counts for half, one above for an eighth. But
+  // what is known from long ago says nothing of the loop as it is now:
+  // the new time replaces it, or it would go on looking good, and new.)
   int64_t known = site->took[arm];
-  site->took[arm] = !site->tried[arm]                          ? took
+  int old = site->tried[arm] && site->calls - site->when[arm] > 16;
+  site->took[arm] = !site->tried[arm] || old                   ? took
                     : site->tried[arm] == 1 && took < known    ? took
                     : took < known                             ? (known + took) / 2
                                                                : (known * 7 + took) / 8;
@@ -433,6 +498,9 @@ static int ent_arm_of(ent_site *site) {
     if (site->tried[at] && (best < 0 || site->took[at] < site->took[best]))
       best = at;
   if (best < 0) return arm;
+  // (All threads once more, the first time having had their waking in it:
+  // before fewer are tried, which would look good beside that.)
+  if (site->tried[ent_arm_count - 1] == 1 && site->calls == 1) return arm;
   // (Another number than the one it runs on only where that takes a tenth
   // less: what is within that is the times' noise, a loop's work not
   // being the same each time.)
@@ -444,34 +512,32 @@ static int ent_arm_of(ent_site *site) {
       // (And only by a time as new as its own: a loop whose work grows
       // as the program runs took less on any number it was tried on
       // long ago. An old time that looks better is taken anew, after 16
-      // calls the first time and twice as many each time after.)
+      // calls the first time and twice as many each time after, up to
+      // 256, until it was better.)
       if (!site->wait[best]) site->wait[best] = 16;
       if (site->calls - site->when[best] >= site->wait[best]) {
-        site->wait[best] *= 2;
+        if (site->wait[best] < 256) site->wait[best] *= 2;
         return best;
       }
       best = held;
     }
   }
+  if (best != held) site->wait[best] = 0;
   site->chosen = best + 1;
   arm = best;
   // (From all down, each once, as long as the one before was not slower
   // than the best by a tenth: a loop that wants all its threads is not
   // tried on one. And not where the loop's work on so few would take
-  // many times as long, for a loop of some length.)
+  // twice as long, for a loop of more than 50 microseconds.)
   for (int at = ent_arm_count - 2; at >= 0 && site->tried[at + 1]; at--) {
     if (site->took[at + 1] > site->took[best] + site->took[best] / 10) break;
     if (!site->tried[at]) {
-      if (site->took[best] < 20 * ent_ticks_ms ||
-          site->work / ent_arms[at] < 4 * site->took[best])
+      if (site->took[best] < ent_ticks_ms / 20 ||
+          site->work / ent_arms[at] < 2 * site->took[best])
         return at;
       break;
     }
   }
-  // (All threads once more, the first time having had their waking in
-  // it.)
-  if (site->tried[ent_arm_count - 1] == 1 && best != ent_arm_count - 1)
-    return ent_arm_count - 1;
   // (Another number now and then, since loops change: every 64th time at
   // first, every 1024th once the loop has run some thousand times; of a
   // loop of more than 50 microseconds only one its work would not take
@@ -585,7 +651,12 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
     ent_region *region = &ent_shared_region;
     region->body = micro;
     region->given = given;
-    region->pieces = asked;
+    // (Finer where the loop took more than ENT_LONG.)
+    const ent_site *known = site ? site : ent_before;
+    int64_t took = known && known->tried[arm] ? known->took[arm] : 0;
+    region->each = took * 1000 > ENT_LONG * ent_ticks_ms ? ENT_FINER : 1;
+    if (asked * region->each > ENT_THREADS_MOST) region->each = 1;
+    region->pieces = asked * region->each;
     atomic_store(&region->next, 0);
     atomic_store(&region->work, 0);
     for (int loop = 0; loop < ENT_LOOPS; loop++)
@@ -603,7 +674,23 @@ void __kmpc_fork_call(void *where, int32_t count, void *body, ...) {
       }
     ent_pieces_taken(region, epoch);
     atomic_store(&region->epoch, epoch + 1);
-    while (atomic_load(&region->inside) > 0) ENT_PAUSE();
+    // (Asleep where the others take long yet: a core that only waits
+    // takes power the others could use.)
+    int64_t since = ent_now(), patience = ent_blocktime * ent_ticks_ms;
+    if (patience < ent_ticks_ms / 20) patience = ent_ticks_ms / 20;
+    for (int turns = 0; atomic_load(&region->inside) > 0;) {
+      ENT_PAUSE();
+      if (++turns < 64) continue;
+      turns = 0;
+      if (ent_now() - since < patience) continue;
+      ent_bed *bed = &ent_beds[0];
+      pthread_mutex_lock(&bed->lock);
+      atomic_store(&bed->asleep, 1);
+      while (atomic_load(&region->inside) > 0)
+        pthread_cond_wait(&bed->woken, &bed->lock);
+      atomic_store(&bed->asleep, 0);
+      pthread_mutex_unlock(&bed->lock);
+    }
     work = atomic_load(&region->work);
   }
   if (site) {

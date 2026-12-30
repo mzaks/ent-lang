@@ -104,6 +104,6 @@ editing the file. Run `ent run` to see your changes.
 Use `ent build -o demo` to keep the executable or `ent map --no-window` to
 write a world map. You can also pass a filename to these commands.
 
-For parallel builds, `--parallel --threads=ent` avoids a runtime dependency
-on the SDK's OpenMP library. Rebuild default OpenMP programs after moving
-the SDK. Cross-compilation, GPU support and profiling need additional tools.
+Programs built with `--parallel` need nothing of the SDK where they run.
+Those built with `--parallel --threads=openmp` use its OpenMP library:
+rebuild them after moving the SDK. Cross-compilation, GPU support and profiling need additional tools.
