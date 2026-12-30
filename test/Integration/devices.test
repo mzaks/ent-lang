@@ -22,7 +22,7 @@
 
 // For all the cores, the program says how long a thread without work
 // waits before it sleeps (unless the environment says).
-// RUN: %ent build --parallel %S/Inputs/devices.ent -o %t.par.exe --keep %t.par
+// RUN: %ent build --parallel --threads=ent %S/Inputs/devices.ent -o %t.par.exe --keep %t.par
 // RUN: FileCheck %s --check-prefix=WAIT --input-file=%t.par/ent_folders.c
 // WAIT: ent_threads_wait
 // WAIT-NEXT: #if defined(__APPLE__)
