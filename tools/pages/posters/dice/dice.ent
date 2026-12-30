@@ -1,0 +1,56 @@
+// Players throw dice, round after round. `pass_round` has one die for all,
+// which remembers where it is. `throw_alone` works out every throw from who
+// throws and when. `place` says whose turn it is, `more` who throws twice.
+import wyhash
+
+unique Game { seed: u64 = 2026, round: i32 }
+unique Die { state: u64 = 2026 }
+
+component Player { n: i32, place: i32, more: bool } capacity 1000000
+component Shared { face: i32, points: i32 } capacity 1000000
+component Own { face: i32, points: i32 } capacity 1000000
+
+fn face(bits: u64) -> i32 {
+  let (hi, lo) = mul_wide(bits, 6)
+  hi as i32 + 1
+}
+
+system pass_round() {
+  for p: Player, s: mut Shared in turn by p.place {
+    s.face = face(wyrand(Die.state, 0))
+    Die.state += 0x2d358dccaa6c78a5
+    if p.more {
+      s.face = face(wyrand(Die.state, 0))
+      Die.state += 0x2d358dccaa6c78a5
+    }
+    s.points += s.face
+  }
+}
+
+gpu system throw_alone() {
+  let now = wyhash64(Game.seed, Game.round as u64)
+  for p: Player, o: mut Own {
+    let key = wyhash64(now, p.n as u64)
+    o.face = wyrand_below(key, 0, 6) as i32 + 1
+    if p.more { o.face = wyrand_below(key, 1, 6) as i32 + 1 }
+    o.points += o.face
+  }
+}
+
+system next() { Game.round += 1 }
+
+schedule round() { pass_round() throw_alone() next() }
+
+unique Table { players: i32 = 24 }
+
+system sit() {
+  for i in 0..Table.players {
+    spawn {
+      Player { n: i, place: i, more: false },
+      Shared { face: 0, points: 0 },
+      Own { face: 0, points: 0 },
+    }
+  }
+}
+
+schedule seat() { sit() }
