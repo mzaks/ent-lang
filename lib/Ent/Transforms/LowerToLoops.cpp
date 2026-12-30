@@ -9031,6 +9031,146 @@ static void carryCellsThrough(IRRewriter &rewriter, Block &block,
   }
 }
 
+/// A fraction as a whole number of its bits whose order as a signed number
+/// is IEEE-754's (orderedBits), so -0 is just under +0; a NaN the least
+/// there is where the least is kept (`rule` "min"), else the greatest, so
+/// that it is kept, as IEEE-754 minimum and maximum keep one. (The NaN is
+/// chosen before the bits are put in order: chosen after, LLVM takes the
+/// choice out of the maximum this goes into, which it then no longer knows
+/// for one, and does not take many at once.)
+static Value fractionKey(IRRewriter &rewriter, Location loc, Value value,
+                         StringRef rule) {
+  unsigned width = value.getType().getIntOrFloatBitWidth();
+  Type whole = rewriter.getIntegerType(width);
+  Value bits = arith::BitcastOp::create(rewriter, loc, whole, value);
+  Value nan = arith::CmpFOp::create(rewriter, loc, arith::CmpFPredicate::UNO,
+                                    value, value);
+  // (All ones are the least in order, all but the sign the greatest.)
+  Value extreme = arith::ConstantOp::create(
+      rewriter, loc, whole,
+      rewriter.getIntegerAttr(whole, rule == "min"
+                                         ? APInt::getAllOnes(width)
+                                         : APInt::getSignedMaxValue(width)));
+  return orderedBits(
+      rewriter, loc,
+      arith::SelectOp::create(rewriter, loc, nan, extreme, bits));
+}
+
+/// The fraction of `type` whose key (fractionKey) is `key`.
+static Value fractionOfKey(IRRewriter &rewriter, Location loc, Value key,
+                           Type type) {
+  unsigned width = type.getIntOrFloatBitWidth();
+  Type whole = key.getType();
+  Value rest = arith::ConstantOp::create(
+      rewriter, loc, whole,
+      rewriter.getIntegerAttr(whole, APInt::getSignedMaxValue(width)));
+  Value negative = arith::CmpIOp::create(
+      rewriter, loc, arith::CmpIPredicate::slt, key,
+      arith::ConstantOp::create(rewriter, loc, whole,
+                                rewriter.getIntegerAttr(whole, 0)));
+  Value bits = arith::SelectOp::create(
+      rewriter, loc, negative, arith::XOrIOp::create(rewriter, loc, key, rest),
+      key);
+  return arith::BitcastOp::create(rewriter, loc, type, bits);
+}
+
+/// Where all that reaches the fraction `cell` in `body` is one rule's
+/// combine (combine: a load, IEEE-754's maximum or minimum, a NaN as the
+/// one NaN, a store): the rule, "max" or "min"; else nothing.
+static StringRef extremeOnly(Block &body, Value cell) {
+  if (!isa<FloatType>(cast<MemRefType>(cell.getType()).getElementType()))
+    return "";
+  StringRef rule;
+  unsigned loads = 0, stores = 0;
+  WalkResult result = body.walk([&](Operation *op) {
+    if (auto store = dyn_cast<memref::StoreOp>(op);
+        store && store.getMemref() == cell) {
+      ++stores;
+      return WalkResult::advance();
+    }
+    auto load = dyn_cast<memref::LoadOp>(op);
+    if (!load || load.getMemref() != cell)
+      return WalkResult::advance();
+    ++loads;
+    if (!load->hasOneUse())
+      return WalkResult::interrupt();
+    Operation *most = *load->user_begin();
+    StringRef here = isa<arith::MaximumFOp>(most)   ? "max"
+                     : isa<arith::MinimumFOp>(most) ? "min"
+                                                    : "";
+    if (here.empty() || (!rule.empty() && rule != here))
+      return WalkResult::interrupt();
+    rule = here;
+    // (Its one other use is the comparison that finds a NaN.)
+    arith::SelectOp chosen;
+    for (Operation *user : most->getUsers()) {
+      if (auto select = dyn_cast<arith::SelectOp>(user)) {
+        if (chosen && chosen != select)
+          return WalkResult::interrupt();
+        chosen = select;
+      } else if (auto compare = dyn_cast<arith::CmpFOp>(user);
+                 !compare || !compare->hasOneUse() ||
+                 compare.getPredicate() != arith::CmpFPredicate::UNO) {
+        return WalkResult::interrupt();
+      }
+    }
+    if (!chosen || !chosen->hasOneUse() ||
+        chosen.getFalseValue() != most->getResult(0))
+      return WalkResult::interrupt();
+    auto nan = chosen.getTrueValue().getDefiningOp<arith::ConstantOp>();
+    auto compare = chosen.getCondition().getDefiningOp<arith::CmpFOp>();
+    auto number = nan ? dyn_cast<FloatAttr>(nan.getValue()) : FloatAttr();
+    if (!number || !number.getValue().isNaN() || !compare ||
+        compare.getLhs() != most->getResult(0) ||
+        compare.getRhs() != most->getResult(0))
+      return WalkResult::interrupt();
+    auto store = dyn_cast<memref::StoreOp>(*chosen->user_begin());
+    if (!store || store.getMemref() != cell ||
+        store.getValueToStore() != chosen.getResult() ||
+        store->getBlock() != load->getBlock())
+      return WalkResult::interrupt();
+    return WalkResult::advance();
+  });
+  // (Each store is then the one of a load's combine.)
+  return result.wasInterrupted() || loads != stores ? StringRef() : rule;
+}
+
+/// Have the combines of `body` into the fraction `cell` (extremeOnly) go
+/// into `keys` instead, a cell of whole numbers in the same order
+/// (fractionKey).
+static void combineAsKeys(IRRewriter &rewriter, Block &body, Value cell,
+                          Value keys, StringRef rule) {
+  SmallVector<memref::LoadOp> loads;
+  body.walk([&](memref::LoadOp load) {
+    if (load.getMemref() == cell)
+      loads.push_back(load);
+  });
+  for (memref::LoadOp load : loads) {
+    Operation *most = *load->user_begin();
+    Value given = most->getOperand(most->getOperand(0) == load.getResult());
+    arith::SelectOp chosen;
+    for (Operation *user : most->getUsers())
+      if (auto select = dyn_cast<arith::SelectOp>(user))
+        chosen = select;
+    Operation *compare = chosen.getCondition().getDefiningOp();
+    auto store = cast<memref::StoreOp>(*chosen->user_begin());
+    Location loc = store.getLoc();
+    rewriter.setInsertionPoint(store);
+    Value old =
+        memref::LoadOp::create(rewriter, loc, keys, load.getIndices());
+    Value key = fractionKey(rewriter, loc, given, rule);
+    Value kept = rule == "min"
+                     ? arith::MinSIOp::create(rewriter, loc, old, key)
+                           .getResult()
+                     : arith::MaxSIOp::create(rewriter, loc, old, key)
+                           .getResult();
+    memref::StoreOp::create(rewriter, loc, kept, keys, store.getIndices());
+    for (Operation *op : {store.getOperation(), chosen.getOperation(),
+                          compare, most, load.getOperation()})
+      rewriter.eraseOp(op);
+  }
+}
+
 /// Keep the resource cells that directly combined accumulates write in
 /// registers across the entity loop `loop`: load each once before it, carry
 /// it through the loop as a value and store it once after (unchanged if no
@@ -9041,6 +9181,11 @@ static void carryCellsThrough(IRRewriter &rewriter, Block &block,
 /// LLVM cannot tell its store from the columns', all views of the arena,
 /// so it kept the loop scalar and branching. A cell accessed inside other
 /// regions than `scf.if`, or at another index than 0, stays in memory.
+///
+/// The least or the greatest of fractions goes round as a whole number in
+/// the same order (fractionKey), as reduceCells has it for threads: LLVM
+/// takes many of those at once, but not IEEE-754's maximum, with a NaN
+/// made the one NaN, of one entity after another.
 static scf::ForOp carryCells(IRRewriter &rewriter, scf::ForOp loop,
                              SmallVector<Value> cells) {
   llvm::erase_if(cells, [&](Value cell) {
@@ -9073,10 +9218,23 @@ static scf::ForOp carryCells(IRRewriter &rewriter, scf::ForOp loop,
   Location loc = loop.getLoc();
   rewriter.setInsertionPoint(loop);
   Value zero = arith::ConstantIndexOp::create(rewriter, loc, 0);
-  SmallVector<Value> inits;
-  for (Value cell : cells)
-    inits.push_back(
-        memref::LoadOp::create(rewriter, loc, cell, ValueRange{zero}));
+  SmallVector<Value> inits, fields(cells);
+  SmallVector<StringRef> extremes;
+  for (Value &cell : cells) {
+    Value now = memref::LoadOp::create(rewriter, loc, cell, ValueRange{zero});
+    StringRef rule = extremeOnly(*loop.getBody(), cell);
+    extremes.push_back(rule);
+    if (!rule.empty()) {
+      now = fractionKey(rewriter, loc, now, rule);
+      // (A cell in name only: carried, it is neither read nor written.)
+      Value keys = memref::AllocaOp::create(
+          rewriter, loc, MemRefType::get({1}, now.getType()));
+      combineAsKeys(rewriter, *loop.getBody(), cell, keys, rule);
+      rewriter.setInsertionPoint(loop);
+      cell = keys;
+    }
+    inits.push_back(now);
+  }
   auto carrying = scf::ForOp::create(rewriter, loc, loop.getLowerBound(),
                                      loop.getUpperBound(), loop.getStep(),
                                      inits);
@@ -9100,9 +9258,17 @@ static scf::ForOp carryCells(IRRewriter &rewriter, scf::ForOp loop,
   rewriter.replaceOpWithNewOp<scf::YieldOp>(yield, state.values);
   rewriter.replaceOp(loop, ValueRange{});
   rewriter.setInsertionPointAfter(carrying);
-  for (auto [i, cell] : llvm::enumerate(cells))
-    memref::StoreOp::create(rewriter, loc, carrying.getResult(i), cell,
-                            ValueRange{zero});
+  for (auto [i, field] : llvm::enumerate(fields)) {
+    Value result = carrying.getResult(i);
+    if (!extremes[i].empty()) {
+      result = oneNaN(
+          rewriter, loc,
+          fractionOfKey(rewriter, loc, result,
+                        cast<MemRefType>(field.getType()).getElementType()));
+      rewriter.eraseOp(cells[i].getDefiningOp());
+    }
+    memref::StoreOp::create(rewriter, loc, result, field, ValueRange{zero});
+  }
   return carrying;
 }
 
@@ -9134,54 +9300,6 @@ static Value neutralOf(IRRewriter &rewriter, Location loc, StringRef rule,
     value = APInt::getSignedMinValue(width);
   return arith::ConstantOp::create(rewriter, loc, type,
                                    rewriter.getIntegerAttr(type, value));
-}
-
-/// A fraction as a whole number of its bits whose order as a signed number
-/// is IEEE-754's: the negative ones' bits but the sign turned over, so -0
-/// is just under +0; a NaN the least there is where the least is kept
-/// (`rule` "min"), else the greatest, so that it is kept, as IEEE-754
-/// minimum and maximum keep one.
-static Value fractionKey(IRRewriter &rewriter, Location loc, Value value,
-                         StringRef rule) {
-  unsigned width = value.getType().getIntOrFloatBitWidth();
-  Type whole = rewriter.getIntegerType(width);
-  Value bits = arith::BitcastOp::create(rewriter, loc, whole, value);
-  Value rest = arith::ConstantOp::create(
-      rewriter, loc, whole,
-      rewriter.getIntegerAttr(whole, APInt::getSignedMaxValue(width)));
-  Value negative = arith::CmpIOp::create(
-      rewriter, loc, arith::CmpIPredicate::slt, bits,
-      arith::ConstantOp::create(rewriter, loc, whole,
-                                rewriter.getIntegerAttr(whole, 0)));
-  Value key = arith::SelectOp::create(
-      rewriter, loc, negative, arith::XOrIOp::create(rewriter, loc, bits, rest),
-      bits);
-  Value nan = arith::CmpFOp::create(rewriter, loc, arith::CmpFPredicate::UNO,
-                                    value, value);
-  Value extreme = arith::ConstantOp::create(
-      rewriter, loc, whole,
-      rewriter.getIntegerAttr(whole, rule == "min"
-                                         ? APInt::getSignedMinValue(width)
-                                         : APInt::getSignedMaxValue(width)));
-  return arith::SelectOp::create(rewriter, loc, nan, extreme, key);
-}
-
-/// The fraction of `type` whose key (fractionKey) is `key`.
-static Value fractionOfKey(IRRewriter &rewriter, Location loc, Value key,
-                           Type type) {
-  unsigned width = type.getIntOrFloatBitWidth();
-  Type whole = key.getType();
-  Value rest = arith::ConstantOp::create(
-      rewriter, loc, whole,
-      rewriter.getIntegerAttr(whole, APInt::getSignedMaxValue(width)));
-  Value negative = arith::CmpIOp::create(
-      rewriter, loc, arith::CmpIPredicate::slt, key,
-      arith::ConstantOp::create(rewriter, loc, whole,
-                                rewriter.getIntegerAttr(whole, 0)));
-  Value bits = arith::SelectOp::create(
-      rewriter, loc, negative, arith::XOrIOp::create(rewriter, loc, key, rest),
-      key);
-  return arith::BitcastOp::create(rewriter, loc, type, bits);
 }
 
 /// Make the parallel entity loop `loop` reduce into `reduced`, the cells
@@ -9231,16 +9349,30 @@ static scf::ParallelOp reduceCells(IRRewriter &rewriter, scf::ParallelOp loop,
   CarriedState state;
   rewriter.setInsertionPointToStart(body);
   Value unused = arith::ConstantIntOp::create(rewriter, loc, 0, 1);
-  for (const ReducedCell &one : reduced) {
-    state.values.push_back(neutralOf(
-        rewriter, loc, one.rule,
-        cast<MemRefType>(one.cell.getType()).getElementType(), one.noSign));
+  // (Combined as keys where they are sent, too: see carryCells. Else the
+  // fraction an iteration comes to is made its key at the end.)
+  SmallVector<Value> carried(cells), asKeys(cells.size());
+  for (auto [i, one] : llvm::enumerate(reduced)) {
+    Type type = cast<MemRefType>(one.cell.getType()).getElementType();
+    if (keyed(one) && extremeOnly(*body, one.cell) == one.rule) {
+      type = rewriter.getIntegerType(type.getIntOrFloatBitWidth());
+      asKeys[i] = carried[i] = memref::AllocaOp::create(
+          rewriter, loc, MemRefType::get({1}, type));
+    }
+    state.values.push_back(
+        neutralOf(rewriter, loc, one.rule, type, !asKeys[i] && one.noSign));
     state.written.push_back(unused);
   }
-  carryCellsThrough(rewriter, *body, cells, state);
+  for (auto [i, one] : llvm::enumerate(reduced))
+    if (asKeys[i])
+      combineAsKeys(rewriter, *body, one.cell, asKeys[i], one.rule);
+  carryCellsThrough(rewriter, *body, carried, state);
+  for (Value keys : asKeys)
+    if (keys)
+      rewriter.eraseOp(keys.getDefiningOp());
   rewriter.setInsertionPointToEnd(body);
   for (auto [i, one] : llvm::enumerate(reduced))
-    if (keyed(one))
+    if (keyed(one) && !asKeys[i])
       state.values[i] = fractionKey(rewriter, loc, state.values[i], one.rule);
   auto reduce = scf::ReduceOp::create(rewriter, loc, state.values);
   for (auto [one, region] : llvm::zip(reduced, reduce.getReductions())) {

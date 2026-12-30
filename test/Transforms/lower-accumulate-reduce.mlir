@@ -54,8 +54,9 @@ ent.system @float() {
 // CHECK:       arith.bitcast %[[LOW]] : f32 to i32
 // CHECK:       scf.parallel (%{{.*}}) = {{.*}} -> i32 {
 // CHECK-NOT:     memref.store
-// CHECK:         arith.minimumf
+// CHECK-NOT:     arith.minimumf
 // CHECK:         arith.bitcast %{{.*}} : f32 to i32
+// CHECK:         arith.minsi
 // CHECK:         scf.reduce(%{{.*}} : i32) {
 // CHECK:           arith.cmpi slt
 // CHECK:           arith.select

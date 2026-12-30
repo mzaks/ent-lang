@@ -1,0 +1,79 @@
+// The least and the greatest of fractions, kept in a unique by a loop
+// (test/Integration/extremes.test): IEEE 754's minimum and maximum, -0
+// below +0, a NaN wins and is the one NaN. Each `case` is a set of values
+// of its own, looked at by their bits.
+import console
+
+component Small { group: i32, x: f32 } capacity 100000
+component Large { group: i32, x: f64 } capacity 100000
+unique Case { number: i32 }
+unique F { least: f32, most: f32, some: f32, high: f32, low: f32 }
+unique D { least: f64, most: f64, some: f64, high: f64, low: f64 }
+
+// Of case `c`, the value of entity `i`.
+fn value(c: i32, i: i32) -> f64 {
+  let plain = ((i * 7919) % 2003) as f64 * 0.37 - 311.0
+  let odd = i % 1000 == 617
+  if c == 0 { plain }                                          // none odd
+  else if c == 1 { if odd { 0.0 / 0.0 } else { plain } }       // a NaN
+  else if c == 2 { if odd { float_of(0xfff8000000000456) } else { plain } }
+  else if c == 3 { if i % 2 == 0 { -0.0 } else { 0.0 } }       // the noughts
+  else if c == 4 { -0.0 }
+  else if c == 5 { if odd { 1.0 / 0.0 } else { plain } }
+  else if c == 6 { if odd { -1.0 / 0.0 } else { plain } }
+  else if c == 7 { if odd { 1.0 / 0.0 } else { 0.0 / 0.0 } }
+  else if c == 8 { (i % 5 - 2) as f64 * 1.0e-44 }              // the tiniest
+  else { -1.0 - plain * plain }                                // all below 0
+}
+
+world {
+  for c in 0..10 {
+    for i in 0..3001 {
+      spawn { Small { group: c, x: value(c, i) as f32 } }
+      spawn { Large { group: c, x: value(c, i) } }
+    }
+  }
+}
+
+// From nought; and in the last case from a NaN with a sign.
+system begin() {
+  F.least = 0.0
+  F.most = -0.0
+  F.some = if Case.number == 9 { 0.0 - (0.0 / 0.0) as f32 } else { -1000.0 }
+  D.least = 0.0
+  D.most = -0.0
+  D.some = if Case.number == 9 { float_of(0xfff8000000000456) } else { -1000.0 }
+  F.high = -1.0 / 0.0
+  F.low = 1.0 / 0.0
+  D.high = -1.0 / 0.0
+  D.low = 1.0 / 0.0
+}
+
+system small() {
+  for s: Small where s.group == Case.number {
+    F.least min= s.x
+    F.most max= s.x
+    F.high max= s.x
+    F.low min= s.x
+    if s.x < 5.0 { F.some max= s.x * 2.0 }
+  }
+}
+
+system large() {
+  for l: Large where l.group == Case.number {
+    D.least min= l.x
+    D.most max= l.x
+    D.high max= l.x
+    D.low min= l.x
+    if l.x < 5.0 { D.some max= l.x * 2.0 }
+  }
+}
+
+system tell() {
+  put("{Case.number}: {bits_of(F.least)} {bits_of(F.most)} {bits_of(F.low)} {bits_of(F.high)} {bits_of(F.some)}")
+  put("   {bits_of(D.least)} {bits_of(D.most)} {bits_of(D.low)} {bits_of(D.high)} {bits_of(D.some)}")
+  Case.number += 1
+}
+
+schedule each() { begin() small() large() tell() }
+main { loop { each() } until Case.number == 10 }
