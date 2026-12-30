@@ -1,0 +1,50 @@
+// What must hold of the harbour after every day: systems that look, and
+// change nothing of it.
+import harbour
+
+// What the rules note down for themselves.
+unique Count { aboard: i32, came: i32 }
+
+// One value: nobody carries more than there is room for.
+system room_enough() {
+  for s: Ship { assert s.crates <= s.room }
+}
+
+// And there are never fewer than none on the quay.
+system none_owed() { assert Quay.crates >= 0 }
+
+// What a thing has: a ship on a trip has a captain.
+system someone_steers() {
+  for me, t: Trip { assert me.has(Captain) }
+}
+
+// Several things: a berth holds one ship.
+system one_to_a_berth() {
+  for b: Berth {
+    var ships = 0
+    for (s: Ship)-[At]->(b) { ships += 1 }
+    assert ships <= 1
+  }
+}
+
+// The whole: no crate gets lost, and none comes from nowhere.
+system none_lost() {
+  Count.aboard = 0
+  for s: Ship { Count.aboard += s.crates }
+  assert Quay.crates + Count.aboard == Harbour.came
+}
+
+// Before and after: what has come once does not become less.
+system only_more() {
+  assert Harbour.came >= Count.came
+  Count.came = Harbour.came
+}
+
+schedule rules() {
+  room_enough()
+  none_owed()
+  someone_steers()
+  one_to_a_berth()
+  none_lost()
+  only_more()
+}

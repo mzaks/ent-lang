@@ -1,0 +1,37 @@
+// A rule that does not stop the program but marks who breaks it, and one
+// that takes the mark away again.
+//
+//   tools/ent run tools/pages/posters/contracts/mark.ent
+import harbour
+import console
+
+tag Broken
+
+system too_much() {
+  for s: mut Ship where s.n == 2 { s.crates = s.room + 1 }
+}
+system unload() {
+  for s: mut Ship with Broken { s.crates -= 1 }
+}
+system mark() {
+  for me, s: Ship without Broken where s.crates > s.room { me.add(Broken) }
+}
+system clear() {
+  for me, s: Ship with Broken where s.crates <= s.room { me.remove(Broken) }
+}
+system tell() {
+  put("looked")
+  for s: Ship with Broken { put("  ship {s.n} carries {s.crates}, has room for {s.room}") }
+}
+schedule look() { mark() clear() tell() }
+schedule wrong() { too_much() }
+schedule right() { unload() }
+
+main {
+  start()
+  look()
+  wrong()
+  look()
+  right()
+  look()
+}

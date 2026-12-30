@@ -1,0 +1,17 @@
+// The same harbour with its rules looked after every day (rules.ent). Where
+// one does not hold, the program stops, says which and exits with 3.
+//
+//   tools/ent run tools/pages/posters/contracts/checked.ent
+import harbour
+import rules
+import console
+
+system say() { put("day {Harbour.day}: {Quay.crates} crates on the quay") }
+schedule checked() { day() rules() }
+schedule done() { say() }
+
+main {
+  start()
+  loop { checked() } until Harbour.day >= 10
+  done()
+}

@@ -1,0 +1,32 @@
+// Behind the costs on the poster: a million ships, one in a hundred gets a
+// crate each round, and one rule looks. The other rules measured had
+// another `look`: a count and one assert, `on changed s`, the captain, the
+// berths (with one for each ship) and the sum.
+//
+//   tools/ent run tools/pages/posters/contracts/look.ent
+import console
+import clock
+component Ship { crates: i32, room: i32, n: i32 } capacity 1000000
+component Captain { years: i32 }
+component Trip { days: i32 }
+component Berth { depth: i32 } capacity 1000000
+relation (Ship)-[At]->(Berth) tree capacity 1000000
+unique Quay { crates: i32 }
+unique T { at: f64, look: f64, day: f64, round: i32, broken: i32, aboard: i32, came: i32 }
+proc now() -> f64 { wait_until(0.0) }
+system make() {
+  for i in 0..1000000 {
+    let s = spawn { Ship { crates: i % 7, room: 100000, n: i }, Captain { years: 1 }, Trip { days: 0 } }
+    T.came += i % 7
+  }
+}
+system day() { T.round += 1 T.came += 10000 for s: mut Ship where s.n % 100 == T.round % 100 { s.crates += 1 } }
+system look() { for s: Ship { assert s.crates <= s.room } }
+system start() { T.at = now() }
+system day_done() { T.day += now() - T.at T.at = now() }
+system done() { if T.round > 20 { T.look += now() - T.at } if T.round == 20 { T.day = 0.0 } }
+system say() { put("room 1/100 day {T.day * 1000.0 / 100.0} ms, look {T.look * 1000.0 / 100.0} ms {T.broken}") }
+schedule go() { make() }
+schedule turn() { start() day() day_done() look() done() }
+schedule end() { say() }
+main { go() loop { turn() } until T.round >= 120 end() }
