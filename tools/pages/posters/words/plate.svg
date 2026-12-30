@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 124">
+  <g font-family="JetBrains Mono, monospace" font-weight="500" font-size="22" text-anchor="middle">
+    <g fill="#fff5da"><rect x="10" y="14" width="200" height="26"/><rect x="10" y="49" width="200" height="26"/><rect x="10" y="84" width="200" height="26"/></g>
+    <g fill="#ff774c"><rect x="10" y="14" width="26" height="26"/><rect x="10" y="49" width="26" height="26"/><rect x="10" y="84" width="26" height="26"/></g>
+    <g fill="#132b38"><text x="23" y="35">4</text><text x="23" y="70">5</text><text x="23" y="105">2</text><text x="52" y="35">w</text><text x="78" y="35">o</text><text x="104" y="35">r</text><text x="130" y="35">d</text><text x="52" y="70">d</text><text x="78" y="70">u</text><text x="104" y="70">c</text><text x="130" y="70">k</text><text x="156" y="70">s</text><text x="52" y="105">h</text><text x="78" y="105">i</text></g>
+  </g>
+</svg>

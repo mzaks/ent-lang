@@ -1,0 +1,44 @@
+// A long text of 20,000 pieces, made in three ways.
+import text
+import clock
+import console
+
+unique Out: text
+unique T { from: f64, grown: f64, field: f64, kept: f64 }
+
+system start() { T.from = wait_until(0.0) }
+
+// A var grows where it is.
+system grow() {
+  var all = ""
+  for i in 0..20000 { all += "line {i}\n" }
+  Out = all
+}
+system grown() { T.grown = wait_until(0.0) - T.from }
+
+// A field gets a new copy each time.
+system add_to_field() {
+  Out = ""
+  for i in 0..20000 { Out += "line {i}\n" }
+}
+system field() { T.field = wait_until(0.0) - T.from }
+
+// Somebody still has the old text, so every step makes a new one.
+system keep_old() {
+  var all = ""
+  var before = ""
+  for i in 0..20000 {
+    before = all
+    all += "line {i}\n"
+  }
+  Out = all + before
+}
+system kept() { T.kept = wait_until(0.0) - T.from }
+
+system say() { put("grown {T.grown * 1000.0} ms, a field {T.field * 1000.0} ms, old text kept {T.kept * 1000.0} ms") }
+
+schedule one() { start() grow() grown() }
+schedule two() { start() add_to_field() field() }
+schedule three() { start() keep_old() kept() }
+schedule done() { say() }
+main { one() two() three() done() }

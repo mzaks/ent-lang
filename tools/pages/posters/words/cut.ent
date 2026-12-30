@@ -1,0 +1,16 @@
+import text
+import console
+unique Tight: text[6]
+unique Loose: text
+system try() {
+  Loose = "Grüße"
+  Tight = Loose
+  let at = find(Loose, "ß", 0)
+  let low = lower("ÄRGER Abc")
+  put("{len(Loose)} bytes, in six: {len(Tight)}: {Tight} at {at} {low} [{slice(Loose, 0, 3)}]")
+  Loose = "abcdeß"
+  Tight = Loose
+  put("cut: [{Tight}] {len(Tight)} last byte {Tight[5]}")
+}
+schedule go() { try() }
+main { go() }
