@@ -1,0 +1,11 @@
+// The rain as a program of its own.
+import rain
+import console
+
+system say() { put("{Sky.landed} drops have landed, fingerprint {Sky.print}") }
+schedule done() { look() say() }
+
+main {
+  loop { step() } until Sky.step >= 1000
+  done()
+}

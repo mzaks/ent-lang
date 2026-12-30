@@ -1,0 +1,38 @@
+// A million drops fall, land and begin again. There is nothing here about
+// where it runs: app.ent makes a program of it, rain.c with rain.py a part
+// of a Python program.
+
+component Drop { x: f32, y: f32 } capacity 1000000
+component Speed { y: f32 }
+unique Sky { step: i32, wind: f32 = 0.3, landed: i64, print: i64 }
+
+world {
+  for i in 0..1000000 {
+    spawn { Drop { x: (i % 1000) as f32, y: (i % 997) as f32 }, Speed { y: 0.0 } }
+  }
+}
+
+gpu system fall() {
+  for d: mut Drop, s: mut Speed {
+    s.y = (s.y + 0.1) * 0.98
+    d.x += Sky.wind
+    d.y -= s.y
+    if d.x > 1000.0 { d.x -= 1000.0 }
+    if d.y < 0.0 {
+      d.y += 997.0
+      s.y = 0.0
+      Sky.landed += 1
+    }
+  }
+}
+
+system next() { Sky.step += 1 }
+
+// One number for where every drop is, to the last bit.
+system sum_up() {
+  Sky.print = 0
+  for d: Drop { Sky.print += (bits_of(d.x) as i64) * 31 + (bits_of(d.y) as i64) }
+}
+
+schedule step() { fall() next() }
+schedule look() { sum_up() }
