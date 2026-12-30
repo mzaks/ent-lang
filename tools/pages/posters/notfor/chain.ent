@@ -1,0 +1,15 @@
+// One number, and each step needs the one before it.
+import console
+
+unique Chain { x: i64 = 1 }
+
+system go() {
+  var x = Chain.x
+  for i in 0..1000000000 { x = ((x ^ (x >> 7)) * 1664525 + 1013904223) & 0xffffffff }
+  Chain.x = x
+}
+
+system tell() { put("{Chain.x}") }
+
+schedule once() { go() tell() }
+main { once() }

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When not to use ent-lang: a one-page design</title>
+<meta name="description" content="Small scripts, long chains, programs made of libraries, add-ons: what another language does better, with numbers, and what ent-lang is for.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 25</small>When not to use ent-lang</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>It is made for one kind of program: many things that change again and again. <b>For much else another language is better, and we use other languages too.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">A small job that is done once</div>
+<div style="position: absolute; left: 44px; top: 184px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">import re, collections
+text = open("syntax.md").read().lower()
+words = collections.Counter(re.findall("[a-z]+", text))
+for word, count in words.most_common(10): print(count, word)</div>
+<svg role="img" aria-label="4 lines in Python, 41 in ent-lang" width="740" height="60" viewBox="0 0 740 60" style="position: absolute; left: 44px; top: 292px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Python</text><rect x="180" y="0" width="45.853658536585364" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="233.85365853658536" y="17" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">4 lines</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">ent-lang</text><rect x="180" y="30" width="470.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="658.0" y="47" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">41 lines</text></svg>
+<div style="position: absolute; left: 44px; top: 360px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The ten words that a text has most often. Python has all of that ready, and in ent-lang you build it yourself.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">One long chain</div>
+<svg role="img" aria-label="Nine boxes, each with an arrow to the next" width="723" height="30" viewBox="0 0 723 30" style="position: absolute; left: 820px; top: 188px; display: block; overflow: visible"><rect x="0" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="50" y1="15" x2="71.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="76,15 68.8,11.5 68.8,18.5" fill="#15191c"/><rect x="78" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="128" y1="15" x2="149.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="154,15 146.8,11.5 146.8,18.5" fill="#15191c"/><rect x="156" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="206" y1="15" x2="227.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="232,15 224.8,11.5 224.8,18.5" fill="#15191c"/><rect x="234" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="284" y1="15" x2="305.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="310,15 302.8,11.5 302.8,18.5" fill="#15191c"/><rect x="312" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="362" y1="15" x2="383.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="388,15 380.8,11.5 380.8,18.5" fill="#15191c"/><rect x="390" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="440" y1="15" x2="461.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="466,15 458.8,11.5 458.8,18.5" fill="#15191c"/><rect x="468" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="518" y1="15" x2="539.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="544,15 536.8,11.5 536.8,18.5" fill="#15191c"/><rect x="546" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><line x1="596" y1="15" x2="617.0" y2="15.0" stroke="#15191c" stroke-width="2"/><polygon points="622,15 614.8,11.5 614.8,18.5" fill="#15191c"/><rect x="624" y="0" width="48" height="30" fill="#d1431c" stroke="none" stroke-width="2"/></svg>
+<svg role="img" aria-label="A chain takes 1.18 seconds on one core and on 24 threads, a million short chains 0.09" width="723" height="90" viewBox="0 0 723 90" style="position: absolute; left: 820px; top: 236px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">one chain, one core</text><rect x="230" y="0" width="403.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="641.0" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">1.18 s</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">one chain, 24 threads</text><rect x="230" y="30" width="403.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="641.0" y="47" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">1.18 s</text><text x="0" y="77" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">a million short ones, 24 threads</text><rect x="230" y="60" width="30.73728813559322" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="268.73728813559325" y="77" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.09 s</text></svg>
+<div style="position: absolute; left: 820px; top: 334px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A billion steps each time. In one chain every step needs the one before it, so more cores do not help. It runs as fast as in C, but then you can take C.</div>
+<div style="position: absolute; left: 44px; top: 396px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 406px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Most of it is in libraries</div>
+<div style="position: absolute; left: 44px; top: 454px; width: 236px; height: 38px; background: #e3f0f3; font: 600 16px/38px Barlow; padding-left: 12px; box-sizing: border-box">A web shop</div>
+<div style="position: absolute; left: 296px; top: 462px; width: 488px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">There is a small server. SQLite can be read, but not written.</div>
+<div style="position: absolute; left: 44px; top: 498px; width: 236px; height: 38px; background: #e3f0f3; font: 600 16px/38px Barlow; padding-left: 12px; box-sizing: border-box">Training a network</div>
+<div style="position: absolute; left: 296px; top: 506px; width: 488px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">There are no tools for it. We wrote ours by hand, partly in Mojo.</div>
+<div style="position: absolute; left: 44px; top: 542px; width: 236px; height: 38px; background: #e3f0f3; font: 600 16px/38px Barlow; padding-left: 12px; box-sizing: border-box">Office files, maps, mail</div>
+<div style="position: absolute; left: 296px; top: 550px; width: 488px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">There is nothing. You write the bridge to a C library.</div>
+<div style="position: absolute; left: 44px; top: 594px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">23 modules come with ent-lang, from windows and sound to HTTP. For Python or JavaScript there are hundreds of thousands of packages. If your program is mostly calls to them, stay there.</div>
+<div style="position: absolute; left: 820px; top: 406px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">It is only known while it runs</div>
+<div style="position: absolute; left: 820px; top: 456px; width: 190px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Add-ons by others</b></div>
+<div style="position: absolute; left: 1016px; top: 456px; width: 527px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A program cannot load new components or systems once it is built.</div>
+<div style="position: absolute; left: 820px; top: 496px; width: 190px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>No upper limit</b></div>
+<div style="position: absolute; left: 1016px; top: 496px; width: 527px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Each component says how many there can be. With one more, the program stops.</div>
+<div style="position: absolute; left: 820px; top: 558px; width: 190px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Data of any shape</b></div>
+<div style="position: absolute; left: 1016px; top: 558px; width: 527px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A component has fixed fields. That does not suit a tool for any table.</div>
+<div style="position: absolute; left: 820px; top: 612px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Programs in ent-lang are fast because the compiler knows all of them when it builds them. This is the price.</div>
+<div style="position: absolute; left: 44px; top: 668px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 678px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">The last bit of speed, in one place</div>
+<svg role="img" aria-label="Four times" width="740" height="120" viewBox="0 0 740 120" style="position: absolute; left: 44px; top: 730px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Crawler, in C</text><rect x="180" y="0" width="382.26666666666665" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="570.2666666666667" y="17" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">2.44 s</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Crawler, ent-lang</text><rect x="180" y="30" width="470.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="658.0" y="47" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">3.00 s</text><text x="0" y="77" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Atoms, LAMMPS</text><rect x="180" y="60" width="120.63333333333333" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="308.6333333333333" y="77" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.77 s</text><text x="0" y="107" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Atoms, ent-lang</text><rect x="180" y="90" width="128.46666666666667" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="316.4666666666667" y="107" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">0.82 s</text></svg>
+<div style="position: absolute; left: 44px; top: 860px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">100,000 web pages from a server on the same computer, and 32,000 atoms for 100 steps, both on one core. Who writes C by hand for one task, or has worked on it for decades, is still ahead of us.</div>
+<div style="position: absolute; left: 820px; top: 678px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">We do not use it for everything</div>
+<svg role="img" aria-label="Lines by language" width="723" height="150" viewBox="0 0 723 150" style="position: absolute; left: 820px; top: 730px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">ent-lang</text><rect x="130" y="0" width="503.0" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="641.0" y="17" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">86,614</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">C++</text><rect x="130" y="30" width="418.6014154755582" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="556.6014154755583" y="47" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">72,081</text><text x="0" y="77" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Python</text><rect x="130" y="60" width="209.321033551158" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="347.321033551158" y="77" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">36,044</text><text x="0" y="107" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">C, for devices</text><rect x="130" y="90" width="113.58064516129032" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="251.5806451612903" y="107" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">19,558</text><text x="0" y="137" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Mojo</text><rect x="130" y="120" width="72.47604313390444" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="210.47604313390445" y="137" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">12,480</text></svg>
+<div style="position: absolute; left: 820px; top: 886px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Lines in our own repository. The compiler is C++, <b>ent</b> is Python, and so are most checks.</div>
+<div style="position: absolute; left: 44px; top: 928px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It is young</div>
+<div style="position: absolute; left: 44px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The language still changes from one version to the next. What must run untouched for ten years should not start here.</div>
+<div style="position: absolute; left: 430px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">You are on your own</div>
+<div style="position: absolute; left: 430px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Few people know it. There are no books and no answers on the web. For a team, that can matter more than the rest.</div>
+<div style="position: absolute; left: 806px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What we have not tried</div>
+<div style="position: absolute; left: 806px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Microcontrollers, phone apps, anything that a life depends on. It may work. We do not know.</div>
+<div style="position: absolute; left: 1182px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">And when to use it</div>
+<div style="position: absolute; left: 1182px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Hundreds or millions of things, every step anew, and the same result each time. Games, traffic, cells, robots.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">words.ent, words.py, chain.ent, many.ent, crawl.c, melt.ent. A laptop with 24 threads, 30 December 2026. Lines counted on the same day, without tests, empty ones and comments counted.</div>
+<a class="hot" href="#small" aria-label="More on: A small job that is done once" style="left: 34px; top: 130px; width: 756px; height: 262px"></a>
+<a class="hot" href="#chain" aria-label="More on: One long chain" style="left: 810px; top: 130px; width: 743px; height: 262px"></a>
+<a class="hot" href="#libraries" aria-label="More on: Most of it is in libraries" style="left: 34px; top: 400px; width: 756px; height: 264px"></a>
+<a class="hot" href="#runtime" aria-label="More on: It is only known while it runs" style="left: 810px; top: 400px; width: 743px; height: 264px"></a>
+<a class="hot" href="#speed" aria-label="More on: The last bit of speed, in one place" style="left: 34px; top: 672px; width: 756px; height: 252px"></a>
+<a class="hot" href="#ours" aria-label="More on: We do not use it for everything" style="left: 810px; top: 672px; width: 743px; height: 252px"></a>
+<a class="hot" href="#young" aria-label="More on: It is young" style="left: 34px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#alone" aria-label="More on: You are on your own" style="left: 420px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#untried" aria-label="More on: What we have not tried" style="left: 796px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#ask" aria-label="More on: And when to use it" style="left: 1172px; top: 932px; width: 381px; height: 146px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-small" data-about="The same program in two languages, 4 lines and 41.">
+<h2>A small job that is done once</h2>
+<h3>In Python</h3>
+<pre># The ten words that are in a text most often.
+import re, collections
+text = open("syntax.md").read().lower()
+for word, count in collections.Counter(re.findall("[a-z]+", text)).most_common(10):
+    print(count, word)</pre>
+<h3>In ent-lang</h3>
+<pre>// The ten words that are in a text most often: words.py does the same.
+import console
+import files
+import text
+
+// A word that was read, by a number made of its letters.
+component Word { key: i64, from: i32, to: i32 } capacity 200000
+component Kind { from: i32, to: i32, count: i32 } capacity 200000
+unique Book { all: text }
+
+fn letter(c: i32) -> bool { c >= 97 &amp;&amp; c &lt;= 122 }
+
+system read() {
+  Book.all = lower(read_text("syntax.md"))
+  var from = 0
+  var key: i64 = 0
+  for i in 0..len(Book.all) + 1 {
+    let c = if i &lt; len(Book.all) { Book.all[i] as i32 } else { 0 }
+    if letter(c) {
+      key = key * 1000003 + c as i64
+    } else {
+      if i > from { spawn { Word { key: key, from: from, to: i } } }
+      from = i + 1
+      key = 0
+    }
+  }
+}
+
+// The word whose letters are being counted.
+unique Now { key: i64, from: i32, to: i32, count: i32 }
+
+// In the order of their keys the same words stand together.
+system count() {
+  for w: Word in turn by w.key {
+    if w.key != Now.key {
+      if Now.count > 0 { spawn { Kind { from: Now.from, to: Now.to, count: Now.count } } }
+      Now.key = w.key
+      Now.from = w.from
+      Now.to = w.to
+      Now.count = 0
+    }
+    Now.count += 1
+  }
+}
+
+system last() { spawn { Kind { from: Now.from, to: Now.to, count: Now.count } } }
+
+system tell() {
+  for k: Kind by k.count last 10 { put("{k.count} {slice(Book.all, k.from, k.to)}") }
+}
+
+schedule once() { read() count() last() tell() }
+main { once() }</pre>
+<p>Both read our language reference and say the same: “the” is in it 1,875 times.</p>
+<h3>Why so long?</h3>
+<p>There is no set that you can ask for a word, no search for patterns that gives all the places, and nothing that counts. So each word becomes an entity with a number made of its letters. Then the words are visited in the order of these numbers, so that the same ones stand together.</p>
+<h3>But it runs faster?</h3>
+<table><tr><th></th><th>time</th></tr><tr><td>Python</td><td>0.016 s</td></tr><tr><td>ent-lang, running</td><td>0.002 s</td></tr><tr><td>ent-lang, building</td><td>1.27 s</td></tr></table>
+<p>It runs in less time, but nobody waits for either. And before it runs, it has to be built. For a job that is done once, what counts is how long <em>you</em> need.</p>
+<p class="on">Read on: <a href="words.py">words.py</a> · <a href="words.ent">words.ent</a></p>
+</section>
+<section class="topic" id="topic-chain" data-about="Where more cores cannot help.">
+<h2>One long chain</h2>
+<pre>system go() {
+  var x = Chain.x
+  for i in 0..1000000000 { x = ((x ^ (x >> 7)) * 1664525 + 1013904223) &amp; 0xffffffff }
+  Chain.x = x
+}</pre>
+<table><tr><th>a billion steps</th><th>one core</th><th>24 threads</th></tr><tr><td>one chain</td><td>1.18 s</td><td>1.18 s</td></tr><tr><td>a million chains of 1,000 steps</td><td>1.17 s</td><td>0.09 s</td></tr><tr><td>one chain, in C</td><td>1.18 s</td><td>–</td></tr></table>
+<p>The arithmetic is the same in both rows. In the second there are a million numbers that know nothing of each other. That is what ent-lang is made for: all cores take part.</p>
+<h3>Which programs are chains?</h3>
+<ul><li>unpacking a file: what comes next depends on what came before</li><li>reading a program or a long JSON text</li><li>a search that decides one step after another</li></ul>
+<p>We have written such things in ent-lang, for example a solver for logic puzzles. It works, but the solver is a few buffers and loops, with hardly an entity in it. Written like that, ent-lang is a C with fewer libraries.</p>
+<p class="on">Read on: <a href="chain.ent">chain.ent</a> · <a href="many.ent">many.ent</a> · <a href="../threads/">Who does the work?</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/sat">the solver</a></p>
+</section>
+<section class="topic" id="topic-libraries" data-about="What comes with ent-lang, and what does not.">
+<h2>Most of it is in libraries</h2>
+<table><tr><th>comes with it</th><th>does not</th></tr>
+<tr><td>windows, keys, sound, pictures, scenes in 3D</td><td>buttons and forms like those of the system</td></tr>
+<tr><td>HTTP, a small server, WebSockets</td><td>a framework for websites</td></tr>
+<tr><td>reading SQLite</td><td>writing to it, or any other database</td></tr>
+<tr><td>files, HTML, XML, patterns in texts</td><td>PDF, Word, Excel</td></tr>
+<tr><td>random numbers and mathematics</td><td>statistics, plots, matrices</td></tr></table>
+<h3>It can be added</h3>
+<p>What exists in C, C++, Rust or Mojo can be called. But someone has to write the bridge: a list of functions, and mostly some lines of C. For one library that is worth it. For twenty it is the wrong language.</p>
+<h3>There is no store</h3>
+<p>There is no place where people share modules, and no command that fetches one. You copy the file next to your program.</p>
+<h3>The other way round</h3>
+<p>You can also leave the program where it is and build only the simulation in ent-lang. It becomes a library that Python can call. We have done that with a warehouse full of robots.</p>
+<p class="on">Read on: <a href="../devices/">The world stays inside</a> · <a href="../clock/">You hold the clock</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/modules.md">modules</a></p>
+</section>
+<section class="topic" id="topic-runtime" data-about="What has to be fixed before the program is built.">
+<h2>It is only known while it runs</h2>
+<h3>Add-ons</h3>
+<p>All components and systems are known when the program is built. So nobody can add a new kind of thing to your finished game by putting a file next to it. They need the source, and build it again.</p>
+<p>A small way out: the module <code>js</code> runs scripts in JavaScript. They can ask the program for something, but they are not systems, and they run on one thread.</p>
+<h3>How many there can be</h3>
+<pre>component Sheep { x: f32 } capacity 100000</pre>
+<p>You can say a large number, as memory is mostly used only for what is there. But a number it is. A service that runs for years with who knows how much data would rather slow down than stop. ent-lang stops, and says why.</p>
+<h3>Data of any shape</h3>
+<p>A program that opens any table, with columns nobody knows before, cannot have a component for it. It has to keep cells and names of columns, and then the compiler knows no more about it than any other would.</p>
+<p class="on">Read on: <a href="../unfold/">Endless data, fixed memory</a> · <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/devices/js.ent">js.ent</a></p>
+</section>
+<section class="topic" id="topic-speed" data-about="Two races that we have lost.">
+<h2>The last bit of speed, in one place</h2>
+<h3>A web crawler</h3>
+<table><tr><th>pages</th><th>C</th><th>ent-lang</th></tr><tr><td>100,000</td><td>2.44 s</td><td>3.00 s</td></tr></table>
+<p>The same crawler twice, with the same library for the network and the same report at the end. The first version in ent-lang needed ten times as long as C. What is left is work for each page: making entities, moving them, putting addresses in order.</p>
+<p>At a million pages in November it was 32.3 seconds against 27.9, and 1.45 GB of memory against 0.6.</p>
+<h3>Atoms</h3>
+<table><tr><th>32,000 atoms, 100 steps</th><th>one core</th></tr><tr><td>LAMMPS</td><td>0.77 s</td></tr><tr><td>ent-lang</td><td>0.82 s</td></tr><tr><td>our own C</td><td>1.04 s</td></tr></table>
+<p>LAMMPS has been made for just this since the 1990s. We are faster than the C we wrote ourselves, but not than theirs.</p>
+<h3>What to make of it</h3>
+<p>If all your time is spent in one small place, and the last fifth matters, write that place in C and call it. The rest can stay as it is.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/bench/http/RESULTS.md">the crawler’s numbers</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/lj">the atoms</a> · <a href="../devices/">The world stays inside</a></p>
+</section>
+<section class="topic" id="topic-ours" data-about="What our own repository is written in.">
+<h2>We do not use it for everything</h2>
+<table><tr><th></th><th>lines</th><th>what for</th></tr>
+<tr><td>ent-lang</td><td>86,614</td><td>games, simulations, modules</td></tr><tr><td>C++</td><td>72,081</td><td>the compiler</td></tr><tr><td>Python</td><td>36,044</td><td>the command <code>ent</code>, checks, pictures, benchmarks</td></tr><tr><td>C</td><td>19,558</td><td>the devices: window, sound, files, network</td></tr><tr><td>Mojo</td><td>12,480</td><td>training networks on the graphics card</td></tr></table>
+<p>The tests, some 21,000 lines of ent-lang more, are not in it.</p>
+<h3>Why is the compiler not written in ent-lang?</h3>
+<p>It is built on LLVM and MLIR, two big libraries in C++. And a compiler is mostly a tree that is changed by one step after another. That is a chain, not a crowd.</p>
+<h3>And ent?</h3>
+<p>It reads options, starts other programs and copies files. Python does that well.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang">the repository</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">the compiler</a></p>
+</section>
+<section class="topic" id="topic-young" data-about="What that means in daily work.">
+<h2>It is young</h2>
+<ul><li><b>The language changes.</b> A new version can ask you to change your program. Versions are dates, and make no promise.</li>
+<li><b>Saved worlds.</b> If a component gets a new field, a world saved before cannot be loaded any more.</li>
+<li><b>There are bugs, also in the compiler.</b> We find some while writing these pages.</li>
+<li><b>Windows is a guest.</b> There are downloads for Linux and for Macs with Apple’s chips. A program for Windows is built on Linux.</li></ul>
+<p>For something you play with, for research, or for a game that you finish and then leave, that is no trouble. You keep the version you began with.</p>
+<p class="on">Read on: <a href="../back/">Go back in time</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sharing.md">programs for other computers</a></p>
+</section>
+<section class="topic" id="topic-alone" data-about="What a language has besides its compiler.">
+<h2>You are on your own</h2>
+<p>If you have a problem with Python, somebody has had it before you, and the answer is on the web. Here there is a reference, a first lesson, examples and these pages. For all else you can ask us.</p>
+<h3>In a team</h3>
+<p>Everyone who joins has to learn it first. The words are few, but thinking in things and rules takes a while if you are used to objects.</p>
+<h3>Machines know little of it, too</h3>
+<p>Programs that help with writing code have seen hardly any ent-lang. They need the reference next to them, and sometimes write what other languages have and this one does not. The compiler then tells them.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tutorial.md">the first lesson</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md">the reference</a> · <a href="../tells/">What the compiler tells you</a></p>
+</section>
+<section class="topic" id="topic-untried" data-about="Not no, but we do not know.">
+<h2>What we have not tried</h2>
+<ul><li><b>Microcontrollers.</b> The memory is fixed, which would fit. But nobody has built one yet.</li>
+<li><b>Phones.</b> In the browser of a phone our demos run. An app for a phone we have not made.</li>
+<li><b>Where a life depends on it.</b> That takes proofs, papers and years. We have none of them.</li>
+<li><b>A service that runs for months.</b> We have not run one.</li></ul>
+<p>If you try one of these, we would like to hear how it went.</p>
+<p class="on">Read on: <a href="../../">the demos</a> · <a href="https://github.com/mzaks/ent-lang/issues">tell us</a></p>
+</section>
+<section class="topic" id="topic-ask" data-about="Six questions about your program.">
+<h2>And when to use it</h2>
+<div class="try" id="ask"></div>
+<p>The answer is no more than what stands on this page. If you are not sure, write the smallest piece of it that has many things in it, and see how it feels.</p>
+<h3>What we use it for ourselves</h3>
+<p>Doom, a game with dominoes, cars that park, traffic at a crossing, an epidemic in a city, bees, atoms, circuits and nerve cells. They look different. All have many things in them that follow the same rules, step after step.</p>
+<h3>And one more reason</h3>
+<p>The same input always gives the same result, on one core or on all. If you have ever looked for a mistake that happens once a week, that alone can be worth it.</p>
+<p class="on">Read on: <a href="../../">the demos</a> · <a href="../things/">A thing is what it has</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="notfor.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+// The ten words that are in a text most often: words.py does the same.
+import console
+import files
+import text
+
+// A word that was read, by a number made of its letters.
+component Word { key: i64, from: i32, to: i32 } capacity 200000
+component Kind { from: i32, to: i32, count: i32 } capacity 200000
+unique Book { all: text }
+
+fn letter(c: i32) -> bool { c >= 97 && c <= 122 }
+
+system read() {
+  Book.all = lower(read_text("syntax.md"))
+  var from = 0
+  var key: i64 = 0
+  for i in 0..len(Book.all) + 1 {
+    let c = if i < len(Book.all) { Book.all[i] as i32 } else { 0 }
+    if letter(c) {
+      key = key * 1000003 + c as i64
+    } else {
+      if i > from { spawn { Word { key: key, from: from, to: i } } }
+      from = i + 1
+      key = 0
+    }
+  }
+}
+
+// The word whose letters are being counted.
+unique Now { key: i64, from: i32, to: i32, count: i32 }
+
+// In the order of their keys the same words stand together.
+system count() {
+  for w: Word in turn by w.key {
+    if w.key != Now.key {
+      if Now.count > 0 { spawn { Kind { from: Now.from, to: Now.to, count: Now.count } } }
+      Now.key = w.key
+      Now.from = w.from
+      Now.to = w.to
+      Now.count = 0
+    }
+    Now.count += 1
+  }
+}
+
+system last() { spawn { Kind { from: Now.from, to: Now.to, count: Now.count } } }
+
+system tell() {
+  for k: Kind by k.count last 10 { put("{k.count} {slice(Book.all, k.from, k.to)}") }
+}
+
+schedule once() { read() count() last() tell() }
+main { once() }
