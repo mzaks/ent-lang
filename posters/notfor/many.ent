@@ -1,0 +1,23 @@
+// A million numbers, a thousand steps each: as many steps as chain.ent.
+import console
+
+component Number { x: i64 } capacity 1000000
+unique Sum { x: i64 }
+
+world { for i in 0..1000000 { spawn { Number { x: i as i64 } } } }
+
+system go() {
+  for n: mut Number {
+    var x = n.x
+    for i in 0..1000 { x = ((x ^ (x >> 7)) * 1664525 + 1013904223) & 0xffffffff }
+    n.x = x
+  }
+}
+
+system tell() {
+  for n: Number { Sum.x += n.x }
+  put("{Sum.x}")
+}
+
+schedule once() { go() tell() }
+main { once() }
