@@ -1,0 +1,14 @@
+// The harbour as others get it: nobody looks.
+//
+//   tools/ent run tools/pages/posters/contracts/app.ent
+import harbour
+import console
+
+system say() { put("day {Harbour.day}: {Quay.crates} crates on the quay") }
+schedule done() { say() }
+
+main {
+  start()
+  loop { day() } until Harbour.day >= 10
+  done()
+}

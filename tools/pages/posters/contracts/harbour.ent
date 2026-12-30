@@ -1,0 +1,50 @@
+// A small harbour (tools/pages/posters/contracts): crates wait on the quay,
+// ships take them on, sail and come back. The rules it is to keep are in
+// rules.ent; nothing here knows of them.
+component Ship { n: i32, crates: i32, room: i32 } capacity 64
+component Captain { years: i32 }
+component Trip { days: i32 }
+component Berth { depth: i32 } capacity 16
+relation (Ship)-[At]->(Berth) tree capacity 64
+
+unique Quay { crates: i32 }
+unique Harbour { day: i32, came: i32 }
+
+// Three ships in three berths, and twenty crates.
+system arrive() {
+  for i in 0..3 {
+    let berth = spawn { Berth { depth: 5 + i } }
+    let ship = spawn { Ship { n: i + 1, crates: 0, room: 3 + i }, Captain { years: i + 1 } }
+    connect (ship)-[At]->(berth)
+  }
+}
+
+// A cart brings crates to the quay.
+system deliver(crates: i32) {
+  Quay.crates += crates
+  Harbour.came += crates
+}
+
+// Each ship in the harbour takes one crate a day, while it has room.
+system load() {
+  for s: mut Ship without Trip in turn by s.n where s.crates < s.room && Quay.crates > 0 {
+    s.crates += 1
+    Quay.crates -= 1
+  }
+}
+
+// A full ship with a captain sails.
+system sail() {
+  for me, s: Ship with Captain without Trip where s.crates == s.room {
+    me.add(Trip { days: 0 })
+  }
+}
+
+system travel() {
+  for t: mut Trip { t.days += 1 }
+}
+
+system next_day() { Harbour.day += 1 }
+
+schedule start() { arrive() deliver(20) }
+schedule day() { load() sail() travel() next_day() }

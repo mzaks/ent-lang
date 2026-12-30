@@ -1,0 +1,44 @@
+// Two of the rules asked only of those something happened to, and how many
+// that were each day. On day 5 the captain of the ship at sea goes: a rule
+// that waits for new trips alone does not see it, one that also waits for
+// captains that go does.
+//
+//   tools/ent run tools/pages/posters/contracts/happened.ent
+import harbour
+import console
+
+unique Look { ships: i32, trips: i32, broken: i32, both: i32, broken_both: i32 }
+
+system room_enough() {
+  for s: Ship on changed s {
+    assert s.crates <= s.room
+    Look.ships += 1
+  }
+}
+system steers_trip() {
+  for me, t: Trip on added Trip {
+    Look.trips += 1
+    if !me.has(Captain) { Look.broken += 1 }
+  }
+}
+system steers_both() {
+  for me, t: Trip on added Trip, removed Captain {
+    Look.both += 1
+    if !me.has(Captain) { Look.broken_both += 1 }
+  }
+}
+system slip() {
+  if Harbour.day == 5 {
+    for me, s: Ship with Captain where s.n == 1 { me.remove(Captain) }
+  }
+}
+system say() {
+  put("day {Harbour.day}: ships {Look.ships}, new trips {Look.trips} (broken {Look.broken}), or captains gone {Look.both} (broken {Look.broken_both})")
+}
+system forget() { Look.ships = 0 Look.trips = 0 Look.both = 0 }
+schedule turn() { day() slip() room_enough() steers_trip() steers_both() say() forget() }
+
+main {
+  start()
+  loop { turn() } until Harbour.day >= 8
+}

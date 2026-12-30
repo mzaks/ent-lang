@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What must always be true: a one-page design</title>
+<meta name="description" content="Contracts in ent-lang: rules about the whole world, written as systems that only look. Five kinds of rules, when to look, what it costs, and what to do when one is broken.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+.scene { font-size: 15px; margin-bottom: 14px; } .scene div { padding: 6px 0; border-bottom: 1px solid var(--line); } .scene b.c { display: inline-block; width: 15px; height: 15px; margin-right: 3px; background: #d1431c; } .scene b.f { background: none; outline: 1.5px solid #aab4b9; outline-offset: -1.5px; }
+#rules .bad { color: #d1431c; font-weight: 600; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 27</small>What must always be true</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>Every program has rules that are written nowhere. In ent-lang you write one down as a system that only looks. <b>Such a rule is a contract, and it can ask about the whole world.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">1&ensp;A harbour</div>
+<svg role="img" aria-label="Eleven crates on the quay, two ships in their berths with three crates each, and one full ship on a trip" width="740" height="150" viewBox="0 0 740 150" style="position: absolute; left: 44px; top: 184px; display: block; overflow: visible"><rect x="0" y="66" width="176" height="54" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="88" y="142" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">the quay: 11 crates</text><rect x="8" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="31" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="54" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="77" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="100" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="123" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="146" y="44" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="8" y="21" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="31" y="21" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="54" y="21" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="77" y="21" width="20" height="20" fill="#5b9db0" stroke="none" stroke-width="2"/><rect x="227" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="250" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="273" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="296" y="61" width="20" height="20" fill="none" stroke="#aab4b9" stroke-width="1.5"/><path d="M214 84h138l-14 26h-110z" fill="#0a6b86"/><circle cx="283.0" cy="96" r="8" fill="#fff"/><text x="283.0" y="101" fill="#0a6b86" text-anchor="middle" style="font: 600 12px Barlow">C</text><rect x="208" y="114" width="150" height="6" fill="#15191c" stroke="none" stroke-width="2"/><text x="283.0" y="142" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">berth 2</text><rect x="397" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="420" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="443" y="61" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="466" y="61" width="20" height="20" fill="none" stroke="#aab4b9" stroke-width="1.5"/><rect x="489" y="61" width="20" height="20" fill="none" stroke="#aab4b9" stroke-width="1.5"/><path d="M384 84h138l-14 26h-110z" fill="#0a6b86"/><circle cx="453.0" cy="96" r="8" fill="#fff"/><text x="453.0" y="101" fill="#0a6b86" text-anchor="middle" style="font: 600 12px Barlow">C</text><rect x="378" y="114" width="150" height="6" fill="#15191c" stroke="none" stroke-width="2"/><text x="453.0" y="142" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">berth 3</text><rect x="599" y="47" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="622" y="47" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><rect x="645" y="47" width="20" height="20" fill="#d1431c" stroke="#d1431c" stroke-width="1.5"/><path d="M586 70h138l-14 26h-110z" fill="#0a6b86"/><circle cx="655.0" cy="82" r="8" fill="#fff"/><text x="655.0" y="87" fill="#0a6b86" text-anchor="middle" style="font: 600 12px Barlow">C</text><text x="655.0" y="142" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">on a trip</text><path d="M548 104q10 -8 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" fill="none" stroke="#5b9db0" stroke-width="3"/></svg>
+<div style="position: absolute; left: 44px; top: 340px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Each day a ship takes on one crate. A full ship with a captain (C) sails. Nothing here says what must <b>not</b> happen. Break it yourself on the page.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">2&ensp;A rule is a system</div>
+<div style="position: absolute; left: 820px; top: 184px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system room_enough() {
+  for s: Ship { assert s.crates &lt;= s.room }
+}</div>
+<div style="position: absolute; left: 820px; top: 272px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">It reads, and changes nothing. If it does not hold for one ship, the program stops there and says which rule it was:</div>
+<div style="position: absolute; left: 820px; top: 322px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">ent: rules.ent:10:17: does not hold: assert s.crates &lt;= s.room</div>
+<div style="position: absolute; left: 820px; top: 368px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The systems that move crates know nothing of it.</div>
+<div style="position: absolute; left: 44px; top: 400px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 408px; width: 1499px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">3&ensp;Five kinds of rules</div>
+<div style="position: absolute; left: 44px; top: 452px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">one value</div>
+<div style="position: absolute; left: 44px; top: 486px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: Ship {
+  assert s.crates &lt;= s.room
+}
+ </div>
+<div style="position: absolute; left: 44px; top: 584px; width: 284px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Nobody carries more than there is room for.</div>
+<div style="position: absolute; left: 348px; top: 452px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">what a thing has</div>
+<div style="position: absolute; left: 348px; top: 486px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for me, t: Trip {
+  assert me.has(Captain)
+}
+ </div>
+<div style="position: absolute; left: 348px; top: 584px; width: 284px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Who is on a trip has a captain.</div>
+<div style="position: absolute; left: 652px; top: 452px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">things together</div>
+<div style="position: absolute; left: 652px; top: 486px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">var ships = 0
+for (s: Ship)-[At]->(b) {
+  ships += 1 }
+assert ships &lt;= 1</div>
+<div style="position: absolute; left: 652px; top: 584px; width: 284px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">For each berth b: there is one ship in it, or none.</div>
+<div style="position: absolute; left: 956px; top: 452px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">the whole</div>
+<div style="position: absolute; left: 956px; top: 486px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for s: Ship {
+  Count.aboard += s.crates }
+assert Quay.crates
+  + Count.aboard == Harbour.came</div>
+<div style="position: absolute; left: 956px; top: 584px; width: 284px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">No crate gets lost, and none comes from nowhere.</div>
+<div style="position: absolute; left: 1260px; top: 452px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">before and after</div>
+<div style="position: absolute; left: 1260px; top: 486px; width: 284px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">assert Harbour.came
+  >= Count.came
+Count.came = Harbour.came
+ </div>
+<div style="position: absolute; left: 1260px; top: 584px; width: 284px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">What has come once does not become less. The rule keeps a note of its own.</div>
+<div style="position: absolute; left: 44px; top: 634px; width: 1499px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A method can only look after its own object. But who is in a berth, or whether all crates are still there, no single object knows. A system can ask everybody.</div>
+<div style="position: absolute; left: 44px; top: 668px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 676px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">4&ensp;When to look, and what it costs</div>
+<svg role="img" aria-label="Milliseconds for one look at a million ships: ask each ship 0.21, count them and ask once 0.08, one berth one ship 0.20, add up all crates 0.05, only the changed ones 0.28 for one in ten and 0.02 for one in a hundred, who has a captain nothing" width="740" height="162" viewBox="0 0 740 162" style="position: absolute; left: 44px; top: 722px; display: block; overflow: visible"><text x="0" y="16" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">ask each ship</text><rect x="180" y="2" width="316.443661971831" height="18" fill="#d1431c" stroke="none" stroke-width="2"/><text x="504.443661971831" y="16" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">0.21 ms</text><text x="0" y="39" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">count them, ask once</text><rect x="180" y="25" width="127.18309859154931" height="18" fill="#d1431c" stroke="none" stroke-width="2"/><text x="315.1830985915493" y="39" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">0.08 ms</text><text x="0" y="62" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">one berth, one ship</text><rect x="180" y="48" width="304.330985915493" height="18" fill="#d1431c" stroke="none" stroke-width="2"/><text x="492.330985915493" y="62" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">0.20 ms</text><text x="0" y="85" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">add up all crates</text><rect x="180" y="71" width="82.82042253521128" height="18" fill="#d1431c" stroke="none" stroke-width="2"/><text x="270.82042253521126" y="85" fill="#d1431c" text-anchor="start" style="font: 600 14px Barlow">0.05 ms</text><text x="0" y="108" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">only changed: one in 10</text><rect x="180" y="94" width="430.0" height="18" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="618.0" y="108" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.28 ms</text><text x="0" y="131" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">only changed: one in 100</text><rect x="180" y="117" width="34.82394366197183" height="18" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="222.82394366197184" y="131" fill="#5b9db0" text-anchor="start" style="font: 600 14px Barlow">0.02 ms</text><text x="0" y="154" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">who has a captain</text><rect x="180" y="140" width="3" height="18" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="191" y="154" fill="#0a6b86" text-anchor="start" style="font: 600 14px Barlow">nothing</text></svg>
+<div style="position: absolute; left: 44px; top: 887px; width: 740px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">One look at a million ships. The last costs nothing: no system in that program can take a captain away, so the compiler knows the answer.</div>
+<div style="position: absolute; left: 820px; top: 676px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">5&ensp;And if one is broken?</div>
+<svg role="img" aria-label="Three answers: stop, mark, count" width="723" height="104" viewBox="0 0 723 104" style="position: absolute; left: 820px; top: 722px; display: block; overflow: visible"><rect x="0" y="0" width="96" height="30" fill="#d1431c" stroke="none" stroke-width="2"/><text x="48" y="21" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">stop</text><text x="112" y="21" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">assert: say where, and end</text><rect x="0" y="36" width="96" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="48" y="57" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">mark</text><text x="112" y="57" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">give the ship a tag, draw it in red</text><rect x="0" y="72" width="96" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="48" y="93" fill="#fff" text-anchor="middle" style="font: 600 16px Barlow">count</text><text x="112" y="93" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">into a unique, and go on</text></svg>
+<div style="position: absolute; left: 820px; top: 836px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">for me, s: Ship without Broken where s.crates > s.room {
+  me.add(Broken) }</div>
+<div style="position: absolute; left: 820px; top: 896px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A contract finds what is wrong <b>after</b> it was written. It does not prevent it.</div>
+<div style="position: absolute; left: 44px; top: 932px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 940px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Only while you work on it</div>
+<div style="position: absolute; left: 44px; top: 976px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The rules lie in a module of their own. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">checked.ent</span> runs them after each day, <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">app.ent</span> goes without. The harbour is the same in both.</div>
+<div style="position: absolute; left: 430px; top: 940px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Name all that can break it</div>
+<div style="position: absolute; left: 430px; top: 976px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">on changed</span> looks only where something happened. If a rule waits for new trips alone, nobody sees a captain leave a ship at sea.</div>
+<div style="position: absolute; left: 806px; top: 940px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Tests use the same rules</div>
+<div style="position: absolute; left: 806px; top: 976px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">We put 7 mistakes into the harbour’s day. Without the rules the test found 1 of them, with the rules 5.</div>
+<div style="position: absolute; left: 1182px; top: 940px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What needs no rule</div>
+<div style="position: absolute; left: 1182px; top: 976px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">That a ship lies in one berth at most. The relation is a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">tree</span>, and so there cannot be two. What cannot go wrong need not be watched.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">Code from rules.ent and mark.ent, shortened. One core, a program as ent builds it for any PC, the middle one of seven runs. A laptop, 30 December 2026.</div>
+<a class="hot" href="#try" aria-label="More on: Break the harbour" style="left: 34px; top: 130px; width: 756px; height: 266px"></a>
+<a class="hot" href="#rule" aria-label="More on: A rule is a system" style="left: 810px; top: 130px; width: 743px; height: 266px"></a>
+<a class="hot" href="#kinds" aria-label="More on: Five kinds of rules" style="left: 34px; top: 404px; width: 1519px; height: 260px"></a>
+<a class="hot" href="#cost" aria-label="More on: When to look, and what it costs" style="left: 34px; top: 672px; width: 756px; height: 256px"></a>
+<a class="hot" href="#broken" aria-label="More on: And if one is broken?" style="left: 810px; top: 672px; width: 743px; height: 256px"></a>
+<a class="hot" href="#dev" aria-label="More on: Only while you work on it" style="left: 34px; top: 936px; width: 374px; height: 146px"></a>
+<a class="hot" href="#trigger" aria-label="More on: Name all that can break it" style="left: 420px; top: 936px; width: 374px; height: 146px"></a>
+<a class="hot" href="#tests" aria-label="More on: Tests use the same rules" style="left: 796px; top: 936px; width: 374px; height: 146px"></a>
+<a class="hot" href="#none" aria-label="More on: What needs no rule" style="left: 1172px; top: 936px; width: 381px; height: 146px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-try" data-about="Six rules, and five ways to break one.">
+<h2>Break the harbour</h2>
+<div class="try">
+<div id="scene" class="scene"></div>
+<div class="row"><button type="button" id="day">A day passes</button><button type="button" id="anew">Start again</button></div>
+<p>Do something nobody should do:</p>
+<div class="row" id="slips"></div>
+<output id="says" aria-live="polite"></output>
+<table id="rules"></table>
+<p><label><input type="checkbox" id="only"> The two marked with * look only where something happened</label><br>
+<label><input type="checkbox" id="forgot"> and the one for captains waits for new trips alone</label></p>
+</div>
+<p>This is a small model of <code>harbour.ent</code> and <code>rules.ent</code>. In the real program the first broken rule stops everything. Here it goes on, so that you can see which rules notice something and which do not.</p>
+<h3>Each notices something else</h3>
+<p>A crate thrown into the sea does not trouble the rule about room: the ship only has more of it. The sum notices. The other way round, two crates too many on a ship do not trouble the sum, as they came from the quay. So one rule is seldom enough, but each can be short.</p>
+<p class="on">Read on: <a href="harbour.ent">harbour.ent</a> · <a href="rules.ent">rules.ent</a></p>
+</section>
+<section class="topic" id="topic-rule" data-about="Nothing new in the language.">
+<h2>A rule is a system</h2>
+<pre>system room_enough() {
+  for s: Ship { assert s.crates &lt;= s.room }
+}</pre>
+<p>A <code>for</code>, a question, and an <code>assert</code>. If it does not hold, the program ends with exit status 3 and names the file, the line and the rule. It does not name the ship. If you need that, mark it, see “And if one is broken?”.</p>
+<h3>Why not in the system that loads?</h3>
+<p><code>load</code> asks whether there is room before it puts a crate on a ship. But it is not the only one who can write <code>crates</code>. Next month somebody writes a crane. The rule is about the ship, so it does not matter who did it.</p>
+<h3>Who can have done it?</h3>
+<p>The compiler knows every system that writes a field. <code>ent map</code> shows them, so the list of those to look at is short.</p>
+<p class="on">Read on: <a href="rules.ent">rules.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#assertions-in-a-program">assert</a> · <a href="../data/">The data is the API</a> · <a href="../inside/">Looking inside</a></p>
+</section>
+<section class="topic" id="topic-kinds" data-about="All of rules.ent, piece by piece.">
+<h2>Five kinds of rules</h2>
+<h3>One value</h3>
+<pre>system room_enough() {
+  for s: Ship { assert s.crates &lt;= s.room }
+}
+
+// And there are never fewer than none on the quay.
+system none_owed() { assert Quay.crates >= 0 }</pre>
+<h3>What a thing has</h3>
+<pre>system someone_steers() {
+  for me, t: Trip { assert me.has(Captain) }
+}</pre>
+<p>This cannot be said with a type. A ship may have a captain or not, and it may be on a trip or not. Only one of the four is wrong.</p>
+<h3>Several things together</h3>
+<pre>system one_to_a_berth() {
+  for b: Berth {
+    var ships = 0
+    for (s: Ship)-[At]->(b) { ships += 1 }
+    assert ships &lt;= 1
+  }
+}</pre>
+<h3>The whole</h3>
+<pre>system none_lost() {
+  Count.aboard = 0
+  for s: Ship { Count.aboard += s.crates }
+  assert Quay.crates + Count.aboard == Harbour.came
+}</pre>
+<p>That is bookkeeping: what is there must be what has come. Money, energy or the number of players can be looked after in the same way. With fractions use <code>assert near(…)</code>, because sums of them are never quite exact.</p>
+<h3>Before and after</h3>
+<pre>system only_more() {
+  assert Harbour.came >= Count.came
+  Count.came = Harbour.came
+}</pre>
+<p>This one has to remember something. It has a unique of its own for that, and the harbour never reads it.</p>
+<p class="on">Read on: <a href="rules.ent">rules.ent</a> · <a href="../arrows/">Everything is connected</a> · <a href="../step/">One step after another</a></p>
+</section>
+<section class="topic" id="topic-cost" data-about="A million ships, one look.">
+<h2>When to look, and what it costs</h2>
+<table><tr><th>the rule</th><th>one look</th></tr><tr><td>every ship: <code>assert s.crates &lt;= s.room</code></td><td>0.21 ms</td></tr><tr><td>count the broken ones, one <code>assert</code> at the end</td><td>0.08 ms</td></tr><tr><td>every berth: at most one ship</td><td>0.20 ms</td></tr><tr><td>add up all crates</td><td>0.05 ms</td></tr><tr><td><code>on changed</code>, 100,000 ships changed</td><td>0.28 ms</td></tr><tr><td><code>on changed</code>, 10,000 changed</td><td>0.02 ms</td></tr><tr><td><code>on changed</code>, 100 changed</td><td>0.0003 ms</td></tr><tr><td>who is on a trip has a captain</td><td>nothing</td></tr><tr><td>the same, if some system can take one away</td><td>0.34 ms</td></tr></table>
+<h3>Counting is quicker than stopping</h3>
+<pre>Count.broken = 0
+for s: Ship { if s.crates &gt; s.room { Count.broken += 1 } }
+assert Count.broken == 0</pre>
+<p>A loop that may stop at any ship has to go one by one. One that only counts can do several at a time.</p>
+<h3>Only what changed</h3>
+<p>This pays if little changes. If one ship in ten is changed each time, it is quicker to look at all of them. The numbers are from a program in which nothing else happens.</p>
+<h3>The rule that costs nothing</h3>
+<p>The compiler knows each set of components that things can have. If there is no system that takes a captain away, no ship can be on a trip without one, and no question is left in the program. Once somebody writes such a system, the question is back.</p>
+<h3>And with a few thousand things?</h3>
+<p>Then a look takes about a millionth of a second or less, and you can leave the rules in.</p>
+<p class="on">Read on: <a href="look.ent">look.ent</a> · <a href="../loop/">What becomes of a loop</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-broken" data-about="Stop, mark or count.">
+<h2>And if one is broken?</h2>
+<h3>Stop</h3>
+<p>Good while you work, and in tests. The program is gone then, in the debugger too: it does not stop at a broken rule by itself. If you want to look around in the world, mark the ship and set a breakpoint behind that.</p>
+<h3>Mark</h3>
+<pre>system mark() {
+  for me, s: Ship without Broken where s.crates > s.room { me.add(Broken) }
+}
+system clear() {
+  for me, s: Ship with Broken where s.crates &lt;= s.room { me.remove(Broken) }
+}</pre>
+<p>Now the broken ones are things like any others. Another system can draw them in red, write down their numbers or put them right:</p>
+<pre>looked
+  ship 2 carries 5, has room for 4
+looked</pre>
+<p>Here a contract does change something: it adds a tag. As long as only contracts and their helpers ask for <code>Broken</code>, the harbour stays the same.</p>
+<h3>Count</h3>
+<p>Good for a program that must go on whatever happens. How often it was, you read later.</p>
+<h3>What it cannot do</h3>
+<p>It does not prevent anything. If a ship is overloaded in the morning and right again in the evening, a rule that looks at night sees nothing. Then put it between the two systems. It is a step in the schedule like any other.</p>
+<p class="on">Read on: <a href="mark.ent">mark.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md#debugging">the debugger</a> · <a href="../step/">One step after another</a></p>
+</section>
+<section class="topic" id="topic-dev" data-about="Two programs, one harbour.">
+<h2>Only while you work on it</h2>
+<pre>// app.ent, the one others get
+import harbour
+
+main {
+  start()
+  loop { day() } until Harbour.day &gt;= 10
+  done()
+}</pre>
+<pre>// checked.ent
+import harbour
+import rules
+
+schedule checked() { day() rules() }
+
+main {
+  start()
+  loop { checked() } until Harbour.day &gt;= 10
+  done()
+}</pre>
+<p>Both end with 8 crates on the quay. There is no switch and no <code>if debug</code>. What <code>app.ent</code> does not import is not in it.</p>
+<h3>Or leave them in</h3>
+<p>An <code>assert</code> is in every build of a program that runs it. For rules that guard money or a saved game, that is what you want.</p>
+<h3>In a real one</h3>
+<p>The warehouse in our examples has such a rule: a tile holds one robot. With 10,000 robots a run of 1,000 frames took 0.62 to 0.63 seconds with it, and 0.58 to 0.62 without.</p>
+<p class="on">Read on: <a href="app.ent">app.ent</a> · <a href="checked.ent">checked.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/warehouse/contracts.ent">the warehouse’s rule</a> · <a href="../programs/#contracts">One world, many programs</a></p>
+</section>
+<section class="topic" id="topic-trigger" data-about="A rule that looks only sometimes can miss something.">
+<h2>Name all that can break it</h2>
+<pre>for me, t: Trip on added Trip { … }</pre>
+<p>“When a trip starts, is there a captain?” That looks right, and it is cheap. On day 5 the captain of the ship at sea goes, and nobody notices. This does:</p>
+<pre>for me, t: Trip on added Trip, removed Captain { … }</pre>
+<p>What <code>happened.ent</code> says, with both of them side by side:</p>
+<table><tr><th>day</th><th>new trips alone</th><th>captains that go, too</th></tr><tr><td>3</td><td>looks at 1, all is well</td><td>looks at 1, all is well</td></tr><tr><td>4</td><td>1, all is well</td><td>1, all is well</td></tr><tr><td>5</td><td>1, all is well</td><td>2, <b>one is broken</b></td></tr><tr><td>6</td><td>0</td><td>0</td></tr></table>
+<h3>It says so once</h3>
+<p>On day 6 the ship still has no captain, but nothing new has happened, and so nobody looks. If a rule only looks at what is new, it has to stop, mark or count at once.</p>
+<h3>If in doubt, look at all</h3>
+<p>A rule without <code>on</code> forgets nothing. Make it reactive only if you have measured that it takes too long.</p>
+<p class="on">Read on: <a href="happened.ent">happened.ent</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-tests" data-about="Any harbour, one day, every rule.">
+<h2>Tests use the same rules</h2>
+<pre>property "a day keeps the rules" {
+  given {
+    let quay = any(i32, 0, 20)
+    Quay.crates = quay
+    Harbour.came = quay
+    let ships = any(i32, 0, 5)
+    for i in 0..ships {
+      let room = any(i32, 1, 6)
+      let aboard = any(i32, 0, room)
+      let berth = spawn { Berth { depth: 5 } }
+      let ship = spawn { Ship { n: i + 1, crates: aboard, room: room }, Captain { years: 1 } }
+      connect (ship)-[At]->(berth)
+      Harbour.came += aboard
+    }
+  }
+  when { run day run rules }
+  then { assert Harbour.day == 1 }
+}</pre>
+<p>This makes 100 harbours with any number of ships, crates and room, lets a day pass and asks all the rules. The test need not say what should come out. It is enough that nothing is wrong.</p>
+<h3>Are the rules good for anything?</h3>
+<p><code>ent mutate</code> puts small mistakes into a program, one at a time, and looks whether a test notices. Seven of them are in the systems of the harbour’s day:</p>
+<table><tr><th></th><th>noticed</th></tr><tr><td>the test without the rules</td><td>1 of 7</td></tr><tr><td>with the rules, as we first had them</td><td>4 of 7</td></tr><tr><td>with one rule more</td><td>5 of 7</td></tr></table>
+<h3>The rule we had forgotten</h3>
+<p>One mistake turned <code>Quay.crates &gt; 0</code> into <code>&gt;= 0</code>, and our rules let it pass. A ship took a crate that was not there. The sum was still right, with −1 on the quay. So now there is this one:</p>
+<pre>system none_owed() { assert Quay.crates >= 0 }</pre>
+<p>Two are still not noticed: that a ship sails before it is full, and that the days of a trip count backwards.</p>
+<h3>Not so good yet</h3>
+<p>When a test’s own <code>assert</code> fails, <code>ent test</code> looks for a smaller case that fails too. When a contract stops the test, it does not. It shows the values, but you get all five ships and not the one that matters.</p>
+<p class="on">Read on: <a href="harbour_test.ent">harbour_test.ent</a> · <a href="../break/">Try to break it</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#property-tests">property tests</a></p>
+</section>
+<section class="topic" id="topic-none" data-about="Better than watching is that it cannot happen.">
+<h2>What needs no rule</h2>
+<ul><li><b>A ship lies in one berth at most.</b> <code>relation (Ship)-[At]-&gt;(Berth) tree</code>. Whoever connects it to another berth takes it out of the first.</li>
+<li><b>Two ships do not have the same number.</b> <code>index ByNumber of Ship by n hash unique</code>. If it happens, the program stops when the index is made again.</li>
+<li><b>A berth is not a ship, and a number is not a text.</b> The compiler sees to that.</li>
+<li><b>There is one quay.</b> It is a unique.</li>
+<li><b>No more things than there is room for.</b> Each kind has a capacity, and past it the program stops and says why.</li></ul>
+<p>But that a berth holds one ship at most, no word in the language says. A tree gives each ship one berth, and lets any number of ships into it. For that you need the rule.</p>
+<h3>Do not write down everything</h3>
+<p>A rule that says the same as the system it watches finds nothing. Good ones say in another way what must come out: a sum that has to be right, two things that never go together.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md">the language</a> · <a href="../arrows/">Everything is connected</a> · <a href="../find/">Don’t ask everyone</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="contracts.js"></script>
+</body>
+</html>

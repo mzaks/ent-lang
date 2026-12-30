@@ -1,0 +1,22 @@
+// Any harbour, one day, and every rule.
+import harbour
+import rules
+
+property "a day keeps the rules" {
+  given {
+    let quay = any(i32, 0, 20)
+    Quay.crates = quay
+    Harbour.came = quay
+    let ships = any(i32, 0, 5)
+    for i in 0..ships {
+      let room = any(i32, 1, 6)
+      let aboard = any(i32, 0, room)
+      let berth = spawn { Berth { depth: 5 } }
+      let ship = spawn { Ship { n: i + 1, crates: aboard, room: room }, Captain { years: 1 } }
+      connect (ship)-[At]->(berth)
+      Harbour.came += aboard
+    }
+  }
+  when { run day run rules }
+  then { assert Harbour.day == 1 }
+}
