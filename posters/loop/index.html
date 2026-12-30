@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What becomes of a loop: a one-page design</title>
+<meta name="description" content="One loop of ent-lang on its way to the processor: who is meant, two loops that become one, sixteen numbers at a time, all cores, and what each step brings.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 26</small>What becomes of a loop</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>You write a loop for one bird. The processor gets something else: other loops, in another number, that do 64 at a time. <b>Here is the way from one to the other.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">1&ensp;What you write</div>
+<div style="position: absolute; left: 44px; top: 184px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system fly() {
+  for p: mut Place, s: Speed { p.x += s.dx + Wind.x }
+}
+system turn() {
+  for p: mut Place { if p.x > 100.0 { p.x -= 100.0 } }
+}</div>
+<div style="position: absolute; left: 44px; top: 336px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The wind takes everything along. What gets past 100 comes in again at the start. A million things, every day.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">2&ensp;Who is meant?</div>
+<svg role="img" aria-label="Birds have Place, Speed and Name, leaves have Place and Speed. Each of the two kinds gets a loop of fly and a loop of turn" width="723" height="104" viewBox="0 0 723 104" style="position: absolute; left: 820px; top: 190px; display: block; overflow: visible"><text x="0" y="27" fill="#15191c" text-anchor="start" style="font: 600 16px Barlow">birds</text><rect x="76" y="6" width="82" height="32" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="117" y="27" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Place</text><rect x="164" y="6" width="82" height="32" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="205" y="27" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Speed</text><rect x="252" y="6" width="82" height="32" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="293" y="27" fill="#50595f" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Name</text><rect x="420" y="6" width="100" height="32" fill="#d1431c" stroke="none" stroke-width="2"/><text x="470" y="27" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">fly</text><rect x="530" y="6" width="100" height="32" fill="#d1431c" stroke="none" stroke-width="2"/><text x="580" y="27" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">turn</text><line x1="350" y1="22" x2="405.0" y2="22.0" stroke="#15191c" stroke-width="2"/><polygon points="410,22 402.8,18.5 402.8,25.5" fill="#15191c"/><text x="0" y="83" fill="#15191c" text-anchor="start" style="font: 600 16px Barlow">leaves</text><rect x="76" y="62" width="82" height="32" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="117" y="83" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Place</text><rect x="164" y="62" width="82" height="32" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="205" y="83" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">Speed</text><rect x="420" y="62" width="100" height="32" fill="#d1431c" stroke="none" stroke-width="2"/><text x="470" y="83" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">fly</text><rect x="530" y="62" width="100" height="32" fill="#d1431c" stroke="none" stroke-width="2"/><text x="580" y="83" fill="#fff" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">turn</text><line x1="350" y1="78" x2="405.0" y2="78.0" stroke="#15191c" stroke-width="2"/><polygon points="410,78 402.8,74.5 402.8,81.5" fill="#15191c"/></svg>
+<div style="position: absolute; left: 820px; top: 304px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Both systems ask for a place, and two kinds of things have one. They lie apart in memory, so there is a loop for each: <b>two loops become four.</b> No loop has to ask any more who has what.</div>
+<div style="position: absolute; left: 44px; top: 396px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 406px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">3&ensp;Two become one</div>
+<div style="position: absolute; left: 44px; top: 454px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">wind = Wind.x
+for each bird {
+  x = x + (dx + wind)
+  if x > 100 { x = x - 100 }
+}</div>
+<div style="position: absolute; left: 330px; top: 462px; width: 440px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Nobody can tell whether all fly first and then all turn, or each one does both at once. So the compiler makes one loop of the two. <b>Four are two again</b>, and each place is fetched once and not twice.</div>
+<div style="position: absolute; left: 44px; top: 582px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The wind is the same for all, so it is read once, before the loop. And of a place only <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">x</span> is fetched. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">y</span> lies in a column of its own, and nobody has asked for it.</div>
+<div style="position: absolute; left: 820px; top: 406px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">4&ensp;Sixteen at a time</div>
+<svg role="img" aria-label="Sixteen places in a row, for each a yes or no whether it is past 100, and below them the places after 100 was taken from four of them" width="723" height="100" viewBox="0 0 723 100" style="position: absolute; left: 820px; top: 456px; display: block; overflow: visible"><rect x="100" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="118" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">12</text><rect x="100" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="118" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="100" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="118" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">12</text><rect x="139" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="157" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">57</text><rect x="139" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="157" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="139" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="157" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">57</text><rect x="178" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="196" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">100.5</text><rect x="178" y="36" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="196" y="55" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">yes</text><rect x="178" y="72" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="196" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">0.5</text><rect x="217" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="235" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">33</text><rect x="217" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="235" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="217" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="235" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">33</text><rect x="256" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="274" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">99</text><rect x="256" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="274" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="256" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="274" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">99</text><rect x="295" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="313" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">103</text><rect x="295" y="36" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="313" y="55" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">yes</text><rect x="295" y="72" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="313" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">3</text><rect x="334" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="352" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">8</text><rect x="334" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="352" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="334" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="352" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">8</text><rect x="373" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="391" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">71</text><rect x="373" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="391" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="373" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="391" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">71</text><rect x="412" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="430" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">64</text><rect x="412" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="430" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="412" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="430" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">64</text><rect x="451" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="469" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">101</text><rect x="451" y="36" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="469" y="55" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">yes</text><rect x="451" y="72" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="469" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">1</text><rect x="490" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="508" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">20</text><rect x="490" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="508" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="490" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="508" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">20</text><rect x="529" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="547" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">45</text><rect x="529" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="547" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="529" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="547" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">45</text><rect x="568" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="586" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">88</text><rect x="568" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="586" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="568" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="586" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">88</text><rect x="607" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="625" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">100.25</text><rect x="607" y="36" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="625" y="55" fill="#fff" text-anchor="middle" style="font: 600 13px Barlow">yes</text><rect x="607" y="72" width="36" height="28" fill="#d1431c" stroke="none" stroke-width="2"/><text x="625" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">0.25</text><rect x="646" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="664" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">3</text><rect x="646" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="664" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="646" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="664" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">3</text><rect x="685" y="0" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="703" y="19" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">50</text><rect x="685" y="36" width="36" height="28" fill="#d5dde0" stroke="none" stroke-width="2"/><text x="703" y="55" fill="#50595f" text-anchor="middle" style="font: 600 13px Barlow">no</text><rect x="685" y="72" width="36" height="28" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="703" y="91" fill="#fff" text-anchor="middle" style="font: 600 12px Barlow">50</text><text x="0" y="19" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">x</text><text x="0" y="55" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">past 100?</text><text x="0" y="91" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">x after</text></svg>
+<div style="position: absolute; left: 820px; top: 568px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">One command adds sixteen numbers. The <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">if</span> is gone: all are compared, and 100 is taken only from those with a yes. The machine code does four such rows in one round, so <b>64 things</b>. An older processor has room for eight or four in a row.</div>
+<div style="position: absolute; left: 44px; top: 668px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 678px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">5&ensp;And on all cores</div>
+<svg role="img" aria-label="The loop cut into pieces, one for each thread" width="740" height="30" viewBox="0 0 740 30" style="position: absolute; left: 44px; top: 730px; display: block; overflow: visible"><rect x="0" y="0" width="86" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="43" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 1</text><rect x="92" y="0" width="86" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="135" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 2</text><rect x="184" y="0" width="86" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="227" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 3</text><rect x="276" y="0" width="86" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="319" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 4</text><rect x="368" y="0" width="86" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="411" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 5</text><rect x="460" y="0" width="86" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="503" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 6</text><rect x="552" y="0" width="86" height="30" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="595" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">thread 7</text><rect x="644" y="0" width="86" height="30" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="687" y="20" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">…</text></svg>
+<div style="position: absolute; left: 44px; top: 776px; width: 740px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 14px; line-height: 20px; white-space: pre; padding: 9px 12px; background: #e3f0f3">if there are 2,048 or more { share it among the threads }
+else                       { do it here }</div>
+<div style="position: absolute; left: 44px; top: 846px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">With <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">--parallel</span> there are two versions of each loop, and the number of things decides. Waking the others for a handful takes longer than doing it. The result is the same, bit for bit.</div>
+<div style="position: absolute; left: 820px; top: 678px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">What each step brings</div>
+<svg role="img" aria-label="3.63 seconds as written, 3.30 joined, 0.89 sixteen at a time, 0.57 with both, 0.16 with both on all threads" width="723" height="150" viewBox="0 0 723 150" style="position: absolute; left: 820px; top: 730px; display: block; overflow: visible"><text x="0" y="17" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">as it is written</text><rect x="170" y="0" width="473.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="651.0" y="17" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">3.63 s</text><text x="0" y="47" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">joined</text><rect x="170" y="30" width="430.0" height="24" fill="#d1431c" stroke="none" stroke-width="2"/><text x="608.0" y="47" fill="#d1431c" text-anchor="start" style="font: 600 15px Barlow">3.30 s</text><text x="0" y="77" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">sixteen at a time</text><rect x="170" y="60" width="115.96969696969697" height="24" fill="#5b9db0" stroke="none" stroke-width="2"/><text x="293.969696969697" y="77" fill="#5b9db0" text-anchor="start" style="font: 600 15px Barlow">0.89 s</text><text x="0" y="107" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">both</text><rect x="170" y="90" width="74.27272727272728" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="252.27272727272728" y="107" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.57 s</text><text x="0" y="137" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">both, on all threads</text><rect x="170" y="120" width="20.848484848484848" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="198.84848484848484" y="137" fill="#0a6b86" text-anchor="start" style="font: 600 15px Barlow">0.16 s</text></svg>
+<div style="position: absolute; left: 820px; top: 886px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">A million things, 10,000 days. Joining pays only once the arithmetic no longer takes all the time.</div>
+<div style="position: absolute; left: 44px; top: 928px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">What is in the way</div>
+<div style="position: absolute; left: 44px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A sum of fractions, which has to be added in its order. Or a friend’s speed, which lies somewhere else for each one.</div>
+<div style="position: absolute; left: 430px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">It keeps the line</div>
+<div style="position: absolute; left: 430px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">Nearly every command still knows its line in your text. So a profiler can show your program, even where two loops are now one.</div>
+<div style="position: absolute; left: 806px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">You decide that</div>
+<div style="position: absolute; left: 806px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">What the things have, what lies in one component, what is asked of others. The rest you can leave to the compiler.</div>
+<div style="position: absolute; left: 1182px; top: 936px; width: 361px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">Look for yourself</div>
+<div style="position: absolute; left: 1182px; top: 972px; width: 361px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">The two programs that do all this come with ent-lang. You can print your own loop at every stage.</div>
+<div style="position: absolute; left: 44px; top: 1086px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">fly.ent, built for the processor it ran on. One core unless it says otherwise. For the slower versions the steps were switched off in the compiler. A laptop with 24 threads, 30 December 2026.</div>
+<a class="hot" href="#stages" aria-label="More on: What you write, at every stage" style="left: 34px; top: 130px; width: 756px; height: 262px"></a>
+<a class="hot" href="#who" aria-label="More on: Who is meant?" style="left: 810px; top: 130px; width: 743px; height: 262px"></a>
+<a class="hot" href="#join" aria-label="More on: Two become one" style="left: 34px; top: 400px; width: 756px; height: 264px"></a>
+<a class="hot" href="#wide" aria-label="More on: Sixteen at a time" style="left: 810px; top: 400px; width: 743px; height: 264px"></a>
+<a class="hot" href="#threads" aria-label="More on: And on all cores" style="left: 34px; top: 672px; width: 756px; height: 252px"></a>
+<a class="hot" href="#brings" aria-label="More on: What each step brings" style="left: 810px; top: 672px; width: 743px; height: 252px"></a>
+<a class="hot" href="#way" aria-label="More on: What is in the way" style="left: 34px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#line" aria-label="More on: It keeps the line" style="left: 420px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#you" aria-label="More on: You decide that" style="left: 796px; top: 932px; width: 374px; height: 146px"></a>
+<a class="hot" href="#look" aria-label="More on: Look for yourself" style="left: 1172px; top: 932px; width: 381px; height: 146px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-stages" data-about="The same loop six times, from your text to the processor.">
+<h2>What you write, at every stage</h2>
+<div class="try"><div class="row" id="stage"></div><pre id="text"></pre><output id="says" aria-live="polite"></output><div class="row"><button type="button" id="next">The next stage</button></div></div>
+<p>You need not read all of this. Look at how many loops there are, and what one line works on: first a bird, then a number in a column, at the end sixteen numbers.</p>
+<h3>Why so many stages?</h3>
+<p>Each one can do what the others cannot. At the start the compiler still knows what a bird is, and that the order of two systems does not matter to anyone. At the end it knows what the processor can do. What is lost at one stage cannot be found again later. A C compiler only ever sees two loops over some arrays, and seldom dares to join them.</p>
+<p class="on">Read on: <a href="fly.ent">fly.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">how the compiler works</a></p>
+</section>
+<section class="topic" id="topic-who" data-about="From a question to a list that is fixed.">
+<h2>Who is meant?</h2>
+<p>There are two kinds of things in this program:</p>
+<pre>spawn { Place { … }, Speed { … }, Name { … } }
+spawn { Place { … }, Speed { … } }</pre>
+<p>The compiler goes through the program and collects every set of components that is made somewhere. There are never more than these. So it can answer “everyone with a Place and a Speed” once, when it builds, and not each day.</p>
+<h3>What comes of it</h3>
+<ul><li>For each kind that fits there is a loop of its own.</li><li>In this loop there is no question left about who has what.</li><li>If nobody fits, the loop is left out, and the compiler tells you.</li></ul>
+<h3>When it gets too much</h3>
+<p>Twenty kinds of things with a place mean twenty loops for each system that moves them. The program gets longer, but each loop stays as short. With very few things in each kind, it is not worth much.</p>
+<p class="on">Read on: <a href="../things/">A thing is what it has</a> · <a href="../memory/">Memory in ent-lang</a> · <a href="../tells/">What the compiler tells you</a></p>
+</section>
+<section class="topic" id="topic-join" data-about="When the compiler may do that, and when not.">
+<h2>Two become one</h2>
+<p>In your program all fly, and only then does the first one turn. After joining, the first one flies and turns before the second has even begun. That is allowed because nobody looks at anybody else.</p>
+<h3>It may not</h3>
+<ul><li>if the second system needs something that is ready only when the first has ended, such as the greatest place of all</li><li>if one looks at others</li><li>if something is made or removed in between</li></ul>
+<p>Then there are two loops, as you have written them.</p>
+<h3>What it brings</h3>
+<table><tr><th>10,000 days, sixteen at a time</th><th></th></tr><tr><td>two loops</td><td>0.89 s</td></tr><tr><td>one loop</td><td>0.57 s</td></tr></table>
+<p>A million places take 4 MB. That is more than fits right next to the core. In one loop they come by once each day, in two loops twice.</p>
+<h3>So you need not do it</h3>
+<p>You can write ten small systems that each do one thing. That is easier to read and to test. Where it is possible, they become one loop anyway.</p>
+<p>What was joined is shown by <code>ent map</code>.</p>
+<p class="on">Read on: <a href="../step/">One step after another</a> · <a href="../inside/">Looking inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">speed</a></p>
+</section>
+<section class="topic" id="topic-wide" data-about="One command, many numbers, and no if.">
+<h2>Sixteen at a time</h2>
+<p>A processor can put several numbers side by side and add them all with one command. How many depends on it:</p>
+<table><tr><th></th><th>side by side</th><th>10,000 days</th></tr><tr><td>one by one</td><td>1</td><td>3.30 s</td></tr><tr><td>any PC, as ent builds it</td><td>4</td><td>1.23 s</td></tr><tr><td>this laptop, built for it</td><td>16</td><td>0.57 s</td></tr></table>
+<p>Without further words <code>ent build</code> makes a program that runs on any PC. For your own one, say so:</p>
+<pre>ENT_CFLAGS=-march=native ent build fly.ent</pre>
+<h3>And the if?</h3>
+<p>Sixteen numbers go the same way together. They cannot part at an <code>if</code>. So all are compared, and that gives sixteen times yes or no. Then 100 is taken away, but only where there is a yes.</p>
+<p>That works well as long as there is little in the <code>if</code>. If there is much in it that only few need, it is better to give those few a component and a loop of their own.</p>
+<h3>Why it works at all</h3>
+<p>The numbers have to lie next to each other. In ent-lang they do: all <code>x</code> are in one column. If each bird were an object with <code>x</code>, <code>y</code> and a name, the processor would first have to pick them out.</p>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">speed</a></p>
+</section>
+<section class="topic" id="topic-threads" data-about="Two versions of the same loop.">
+<h2>And on all cores</h2>
+<p>With <code>ent build --parallel</code> each loop is there twice: once for one core, and once cut into pieces. When the program gets there, it looks at how many things there are. The limit is 2,048, and lower if there is much to do for each.</p>
+<table><tr><th>10,000 days</th><th></th></tr><tr><td>one core</td><td>0.57 s</td></tr><tr><td>all threads</td><td>0.16 s</td></tr></table>
+<p>That is three and a half times as fast, with 23 threads. Why not more? There is hardly anything to work out here, a million things in 57 millionths of a second. Most of the time goes into fetching the numbers, and all threads fetch them from the same memory. A loop that thinks longer about each thing gains more.</p>
+<h3>Inside a piece</h3>
+<p>Each thread still does sixteen at a time. The two do not get in each other’s way.</p>
+<p class="on">Read on: <a href="../threads/">Who does the work?</a> · <a href="../same/">Same input, same bytes</a> · <a href="../card/">The same loop on the card</a></p>
+</section>
+<section class="topic" id="topic-brings" data-about="Five builds of the same program.">
+<h2>What each step brings</h2>
+<table><tr><th>10,000 days, a million things</th><th>time</th><th>for one thing</th></tr><tr><td>as it is written</td><td>3.63 s</td><td>0.363 ns</td></tr><tr><td>joined</td><td>3.30 s</td><td>0.330 ns</td></tr><tr><td>sixteen at a time</td><td>0.89 s</td><td>0.089 ns</td></tr><tr><td>both</td><td>0.57 s</td><td>0.057 ns</td></tr><tr><td>both, on all threads</td><td>0.16 s</td><td>0.016 ns</td></tr></table>
+<p>All five print the same: 49,999,767.811035.</p>
+<h3>Joining alone brings little</h3>
+<p>One by one, the arithmetic takes nearly all the time, and the memory keeps up easily. With sixteen at a time the arithmetic is so quick that the memory cannot keep up. Only then does it matter to come by once and not twice.</p>
+<h3>How we measured</h3>
+<p>There is no switch for this in <code>ent</code>. We changed the commands that it gives to the compiler. Each version ran three times and more, and the middle one counts.</p>
+<p class="on">Read on: <a href="fly.ent">fly.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">speed</a></p>
+</section>
+<section class="topic" id="topic-way" data-about="Four small changes, and what they cost.">
+<h2>What is in the way</h2>
+<table><tr><th>1,000 days, one core</th><th></th></tr><tr><td>as on the poster</td><td>0.06 s</td></tr><tr><td>and keep the greatest place, as a fraction</td><td>0.10 s</td></tr><tr><td>and keep the greatest place, as a whole number, for the second system</td><td>0.12 s</td></tr><tr><td>and half of them take the speed of a friend</td><td>0.26 s</td></tr><tr><td>and add up all places, as fractions</td><td>0.64 s</td></tr></table>
+<h3>A sum of fractions</h3>
+<p>With fractions the order counts: (a + b) + c is not always exactly a + (b + c). To add sixteen at a time, the compiler would have to change the order, and the result would be a little different. In ent-lang it must not be. So the sum goes one by one.</p>
+<h3>A friend</h3>
+<p>The next speed is not next to the last one, but wherever the friend is. Each has to be looked up. That is what the program wants, but it is slower than going along a column.</p>
+<h3>The greatest fraction</h3>
+<p>There the order does not count, so it can be done sixteen at a time. When we began this page it was not: the program with this line took <b>4.27 seconds</b>. The compiler looked after values that are no numbers, and did so in a way that LLVM could not do for several at once.</p>
+<p>Now the loop compares the fractions as whole numbers that stand in the same order. The result is the same in every bit, and it takes 0.10 seconds. So it can pay to look at what has become of a loop.</p>
+<p class="on">Read on: <a href="sum.ent">sum.ent</a> · <a href="friend.ent">friend.ent</a> · <a href="wait.ent">wait.ent</a> · <a href="most.ent">most.ent</a> · <a href="../same/">Same input, same bytes</a></p>
+</section>
+<section class="topic" id="topic-line" data-about="From the machine code back to your text.">
+<h2>It keeps the line</h2>
+<p>These are the commands of the joined loop, and the place in <code>fly.ent</code> that each of them names:</p>
+<table><tr><th>command</th><th>line</th><th>there it says</th></tr><tr><td><code>vaddps</code></td><td>18</td><td><code>s.dx + Wind.x</code></td></tr><tr><td><code>vaddps</code></td><td>18</td><td><code>p.x += …</code></td></tr><tr><td><code>vcmpltps</code></td><td>22</td><td><code>p.x &gt; 100.0</code></td></tr><tr><td><code>vaddps {k1}</code></td><td>22</td><td><code>p.x -= 100.0</code></td></tr></table>
+<p>One loop, and still each command knows its system. Without that, a profiler could only say that the time goes into “day”.</p>
+<h3>Not all have one</h3>
+<p>The last command, which puts the places back, belongs to both systems. It has no line.</p>
+<p class="on">Read on: <a href="../inside/">Looking inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/tools.md">tools</a></p>
+</section>
+<section class="topic" id="topic-you" data-about="What the compiler cannot do for you.">
+<h2>You decide that</h2>
+<ul><li><b>What stands in a component.</b> Fields lie in columns of their own, so a component may have more than one system needs. But who has which component decides how many kinds there are.</li>
+<li><b>Who gets a component.</b> If only a few birds are ill, <code>Ill</code> is better than <code>if b.ill</code> in a loop over all. Then the loop is short.</li>
+<li><b>What is asked of others.</b> A look at someone else costs more than a look at yourself. If all need the same thing, put it into a unique.</li>
+<li><b>Whether it has to be exact.</b> A count in whole numbers is faster than a sum of fractions.</li></ul>
+<h3>And you need not</h3>
+<ul><li>put loops together</li><li>pull things out of a loop</li><li>write for sixteen at a time</li><li>cut anything into pieces</li></ul>
+<p>We have tried to write such loops by hand in C. Mostly they were as fast, and longer.</p>
+<p class="on">Read on: <a href="../data/">The data is the API</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/bench/README.md">the measurements</a></p>
+</section>
+<section class="topic" id="topic-look" data-about="How to print your own loop.">
+<h2>Look for yourself</h2>
+<h3>The compiler’s first note</h3>
+<pre>ent-translate --import-ent fly.ent -I devices -I lib -o fly.mlir</pre>
+<h3>Joined, as loops over columns</h3>
+<pre>ent-opt fly.mlir --ent-indexes \
+  --ent-lower-to-loops=fuse-systems=1 --symbol-dce</pre>
+<p>With <code>fuse-systems=0</code> you see them before they are joined. Both programs come with ent-lang, next to its other parts. <code>devices</code> and <code>lib</code> are its folders of modules.</p>
+<h3>What the processor gets</h3>
+<pre>ent build fly.ent
+objdump -d -l fly</pre>
+<p>Look for your file’s name in it. Commands that end in <code>ps</code> do several numbers at once, those that end in <code>ss</code> do one.</p>
+<h3>Easier</h3>
+<p><code>ent map</code> shows which systems became one loop, without any of this.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/compiler.md">how the compiler works</a> · <a href="../inside/">Looking inside</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="loop.js"></script>
+</body>
+</html>
