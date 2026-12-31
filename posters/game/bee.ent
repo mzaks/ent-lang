@@ -1,0 +1,126 @@
+// A small game: a bee brings nectar home, and wasps are after it. Here are
+// the rules, and nothing about windows (the poster "A game from start to
+// end"). It is played by desk.ent, page.ent and bee_test.ent.
+import wyhash
+
+// --- things
+const wide = 640.0
+const high = 400.0
+component Place { x: f32, y: f32 } capacity 64
+component Flower { nectar: f32 } capacity 32
+component Wasp { nr: i32, x: f32, y: f32 } capacity 8
+unique Bee { x: f32, y: f32, load: f32, dizzy: i32 }
+unique Hive { x: f32 = 320.0, y: f32 = 372.0, honey: f32 }
+unique Day { tick: i32, length: i32 = 3600, seed: u64 = 1 }
+unique Hand { x: f32, y: f32 }          // the player's
+// --- help
+fn near(ax: f32, ay: f32, bx: f32, by: f32, r: f32) -> bool {
+  let dx = ax - bx
+  let dy = ay - by
+  dx * dx + dy * dy < r * r
+}
+fn step(from: f32, to: f32, most: f32) -> f32 {
+  from + max(-most, min(most, (to - from) * 0.12))
+}
+// --- chance
+fn dice(seed: u64, tick: i32, who: i32, below: f32) -> f32 {
+  let key = wyhash64(seed, tick as u64)
+  wyrand_below(key, who, 1000) as f32 / 1000.0 * below
+}
+// --- fly
+system fly() {
+  if Bee.dizzy > 0 {
+    Bee.dizzy -= 1
+    Bee.y += 0.5                        // it tumbles
+  } else {
+    let speed = 5.0 - Bee.load * 0.5    // a full bee is slow
+    Bee.x = step(Bee.x, Hand.x, speed)
+    Bee.y = step(Bee.y, Hand.y, speed)
+  }
+}
+// --- drink
+system drink() {
+  for e, f: mut Flower, p: Place
+      where near(p.x, p.y, Bee.x, Bee.y, 20.0)
+         && Bee.load < 5.0 {
+    f.nectar -= 0.04
+    Bee.load += 0.04
+    if f.nectar <= 0.0 { e.destroy() }  // it withers
+  }
+}
+system grow() {
+  let flowers = for with Flower { }
+  if flowers < 12 && Day.tick % 20 == 0 {
+    spawn {
+      Flower { nectar: 1.0 },
+      Place { x: 20.0 + dice(Day.seed, Day.tick, 100, 600.0),
+              y: 20.0 + dice(Day.seed, Day.tick, 101, 280.0) }
+    }
+  }
+}
+system bring() {
+  if near(Bee.x, Bee.y, Hive.x, Hive.y, 26.0) {
+    Hive.honey += Bee.load
+    Bee.load = 0.0
+  }
+}
+// --- hunt
+system hunt() {
+  for w: mut Wasp, p: mut Place {
+    if near(p.x, p.y, Bee.x, Bee.y, 90.0) && Bee.dizzy == 0 {
+      w.x = Bee.x                       // it has seen the bee
+      w.y = Bee.y
+    } else if Day.tick % 90 == w.nr * 30 || Bee.dizzy == 59 {
+      w.x = dice(Day.seed, Day.tick, w.nr, wide)  // it looks elsewhere
+      w.y = dice(Day.seed, Day.tick, w.nr + 50, 300.0)
+    }
+    p.x = step(p.x, w.x, 2.2)
+    p.y = step(p.y, w.y, 2.2)
+  }
+  let stung = for w: Wasp, p: Place
+      where near(p.x, p.y, Bee.x, Bee.y, 14.0) { }
+  if stung > 0 && Bee.dizzy == 0 {
+    Bee.dizzy = 60
+    Bee.load = 0.0                      // all spilt
+  }
+}
+// --- rules
+system load_is_real() {
+  assert Bee.load >= 0.0 && Bee.load < 5.1
+  for f: Flower { assert f.nectar > 0.0 }
+}
+// --- again
+buffer Tape { x: f32, y: f32 } capacity 3600
+unique Replay { on: bool }
+
+system tape() {
+  if Replay.on {
+    Hand.x = Tape[Day.tick].x
+    Hand.y = Tape[Day.tick].y
+  } else {
+    Tape += { x: Hand.x, y: Hand.y }
+  }
+}
+system begin() {
+  for e with Place { e.destroy() }
+  for i in 0..3 {
+    let x = 120.0 + 200.0 * i as f32
+    spawn { Wasp { nr: i, x: x, y: 40.0 }, Place { x: x, y: 40.0 } }
+  }
+  Bee.x = Hive.x
+  Bee.y = Hive.y
+  Bee.load = 0.0
+  Bee.dizzy = 0
+  Hive.honey = 0.0
+  Day.tick = 0
+  if !Replay.on { Tape = [] }
+}
+system next() { Day.tick += 1 }
+// --- when
+schedule start() { begin() }
+schedule tick() run_if Day.tick < Day.length {
+  tape()
+  fly()  grow()  drink()  bring()  hunt()
+  load_is_real()
+  next()
+}

@@ -1,0 +1,19 @@
+// The game on a web page: every tick a list of what there is, for the page
+// to draw (host.c, game.js).
+import bee
+
+enum Kind { Flower, Wasp }
+buffer Scene { kind: Kind, x: f32, y: f32, nectar: f32 } capacity 64
+extern proc show_scene(it: Scene)
+
+system draw() {
+  Scene = []
+  for p: Place, f: bee::Flower {
+    Scene += { kind: Kind.Flower, x: p.x, y: p.y, nectar: f.nectar }
+  }
+  for p: Place with bee::Wasp {
+    Scene += { kind: Kind.Wasp, x: p.x, y: p.y, nectar: 0.0 }
+  }
+  show_scene(Scene)
+}
+schedule scene() { draw() }

@@ -1,0 +1,37 @@
+// A player who needs no hands, and then the same game again from its tape:
+// ent run robot.ent
+import console
+import bee
+
+unique Best { far: f32, x: f32, y: f32 }
+
+// To the nearest flower, and home when the bee has enough.
+system steer() {
+  Hand.x = Hive.x
+  Hand.y = Hive.y
+  if Bee.load < 3.0 {
+    Best.far = 1000000.0
+    for p: Place with Flower {
+      Best.far min= (p.x - Bee.x) * (p.x - Bee.x) + (p.y - Bee.y) * (p.y - Bee.y)
+    }
+    for p: Place with Flower
+        where (p.x - Bee.x) * (p.x - Bee.x) + (p.y - Bee.y) * (p.y - Bee.y) == Best.far {
+      Hand.x = p.x
+      Hand.y = p.y
+    }
+  }
+}
+system tell() {
+  put("honey {Hive.honey}, bee at {Bee.x} {Bee.y}, tick {Day.tick}")
+}
+system again() { Replay.on = true }
+schedule play() { steer() run_if !Replay.on }
+schedule show() { tell() }
+schedule rewind() { again() }
+main {
+  start()
+  loop { play()  tick() } until Day.tick == Day.length
+  show()  rewind()  start()
+  loop { play()  tick() } until Day.tick == Day.length
+  show()
+}
