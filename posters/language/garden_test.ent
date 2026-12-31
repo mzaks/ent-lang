@@ -1,0 +1,13 @@
+// The garden's rules, tried out: ent test garden_test.ent
+import garden
+
+test "rain fills the plants" {
+  given {
+    let bean = spawn { plant(Kind.Bean, 1.0) }
+  }
+  when { run rain() }
+  then {
+    assert let level = Water(bean).level
+    assert near(level, 1.5, 0.001)
+  }
+}

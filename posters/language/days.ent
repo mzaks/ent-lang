@@ -1,0 +1,3 @@
+import garden
+
+main { loop { day() } until Weather.day == 4 }
