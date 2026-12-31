@@ -81,7 +81,10 @@ devices are), which sizes and places boxes as Clay does (fixed, fit, grow and
 percent sizes with limits, padding, gaps, alignment, ratios, boxes that float,
 clip and scroll, boxes that are in a box but not in its row), for the window
 as big as it is, in reactive `for`s along a tree whose children are in an
-order, each running only where something it reads changed.
+order, each running only where something it reads changed. Every box needs a
+`Size` and a `Stack`, also one with nothing in it: `layout` and `ui` begin with
+a contract (`box_is_whole`) that stops the program where one is missing, and
+of which nothing is left in a program where none can be.
 
 `lib/layout_window.ent` measures the texts, draws (rounded corners, borders,
 pictures, colours that let what is under them show, a colour laid on a box and

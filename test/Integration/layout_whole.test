@@ -1,0 +1,68 @@
+// A box without a `Stack`, or without a `Size`, was left out of the layout,
+// 0 wide and 0 high, without a word: `box_is_whole` in lib/layout.ent stops
+// the program and says so. Where every box has both, nothing of the question
+// is left in the program.
+// RUN: rm -rf %t && split-file %s %t
+// RUN: %ent run %t/whole.ent | FileCheck %s --check-prefix=WHOLE
+// WHOLE: 100.0 wide
+// RUN: not %ent run %t/no_stack.ent 2>&1 | FileCheck %s --check-prefix=STACK
+// STACK: {{^}}ent: layout.ent:{{.*}}: does not hold: assert e.has(Stack)
+// RUN: not %ent run %t/no_size.ent 2>&1 | FileCheck %s --check-prefix=SIZE
+// SIZE: {{^}}ent: layout.ent:{{.*}}: does not hold: assert e.has(Size)
+// A box that gets its `Stack` later, but before the layout, is whole; one
+// that loses it is not any more.
+// RUN: not %ent run %t/later.ent > %t/out 2> %t/err
+// RUN: FileCheck %s --check-prefix=LATER --input-file=%t/out
+// RUN: FileCheck %s --check-prefix=STACK --input-file=%t/err
+// LATER: 1: 100.0 wide
+// LATER-NOT: 2:
+// RUN: %ent build %t/whole.ent -o %t/whole
+// RUN: %ent build %t/no_stack.ent -o %t/no_stack
+// RUN: %python -c "import sys; print(*(b'e.has(S' in open(p, 'rb').read() for p in sys.argv[1:]))" %t/whole %t/no_stack | FileCheck %s --check-prefix=LEFT
+// LEFT: False True
+
+//--- whole.ent
+import layout
+import console
+default_capacity 8
+world {
+  spawn { Box { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, Size { w: Sizing.Fixed, h: Sizing.Fixed }, Stack { row: true, pad: 0.0, gap: 0.0 } }
+}
+system say() { for b: Box { put("{b.w} wide") } }
+schedule frame() { layout() say() }
+main { frame() }
+
+//--- no_stack.ent
+import layout
+default_capacity 8
+world {
+  spawn { Box { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, Size { w: Sizing.Fixed, h: Sizing.Fixed } }
+}
+schedule frame() { layout() }
+main { frame() }
+
+//--- no_size.ent
+import layout
+default_capacity 8
+world {
+  spawn { Box { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, Stack { row: true, pad: 0.0, gap: 0.0 } }
+}
+schedule frame() { layout() }
+main { frame() }
+
+//--- later.ent
+import layout
+import console
+default_capacity 8
+unique Turn: i32
+world {
+  spawn { Box { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, Size { w: Sizing.Fixed, h: Sizing.Fixed } }
+}
+system change() {
+  Turn += 1
+  for e, b: Box without Stack where Turn == 1 { e.add(Stack { row: true, pad: 0.0, gap: 0.0 }) }
+  for e, b: Box with Stack where Turn == 2 { e.remove(Stack) }
+}
+system say() { for b: Box { put("{Turn}: {b.w} wide") } }
+schedule frame() { change() layout() say() }
+main { loop { frame() } until Turn == 3 }

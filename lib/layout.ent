@@ -324,6 +324,19 @@ fn pointer_over(px: f32, py: f32, bx: f32, by: f32, bw: f32, bh: f32,
   px >= vx && px < vx + vw && py >= vy && py < vy + vh
 }
 
+// A contract: a box says how big it is to be (`Size`) and what it does with
+// what is inside it (`Stack`), also where nothing is. Without either it
+// would be left out of all below, 0 wide and 0 high, and nobody would say
+// so; with this the program stops here. (Which box: `ent run --debug`, then
+// `current`. Where no box can be without them, the compiler knows, and
+// nothing of this is left in the program.)
+system box_is_whole() {
+  for e, b: Box {
+    assert e.has(Size)
+    assert e.has(Stack)
+  }
+}
+
 // The widths: what each box comes to by what is in it, from the innermost
 // out; then what each gets, from the outermost in. Every `for` here is
 // reactive: it runs for a box only where something it reads has changed.
@@ -1001,6 +1014,7 @@ system point() {
 // widths, runs the two halves with the measuring between them: as
 // lib/layout_window.ent does.)
 schedule layout() {
+  box_is_whole()
   layout_widths()
   layout_heights()
 }
