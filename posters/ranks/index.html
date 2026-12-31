@@ -6,17 +6,17 @@
 <title>Too big for one machine: a one-page design</title>
 <meta name="description" content="How a world in ent-lang is cut into parts for many processes or machines: two lines say where, the result stays the same to the byte. What goes over the network, what four servers gave us, and what it is good for.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 </style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#fast">Fast</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 23</small>Too big for one machine</h1>
+  <h1><small>ent-lang <span>/</span> fast <span>/</span> advanced</small>Too big for one machine</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>A world can be cut into parts, and each machine has one of them. <b>Two lines say where to cut. The result is the same, to the byte.</b></p>
 </header>
@@ -76,6 +76,7 @@ ent run --ranks 4 --partitions towns.ent</div>
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../threads/"><img src="../threads/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Who does the work?</b>Our own threads, OpenMP or none: what we measured, and when to use which.</span></a></li><li><a href="../same/"><img src="../same/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Same input, same bytes</b>The same result on any number of threads and on the graphics card: the proof, in pictures.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../runs/"><img src="../runs/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One source, many places</b>The same rain on eight kinds of machines, and how long it takes on each.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-lines" data-about="What distribute does, and what a part is.">
 <h2>Two lines say where to cut</h2>
@@ -209,7 +210,7 @@ mpirun --hostfile hosts --map-by node --bind-to none -n 16 ./program</pre>
 <p class="on">Read on: <a href="../threads/">Who does the work?</a> · <a href="../card/">The same loop on the card</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="cut.js"></script>
 </body>
 </html>

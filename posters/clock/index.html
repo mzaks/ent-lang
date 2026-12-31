@@ -6,23 +6,23 @@
 <title>You hold the clock: a one-page design</title>
 <meta name="description" content="Running an ent-lang simulation from another language: as a library whose ticks Python, C or a web page calls, with the world’s own memory as arrays.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 </style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#time">Time and change</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 24</small>You hold the clock</h1>
+  <h1><small>ent-lang <span>/</span> time and change <span>/</span> intermediate</small>You hold the clock</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>An ent-lang program can also be a library. <b>Then Python, C or a web page says when the next tick comes, and may look and change things in between.</b></p>
 </header>
 <div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Leave main away, and it is a library</div>
 <svg role="img" aria-label="Above: main calls the world. Below: Python calls it." width="740" height="92" viewBox="0 0 740 92" style="position: absolute; left: 44px; top: 194px; display: block; overflow: visible"><rect x="0" y="0" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="75.0" y="22.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">main</text><line x1="150" y1="17" x2="191.0" y2="17.0" stroke="#15191c" stroke-width="2"/><polygon points="196,17 188.8,13.5 188.8,20.5" fill="#15191c"/><rect x="198" y="0" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="273.0" y="22.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><text x="362" y="14" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">The program has its own loop and calls</text><text x="362" y="33" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">the window or the clock. Nobody calls it.</text><rect x="0" y="56" width="150" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><text x="75.0" y="78.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">Python</text><line x1="150" y1="73" x2="191.0" y2="73.0" stroke="#d1431c" stroke-width="2"/><polygon points="196,73 188.8,69.5 188.8,76.5" fill="#d1431c"/><rect x="198" y="56" width="150" height="34" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="273.0" y="78.0" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">the world</text><text x="362" y="70" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">Someone else has the loop. The world</text><text x="362" y="89" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">waits until it is told to go on.</text></svg>
-<div style="position: absolute; left: 44px; top: 306px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The systems are the same in both. The warehouse of poster 05 is a program with a window and a library for Python, from one file.</div>
+<div style="position: absolute; left: 44px; top: 306px; width: 736px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The systems are the same in both. The warehouse of “One world, many programs” is a program with a window and a library for Python, from one file.</div>
 <div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">Python lands a thousand ships</div>
 <div style="position: absolute; left: 820px; top: 186px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13.5px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">world  = lib.lander_new()
 height = field("height")          # all ships: the world's own memory
@@ -90,6 +90,7 @@ float *lander_engine(void *w) { .. }
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../begin/"><img src="../begin/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Who goes first?</b>What stands there on the first day, and what happens in each frame.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../programs/"><img src="../programs/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One world, many programs</b>One simulation as a terminal program, a window, a web page and a library.</span></a></li><li><a href="../runs/"><img src="../runs/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One source, many places</b>The same rain on eight kinds of machines, and how long it takes on each.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-library" data-about="Who calls whom, and what that changes.">
 <h2>Leave main away, and it is a library</h2>
@@ -227,7 +228,7 @@ for t in tries:
 <p class="on">Read on: <a href="../changed/">Only what changed</a> · <a href="../card/">The same loop on the card</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#the-host">the rules for the host</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="clock.js"></script>
 </body>
 </html>

@@ -6,14 +6,14 @@
 <title>Memory in ent-lang: a one-page design</title>
 <meta name="description" content="How memory works in ent-lang on one page: one block laid out by the compiler, no garbage collector. Every part of the poster opens a closer look.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#world">The world</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #ffffff; color: #15191c; font-family: Barlow, 'Segoe UI', sans-serif; font-variant-ligatures: none">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 09</small>Memory in ent-lang</h1>
+  <h1><small>ent-lang <span>/</span> the world <span>/</span> advanced</small>Memory in ent-lang</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>One block of memory, <b>the world</b>, laid out by the compiler and reserved once at the start. After that a program only reuses its rows: there is <b>no garbage collector</b> and no heap for entities.</p>
 </header>
@@ -165,6 +165,7 @@
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../places/"><img src="../places/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Everything has its place</b>Two questions tell you where a value belongs.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../loop/"><img src="../loop/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>What becomes of a loop</b>From your text to the processor, step by step, with the time each step saves.</span></a></li><li><a href="../unfold/"><img src="../unfold/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Endless data, fixed memory</b>As much memory for a million pictures as for ten thousand.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-capacity" data-about="Capacities: who sets them, and what happens at the limit.">
 <h2>You say the most there can be</h2>
@@ -302,7 +303,7 @@ p.words = "a longer text"      // copied; the old one is freed</pre>
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#text-of-any-length">text of any length</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md#saving-a-world">saving a world</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="memory.js"></script>
 </body>
 </html>

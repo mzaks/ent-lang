@@ -6,7 +6,7 @@
 <title>Same input, same bytes: a one-page design</title>
 <meta name="description" content="Why a simulation in ent-lang gives the same result on any number of threads and on the GPU: the proof as five pictures, and a run in your own browser to compare.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
 .lane { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; margin-top: 6px; }
 .lane small { color: var(--mut); }
@@ -14,11 +14,11 @@
 .lane i { position: absolute; top: 0; bottom: 0; background: var(--ram); color: #fff; font: 600 15px/32px Barlow, sans-serif; text-align: center; border: 0 solid #fff; border-width: 0 1px; opacity: .92; }</style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#time">Time and change</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 11</small>Same input, same bytes</h1>
+  <h1><small>ent-lang <span>/</span> time and change <span>/</span> advanced</small>Same input, same bytes</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>A simulation in ent-lang gives the same result on one thread or many, on the CPU or the GPU. <b>Nobody has to be careful for that. It follows from how a <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .85em">for</span> works.</b></p>
 </header>
@@ -85,6 +85,7 @@
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../step/"><img src="../step/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One step after another</b>What a system sees at once, and what only when its loop has ended.</span></a></li><li><a href="../dice/"><img src="../dice/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Dice without a memory</b>Chance that does not depend on who comes first.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../threads/"><img src="../threads/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Who does the work?</b>Our own threads, OpenMP or none: what we measured, and when to use which.</span></a></li><li><a href="../ranks/"><img src="../ranks/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Too big for one machine</b>One world in many parts, on many machines. Why four were not faster.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-for" data-about="Shuffle the threads, or break a rule.">
 <h2>One for, in any order</h2>
@@ -197,7 +198,7 @@ changes it; which entities see the old value would depend on iteration order</pr
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/sync-points.md#execution-freedom">what the compiler may do</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/gpu.md">the GPU</a> · <a href="../programs/">One world, many programs</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="same.js"></script>
 </body>
 </html>

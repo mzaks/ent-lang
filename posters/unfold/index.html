@@ -6,16 +6,16 @@
 <title>Endless data, fixed memory: a one-page design</title>
 <meta name="description" content="A picture viewer in ent-lang that needs as much memory for a million pictures as for ten thousand: unfold only what you look at, and merge what was done.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }.two { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .two h3 { margin-top: 14px; }</style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#world">The world</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 10</small>Endless data, fixed memory</h1>
+  <h1><small>ent-lang <span>/</span> the world <span>/</span> advanced</small>Endless data, fixed memory</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>Memory use can always have a limit. <b>Start at a small root, unfold only the part you look at</b>, and say what happens to the rest.</p>
 </header>
@@ -109,6 +109,7 @@
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../memory/"><img src="../memory/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Memory in ent-lang</b>One block, reserved at the start. Why there is no garbage collector.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../slices/"><img src="../slices/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Not everything today</b>Long work, cut into frames. Write down where you stopped.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-space" data-about="Go nearer and farther, and count the tiles.">
 <h2>Unfold only what you look at</h2>
@@ -211,7 +212,7 @@ fn merged(kind: Kind, a: i64, b: i64) -> i64 {
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/examples/pictures/README.md">the viewer</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">performance</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="unfold.js"></script>
 </body>
 </html>

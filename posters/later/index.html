@@ -6,17 +6,17 @@
 <title>Look ma, no async/await: a one-page design</title>
 <meta name="description" content="How ent-lang talks to slow things, a web server or a kernel on the graphics card, without async, await or callbacks: a request is an entity, and the answer is a component that turns up.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 </style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#time">Time and change</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 22</small>Look ma, no async/await</h1>
+  <h1><small>ent-lang <span>/</span> time and change <span>/</span> intermediate</small>Look ma, no async/await</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>A web server or a graphics card needs a while to answer. The program goes on meanwhile. <b>Nothing sleeps, and nobody calls back. One day the answer is there, as data.</b></p>
 </header>
@@ -73,6 +73,7 @@ for g: Got <b style="color: #d1431c">on added Got</b> { .. }   // or: who has ju
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../step/"><img src="../step/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One step after another</b>What a system sees at once, and what only when its loop has ended.</span></a></li><li><a href="../devices/"><img src="../devices/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>The world stays inside</b>Drawing, files, the network: C, Rust or Mojo do it, and never see the world.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../clock/"><img src="../clock/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>You hold the clock</b>Python, C or a web page says when the next tick comes.</span></a></li><li><a href="../slices/"><img src="../slices/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Not everything today</b>Long work, cut into frames. Write down where you stopped.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-await" data-about="What async and await do, and what they are good at.">
 <h2>Elsewhere a function falls asleep</h2>
@@ -255,7 +256,7 @@ const first = await fetchItem(key, list[0])</pre>
 <p class="on">Read on: <a href="../same/">Same input, same bytes</a> · <a href="../step/">One step after another</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="later.js"></script>
 </body>
 </html>
