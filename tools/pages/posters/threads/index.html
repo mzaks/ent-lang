@@ -6,7 +6,7 @@
 <title>Who does the work?: a one-page design</title>
 <meta name="description" content="How an ent-lang loop is shared among the cores: with OpenMP, with threads of our own, or not at all. What is different, what was measured, and when to use which.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 #runs h3 { margin: 16px 0 6px; }
@@ -18,11 +18,11 @@ table { border-collapse: collapse; width: 100%; }
 .lane u { width: 3px; background: var(--hot); }</style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#fast">Fast</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 20</small>Who does the work?</h1>
+  <h1><small>ent-lang <span>/</span> fast <span>/</span> advanced</small>Who does the work?</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>A big loop can be shared among all cores. There are two ways to do it: threads of our own, and OpenMP. <b>The result is the same. The time is not.</b></p>
 </header>
@@ -128,6 +128,7 @@ ent build --parallel --threads=openmp game.ent    <b style="color: #d1431c">Open
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../loop/"><img src="../loop/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>What becomes of a loop</b>From your text to the processor, step by step, with the time each step saves.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../card/"><img src="../card/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>The same loop on the card</b>One word more, and it runs on the graphics card. When that is slower.</span></a></li><li><a href="../ranks/"><img src="../ranks/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Too big for one machine</b>One world in many parts, on many machines. Why four were not faster.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-cut" data-about="Why that is allowed, and what happens at the end.">
 <h2>A loop is cut into stretches</h2>
@@ -264,7 +265,7 @@ ent threads: loops begun on 1: 38846, on 2: 20, on 4: 21, on 8: 979, on 23: 134<
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/docs/performance.md">making a program fast</a> · <a href="loop.ent">loop.ent</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="threads.js"></script>
 </body>
 </html>

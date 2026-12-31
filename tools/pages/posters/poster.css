@@ -73,7 +73,7 @@ button:disabled { border-color: var(--line); color: var(--mut); cursor: default;
 @media print {
   .sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   @page { size: A3 landscape; margin: 0; }
-  .bar, .places, .topics, .hot, dialog { display: none !important; }
+  .bar, .places, .reading, .topics, .hot, dialog { display: none !important; }
 }
 
 .masthead {
@@ -90,3 +90,12 @@ button:disabled { border-color: var(--line); color: var(--mut); cursor: default;
 .masthead small { display: block; color: #78d4ce; font: 500 16px/24px var(--mono); letter-spacing: 2px; }
 .masthead small span { color: #ff774c; }
 .masthead p { margin: 0; font: 400 19px/25px Barlow, sans-serif; }
+
+/* What to read before and after. */
+.reading { display: grid; gap: 32px 48px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); padding: 0 max(16px, 2.77vw) 64px; }
+.reading h2 { font: 700 34px/38px var(--head); margin: 0 0 12px; }
+.reading ul { list-style: none; margin: 0; padding: 0; }
+.reading a { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.reading img { display: block; width: 100%; height: auto; background: #102b37; }
+.reading b { display: block; font: 600 22px/26px var(--head); color: var(--ram); }
+.reading a:hover b { color: var(--hot); }

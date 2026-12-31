@@ -6,7 +6,7 @@
 <title>Dice without a memory: a one-page design</title>
 <meta name="description" content="Random numbers in ent-lang: worked out from who throws and when, so that one more throw, another order or more cores do not change anybody else’s dice.">
 <link rel="icon" href="../ent-lang.svg">
-<link rel="stylesheet" href="../poster.css?v=1896bc">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
 <style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
 table { border-collapse: collapse; width: 100%; }
 pre { white-space: pre; overflow-x: auto; }
@@ -16,11 +16,11 @@ pre { white-space: pre; overflow-x: auto; }
 </style>
 </head>
 <body>
-<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#time">Time and change</a><span>Click any part of the poster for a closer look.</span></nav>
 <div class="stage" style="width: 1587px; height: 1123px; max-width: none">
 <div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
 <header class="masthead">
-  <h1><small>ent-lang <span>/</span> 29</small>Dice without a memory</h1>
+  <h1><small>ent-lang <span>/</span> time and change <span>/</span> intermediate</small>Dice without a memory</h1>
   <img src="plate.svg" width="220" height="124" alt="">
   <p>Most programs have one die, and it remembers where it is. Whoever comes first gets the next number. <b>In ent-lang you can work out a throw from who throws and when.</b></p>
 </header>
@@ -81,6 +81,7 @@ wyrand_unit(key, 1)   // how hard?</div>
 </div>
 </div>
 <div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../step/"><img src="../step/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>One step after another</b>What a system sees at once, and what only when its loop has ended.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../threads/"><img src="../threads/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Who does the work?</b>Our own threads, OpenMP or none: what we measured, and when to use which.</span></a></li><li><a href="../back/"><img src="../back/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Go back in time</b>Save a whole world, load it, and reach any earlier moment.</span></a></li><li><a href="../same/"><img src="../same/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Same input, same bytes</b>The same result on any number of threads and on the graphics card: the proof, in pictures.</span></a></li></ul></section></nav>
 <main class="topics">
 <section class="topic" id="topic-shared" data-about="A list of numbers, one after the other.">
 <h2>One die for all</h2>
@@ -185,7 +186,7 @@ let face = wyrand_below(key, 0, 6) as i32 + 1</pre>
 <p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/devices/wyhash.ent">wyhash.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/epidemic/random.ent">a longer example</a></p>
 </section>
 </main>
-<script src="../poster.js?v=1896bc"></script>
+<script src="../poster.js?v=e6ec0d"></script>
 <script src="dice.js"></script>
 </body>
 </html>
