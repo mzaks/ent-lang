@@ -1,7 +1,7 @@
 // The host of the topic "ask": six questions, and what this page says to
 // the answers.
 (() => {
-  const box = document.getElementById('ask');
+  const box = document.getElementById('asks');
   const ask = [
     ['Are there many things of the same kind in it?', 1, 'If there is one thing, or a few, there is little for ent-lang to do.'],
     ['Do they change again and again, step by step?', 1, 'A job that is done once is quicker written in Python.'],

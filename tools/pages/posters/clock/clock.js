@@ -46,8 +46,8 @@
   const act = {
     tick: () => { running = false; tick(); },
     run: () => { running = !running && !down(); if (running) requestAnimationFrame(go); },
-    keep: () => { kept = [height, speed, engine].map(a => a.slice()).concat(ticks); at("back").disabled = false; },
-    back: () => { height.set(kept[0]); speed.set(kept[1]); engine.set(kept[2]); ticks = kept[3]; },
+    keep: () => { kept = [height, speed, engine].map(a => a.slice()).concat(ticks); at("undo").disabled = false; },
+    undo: () => { height.set(kept[0]); speed.set(kept[1]); engine.set(kept[2]); ticks = kept[3]; },
     new: () => { running = false; fresh(); },
   };
   document.addEventListener("click", async e => {

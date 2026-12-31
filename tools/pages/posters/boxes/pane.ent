@@ -1,0 +1,159 @@
+// A small window made of boxes: a side bar with rows, and next to it a
+// header with two buttons, three cards and a footer. No picture of it here:
+// `show` hands each box to who draws it (boxes.js on the page).
+import layout
+
+// What a box is called, so that who draws it can write that on it.
+enum Named { Window, Side, Row, Rest, Header, Open, Save, Cards, Card, Bar, Footer }
+component Name { is: Named }
+default_capacity 64
+
+// How often `frame` ran, and in which of them a box last got another place
+// or size.
+unique Frames: i32
+component Moved { at: i32 }
+
+// A box that says how big it is to be, and holds others.
+prefab box(is: Named, w: Sizing, h: Sizing, width: f32, height: f32) {
+  Box { x: 0.0, y: 0.0, w: width, h: height }, Size { w: w, h: h },
+  Name { is: is }, Moved { at: 0 }
+}
+
+// What the reader asks for.
+unique Ask { width: f32, more: i32, below: bool }
+
+tag Root
+tag Side
+tag Cards
+component Row { nr: i32, open: bool }
+unique Rows: i32
+
+world {
+  Ask.width = 640.0
+  let root = spawn {
+    box(Named.Window, Sizing.Fixed, Sizing.Fixed, 640.0, 300.0), Root,
+    Stack { row: true, pad: 8.0, gap: 8.0 }
+  }
+  let side = spawn {
+    box(Named.Side, Sizing.Fixed, Sizing.Grow, 120.0, 0.0), Side,
+    Stack { row: false, pad: 6.0, gap: 5.0 }, Clip { x: true, y: true }
+  }
+  let rest = spawn {
+    box(Named.Rest, Sizing.Grow, Sizing.Grow, 0.0, 0.0),
+    Stack { row: false, pad: 0.0, gap: 8.0 }
+  }
+  connect (side)-[Inside]->(root)
+  connect (rest)-[Inside]->(root)
+
+  let header = spawn {
+    box(Named.Header, Sizing.Grow, Sizing.Fixed, 0.0, 44.0),
+    Stack { row: true, pad: 8.0, gap: 8.0 },
+    Align { x: Place.End, y: Place.Middle }
+  }
+  let cards = spawn {
+    box(Named.Cards, Sizing.Grow, Sizing.Grow, 0.0, 0.0), Cards,
+    Stack { row: true, pad: 0.0, gap: 8.0 }
+  }
+  let footer = spawn {
+    box(Named.Footer, Sizing.Grow, Sizing.Fit, 0.0, 0.0),
+    Stack { row: true, pad: 6.0, gap: 0.0 }, Natural { w: 0.0, min_w: 0.0, h: 14.0 }
+  }
+  connect (header)-[Inside]->(rest)
+  connect (cards)-[Inside]->(rest)
+  connect (footer)-[Inside]->(rest)
+
+  // As wide as the word on it (`Natural`) and the padding.
+  let open = spawn {
+    box(Named.Open, Sizing.Fit, Sizing.Fit, 0.0, 0.0),
+    Stack { row: true, pad: 6.0, gap: 0.0 }, Natural { w: 34.0, min_w: 34.0, h: 14.0 }
+  }
+  let save = spawn {
+    box(Named.Save, Sizing.Fit, Sizing.Fit, 0.0, 0.0),
+    Stack { row: true, pad: 6.0, gap: 0.0 }, Natural { w: 56.0, min_w: 56.0, h: 14.0 }
+  }
+  connect (open)-[Inside]->(header)
+  connect (save)-[Inside]->(header)
+
+  // Three cards share the room, the middle one never more than 120 wide.
+  for i in 0..3 {
+    let card = spawn {
+      box(Named.Card, Sizing.Grow, Sizing.Grow, 0.0, 0.0),
+      Stack { row: false, pad: 8.0, gap: 0.0 },
+      Limits { min_w: 0.0, max_w: if i == 1 { 120.0 } else { 0.0 }, min_h: 0.0, max_h: 0.0 },
+      Align { x: Place.Start, y: Place.End }
+    }
+    connect (card)-[Inside]->(cards)
+    let bar = spawn {
+      box(Named.Bar, Sizing.Percent, Sizing.Fixed, 0.0, 8.0),
+      Stack { row: true, pad: 0.0, gap: 0.0 }, Share { w: 0.5, h: 0.0 }
+    }
+    connect (bar)-[Inside]->(card)
+  }
+  Ask.more = 5
+}
+
+// One row more, or the last one gone.
+system rows() {
+  if Ask.more > 0 {
+    for side with Side {
+      for i in 0..Ask.more {
+        let row = spawn {
+          box(Named.Row, Sizing.Grow, Sizing.Fixed, 0.0, 26.0),
+          Stack { row: true, pad: 0.0, gap: 0.0 }, Row { nr: Rows + i, open: false }
+        }
+        connect (row)-[Inside]->(side)
+      }
+    }
+    Rows += Ask.more
+  }
+  if Ask.more < 0 && Rows > 0 {
+    for e, r: Row where r.nr == Rows - 1 { e.destroy() }
+    Rows -= 1
+  }
+  Ask.more = 0
+}
+
+// The window as wide as asked, and the cards beside or below one another.
+system shape() {
+  for b: mut Box with Root { b.w = Ask.width }
+  for s: mut Stack with Cards { s.row = !Ask.below }
+}
+
+// A row that is clicked opens, or closes again.
+system click() {
+  for r: mut Row, b: mut Box with Hovered
+      where PointerTouch == Touch.ReleasedNow {
+    r.open = !r.open
+    b.h = if r.open { 60.0 } else { 26.0 }
+  }
+}
+
+system next() { Frames += 1 }
+
+// Which boxes are not where or what they were.
+system mark() {
+  for b: Box, m: mut Moved on changed b { m.at = Frames }
+}
+
+// To who draws: a box, the part of it that shows, and what it is.
+extern proc show_box(is: i32, x: f32, y: f32, w: f32, h: f32, seen_y: f32,
+                     seen_h: f32, depth: i32, nr: i32, moved: bool, over: bool)
+system show() {
+  for e, b: Box, v: Seen, l: Layer, n: Name, m: Moved, optional r: Row {
+    var nr = -1
+    if let is = r.nr { nr = is }
+    show_box(n.is as i32, b.x, b.y, b.w, b.h, v.y, v.h, l.depth, nr,
+             m.at == Frames, e.has(Hovered))
+  }
+}
+
+schedule frame() {
+  next()
+  rows()
+  shape()
+  click()
+  layout()
+  point()
+  mark()
+  show()
+}

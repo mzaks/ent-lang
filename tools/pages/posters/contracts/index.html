@@ -176,9 +176,17 @@ assert Count.broken == 0</pre>
 <p>This pays if little changes. If one ship in ten is changed each time, it is quicker to look at all of them. The numbers are from a program in which nothing else happens.</p>
 <h3>The rule that costs nothing</h3>
 <p>The compiler knows each set of components that things can have. If there is no system that takes a captain away, no ship can be on a trip without one, and no question is left in the program. Once somebody writes such a system, the question is back.</p>
+<p>Our <a href="../boxes/">layout</a> has such a rule. A box needs a <code>Size</code> and a <code>Stack</code>, or it is not laid out:</p>
+<pre>system box_is_whole() {
+  for e, b: Box {
+    assert e.has(Size)
+    assert e.has(Stack)
+  }
+}</pre>
+<p>We built 22 programs that use the layout and looked: nothing of it is left in any of them. So it can always be there, and whoever forgets a <code>Stack</code> hears about it.</p>
 <h3>And with a few thousand things?</h3>
 <p>Then a look takes about a millionth of a second or less, and you can leave the rules in.</p>
-<p class="on">Read on: <a href="look.ent">look.ent</a> · <a href="../loop/">What becomes of a loop</a> · <a href="../changed/">Only what changed</a></p>
+<p class="on">Read on: <a href="look.ent">look.ent</a> · <a href="../boxes/#size">An interface made of boxes</a> · <a href="../loop/">What becomes of a loop</a> · <a href="../changed/">Only what changed</a></p>
 </section>
 <section class="topic" id="topic-broken" data-about="Stop, mark or count.">
 <h2>And if one is broken?</h2>

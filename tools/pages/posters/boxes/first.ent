@@ -1,0 +1,45 @@
+// The smallest window with boxes: a side bar, and what is left beside it.
+//
+//   tools/ent run first.ent
+import window
+import layout
+import layout_window
+
+tag Root
+default_capacity 64
+
+world {
+  Window.width = 640
+  Window.height = 300
+  Window.title = "boxes"
+  Window.fps = 60
+  Window.resizable = true
+  let root = spawn {
+    Box { x: 0.0, y: 0.0, w: 640.0, h: 300.0 },
+    Size { w: Sizing.Fixed, h: Sizing.Fixed },
+    Stack { row: true, pad: 8.0, gap: 8.0 }, Fill { colour: 0x132b38 }, Root
+  }
+  let side = spawn {
+    Box { x: 0.0, y: 0.0, w: 120.0, h: 0.0 },
+    Size { w: Sizing.Fixed, h: Sizing.Grow },
+    Stack { row: false, pad: 6.0, gap: 5.0 }, Fill { colour: 0xe3f0f3 }
+  }
+  let rest = spawn {
+    Box { x: 0.0, y: 0.0, w: 0.0, h: 0.0 },
+    Size { w: Sizing.Grow, h: Sizing.Grow },
+    Stack { row: false, pad: 0.0, gap: 8.0 }, Fill { colour: 0xffffff }
+  }
+  connect (side)-[Inside]->(root)
+  connect (rest)-[Inside]->(root)
+}
+
+// The outermost box is as big as the window.
+system fit() {
+  for b: mut Box with Root {
+    b.w = Window.width as f32
+    b.h = Window.height as f32
+  }
+}
+
+schedule frame() { begin() fit() ui() present() }
+main { loop { frame() } until Window.closed }

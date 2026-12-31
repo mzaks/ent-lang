@@ -11,7 +11,7 @@
 table { border-collapse: collapse; width: 100%; }
 pre { white-space: pre; overflow-x: auto; }
 #typed { font: 500 18px 'JetBrains Mono', monospace; padding: 8px 12px; border: 2px solid var(--ink, #14181b); width: 15em; max-width: 100%; }
-#bytes { display: block; width: 100%; margin: 14px 0; }
+#cells { display: block; width: 100%; margin: 14px 0; }
 </style>
 </head>
 <body>
@@ -133,7 +133,7 @@ let at = find(page, "duck", 0)      // -1: not there</pre>
 <section class="topic" id="topic-bytes" data-about="Type something yourself.">
 <h2>Bytes, not letters</h2>
 <div class="try"><div class="row"><input id="typed" value="Grüße" maxlength="24" aria-label="A word" autocomplete="off"><button type="button" data-word="abcdeß">abcdeß</button><button type="button" data-word="naïve café">naïve café</button><button type="button" data-word="Ente 🦆">Ente 🦆</button></div>
-<svg id="bytes" viewBox="0 0 674 34" role="img" aria-label="The bytes of what you typed"></svg>
+<svg id="cells" viewBox="0 0 674 34" role="img" aria-label="The bytes of what you typed"></svg>
 <output id="tells" aria-live="polite">Type a word.</output></div>
 <p>Each box is a byte. Boxes of the same colour side by side are one character. The first six, with the thick frame, fit into the <code>text[6]</code>.</p>
 <p>ent-lang does not look into the bytes. It stores what it gets, and that can also be something else than text. The rule for turning letters into bytes is called UTF-8, and nearly everybody uses it.</p>
