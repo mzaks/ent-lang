@@ -16,7 +16,7 @@
       const x = i * 28 + 1, inside = i < 6;
       return `<rect x="${x}" y="1" width="26" height="30" fill="${letter % 2 ? "#a9cfd8" : "#e3f0f3"}" stroke="${inside ? "#14181b" : "#aab4b9"}" stroke-width="${inside ? 2 : 1}"/><text x="${x + 13}" y="21" text-anchor="middle" style="font: 500 12px 'JetBrains Mono', monospace" fill="#14181b">${b}</text>`;
     }).join("");
-    at("bytes").innerHTML = cells;
+    at("cells").innerHTML = cells;
     const letters = [...at("typed").value].length, shown = new TextDecoder().decode(tight), at_ = lib._words_at(world);
     at("tells").textContent = (cut ? "Only the first 24 bytes are taken. " : "") + `${bytes.length} bytes${cut ? "" : `, ${letters} characters`}. In a text[6]: “${shown}”` + (shown.includes("\uFFFD") ? ", and the last one is broken." : ".")
       + (at_ >= 0 ? ` find() has “ü” at byte ${at_}.` : " There is no “ü” in it.") + (lib._words_same(world) ? " Both texts are the same." : " The two texts are no longer the same.");

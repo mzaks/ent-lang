@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An interface made of boxes: a one-page design</title>
+<meta name="description" content="User interfaces in ent-lang: boxes inside boxes, how big each should be, five steps to its place, an adaptation of Clay that keeps its boxes, and what a click is.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+#glass * { pointer-events: none; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 32</small>An interface made of boxes</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>A row in a list, a button, a whole window: boxes inside boxes. <b>In ent-lang each box is a thing in the world. You say how big it should be, and it is worked out where it goes.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 136px; width: 740px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">1&ensp;A window is boxes inside boxes</div>
+<svg role="img" aria-label="A window with a side bar of five rows, a header with two buttons, three cards and a footer" width="740" height="347" viewBox="0 0 740 347" style="position: absolute; left: 44px; top: 184px; display: block; overflow: visible"><rect x="0.0" y="0.0" width="740.0" height="346.9" fill="#15191c" stroke="none" stroke-width="1.5"/><rect x="9.2" y="9.2" width="138.8" height="328.4" fill="#e3f0f3" stroke="none" stroke-width="1.5"/><rect x="157.2" y="9.2" width="573.5" height="50.9" fill="#e3f0f3" stroke="none" stroke-width="1.5"/><rect x="157.2" y="307.6" width="573.5" height="30.1" fill="#e3f0f3" stroke="none" stroke-width="1.5"/><rect x="16.2" y="16.2" width="124.9" height="30.1" fill="#fff" stroke="none" stroke-width="1.5"/><text x="78.6" y="37.0" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">row 1</text><rect x="16.2" y="52.0" width="124.9" height="30.1" fill="#fff" stroke="none" stroke-width="1.5"/><text x="78.6" y="72.8" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">row 2</text><rect x="16.2" y="87.9" width="124.9" height="30.1" fill="#fff" stroke="none" stroke-width="1.5"/><text x="78.6" y="108.7" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">row 3</text><rect x="16.2" y="123.7" width="124.9" height="30.1" fill="#fff" stroke="none" stroke-width="1.5"/><text x="78.6" y="144.5" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">row 4</text><rect x="16.2" y="159.6" width="124.9" height="30.1" fill="#fff" stroke="none" stroke-width="1.5"/><text x="78.6" y="180.4" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">row 5</text><rect x="580.4" y="19.7" width="53.2" height="30.1" fill="#0a6b86" stroke="none" stroke-width="1.5"/><text x="607.0" y="40.5" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">open</text><rect x="642.9" y="19.7" width="78.6" height="30.1" fill="#0a6b86" stroke="none" stroke-width="1.5"/><text x="682.2" y="40.5" fill="#fff" text-anchor="middle" style="font: 600 14px Barlow">save as</text><rect x="157.2" y="69.4" width="208.1" height="228.9" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="261.3" y="150.3" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">grows</text><rect x="166.5" y="279.8" width="94.8" height="9.2" fill="#d1431c" stroke="none" stroke-width="1.5"/><text x="166.5" y="270.6" fill="#d1431c" text-anchor="start" style="font: 600 13px Barlow">half</text><rect x="374.6" y="69.4" width="138.8" height="228.9" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="444.0" y="150.3" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">grows,</text><text x="444.0" y="171.1" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">at most 120</text><rect x="383.9" y="279.8" width="60.1" height="9.2" fill="#d1431c" stroke="none" stroke-width="1.5"/><text x="383.9" y="270.6" fill="#d1431c" text-anchor="start" style="font: 600 13px Barlow">half</text><rect x="522.6" y="69.4" width="208.1" height="228.9" fill="#cfe4ea" stroke="none" stroke-width="1.5"/><text x="626.7" y="150.3" fill="#15191c" text-anchor="middle" style="font: 600 14px Barlow">grows</text><rect x="531.9" y="279.8" width="94.8" height="9.2" fill="#d1431c" stroke="none" stroke-width="1.5"/><text x="531.9" y="270.6" fill="#d1431c" text-anchor="start" style="font: 600 13px Barlow">half</text><text x="78.6" y="272.9" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">always 120 wide</text><text x="171.1" y="40.5" fill="#50595f" text-anchor="start" style="font: 600 14px Barlow">header: always 44 high</text><text x="444.0" y="328.4" fill="#50595f" text-anchor="middle" style="font: 600 14px Barlow">footer: as high as its line</text></svg>
+<div style="position: absolute; left: 44px; top: 540px; width: 740px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">19 boxes and one kind of arrow, <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Inside</span>: from each box to the one it is in. You can pull this window wider and narrower: click it.</div>
+<div style="position: absolute; left: 820px; top: 136px; width: 723px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">2&ensp;You say how big, not where</div>
+<div style="position: absolute; left: 820px; top: 184px; width: 723px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 19px; white-space: pre; padding: 9px 12px; background: #e3f0f3">let side = spawn {
+  Box { x: 0.0, y: 0.0, w: 120.0, h: 0.0 },
+  Size { w: Sizing.Fixed, h: Sizing.Grow },      // how big?
+  Stack { row: false, pad: 6.0, gap: 5.0 }       // what is inside: below one another
+}
+connect (side)-[Inside]->(root)</div>
+<div style="position: absolute; left: 820px; top: 334px; width: 172px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Fixed</div>
+<svg role="img" aria-label="Fixed" width="169" height="50" viewBox="0 0 169 50" style="position: absolute; left: 820px; top: 368px; display: block; overflow: visible"><rect x="0" y="0" width="169" height="50" fill="none" stroke="#15191c" stroke-width="2"/><rect x="8" y="8" width="60" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="74" y="8" width="87" height="34" fill="#cfe4ea" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 820px; top: 426px; width: 166px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 20px">So many pixels. Whatever happens.</div>
+<div style="position: absolute; left: 1004px; top: 334px; width: 172px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Fit</div>
+<svg role="img" aria-label="Fit" width="169" height="50" viewBox="0 0 169 50" style="position: absolute; left: 1004px; top: 368px; display: block; overflow: visible"><rect x="0" y="0" width="169" height="50" fill="none" stroke="#15191c" stroke-width="2"/><rect x="8" y="8" width="86" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="16" y="14" width="32" height="22" fill="#fff" stroke="none" stroke-width="2"/><rect x="54" y="14" width="32" height="22" fill="#fff" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 1004px; top: 426px; width: 166px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 20px">As big as what is in it: a word, other boxes.</div>
+<div style="position: absolute; left: 1188px; top: 334px; width: 172px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Grow</div>
+<svg role="img" aria-label="Grow" width="169" height="50" viewBox="0 0 169 50" style="position: absolute; left: 1188px; top: 368px; display: block; overflow: visible"><rect x="0" y="0" width="169" height="50" fill="none" stroke="#15191c" stroke-width="2"/><rect x="8" y="8" width="34" height="34" fill="#cfe4ea" stroke="none" stroke-width="2"/><rect x="48" y="8" width="53" height="34" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="107" y="8" width="54" height="34" fill="#d1431c" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 1188px; top: 426px; width: 166px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 20px">Takes the room that is left. Several share it.</div>
+<div style="position: absolute; left: 1372px; top: 334px; width: 172px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Percent</div>
+<svg role="img" aria-label="Percent" width="169" height="50" viewBox="0 0 169 50" style="position: absolute; left: 1372px; top: 368px; display: block; overflow: visible"><rect x="0" y="0" width="169" height="50" fill="none" stroke="#15191c" stroke-width="2"/><rect x="8" y="8" width="76" height="34" fill="#d1431c" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 1372px; top: 426px; width: 166px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 20px">A share of the box around it.</div>
+<div style="position: absolute; left: 820px; top: 490px; width: 723px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">If there is too little room, the boxes that can give way shrink, the biggest first. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Limits</span> says how small and how big a box may get. Boxes can also float over others, scroll, or keep their shape.</div>
+<div style="position: absolute; left: 44px; top: 592px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 600px; width: 1499px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">3&ensp;Where does everything go? Five steps</div>
+<div style="position: absolute; left: 44px; top: 646px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Widths, inside out</div>
+<svg role="img" aria-label="Widths, inside out" width="284" height="80" viewBox="0 0 284 80" style="position: absolute; left: 44px; top: 680px; display: block; overflow: visible"><rect x="60" y="14" width="130" height="40" fill="#e3f0f3" stroke="#15191c" stroke-width="2"/><rect x="72" y="22" width="106" height="24" fill="#0a6b86" stroke="none" stroke-width="2"/><text x="125" y="39" fill="#fff" text-anchor="middle" style="font: 600 15px Barlow">save as</text><line x1="178" y1="60" x2="191.8" y2="69.2" stroke="#d1431c" stroke-width="3"/><polygon points="196,72 191.9,65.1 188.1,70.9" fill="#d1431c"/><line x1="72" y1="60" x2="58.2" y2="69.2" stroke="#d1431c" stroke-width="3"/><polygon points="54,72 61.9,70.9 58.1,65.1" fill="#d1431c"/><text x="125" y="72" fill="#d1431c" text-anchor="middle" style="font: 500 15px 'JetBrains Mono', monospace">68</text></svg>
+<div style="position: absolute; left: 44px; top: 766px; width: 280px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>What do you need?</b> “save as” needs 56 for its words and 12 for the edge: 68.</div>
+<div style="position: absolute; left: 348px; top: 646px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Widths, outside in</div>
+<svg role="img" aria-label="Widths, outside in" width="284" height="80" viewBox="0 0 284 80" style="position: absolute; left: 348px; top: 680px; display: block; overflow: visible"><rect x="0" y="14" width="96" height="40" fill="#cfe4ea" stroke="none" stroke-width="2"/><rect x="102" y="14" width="64" height="40" fill="#cfe4ea" stroke="none" stroke-width="2"/><rect x="172" y="14" width="96" height="40" fill="#cfe4ea" stroke="none" stroke-width="2"/><text x="48" y="39" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">180</text><text x="134" y="39" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">120</text><text x="220" y="39" fill="#15191c" text-anchor="middle" style="font: 500 14px 'JetBrains Mono', monospace">180</text><line x1="2" y1="66" x2="35.0" y2="66.0" stroke="#d1431c" stroke-width="3"/><polygon points="40,66 32.8,62.5 32.8,69.5" fill="#d1431c"/><line x1="266" y1="66" x2="233.0" y2="66.0" stroke="#d1431c" stroke-width="3"/><polygon points="228,66 235.2,69.5 235.2,62.5" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 348px; top: 766px; width: 280px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>What do you get?</b> 480 for three cards. One stops at 120, the others get 180.</div>
+<div style="position: absolute; left: 652px; top: 646px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Texts</div>
+<svg role="img" aria-label="Texts" width="284" height="80" viewBox="0 0 284 80" style="position: absolute; left: 652px; top: 680px; display: block; overflow: visible"><rect x="60" y="10" width="130" height="62" fill="#e3f0f3" stroke="#15191c" stroke-width="2"/><rect x="70" y="20" width="104" height="8" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="70" y="36" width="88" height="8" fill="#0a6b86" stroke="none" stroke-width="2"/><rect x="70" y="52" width="52" height="8" fill="#0a6b86" stroke="none" stroke-width="2"/></svg>
+<div style="position: absolute; left: 652px; top: 766px; width: 280px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Now each text knows how wide it is, so it knows <b>how many lines</b> it takes.</div>
+<div style="position: absolute; left: 956px; top: 646px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Heights</div>
+<svg role="img" aria-label="Heights" width="284" height="80" viewBox="0 0 284 80" style="position: absolute; left: 956px; top: 680px; display: block; overflow: visible"><rect x="60" y="8" width="58" height="64" fill="#e3f0f3" stroke="#15191c" stroke-width="2"/><rect x="68" y="16" width="42" height="18" fill="#cfe4ea" stroke="none" stroke-width="2"/><rect x="68" y="40" width="42" height="24" fill="#cfe4ea" stroke="none" stroke-width="2"/><line x1="140" y1="62" x2="140.0" y2="19.0" stroke="#d1431c" stroke-width="3"/><polygon points="140,14 136.5,21.2 143.5,21.2" fill="#d1431c"/><line x1="172" y1="14" x2="172.0" y2="57.0" stroke="#d1431c" stroke-width="3"/><polygon points="172,62 175.5,54.8 168.5,54.8" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 956px; top: 766px; width: 280px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The same as for the widths: <b>first inside out, then outside in</b>.</div>
+<div style="position: absolute; left: 1260px; top: 646px; width: 284px; font: 600 24px/28px 'Barlow Condensed'; white-space: nowrap">Places</div>
+<svg role="img" aria-label="Places" width="284" height="80" viewBox="0 0 284 80" style="position: absolute; left: 1260px; top: 680px; display: block; overflow: visible"><rect x="60" y="6" width="130" height="18" fill="#d1431c" stroke="none" stroke-width="2"/><rect x="60" y="30" width="130" height="18" fill="#cfe4ea" stroke="none" stroke-width="2"/><rect x="60" y="54" width="130" height="18" fill="#cfe4ea" stroke="none" stroke-width="2"/><line x1="204" y1="15" x2="204.0" y2="29.0" stroke="#d1431c" stroke-width="3"/><polygon points="204,34 207.5,26.8 200.5,26.8" fill="#d1431c"/><line x1="204" y1="39" x2="204.0" y2="55.0" stroke="#d1431c" stroke-width="3"/><polygon points="204,60 207.5,52.8 200.5,52.8" fill="#d1431c"/></svg>
+<div style="position: absolute; left: 1260px; top: 766px; width: 280px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">Each box starts <b>where the one before it ends</b>, and a gap further.</div>
+<div style="position: absolute; left: 44px; top: 838px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 846px; width: 960px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">4&ensp;Clay’s idea, but the boxes stay</div>
+<div style="position: absolute; left: 44px; top: 890px; width: 468px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The computation is an <b>adaptation of Clay</b>, a layout library in C by Nic Barker, written anew in ent-lang. In our test both put every box in the same place.</div>
+<div style="position: absolute; left: 44px; top: 964px; width: 468px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Clay is immediate mode.</b> In every frame the program lists all its boxes again, and all are worked out again. What it does not list is gone.</div>
+<div style="position: absolute; left: 44px; top: 1034px; width: 468px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px"><b>Ours is retained mode.</b> A box is made once and stays until you destroy it. Only what a change reaches is worked out again.</div>
+<div style="position: absolute; left: 760px; top: 846px; width: 110px; font: 600 16px/22px Barlow; text-align: right">Clay</div>
+<div style="position: absolute; left: 890px; top: 846px; width: 114px; font: 600 16px/22px Barlow; text-align: right">ent-lang</div>
+<div style="position: absolute; left: 560px; top: 870px; width: 210px; font: 400 16px/22px Barlow"><b>253 boxes</b></div>
+<div style="position: absolute; left: 560px; top: 892px; width: 210px; font: 400 16px/22px Barlow">nothing changes</div>
+<div style="position: absolute; left: 760px; top: 892px; width: 110px; font: 400 16px/22px Barlow; text-align: right">18 µs</div>
+<div style="position: absolute; left: 890px; top: 892px; width: 114px; font: 400 16px/22px Barlow; text-align: right"><b style="color: #d1431c">0.4 µs</b></div>
+<div style="position: absolute; left: 560px; top: 914px; width: 210px; font: 400 16px/22px Barlow">one box changes</div>
+<div style="position: absolute; left: 760px; top: 914px; width: 110px; font: 400 16px/22px Barlow; text-align: right">18 µs</div>
+<div style="position: absolute; left: 890px; top: 914px; width: 114px; font: 400 16px/22px Barlow; text-align: right"><b style="color: #d1431c">5 µs</b></div>
+<div style="position: absolute; left: 560px; top: 936px; width: 210px; font: 400 16px/22px Barlow">all change</div>
+<div style="position: absolute; left: 760px; top: 936px; width: 110px; font: 400 16px/22px Barlow; text-align: right"><b>18 µs</b></div>
+<div style="position: absolute; left: 890px; top: 936px; width: 114px; font: 400 16px/22px Barlow; text-align: right">40 µs</div>
+<div style="position: absolute; left: 560px; top: 966px; width: 210px; font: 400 16px/22px Barlow"><b>90,301 boxes</b></div>
+<div style="position: absolute; left: 560px; top: 988px; width: 210px; font: 400 16px/22px Barlow">nothing changes</div>
+<div style="position: absolute; left: 760px; top: 988px; width: 110px; font: 400 16px/22px Barlow; text-align: right">15 ms</div>
+<div style="position: absolute; left: 890px; top: 988px; width: 114px; font: 400 16px/22px Barlow; text-align: right"><b style="color: #d1431c">0.008 ms</b></div>
+<div style="position: absolute; left: 560px; top: 1010px; width: 210px; font: 400 16px/22px Barlow">one box changes</div>
+<div style="position: absolute; left: 760px; top: 1010px; width: 110px; font: 400 16px/22px Barlow; text-align: right">15 ms</div>
+<div style="position: absolute; left: 890px; top: 1010px; width: 114px; font: 400 16px/22px Barlow; text-align: right"><b style="color: #d1431c">0.05 ms</b></div>
+<div style="position: absolute; left: 560px; top: 1032px; width: 210px; font: 400 16px/22px Barlow">all change</div>
+<div style="position: absolute; left: 760px; top: 1032px; width: 110px; font: 400 16px/22px Barlow; text-align: right">15 ms</div>
+<div style="position: absolute; left: 890px; top: 1032px; width: 114px; font: 400 16px/22px Barlow; text-align: right">16 ms</div>
+<div style="position: absolute; left: 560px; top: 1062px; width: 444px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The gain comes when much is there and little changes.</div>
+<div style="position: absolute; left: 1050px; top: 846px; width: 493px; font: 600 34px/38px 'Barlow Condensed'; white-space: nowrap">5&ensp;A click is a question, too</div>
+<div style="position: absolute; left: 1050px; top: 890px; width: 493px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 13px; line-height: 18px; white-space: pre; padding: 9px 12px; background: #e3f0f3">system click() {
+  for r: mut Row, b: mut Box with Hovered
+      where PointerTouch == Touch.ReleasedNow {
+    r.open = !r.open
+    b.h = if r.open { 60.0 } else { 26.0 }
+  }
+}</div>
+<div style="position: absolute; left: 1050px; top: 1042px; width: 493px; font: 400 15px/20px Barlow; font-size: 16px; line-height: 21px">The boxes under the pointer have the mark <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">Hovered</span>. A system asks for them, and no button knows who. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">open</span> stays with the row.</div>
+<div style="position: absolute; left: 44px; top: 1104px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f">4: time for one frame of layout without drawing, on one fast core of a laptop, 31 December 2026. Clay 0.14; its time includes listing the boxes and making the list of what to draw.</div>
+<a class="hot" href="#pane" aria-label="More on: A window is boxes inside boxes" style="left: 34px; top: 130px; width: 760px; height: 458px"></a>
+<a class="hot" href="#size" aria-label="More on: You say how big, not where" style="left: 810px; top: 130px; width: 743px; height: 458px"></a>
+<a class="hot" href="#steps" aria-label="More on: Where does everything go?" style="left: 34px; top: 596px; width: 1519px; height: 238px"></a>
+<a class="hot" href="#clay" aria-label="More on: Clay’s idea, but the boxes stay" style="left: 34px; top: 842px; width: 980px; height: 260px"></a>
+<a class="hot" href="#click" aria-label="More on: A click is a question, too" style="left: 1040px; top: 842px; width: 513px; height: 260px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-pane" data-about="Pull it, click it.">
+<h2>A window is boxes inside boxes</h2>
+<div class="try"><svg id="glass" viewBox="0 0 640 300" role="img" aria-label="The window, as the program laid it out" style="display: block; width: 100%; touch-action: manipulation; cursor: pointer"></svg>
+<label for="wide">Width of the window</label><input type="range" id="wide" min="340" max="640" value="640">
+<div class="row"><button type="button" id="more">One row more</button><button type="button" id="less">One row less</button><button type="button" id="below" aria-pressed="false">Cards below one another</button></div>
+<output id="tells" aria-live="polite">Pull the window narrower, or click a row.</output></div>
+<p>This is a real ent-lang program in your browser. The page only draws the boxes it is given. <b>Orange frames</b> show the boxes that got another place or size through your last change.</p>
+<h3>Try this</h3>
+<ul><li>Make the window narrower. The side bar and its rows have nothing to do with it and stay as they are.</li><li>Click the first row. It opens, and those below move down.</li><li>Click the last row. Nobody else has to move.</li></ul>
+<h3>Arrows make the window</h3>
+<pre>connect (row)-[Inside]-&gt;(side)</pre>
+<p>There is no special tree for interfaces. <code>Inside</code> is a relation like any other, and the boxes in one box have an order. If you destroy a row, the ones below move up.</p>
+<p class="on">Read on: <a href="pane.ent">pane.ent</a> · <a href="host.c">host.c</a> · <a href="boxes.js">boxes.js</a> · <a href="../walks/">Up, down and sideways</a></p>
+</section>
+<section class="topic" id="topic-size" data-about="Width and height each have their own answer.">
+<h2>You say how big, not where</h2>
+<pre>  let side = spawn {
+    Box { x: 0.0, y: 0.0, w: 120.0, h: 0.0 },
+    Size { w: Sizing.Fixed, h: Sizing.Grow },
+    Stack { row: false, pad: 6.0, gap: 5.0 }, Fill { colour: 0xe3f0f3 }
+  }
+  let rest = spawn {
+    Box { x: 0.0, y: 0.0, w: 0.0, h: 0.0 },
+    Size { w: Sizing.Grow, h: Sizing.Grow },
+    Stack { row: false, pad: 0.0, gap: 8.0 }, Fill { colour: 0xffffff }
+  }</pre>
+<p>In <code>Box</code> stands the result: where the box is and how big. Of a <code>Fixed</code> box, you give the size there yourself. The rest you leave at 0.</p>
+<h3>What a box can have besides</h3>
+<table><tr><td><code>Limits</code></td><td>the least and the most it may be</td></tr><tr><td><code>Align</code></td><td>where the boxes inside stand if there is room left</td></tr><tr><td><code>Aspect</code></td><td>so many times as wide as high, for pictures</td></tr><tr><td><code>Clip</code>, <code>Scroll</code></td><td>shows only a part, and which</td></tr><tr><td><code>Float</code></td><td>lies over another box, for menus and hints</td></tr></table>
+<p>As always, a box has only what it needs. A box that never scrolls has no <code>Scroll</code>.</p>
+<h3>Watch out</h3>
+<p>There are rows and columns, but no tables whose columns fit each other.</p>
+<h3>If you forget something</h3>
+<p>Every box needs a <code>Size</code> and a <code>Stack</code>, even if nothing is in it. The layout has a <a href="../contracts/#cost">contract</a> for that, a system that only looks:</p>
+<pre>system box_is_whole() {
+  for e, b: Box {
+    assert e.has(Size)
+    assert e.has(Stack)
+  }
+}</pre>
+<pre style="white-space: pre-wrap">ent: layout.ent:336:5: does not hold: assert e.has(Stack)</pre>
+<p>There the program stops. With <code>ent run --debug</code>, <code>current</code> shows which box it is. If no box can lack one, the compiler leaves the question out, and it costs nothing. The rule is newer than the SDK of 30 December: there, such a box just stays 0 wide and 0 high.</p>
+<h3>With a real window</h3>
+<p>The module <code>layout_window</code> draws the boxes, with colours, round corners, texts and pictures. The smallest program with two boxes is <a href="first.ent">first.ent</a>, about 45 lines.</p>
+<p class="on">Read on: <a href="first.ent">first.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">lib/layout.ent</a> · <a href="../contracts/">What must always be true</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout_window.ent">lib/layout_window.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/modules.md">the modules</a></p>
+</section>
+<section class="topic" id="topic-steps" data-about="Why the widths come first.">
+<h2>Where does everything go? Five steps</h2>
+<p>A text is as high as it has lines. How many lines it has depends on how wide it is. So all widths come first, then the texts, then the heights.</p>
+<h3>Who shrinks first?</h3>
+<p>Say three boxes want 300, 200 and 100, but there is only room for 450. The biggest gives way until it is as big as the next one. Then both go on together:</p>
+<table><tr><th>wants</th><td>300</td><td>200</td><td>100</td><td>= 600</td></tr><tr><th>gets</th><td>175</td><td>175</td><td>100</td><td>= 450</td></tr></table>
+<p>Growing goes the other way round: the smallest box gets something first.</p>
+<h3>In ent-lang</h3>
+<pre>for (e, b: Box, s: Size, ..)
+    bottom up Inside
+    on changed s.w, changed k, changed (: FitW)-[Inside]-&gt;(e) { .. }</pre>
+<p>That is the first step, shortened. <code>bottom up Inside</code> goes from the innermost boxes outwards. The second step says <code>top down Inside</code>. And <code>on changed</code> lets it run only for boxes where something is different.</p>
+<p>If a box comes out as big as before, the change goes no further. That is why a row more in the side bar never reaches the cards.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">lib/layout.ent</a> · <a href="../walks/">Up, down and sideways</a> · <a href="../changed/">Only what changed</a></p>
+</section>
+<section class="topic" id="topic-clay" data-about="Immediate mode and retained mode.">
+<h2>Clay’s idea, but the boxes stay</h2>
+<p><a href="https://github.com/nicbarker/clay">Clay</a> is a layout library in C by Nic Barker. We took over how it sizes and places boxes: the four ways to say how big, who grows and who shrinks first, floating, clipping. We share none of its code. Three of its examples run in ent-lang, too.</p>
+<h3>Immediate mode: Clay</h3>
+<pre>// in every frame
+Clay_BeginLayout();
+CLAY(CLAY_ID("Side"), { .layout = { .sizing = {
+    CLAY_SIZING_FIXED(120), CLAY_SIZING_GROW(0) } } }) {
+  for (int i = 0; i &lt; rows; i++) row(i);
+}
+commands = Clay_EndLayout(seconds);</pre>
+<p>The boxes are what the program says right now. That is wonderfully simple: if a row is no longer needed, you just do not list it. Clay itself remembers little, for example how far something is scrolled and how wide the words are.</p>
+<h3>Retained mode: ent-lang</h3>
+<pre>// once
+let row = spawn { Box { .. }, Size { .. }, Stack { .. }, Row { nr: 5, open: false } }
+connect (row)-[Inside]-&gt;(side)
+
+// in every frame
+schedule frame() { click()  layout()  point() }</pre>
+<p>The boxes are in the world, like ships or bees. This is what you get, and what it costs:</p>
+<ul><li>What belongs to a box stays with it: open or closed, scrolled, half faded out.</li><li>You can ask for boxes, save them, and look at them in the debugger.</li><li>But if your data loses a row, <b>you have to destroy its box yourself</b>. If you forget, it stays on the screen. In Clay that cannot happen.</li></ul>
+<h3>Do both give the same?</h3>
+<p>We laid out the window of this poster with both, in 602 shapes. All 45,752 numbers agree to within a thousandth of a pixel.</p>
+<h3>And how fast?</h3>
+<table><tr><th>one frame</th><th>Clay</th><th>ent-lang</th></tr><tr><td>253 boxes, nothing changes</td><td>17.6 µs</td><td>0.42 µs</td></tr><tr><td>one box higher</td><td>17.6 µs</td><td>5.4 µs</td></tr><tr><td>all wider and higher</td><td>17.6 µs</td><td>40 µs</td></tr><tr><td>90,301 boxes, nothing changes</td><td>15,200 µs</td><td>7.5 µs</td></tr><tr><td>one box higher</td><td>15,200 µs</td><td>49 µs</td></tr><tr><td>all wider and higher</td><td>15,200 µs</td><td>15,700 µs</td></tr></table>
+<p>If everything changes all the time, retained mode gains nothing, and in a small window Clay is then twice as fast. A frame at 60 pictures a second has 16,700 µs, so for a small window neither matters.</p>
+<p>One fast core of a laptop; for Clay the middle one of 1,000 or 200 frames, for ent-lang the mean. The boxes here have no texts. And this is only about the layout: when our window draws, it draws all boxes that show.</p>
+<p class="on">Read on: <a href="https://github.com/nicbarker/clay">Clay</a> · <a href="many.ent">many.ent</a> · <a href="clay.c">clay.c</a> · <a href="same.c">same.c</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/examples/clay">three of Clay’s examples</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/THIRD_PARTY_NOTICES">Clay’s licence</a></p>
+</section>
+<section class="topic" id="topic-click" data-about="No button knows who is listening.">
+<h2>A click is a question, too</h2>
+<pre>system click() {
+  for r: mut Row, b: mut Box with Hovered
+      where PointerTouch == Touch.ReleasedNow {
+    r.open = !r.open
+    b.h = if r.open { 60.0 } else { 26.0 }
+  }
+}</pre>
+<p>In many toolkits you hang a function on a button, and it is called at some point. Here a system asks once in every frame: is there a row under the pointer, and was the button just let go?</p>
+<h3>Where <code>Hovered</code> comes from</h3>
+<p>The system <code>point</code> compares the pointer with every box and puts the mark on those under it. Whatever lies on top takes the pointer from what is below. A box that should not catch it gets the tag <code>Passthrough</code>.</p>
+<h3>Several systems, one click</h3>
+<p>One opens the row, another plays a sound, a third counts. They know nothing of each other. In a test you set the pointer yourself and need no window at all.</p>
+<h3>It asks every box</h3>
+<p><code>point</code> is not reactive: it looks at all boxes in every frame. For a few thousand boxes that is no trouble. With 90,000 it takes longer than the layout after a small change.</p>
+<p class="on">Read on: <a href="pane.ent">pane.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">lib/layout.ent</a> · <a href="../objects/">From objects to systems</a> · <a href="../contracts/">What must always be true</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="boxes.js"></script>
+</body>
+</html>
