@@ -1,0 +1,39 @@
+// The game in a window of your desktop: ent run desk.ent
+// Point with the mouse. Space begins, R shows your last game once more.
+import window
+import bee
+
+unique Wish { again: bool }              // a game is to begin
+
+world {
+  Window.width = 640
+  Window.height = 440
+  Window.title = "ent-lang: the bee"
+  Window.background = 0xe3f0f3
+  Window.fps = 60
+  Day.tick = Day.length                 // it waits for the space bar
+  Bee.x = Hive.x
+  Bee.y = Hive.y
+}
+system player() {
+  Hand.x = max(0.0, min(wide, Mouse.x))
+  Hand.y = max(0.0, min(high, Mouse.y))
+  let same = key_down('R' as i32) && len(Tape) == Day.length
+  if Keys.space || same { Replay.on = same }
+  Wish.again = Keys.space || same
+}
+system draw() {
+  circle(Hive.x, Hive.y, 26.0, 0xd9a400)
+  for p: Place, f: Flower { circle(p.x, p.y, 6.0 + f.nectar * 10.0, 0xd1431c) }
+  for p: Place with Wasp { circle(p.x, p.y, 9.0, 0x15191c) }
+  circle(Bee.x, Bee.y, 7.0 + Bee.load, if Bee.dizzy > 0 { 0x9aa4a9 } else { 0xf0c000 })
+  label("honey {(Hive.honey * 10.0) as i32}", 12.0, 410.0, 20.0, 0x15191c)
+  label("{(Day.length - Day.tick) / 60} s", 580.0, 410.0, 20.0, 0x15191c)
+}
+schedule before() {
+  window::begin()
+  player()
+  bee::begin() run_if Wish.again
+}
+schedule after() { draw()  present() }
+main { loop { before()  tick()  after() } until Window.closed }

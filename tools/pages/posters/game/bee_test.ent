@@ -1,0 +1,32 @@
+// The rules, tried out without a window: ent test bee_test.ent
+import bee
+
+test "a wasp makes the bee spill its nectar" {
+  given {
+    Bee.x = 100.0
+    Bee.y = 100.0
+    Bee.load = 3.0
+    spawn {
+      Wasp { nr: 0, x: 0.0, y: 0.0 },
+      Place { x: 105.0, y: 100.0 }
+    }
+  }
+  when { run hunt() }
+  then {
+    assert Bee.load == 0.0
+    assert Bee.dizzy == 60
+  }
+}
+
+test "what the bee brings home becomes honey" {
+  given {
+    Bee.x = Hive.x
+    Bee.y = Hive.y
+    Bee.load = 2.5
+  }
+  when { run bring() }
+  then {
+    assert Hive.honey == 2.5
+    assert Bee.load == 0.0
+  }
+}
