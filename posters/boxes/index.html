@@ -189,8 +189,12 @@ connect (row)-[Inside]-&gt;(side)
 
 // in every frame
 schedule frame() { click()  layout()  point() }</pre>
-<p>The boxes are in the world, like ships or bees. This is what you get, and what it costs:</p>
-<ul><li>What belongs to a box stays with it: open or closed, scrolled, half faded out.</li><li>You can ask for boxes, save them, and look at them in the debugger.</li><li>But if your data loses a row, <b>you have to destroy its box yourself</b>. If you forget, it stays on the screen. In Clay that cannot happen.</li></ul>
+<p>The boxes are in the world, like ships or bees. This is what you get:</p>
+<ul><li>What belongs to a box stays with it: open or closed, scrolled, half faded out.</li><li>You can ask for boxes, save them, and look at them in the debugger.</li></ul>
+<h3>When a row has to go</h3>
+<pre>let mail = spawn { Mail { nr: 2 }, Box { .. }, Size { .. }, Stack { .. } }
+connect (mail)-[Inside]-&gt;(list)</pre>
+<p>A mail can be its own row: one entity with <code>Mail</code> and <code>Box</code>. Destroy the mail, and the row is gone. Only if you make the row a thing of its own, for example to show a mail in two places, <b>do you have to remove it yourself</b>. In Clay there is no row to remove.</p>
 <h3>Do both give the same?</h3>
 <p>We laid out the window of this poster with both, in 602 shapes. All 45,752 numbers agree to within a thousandth of a pixel.</p>
 <h3>And how fast?</h3>
@@ -210,11 +214,18 @@ schedule frame() { click()  layout()  point() }</pre>
 }</pre>
 <p>In many toolkits you hang a function on a button, and it is called at some point. Here a system asks once in every frame: is there a row under the pointer, and was the button just let go?</p>
 <h3>Where <code>Hovered</code> comes from</h3>
-<p>The system <code>point</code> compares the pointer with every box and puts the mark on those under it. Whatever lies on top takes the pointer from what is below. A box that should not catch it gets the tag <code>Passthrough</code>.</p>
+<p>From <code>point</code>, a system of the layout module. It runs in every frame, after the layout. This is the frame of the window on this poster, shortened:</p>
+<pre>schedule frame() {
+  click()     // which row has the mark, and was the button let go?
+  layout()    // where is each box now?
+  point()     // which boxes are under the pointer? They get the mark
+}</pre>
+<p>So <code>click</code> asks for the marks that <code>point</code> has put there one frame earlier. With a real window you need not write <code>point</code> yourself: <code>ui</code> runs it for you.</p>
+<p>Whatever lies on top takes the pointer from what is below. A box that should not catch it gets the tag <code>Passthrough</code>.</p>
 <h3>Several systems, one click</h3>
 <p>One opens the row, another plays a sound, a third counts. They know nothing of each other. In a test you set the pointer yourself and need no window at all.</p>
-<h3>It asks every box</h3>
-<p><code>point</code> is not reactive: it looks at all boxes in every frame. For a few thousand boxes that is no trouble. With 90,000 it takes longer than the layout after a small change.</p>
+<h3><code>point</code> asks every box</h3>
+<p>The layout only looks at boxes that something happened to. <code>point</code> looks at all of them, in every frame: is the pointer over you? With 253 boxes that takes 0.4 µs, so nobody notices. With 90,301 boxes it is 75 µs, more than the 49 µs the layout takes when one box changes.</p>
 <p class="on">Read on: <a href="pane.ent">pane.ent</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/lib/layout.ent">lib/layout.ent</a> · <a href="../objects/">From objects to systems</a> · <a href="../contracts/">What must always be true</a></p>
 </section>
 </main>
