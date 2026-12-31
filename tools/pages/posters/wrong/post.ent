@@ -1,0 +1,99 @@
+// A post office in which things go wrong (the poster "When things go
+// wrong"): a house is torn down while a letter is on its way to it, the
+// line that orders come in by is cut, and there are more letters than
+// there is room for. No system asks whether another one failed: each
+// looks at what is there.
+
+component House { nr: i32, x: f32, y: f32 } capacity 6
+component Letter { to: entity, x: f32, y: f32 } capacity 8
+// It has nowhere to go, and flies back to the post office.
+tag Back
+// An order for a letter: to whom, how often it was tried, and how long
+// until the next time.
+component Order { to: entity, tries: i32, wait: i32 } capacity 32
+// Three times in vain.
+tag GivenUp
+
+unique Ask { letters: i32, tear: i32 = -1, build: bool }
+unique Count { arrived: i32, came_back: i32, next: i32 }
+const office_x = 60.0
+const office_y = 150.0
+
+world { Ask.build = true }
+
+// What the reader does: houses torn down, built again, letters ordered.
+system houses() {
+  for e, h: House where h.nr == Ask.tear || Ask.build { e.destroy() }
+  if Ask.build {
+    for i in 0..6 {
+      spawn { House { nr: i, x: 360.0 + (i % 2) as f32 * 190.0,
+                      y: 50.0 + (i / 2) as f32 * 100.0 } }
+    }
+  }
+  Ask.build = false
+  Ask.tear = -1
+}
+system order() {
+  for i in 0..Ask.letters {
+    for e, h: House where h.nr == (Count.next + i) % 6 {
+      spawn { Order { to: e, tries: 0, wait: i * 12 } }
+    }
+  }
+  Count.next += Ask.letters
+  Ask.letters = 0
+}
+
+// The line to the outside. What comes from there is a value like any
+// other: here, yes or no.
+extern proc line_is_up() -> bool
+system call() {
+  let up = line_is_up()
+  for e, o: mut Order without GivenUp {
+    if o.wait > 0 {
+      o.wait -= 1
+    } else if up {
+      spawn { Letter { to: o.to, x: office_x, y: office_y } }
+      e.destroy()
+    } else {
+      o.tries += 1
+      o.wait = 40
+      if o.tries == 3 { e.add(GivenUp) }
+    }
+  }
+}
+
+fn close(a: f32, b: f32) -> bool { a - b < 3.0 && b - a < 3.0 }
+system fly() {
+  for e, l: mut Letter without Back {
+    if let x = House(l.to).x, let y = House(l.to).y {
+      l.x += (x - l.x) * 0.04
+      l.y += (y - l.y) * 0.04
+      if close(l.x, x) && close(l.y, y) {
+        Count.arrived += 1
+        e.destroy()
+      }
+    } else {
+      e.add(Back)
+    }
+  }
+}
+system fly_back() {
+  for e, l: mut Letter with Back {
+    l.x += (office_x - l.x) * 0.04
+    l.y += (office_y - l.y) * 0.04
+    if close(l.x, office_x) && close(l.y, office_y) {
+      Count.came_back += 1
+      e.destroy()
+    }
+  }
+}
+
+// To the page: everything there is, by kind.
+extern proc show_thing(kind: i32, x: f32, y: f32, nr: i32)
+system show() {
+  for h: House { show_thing(0, h.x, h.y, h.nr) }
+  for e, l: Letter { show_thing(if e.has(Back) { 2 } else { 1 }, l.x, l.y, 0) }
+  for e, o: Order { show_thing(if e.has(GivenUp) { 4 } else { 3 }, 0.0, 0.0, o.tries) }
+}
+
+schedule tick() { houses() order() call() fly() fly_back() show() }

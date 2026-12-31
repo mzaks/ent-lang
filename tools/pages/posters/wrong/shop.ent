@@ -1,0 +1,13 @@
+// A rule that is broken: more is sold than there is (the poster "When
+// things go wrong").
+import console
+component Shop { stock: i32 } capacity 4
+unique Day: i32
+world { spawn { Shop { stock: 4 } } }
+system sell() {
+  Day += 1
+  for s: mut Shop { s.stock -= 1 }
+}
+system stock_is_real() { for s: Shop { assert s.stock >= 0 } }
+schedule day() { sell() stock_is_real() }
+main { loop { day() } until Day == 9 }
