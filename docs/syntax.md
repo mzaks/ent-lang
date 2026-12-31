@@ -2812,8 +2812,10 @@ finds the car ahead and the cars beside each car so.
 - It is up to date when a system starts: made again before the first
   system that reads it after one that changed what it holds (the key,
   the fields it copies, or which entities have its components), and
-  only then. A system reads it as it was when the system started, also
-  where it changes what it holds itself.
+  only then: a system that could have changed it but did not, as a `for`
+  whose `where` held for nobody, has nothing made again. A system reads
+  it as it was when the system started, also where it changes what it
+  holds itself.
 - It is made again one of two ways. Where it holds the same entities as
   before (only keys and copied fields changed), each entity writes its
   key and fields into its own row (a `for` that runs on all cores from

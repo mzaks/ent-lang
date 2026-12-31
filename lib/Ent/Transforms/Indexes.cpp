@@ -1,6 +1,7 @@
 #include "Ent/Access.h"
 #include "Ent/Passes.h"
 #include "Ent/Structure.h"
+#include "Ent/World.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
@@ -442,6 +443,152 @@ static void makeBitsOnGpu(ModuleOp module, BufferOp buffer, SystemOp update,
   }
 }
 
+/// Has `system` note whether it changed anything of `components` (a field
+/// of theirs, or which entities there are): in a unique of its own, 0 when
+/// it starts and 1 where it did (in one of its fields). That it may change
+/// them says little: a reactive `for` mostly has nothing to do. Gives the
+/// unique, or null where it cannot tell (on a GPU, what a function is given
+/// to change) or where it would always say yes. (What it writes of uniques
+/// and buffers is not noted: see where this is called.)
+static ResourceOp noteChanges(SystemOp system, SymbolTable &symbols,
+                              const llvm::DenseSet<Attribute> &components) {
+  if (system.getGpu())
+    return {};
+  SmallVector<Operation *> writers;
+  WalkResult known = system.walk([&](Operation *op) {
+    if (isa<BufferOfOp, ClusterOp, KdTreeOp>(op))
+      return WalkResult::interrupt();
+    if (auto invoke = dyn_cast<InvokeOp>(op))
+      return llvm::any_of(invoke->getOperandTypes(), llvm::IsaPred<RefType>)
+                 ? WalkResult::interrupt()
+                 : WalkResult::advance();
+    Attribute component;
+    if (auto set = dyn_cast<SetOp>(op))
+      component = cast<RefType>(set.getRef().getType()).getComponent().getAttr();
+    else if (auto combine = dyn_cast<CombineOp>(op))
+      component =
+          cast<RefType>(combine.getRef().getType()).getComponent().getAttr();
+    else if (auto apply = dyn_cast<ApplyOp>(op))
+      component = apply.getComponentAttr().getAttr();
+    else if (!isa<AddOp, RemoveOp, SpawnOp, DespawnOp, ConnectOp,
+                  DisconnectOp>(op))
+      return WalkResult::advance();
+    if (!component || components.contains(component))
+      writers.push_back(op);
+    return WalkResult::advance();
+  });
+  if (known.wasInterrupted() || writers.empty())
+    return {};
+
+  // Where to note it: before each of them, but outside of a loop in a
+  // `for`'s body; once for all in one block.
+  llvm::SetVector<Block *> outside;
+  llvm::MapVector<Operation *, llvm::SetVector<Block *>> inQueries;
+  for (Operation *writer : writers) {
+    auto query = writer->getParentOfType<QueryOp>();
+    if (!query) {
+      // (Run whenever the system is: nothing to ask.)
+      if (writer->getParentOp() == system)
+        return {};
+      outside.insert(writer->getBlock());
+      continue;
+    }
+    Operation *at = writer;
+    for (Operation *up = writer->getParentOp(); up != query;
+         up = up->getParentOp())
+      if (!isa<scf::IfOp>(up))
+        at = up;
+    // (Every entity of a plain `for` is written: that is a loop to keep as
+    // it is, and it does change them.)
+    if (at->getBlock() == &query.getBody().front() &&
+        getTriggers(query).empty() && !query.isListed()) {
+      if (query->getParentOp() == system)
+        return {};
+      outside.insert(query->getBlock());
+      continue;
+    }
+    inQueries[query].insert(at->getBlock());
+  }
+
+  // (Not again where the block around it has done so.)
+  auto within = [](Block *block, const llvm::SetVector<Block *> &blocks) {
+    for (Operation *up = block->getParentOp(); up && !isa<SystemOp>(up);
+         up = up->getParentOp())
+      if (up->getBlock() && blocks.contains(up->getBlock()))
+        return true;
+    return false;
+  };
+  // A field is noted from one place of a `for`: from several, its values
+  // would wait on a list with a slot for every row. So a reactive `for`
+  // notes it in the block around all of its places (its body, if need be:
+  // that it ran for an entity is near enough), and another, whose body runs
+  // for every entity, in a field for each place, if they are few.
+  size_t fields = 1;
+  for (auto &[query, blocks] : inQueries) {
+    llvm::SetVector<Block *> kept;
+    for (Block *block : blocks)
+      if (!within(block, blocks))
+        kept.insert(block);
+    bool plain = getTriggers(cast<QueryOp>(query)).empty() &&
+                 !cast<QueryOp>(query).isListed();
+    if (kept.size() > 1 && !plain) {
+      Block *around = kept.front();
+      while (llvm::any_of(kept, [&](Block *block) {
+        return block != around &&
+               !around->findAncestorOpInBlock(*block->getParentOp());
+      }))
+        around = around->getParentOp()->getBlock();
+      kept.clear();
+      kept.insert(around);
+    }
+    if (kept.size() > 4)
+      return {};
+    fields = std::max<size_t>(fields, kept.size());
+    blocks = kept;
+  }
+
+  MLIRContext *context = system.getContext();
+  Location loc = system.getLoc();
+  OpBuilder builder(system);
+  SmallVector<Attribute> names;
+  for (size_t i = 0; i < fields; ++i)
+    names.push_back(
+        builder.getStringAttr(i ? "value" + std::to_string(i) : "value"));
+  auto unique = ResourceOp::create(
+      builder, loc,
+      StringAttr::get(context, "changed_by_" + system.getSymName()),
+      builder.getArrayAttr(names),
+      builder.getArrayAttr(SmallVector<Attribute>(
+          fields, TypeAttr::get(builder.getI32Type()))));
+  unique->setAttr(WorldLayout::kTransientAttr, builder.getUnitAttr());
+  FlatSymbolRefAttr name = FlatSymbolRefAttr::get(symbols.insert(unique));
+  StringAttr value = builder.getStringAttr("value");
+  if (ArrayAttr writes = system.getWritesAttr()) {
+    SmallVector<Attribute> all(writes.begin(), writes.end());
+    all.push_back(name);
+    system.setWritesAttr(builder.getArrayAttr(all));
+  }
+  auto number = [&](int64_t of) {
+    return arith::ConstantIntOp::create(builder, loc, of, 32);
+  };
+  for (Block *block : outside) {
+    if (within(block, outside))
+      continue;
+    builder.setInsertionPointToStart(block);
+    WriteOp::create(builder, loc, name, value, number(1));
+  }
+  for (auto &[query, blocks] : inQueries)
+    for (auto [i, block] : llvm::enumerate(blocks)) {
+      builder.setInsertionPointToStart(block);
+      AccumulateOp::create(builder, loc, name, cast<StringAttr>(names[i]),
+                           builder.getStringAttr("max"), number(1));
+    }
+  builder.setInsertionPointToStart(&system.getBody().front());
+  for (Attribute field : names)
+    WriteOp::create(builder, loc, name, cast<StringAttr>(field), number(0));
+  return unique;
+}
+
 struct EntIndexes : public mlir::ent::impl::EntIndexesBase<EntIndexes> {
   using EntIndexesBase::EntIndexesBase;
 
@@ -858,6 +1005,15 @@ struct EntIndexes : public mlir::ent::impl::EntIndexesBase<EntIndexes> {
         for (StringRef which : {"update", "stale", "moved"})
           keepers.insert(info.get(which));
 
+    // What the indexes hold values of or are of: what a system notes that
+    // it changed (noteChanges), once for all of them.
+    llvm::DenseSet<Attribute> watched;
+    for (auto [buffer, info] : indexes)
+      for (const Column &column : keptOf(buffer, info, archetypes, symbols).values)
+        if (auto component = std::get<1>(column))
+          watched.insert(component);
+    llvm::DenseMap<Operation *, ResourceOp> notes;
+
     OpBuilder builder(module.getContext());
     for (auto [buffer, info] : indexes) {
       Kept kept = keptOf(buffer, info, archetypes, symbols);
@@ -931,6 +1087,39 @@ struct EntIndexes : public mlir::ent::impl::EntIndexesBase<EntIndexes> {
               builder, loc,
               FlatSymbolRefAttr::get(moves ? kept.moved : kept.stale),
               ValueRange{});
+          // Only where the system did change something, if it can tell.
+          // (A clustered index's rows move: always. So too where it writes
+          // what no entity holds, as the unique a grid's cells are sized
+          // by, or edges.)
+          bool noted = !info.get("clustered") &&
+                       llvm::none_of(kept.values, [&](const Column &column) {
+                         return !std::get<0>(column) &&
+                                access.writes.contains(column);
+                       });
+          if (auto changer = dyn_cast<SystemOp>(symbols.lookup(run.getSystem()));
+              changer && noted) {
+            auto [note, asked] = notes.try_emplace(changer);
+            if (asked)
+              note->second = noteChanges(changer, symbols, watched);
+            if (ResourceOp changed = note->second) {
+              Block *condition = builder.createBlock(&marked.getCondition());
+              builder.setInsertionPointToStart(condition);
+              Value any;
+              for (Attribute field : changed.getFieldNames()) {
+                Value one = ReadOp::create(
+                    builder, loc, builder.getI32Type(),
+                    FlatSymbolRefAttr::get(changed.getSymNameAttr()),
+                    cast<StringAttr>(field));
+                any = any ? arith::OrIOp::create(builder, loc, any, one)
+                          : one;
+              }
+              Value none = arith::ConstantIntOp::create(builder, loc, 0, 32);
+              YieldOp::create(
+                  builder, loc,
+                  ValueRange{arith::CmpIOp::create(
+                      builder, loc, arith::CmpIPredicate::ne, any, none)});
+            }
+          }
           // Eager: made again right after what changed it, where it is
           // out of date (not where that run did not run).
           if (info.get("eager")) {

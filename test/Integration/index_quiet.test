@@ -1,0 +1,25 @@
+// Indexes are made again only after a system that did change what they
+// hold (docs/indexes.md, 4), and always then: after every way a system
+// can change it, in turns where it does and turns where it does not, what
+// five indexes find is what going through every entity finds
+// (Inputs/index_quiet.ent). On one core, on all, and on many ranks. A
+// unique that a grid is made by (the box it wraps in) is such a change
+// too, though no entity holds it.
+// RUN: %ent run %S/Inputs/index_quiet.ent 2>/dev/null | FileCheck %s
+// RUN: env ENT_PARALLEL_MIN=1 %ent run --parallel %S/Inputs/index_quiet.ent 2>/dev/null | FileCheck %s
+// RUN: %if mpi %{ %ent run --ranks 2 %S/Inputs/index_quiet.ent 2>/dev/null | FileCheck %s %}
+// RUN: %if mpi %{ %ent run --ranks 2 --partitions %S/Inputs/index_quiet.ent 2>/dev/null | FileCheck %s %}
+
+// CHECK-NOT: turn
+// CHECK:     560 looks, 0 wrong, 48 dots, 36 spots
+
+// A system with nothing to change marks an index on a condition only; one
+// that writes every entity, or the unique, without asking.
+// RUN: ent-translate --import-ent %S/Inputs/index_quiet.ent -I %S/../../lib -I %S/../../devices | ent-opt --ent-indexes=remarks=0 | FileCheck %s --check-prefix=MARK
+// MARK:      ent.run @by_unique()
+// MARK-NEXT: ent.run @Sized_stale(){{$}}
+// MARK:      ent.run @nothing()
+// MARK-NEXT: ent.run @ByHash_stale() if {
+// MARK-NEXT: ent.read @changed_by_nothing
+// MARK:      ent.run @ByX_stale() if {
+// MARK-NEXT: ent.read @changed_by_nothing

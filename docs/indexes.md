@@ -117,6 +117,20 @@ analysis: a system that changes which entities it holds (spawns,
 despawns, moves) marks it to be made anew; one that changes only keys or
 copied fields, to be made again.
 
+**Only where something did change** (2026-12-31): the analysis says what
+a system may change, and one that may (a reactive `for`, a `for` whose
+`where` or `if` is mostly false) often changes nothing. So such a system
+notes, in a transient unique of its own (`changed_by_NAME`), whether it
+came to a place that changes something, and the index is marked on the
+condition that it did. It is marked always, as before, by a `gpu` system,
+by one that gives a function what it is to change, by one that writes
+every entity of a plain `for`, by one that writes a unique the index is
+made by (the box a grid wraps in), and where the index is clustered. A
+value written as it was counts as a change. 90,301 boxes in a Morton
+index beside a layout that looks at what changed: 1.24 ms a frame in
+which nothing does before, 0.008 now; where one box changes, 1.92 and
+1.94 (`test/Integration/index_quiet.test`).
+
 ## 5. Kinds of index
 
 The syntax below shows the idea; it is settled in the style of

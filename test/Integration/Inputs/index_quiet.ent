@@ -1,0 +1,123 @@
+// Every way a system changes what an index holds, each in its turn and
+// where it mostly has nothing to do (test/Integration/index_quiet.test):
+// after each, what the index finds is what going through all finds.
+import console
+component Dot { x: i32, v: i32, y: i32 } capacity 256
+component Spot { u: f32, w: f32 } capacity 256
+component Prod { n: i32 } capacity 64
+component Leader { who: entity } capacity 4
+tag Marked
+relation (Dot)-[Next]->(Dot) tree capacity 256
+unique Room { size: f32 = 16.0 }
+// (`y` is `x` over again: each index has a field of its own.)
+index ByX of Dot by x { v: Dot.v }
+index ByHash of Dot by y hash
+index Near of Spot grid (u, w) cell 4.0
+// (In a box that wraps, as large as a unique says.)
+index Sized of Spot grid (u, w) cell 2.0 wrap Room.size
+index Tree of Spot morton (u, w) leaf 2
+unique Turn: i32
+unique Sums { sorted: i64, hashed: i64, all: i64, grid: i64, tree: i64, near: i64, sized: i64, wrong: i32, looks: i32 }
+
+world {
+  spawn { Prod { n: 0 } }
+  for i in 0..40 {
+    let d = spawn { Dot { x: i % 7, v: i, y: i % 7 }, Spot { u: (i % 8) as f32, w: (i / 8) as f32 } }
+    if i == 11 { spawn { Leader { who: d } } }
+    let e = spawn { Dot { x: i % 5, v: 100 + i, y: i % 5 } }
+    connect (e)-[Next]->(d)
+  }
+}
+
+// A set in an `if`, of a plain `for`.
+system by_where() { for d: mut Dot where d.v == Turn { d.x = (d.x + 3) % 7 d.y = d.x } }
+// In an `if` around the `for`.
+system by_if() { if Turn % 5 == 0 { for d: mut Dot { d.x = (d.x + 1) % 7 d.y = d.x } } }
+// A reactive `for`, only what the index copies.
+system by_event() { for d: mut Dot, p: Spot on changed p { d.v += 1000 } }
+// Sent to another entity.
+system by_send() {
+  for p: Prod where Turn % 4 == 1 { for l: Leader { Dot(l.who).x += 1 Dot(l.who).y += 1 } }
+}
+// Looked up outside of any `for`; and a loop around a `for`.
+system by_loop() {
+  var i = 0
+  while i < Turn % 3 { for s: mut Spot where s.u > 6.5 { s.u = 0.5 } i += 1 }
+}
+// In a loop in a `for`'s body.
+system by_inner() {
+  for s: mut Spot {
+    for k in 0..Turn % 4 { if s.w > 3.0 { s.w -= 0.25 } }
+  }
+}
+// Along an arrow.
+system by_arrow() {
+  for (a: mut Dot)-[Next]->(b: Dot) where b.v % 16 == Turn % 16 { a.x = b.v % 7 a.y = b.v % 7 }
+}
+// Which there are: more, fewer, and moved to another archetype.
+system by_spawn() { if Turn % 6 == 2 { spawn { Dot { x: 6, v: Turn, y: 6 }, Spot { u: 7.5, w: 0.5 } } } }
+system by_destroy() { for e, d: Dot without Marked where d.v == 100 + Turn { e.destroy() } }
+system by_add() { for e, d: Dot with Spot without Marked where d.v % 9 == Turn % 9 { e.add(Marked) } }
+system by_remove() { for e, d: Dot with Marked where d.v % 4 == Turn % 4 { e.remove(Marked) } }
+system by_drop() { for e, s: Spot where Turn == 9 && s.u < 1.0 { e.remove(Spot) } }
+// Only the unique that an index is made by.
+system by_unique() { Room.size = 16.0 + (Turn % 3 * 4) as f32 }
+system nothing() { for d: mut Dot where d.x < Turn - 1000 { d.x = 0 d.y = 0 } }
+
+system clear() { Sums.sorted = 0 Sums.hashed = 0 Sums.all = 0 Sums.grid = 0 Sums.tree = 0 Sums.sized = 0 Sums.near = 0 }
+system ask_all() {
+  for d: Dot where d.x == Turn % 7 { Sums.all += (d.v * 31 + 7) as i64 }
+  for s: Spot where (s.u - 6.0) * (s.u - 6.0) + (s.w - 1.0) * (s.w - 1.0) <= 4.0 { Sums.near += (s.u * 64.0 + s.w * 4096.0) as i64 }
+}
+// (Seen across the side of the box: one size further.)
+system ask_sized() {
+  for s: Spot {
+    let u = s.u + 1.0
+    let w = s.w - 1.0
+    if u * u + w * w <= 9.0 { Sums.sized -= ((s.u + Room.size) * 64.0 + s.w * 4096.0) as i64 }
+  }
+}
+system ask_sorted() {
+  for r in 0..len(ByX) { if ByX[r].key == Turn % 7 { Sums.sorted += (ByX[r].v * 31 + 7) as i64 } }
+}
+system ask_hash() { let t = Turn % 7 for d: Dot where d.y == t { Sums.hashed += (d.v * 31 + 7) as i64 } }
+system ask_near() {
+  for p: Prod {
+    for o, s: Spot near (6.0, 1.0) within 2.0 in Near { Sums.grid += (s.u * 64.0 + s.w * 4096.0) as i64 }
+    for o, s: Spot near (6.0, 1.0) within 2.0 in Tree { Sums.tree += (s.u * 64.0 + s.w * 4096.0) as i64 }
+    for o, s: Spot near (Room.size - 1.0, 1.0) within 3.0 in Sized { Sums.sized += (s.u * 64.0 + s.w * 4096.0) as i64 }
+  }
+}
+system judge() {
+  Sums.looks += 1
+  if Sums.sorted != Sums.all || Sums.hashed != Sums.all || Sums.grid != Sums.near || Sums.tree != Sums.near || Sums.sized != 0 {
+    Sums.wrong += 1
+    put("turn {Turn}, look {Sums.looks}: {Sums.sorted} {Sums.hashed} {Sums.all}, {Sums.grid} {Sums.tree} {Sums.near} {Sums.sized}")
+  }
+}
+system next() { Turn += 1 }
+system say() {
+  var n = 0
+  let dots = for d: Dot { }
+  let spots = for s: Spot { }
+  put("{Sums.looks} looks, {Sums.wrong} wrong, {dots} dots, {spots} spots")
+}
+schedule turn() {
+  next()
+  by_where() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_if() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_loop() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_event() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_send() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_inner() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_arrow() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_spawn() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_destroy() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_add() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_remove() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_drop() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  by_unique() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+  nothing() clear() ask_all() ask_sorted() ask_hash() ask_near() ask_sized() judge()
+}
+schedule done() { say() }
+main { loop { turn() } until Turn == 40 done() }
