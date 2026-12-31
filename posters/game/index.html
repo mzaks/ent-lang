@@ -167,7 +167,7 @@ unique Hand { x: f32, y: f32 }          // the player's</pre>
   let key = wyhash64(seed, tick as u64)
   wyrand_below(key, who, 1000) as f32 / 1000.0 * below
 }</pre><pre>system grow() {
-  let flowers = for with Flower { }
+  let flowers = for with Flower { }     // how many are there?
   if flowers &lt; 12 &amp;&amp; Day.tick % 20 == 0 {
     spawn {
       Flower { nectar: 1.0 },
@@ -176,6 +176,10 @@ unique Hand { x: f32, y: f32 }          // the player's</pre>
     }
   }
 }</pre>
+<h3>A <code>for</code> with nothing in it?</h3>
+<p>A <code>for</code> is also a number: how often it ran. With empty braces it does nothing but count. So <code>let flowers = for with Flower { }</code> says how many flowers there are.</p>
+<p>Nobody is visited for that. The flowers have a table of their own, and the table knows how many rows it has. Only with a <code>where</code> does each one have to be asked, as in <code>hunt</code>: how many wasps are close enough to sting?</p>
+<h3>Why such dice?</h3>
 <p>If all shared one die, a flower more would change where the wasps fly. Here each throw has its own number, made from the day’s seed, the tick and who throws.</p>
 <p>Each new game on this page gets another seed. The replay gets the same one.</p>
 <p class="on">Read on: <a href="bee.ent">bee.ent</a> · <a href="../dice/">Dice without a memory</a></p>

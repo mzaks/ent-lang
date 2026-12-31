@@ -49,7 +49,7 @@ system drink() {
   }
 }
 system grow() {
-  let flowers = for with Flower { }
+  let flowers = for with Flower { }     // how many are there?
   if flowers < 12 && Day.tick % 20 == 0 {
     spawn {
       Flower { nectar: 1.0 },
