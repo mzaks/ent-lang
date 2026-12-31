@@ -1,0 +1,28 @@
+// What a frame costs with several budgets: ENT_CFLAGS=-march=native ent run times.ent
+import clock
+import console
+import flood
+unique Try { nr: i32, frames: i32, worst: f64, began: f64, sum: f64 }
+fn budget(nr: i32) -> i32 {
+  if nr == 0 { 4194304 } else if nr == 1 { 1000000 } else if nr == 2 { 100000 } else { 10000 }
+}
+system begin() {
+  Budget.places = budget(Try.nr)
+  if Try.frames == 0 { Ask.place = 1000 * side + 1000 }
+}
+system before() { Try.began = wait_until(0.0) }
+system after() {
+  let took = (wait_until(0.0) - Try.began) * 1000.0
+  Try.sum += took
+  Try.worst max= took
+  Try.frames += 1
+  if Search.next >= len(Queue) {
+    put("{Budget.places} places: {Try.frames} frames, the longest {Try.worst} ms, all {Try.sum} ms, farthest {Search.farthest}, found {len(Queue)}")
+    Try.nr += 1
+    Try.frames = 0
+    Try.worst = 0.0
+    Try.sum = 0.0
+  }
+}
+schedule run() { begin() before() frame() after() }
+main { loop { run() } until Try.nr == 4 }

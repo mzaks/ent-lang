@@ -1,0 +1,21 @@
+// Each bird thinks in every eighth frame only: ent run turns.ent
+import console
+component Bird { nr: i32, thought: i32 } capacity 1000
+unique Frame { nr: i32 }
+unique Most: i32
+world { for i in 0..1000 { spawn { Bird { nr: i, thought: 0 } } } }
+
+system think() {
+  for b: mut Bird where b.nr % 8 == Frame.nr % 8 {
+    b.thought += 1                    // the long part goes here
+  }
+}
+system next() { Frame.nr += 1 }
+system tell() {
+  let now = for b: Bird where b.nr % 8 == Frame.nr % 8 { }
+  for b: Bird { Most max= b.thought }
+  put("{now} birds in this frame; after {Frame.nr} frames each has thought {Most} times")
+}
+schedule frame() { think()  next() }
+schedule end() { tell() }
+main { loop { frame() } until Frame.nr == 80  end() }

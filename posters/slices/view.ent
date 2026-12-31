@@ -1,0 +1,26 @@
+// The search of flood.ent with a picture, for the page of the poster.
+import flood
+
+// The map as a picture of 256 by 256, for the page.
+buffer Picture { rgba: i32 } capacity 65536
+extern proc show_picture(it: Picture)
+system paint() {
+  if len(Picture) == 0 { Picture = [{ rgba: 0 }; 65536] }
+  let round = Search.round
+  for i in 0..65536 {
+    let place = (i / 256 * side + i % 256) * 8
+    // (A wall is one place wide: any of the eight across and down.)
+    var wall = false
+    for k in 0..8 {
+      if Map[place + k].wall || Map[place + k * side].wall { wall = true }
+    }
+    Picture[i].rgba = if wall { 0xff1c1915 as i32 }
+      else if Map[place + side + 1].round != round || round == 0 { 0xfff3f0e3 as i32 }
+      else if Map[place + side + 1].far / 64 % 2 == 0 { 0xffb09d5b as i32 }
+      else { 0xffc8bd8e as i32 }
+  }
+  show_picture(Picture)
+}
+
+schedule turn() { frame() }
+schedule picture() { paint() }
