@@ -102,6 +102,12 @@ unique PointerTop: i32
 enum Touch { PressedNow, Pressed, ReleasedNow, Released }
 unique PointerTouch: Touch
 unique PointerWas: bool
+// Where it was, and how many boxes there were, when `point` last asked
+// them. `again`: a system that gives or takes `Hovered` or `Pressed`
+// itself says so with this, and `point` puts them right the next time.
+// (It does not look for that: `on added Hovered` costs the `for` that
+// gives the marks more than all the rest.)
+unique Pointed { x: f32, y: f32, down: bool, boxes: i32, again: bool }
 tag Hovered
 tag Pressed
 tag Passthrough
@@ -969,8 +975,10 @@ system layout_heights() {
 }
 
 // Which boxes the pointer is over: after they have been placed. (Not a
-// part of `layout`: it asks every box, every time, which a program
-// without a pointer need not pay for.)
+// part of `layout`: it asks every box, which a program without a pointer
+// need not pay for. Only where the pointer moved, went down or was let
+// go, or anything it goes by is another than when it last ran: a box is
+// placed elsewhere, came or is gone; or a system said `Pointed.again`.)
 system point() {
   PointerTouch = if Pointer.down {
     if PointerWas { Touch.Pressed } else { Touch.PressedNow }
@@ -978,34 +986,48 @@ system point() {
     if PointerWas { Touch.ReleasedNow } else { Touch.Released }
   }
   PointerWas = Pointer.down
-  PointerTop = -1
-  for b: Box, l: Layer, v: Seen, optional more: Expand without Passthrough {
-    var ew = 0.0
-    var eh = 0.0
-    if let w = more.w, let h = more.h {
-      ew = w
-      eh = h
+  let placed = for b: Box, l: Layer, v: Seen
+      on changed b, changed l, changed v, changed Expand, removed Expand,
+         added Passthrough, removed Passthrough { }
+  // (One that is gone is in no `for`: they are fewer.)
+  let boxes = for b: Box, l: Layer, v: Seen { }
+  if placed > 0 || boxes != Pointed.boxes || Pointer.x != Pointed.x ||
+      Pointer.y != Pointed.y || Pointer.down != Pointed.down ||
+      Pointed.again {
+    Pointed.again = false
+    Pointed.x = Pointer.x
+    Pointed.y = Pointer.y
+    Pointed.down = Pointer.down
+    Pointed.boxes = boxes
+    PointerTop = -1
+    for b: Box, l: Layer, v: Seen, optional more: Expand without Passthrough {
+      var ew = 0.0
+      var eh = 0.0
+      if let w = more.w, let h = more.h {
+        ew = w
+        eh = h
+      }
+      if pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh, v.x,
+                       v.y, v.w, v.h) {
+        PointerTop max= l.z
+      }
     }
-    if pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh, v.x,
-                     v.y, v.w, v.h) {
-      PointerTop max= l.z
-    }
-  }
-  for e, b: Box, l: Layer, v: Seen, optional more: Expand {
-    var ew = 0.0
-    var eh = 0.0
-    if let w = more.w, let h = more.h {
-      ew = w
-      eh = h
-    }
-    let over = pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh,
-                             v.x, v.y, v.w, v.h) && l.z >= PointerTop
-    if over != e.has(Hovered) {
-      if over { e.add(Hovered) } else { e.remove(Hovered) }
-    }
-    let pressed = over && Pointer.down
-    if pressed != e.has(Pressed) {
-      if pressed { e.add(Pressed) } else { e.remove(Pressed) }
+    for e, b: Box, l: Layer, v: Seen, optional more: Expand {
+      var ew = 0.0
+      var eh = 0.0
+      if let w = more.w, let h = more.h {
+        ew = w
+        eh = h
+      }
+      let over = pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh,
+                               v.x, v.y, v.w, v.h) && l.z >= PointerTop
+      if over != e.has(Hovered) {
+        if over { e.add(Hovered) } else { e.remove(Hovered) }
+      }
+      let pressed = over && Pointer.down
+      if pressed != e.has(Pressed) {
+        if pressed { e.add(Pressed) } else { e.remove(Pressed) }
+      }
     }
   }
 }

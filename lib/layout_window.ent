@@ -828,8 +828,9 @@ system settle() {
 // or to go: after `point`, which does not know of that, and `animate`,
 // which says which they are.
 system reach() {
-  for e, lk: Look with Hovered where lk.away { e.remove(Hovered) }
-  for e, lk: Look with Pressed where lk.away { e.remove(Pressed) }
+  let over = for e, lk: Look with Hovered where lk.away { e.remove(Hovered) }
+  let down = for e, lk: Look with Pressed where lk.away { e.remove(Pressed) }
+  if over + down > 0 { Pointed.again = true }
 }
 
 // A box is drawn after the one it is in, and so on top of it, and all
@@ -1405,6 +1406,7 @@ system key_press() {
     for e with Hovered without KeyFocus { e.remove(Hovered) }
     for e with KeyFocus without Hovered { e.add(Hovered) }
     PointerTouch = Touch.ReleasedNow
+    Pointed.again = true
     KeyAt.shown = true
   }
   KeyMove.step = 0

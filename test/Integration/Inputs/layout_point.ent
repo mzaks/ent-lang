@@ -1,0 +1,139 @@
+// The pointer on boxes that mostly stay as they are (layout_point.test):
+// in some frames one thing that `point` goes by changes, in most nothing
+// does, and after each the marks are what asking every box anew says.
+import console
+import layout
+import wyhash
+
+component Name { n: i32 }
+unique Frame: i32
+unique What { act: i32, who: i32 }
+unique Top { z: i32, over: i32 }
+unique Sums { wrong: i32, hovered: i32, pressed: i32 }
+default_capacity 512
+
+world {
+  let root = spawn {
+    Box { x: 0.0, y: 0.0, w: 300.0, h: 200.0 },
+    Size { w: Sizing.Fixed, h: Sizing.Fixed },
+    Stack { row: true, pad: 4.0, gap: 2.0 }, Clip { x: true, y: true },
+    Scroll { x: 0.0, y: 0.0 }, Name { n: 0 }
+  }
+  for i in 0..6 {
+    let column = spawn {
+      Box { x: 0.0, y: 0.0, w: 60.0, h: 0.0 },
+      Size { w: Sizing.Fixed, h: Sizing.Fit },
+      Stack { row: false, pad: 2.0, gap: 2.0 }, Name { n: 1 + i * 10 }
+    }
+    connect (column)-[Inside]->(root)
+    for j in 0..6 {
+      let cell = spawn {
+        Box { x: 0.0, y: 0.0, w: 50.0, h: 40.0 },
+        Size { w: Sizing.Fixed, h: Sizing.Fixed },
+        Stack { row: true, pad: 0.0, gap: 0.0 }, Name { n: 2 + i * 10 + j }
+      }
+      connect (cell)-[Inside]->(column)
+      if j % 3 == 1 {
+        let note = spawn {
+          Box { x: 0.0, y: 0.0, w: 40.0, h: 30.0 },
+          Size { w: Sizing.Fixed, h: Sizing.Fixed },
+          Stack { row: true, pad: 0.0, gap: 0.0 }, Name { n: 100 + i * 10 + j },
+          Float { dx: 5.0, dy: 5.0 }, Raise { z: 1 + j }
+        }
+        connect (note)-[Over]->(cell)
+      }
+    }
+  }
+}
+
+// In one frame of three something happens: which, and to a box by its number.
+system pick() {
+  Frame += 1
+  What.act = wyrand_below(1, Frame as i64, 57) as i32
+  What.who = if wyrand_below(2, Frame as i64, 2) == 0 {
+    wyrand_below(3, Frame as i64, 62) as i32
+  } else {
+    100 + wyrand_below(4, Frame as i64, 60) as i32
+  }
+}
+system pointer() {
+  if What.act == 0 {
+    Pointer.x = wyrand_below(5, Frame as i64, 400) as f32
+    Pointer.y = wyrand_below(6, Frame as i64, 300) as f32
+  }
+  if What.act == 1 { Pointer.down = !Pointer.down }
+}
+// (Near the pointer where it can be, so that it often matters.)
+system resize() { for b: mut Box, n: Name where What.act == 2 && n.n == What.who { b.w = 20.0 + (Frame % 50) as f32 } }
+system scroll() { for s: mut Scroll where What.act == 3 { s.y = 0.0 - (Frame % 60) as f32 } }
+// (Each by itself: two in one frame would hide that one is not seen.)
+system lift() { for r: mut Raise, n: Name where What.act == 4 && n.n % 3 == Frame % 3 { r.z = Frame % 9 } }
+system shift() { for f: mut Float, n: Name where What.act == 5 && n.n % 5 == Frame % 5 { f.dx = (Frame % 70) as f32 - 35.0 } }
+system through() { for e, n: Name without Passthrough where What.act == 6 && n.n % 4 == Frame % 4 { e.add(Passthrough) } }
+system stop() { for e with Passthrough where What.act == 7 { e.remove(Passthrough) } }
+system expand() { for e, n: Name without Expand where What.act == 8 && n.n % 4 == Frame % 4 { e.add(Expand { w: 9.0, h: 9.0 }) } }
+system widen() { for x: mut Expand where What.act == 9 { x.w = (Frame % 20) as f32 } }
+system narrow() { for e with Expand where What.act == 10 { e.remove(Expand) } }
+// Only what is seen of the boxes: whether what they are in clips.
+system clip() { for c: mut Clip where What.act == 11 { c.x = !c.x  c.y = c.x } }
+// Marks that others take and give.
+system take() { for e with Hovered where What.act == 12 { e.remove(Hovered) } }
+system give() { for e, n: Name without Hovered where What.act == 13 && n.n % 9 == Frame % 9 { e.add(Hovered) } }
+system let_go() { for e with Pressed where What.act == 14 { e.remove(Pressed) } }
+system press() { for e, n: Name without Pressed where What.act == 15 && n.n % 9 == Frame % 9 { e.add(Pressed) } }
+// (Who changes the marks says so.)
+system again() { if What.act >= 12 && What.act <= 15 { Pointed.again = true } }
+// Those that float under the pointer are gone; one comes; or both.
+system lose() {
+  for e, n: Name with Hovered, Float where (What.act == 16 || What.act == 17) && n.n >= 100 { e.destroy() }
+}
+system come() {
+  // (No more than there is room for.)
+  let boxes = for b: Box { }
+  if (What.act == 17 || What.act == 18) && boxes < 150 {
+    for i in 0..2 {
+      spawn {
+        Box { x: 0.0, y: 0.0, w: 90.0, h: 90.0 },
+        Size { w: Sizing.Fixed, h: Sizing.Fixed },
+        Stack { row: true, pad: 0.0, gap: 0.0 }, Name { n: 100 + (Frame + i) % 60 },
+        Float { dx: ((Frame + i * 100) % 300) as f32, dy: ((Frame + i * 70) % 200) as f32 },
+        Raise { z: (Frame + i) % 5 }
+      }
+    }
+  }
+}
+
+// Every box asked anew, without a look at the marks.
+system top() {
+  Top.z = -1
+  for b: Box, l: Layer, v: Seen, optional more: Expand without Passthrough {
+    var ew = 0.0
+    var eh = 0.0
+    if let w = more.w, let h = more.h { ew = w  eh = h }
+    if pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh, v.x, v.y, v.w, v.h) { Top.z max= l.z }
+  }
+}
+system judge() {
+  for e, n: Name, b: Box, l: Layer, v: Seen, optional more: Expand {
+    var ew = 0.0
+    var eh = 0.0
+    if let w = more.w, let h = more.h { ew = w  eh = h }
+    let over = pointer_over(Pointer.x, Pointer.y, b.x, b.y, b.w, b.h, ew, eh, v.x, v.y, v.w, v.h) && l.z >= Top.z
+    if over { Sums.hovered += 1 }
+    if e.has(Pressed) { Sums.pressed += 1 }
+    if over != e.has(Hovered) || (over && Pointer.down) != e.has(Pressed) { Sums.wrong += 1 }
+  }
+  if Top.z != PointerTop { put("frame {Frame}, after {What.act}: top {PointerTop}, not {Top.z}") }
+}
+system say() {
+  let boxes = for b: Box { }
+  put("{Frame} frames, {Sums.wrong} wrong, {boxes} boxes, {Sums.hovered} under the pointer, {Sums.pressed} pressed")
+}
+schedule frame() {
+  pick() pointer() resize() scroll() lift() shift()
+  through() stop() expand() widen() narrow() clip()
+  take() give() let_go() press() again() lose() come()
+  layout() point() top() judge()
+}
+schedule done() { say() }
+main { loop { frame() } until Frame == 20000 done() }

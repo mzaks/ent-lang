@@ -1,0 +1,11 @@
+// `point` asks the boxes only where something it goes by changed
+// (lib/layout.ent): in 20,000 frames, most of them quiet, boxes are
+// resized, scrolled, clipped, lifted, shifted, let the pointer through,
+// expand, come and go, and marks are given and taken by others, each by
+// itself; after every frame the marks are what asking every box anew says
+// (Inputs/layout_point.ent). On one core and on all.
+// RUN: %ent run %S/Inputs/layout_point.ent 2>/dev/null | FileCheck %s
+// RUN: env ENT_PARALLEL_MIN=1 %ent run --parallel %S/Inputs/layout_point.ent 2>/dev/null | FileCheck %s
+
+// CHECK-NOT: frame {{[0-9]+}}, after
+// CHECK:     20000 frames, 0 wrong, 143 boxes, 31102 under the pointer, 15295 pressed
