@@ -332,7 +332,9 @@ for with Enemy { Count += 1 }     // nor the entity
   Such a `for` goes through the log of what happened, not through every
   entity, so it costs by how much changed. It goes through all of them,
   running its body only where a trigger fired, on its first run and
-  where a log has lost events. Where what it does must land in the
+  where a log has lost events. (A log that is full loses what comes for
+  each of its readers, once; after that it no longer waits for one that
+  runs seldom or never, which goes through all when it does run.) Where what it does must land in the
   order of the rows (it spawns, destroys or moves entities, connects,
   gives rows to a buffer, keeps a running sum, or sends whole numbers
   to a field it also reads), it takes the rows the log names, puts them

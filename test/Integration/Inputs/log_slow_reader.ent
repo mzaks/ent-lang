@@ -1,0 +1,34 @@
+// One log of what changed, and three who read it (log_slow_reader.test):
+// every frame, now and then, and one that no schedule runs. The log holds
+// 64 events, so those who come late have lost some.
+import console
+import wyhash
+
+component Dot { x: i32, seen: i32, late: i32, n: i32 } capacity 4096
+unique Frame: i32
+unique Sums { wrong: i32, often: i64, late: i64 }
+
+world { for i in 0..4000 { spawn { Dot { x: 0, seen: 0, late: 0, n: i } } } }
+
+system next() { Frame += 1 }
+// A few in most frames, and in some more than the log holds.
+system change() {
+  let many = if Frame % 97 == 0 { 300 } else { Frame % 4 }
+  let from = wyrand_below(3, Frame as i64, 3700) as i32
+  for d: mut Dot where d.n >= from && d.n < from + many { d.x += 1 }
+}
+// Each keeps for itself what it has seen.
+system often() { for d: mut Dot on changed d.x log 64 { d.seen = d.x  Sums.often += 1 } }
+system seldom() { for d: mut Dot on changed d.x log 64 { d.late = d.x  Sums.late += 1 } }
+system nobody() { for d: Dot on changed d.x log 64 { put("nobody {d.n}") } }
+
+system judge() { for d: Dot where d.seen != d.x { Sums.wrong += 1 } }
+system judge_late() { for d: Dot where d.late != d.x { Sums.wrong += 1 } }
+system say() { put("{Frame} frames, {Sums.wrong} wrong, often {Sums.often}, seldom {Sums.late}") }
+schedule frame() {
+  next() change() often() judge()
+  seldom() run_if Frame % 61 == 0
+  judge_late() run_if Frame % 61 == 0
+}
+schedule done() { say() }
+main { loop { frame() } until Frame == 10000 done() }

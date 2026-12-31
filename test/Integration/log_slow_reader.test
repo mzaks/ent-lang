@@ -1,0 +1,17 @@
+// A log of events that one system reads every frame, one now and then, and
+// one never, as no schedule runs it (Inputs/log_slow_reader.ent): each
+// that runs sees all that changed, also where the log lost some; on one
+// core and on all.
+// RUN: %ent run %S/Inputs/log_slow_reader.ent 2>/dev/null | FileCheck %s
+// RUN: env ENT_PARALLEL_MIN=1 %ent run --parallel %S/Inputs/log_slow_reader.ent 2>/dev/null | FileCheck %s
+
+// CHECK-NOT: nobody
+// CHECK:     10000 frames, 0 wrong, often 49743, seldom 48398
+
+// And the log does not wait for one that has lost an event, as the one
+// that never runs soon has: it would be full from then on, and every
+// reader go through all entities every frame. So its place counts as none
+// (the largest number) where it is before the last event lost.
+// RUN: ent-translate --import-ent %S/Inputs/log_slow_reader.ent -I %S/../../devices | ent-opt --ent-lower-to-loops | FileCheck %s --check-prefix=PLACE
+// PLACE-LABEL: func.func {{.*}}@often(
+// PLACE:         arith.select %{{.*}}, %c9223372036854775807_i64, %{{.*}} : i64

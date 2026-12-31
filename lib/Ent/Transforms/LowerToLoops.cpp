@@ -13929,7 +13929,10 @@ static std::pair<Value, Value> openLogs(IRRewriter &rewriter, QueryOp query,
 
 /// The query has read every segment of its triggers' logs to where it
 /// ended when the query started; the slowest reader of each segment bounds
-/// how far writers append.
+/// how far writers append. But not one that has lost an event already: it
+/// is to go through everything whatever the segment holds, so nothing is
+/// kept for it. (Else one that is never run, or seldom, would leave the
+/// segment full, and every event lost to all the others too.)
 static void closeLogs(IRRewriter &rewriter, QueryOp query,
                       const WorldLayout &layout, WorldAccess &world) {
   Location loc = query.getLoc();
@@ -13952,23 +13955,40 @@ static void closeLogs(IRRewriter &rewriter, QueryOp query,
                                        ValueRange{segment});
     memref::StoreOp::create(rewriter, loc, end, positions,
                             ValueRange{segment});
+    Value countAt = arith::MulIOp::create(
+        rewriter, loc, segment,
+        arith::ConstantIndexOp::create(rewriter, loc,
+                                       WorldLog::kSegmentStride / 8));
+    Value lostAt = memref::LoadOp::create(
+        rewriter, loc, world.logCounts(log),
+        ValueRange{arith::AddIOp::create(
+                       rewriter, loc, countAt,
+                       arith::ConstantIndexOp::create(rewriter, loc, 2))
+                       .getResult()});
+    Value none = arith::ConstantIntOp::create(
+        rewriter, loc, std::numeric_limits<int64_t>::max(), 64);
     Value slowest;
     for (uint64_t reader : log.readerOffsets) {
       Value position = memref::LoadOp::create(
           rewriter, loc, world.logPositions(log, reader),
           ValueRange{segment});
+      position = arith::SelectOp::create(
+          rewriter, loc,
+          arith::CmpIOp::create(rewriter, loc, arith::CmpIPredicate::slt,
+                                position, lostAt),
+          none, position);
       slowest = slowest ? arith::MinSIOp::create(rewriter, loc, slowest,
                                                  position)
                               .getResult()
                         : position;
     }
-    Value slowestAt = arith::AddIOp::create(
+    // (Where all have, this one too as it ran: what comes from here on.)
+    slowest = arith::SelectOp::create(
         rewriter, loc,
-        arith::MulIOp::create(
-            rewriter, loc, segment,
-            arith::ConstantIndexOp::create(rewriter, loc,
-                                           WorldLog::kSegmentStride / 8)),
-        one);
+        arith::CmpIOp::create(rewriter, loc, arith::CmpIPredicate::eq, slowest,
+                              none),
+        lostAt, slowest);
+    Value slowestAt = arith::AddIOp::create(rewriter, loc, countAt, one);
     memref::StoreOp::create(rewriter, loc, slowest, world.logCounts(log),
                             ValueRange{slowestAt});
     // An event lost from here on is news to this reader again.

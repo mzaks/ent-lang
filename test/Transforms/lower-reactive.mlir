@@ -66,7 +66,9 @@ ent.system @hurt(%d: f32) writes [@H] {
 // like a body masked by an optional component). Otherwise it walks the log
 // from where it last read it to the noted end, skipping entries whose
 // entity's stamp has moved on since. Either way it then records the noted
-// end as its position, and the slowest reader's position.
+// end as its position, and the slowest reader's position: of those that
+// have lost no event (the others, which go through everything the next
+// time, count as the largest number).
 // CHECK-LABEL: func.func private @redraw(
 // CHECK-DAG:  %[[LAST:.*]] = memref.view %{{.*}}[%c32][] : memref<16384xi8> to memref<1xi64>
 // CHECK-DAG:  %[[COUNTER:.*]] = memref.view %{{.*}}[%c24][] : memref<16384xi8> to memref<1xi64>
@@ -106,7 +108,12 @@ ent.system @hurt(%d: f32) writes [@H] {
 // CHECK-NEXT:       memref.store %[[HP]], %[[W]][%[[AT]]]
 // CHECK:      %[[NOTED:.*]] = memref.load %[[ENDS]][%c0]
 // CHECK-NEXT: memref.store %[[NOTED]], %[[POSITION]][%c0]
-// CHECK-NEXT: %[[SLOWEST:.*]] = memref.load %[[POSITION]][%c0]
+// CHECK-NEXT: %[[LOSTNOW:.*]] = memref.load %[[COUNTS]][%c2]
+// CHECK-NEXT: %[[MINE:.*]] = memref.load %[[POSITION]][%c0]
+// CHECK-NEXT: %[[BEFORE:.*]] = arith.cmpi slt, %[[MINE]], %[[LOSTNOW]]
+// CHECK-NEXT: %[[COUNTED:.*]] = arith.select %[[BEFORE]], %c9223372036854775807_i64, %[[MINE]]
+// CHECK-NEXT: %[[NOBODY:.*]] = arith.cmpi eq, %[[COUNTED]], %c9223372036854775807_i64
+// CHECK-NEXT: %[[SLOWEST:.*]] = arith.select %[[NOBODY]], %[[LOSTNOW]], %[[COUNTED]]
 // CHECK-NEXT: memref.store %[[SLOWEST]], %[[COUNTS]][%c1]
 // CHECK-NEXT: memref.store %c0_i64, %[[COUNTS]][%c3]
 ent.system @redraw() reads [@H] writes [@B] {
