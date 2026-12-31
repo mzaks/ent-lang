@@ -1,0 +1,112 @@
+// A garden that uses the basic words of ent-lang (the poster "The whole
+// language on one page": its examples are cut from here).
+import console
+
+// --- things
+enum Kind { Rose, Bean, Nettle }  // one of several
+component Plant { kind: Kind, height: f32 } capacity 64
+component Water { level: f32 } capacity 64
+component Bee { home: entity, high: f32 } capacity 8
+component Bed { sun: f32 } capacity 8
+tag Weed capacity 64              // a component without fields
+tag Dry capacity 64
+unique Weather { day: i32, rain: f32 = 0.5 }    // exists once
+unique Harvest: i32
+buffer Diary { day: i32, height: f32 } capacity 100  // a list
+const tall = 3.0                  // never changes
+relation (Plant)-[In]->(Bed) tree capacity 64   // one bed each
+relation (Bee)-[Visits]->(Plant) capacity 64    // many
+prefab plant(kind: Kind, height: f32) {         // a bundle
+  Plant { kind: kind, height: height }, Water { level: 1.0 }
+}
+// --- begin
+world {
+  let bed = spawn { Bed { sun: 0.8 } }
+  for i in 0..3 {
+    let rose = spawn { plant(Kind.Rose, 1.0 + i as f32) }
+    connect (rose)-[In]->(bed)
+  }
+  let nettle = spawn { plant(Kind.Nettle, 0.5), Weed }
+  let bee = spawn { Bee { home: nettle, high: 0.0 } }
+  connect (bee)-[Visits]->(nettle)
+}
+// --- fns
+fn grown(height: f32, sun: f32) -> f32 {
+  let more = height * 0.5 * sun
+  min(height + more, 5.0)         // the last line is the value
+}
+proc say(what: text[14], count: i32) {
+  put("{what}: {count}")          // values in a text
+}
+// --- systems
+system rain() {
+  Weather.day += 1
+  for w: mut Water { w.level += Weather.rain }
+}
+system grow() {
+  for (p: mut Plant, w: mut Water)-[In]->(bed: Bed)
+      where w.level > 0.0 {
+    p.height = grown(p.height, bed.sun)
+    w.level -= 0.8
+  }
+}
+// --- change
+system dry_out() {
+  for e, w: Water without Dry where w.level < 0.1 {
+    e.add(Dry)
+  }
+  for e, w: Water with Dry where w.level >= 0.1 {
+    e.remove(Dry)
+  }
+}
+system weed_out() {
+  for e with Weed where Weather.day == 3 { e.destroy() }
+}
+system go_home() {
+  for bee: mut Bee {
+    Water(bee.home).level += 0.1  // send. Gone? No harm done
+    if let h = Plant(bee.home).height { bee.high = h }
+    else { bee.high = 0.0 }     // read. Ask if it is there
+  }
+}
+system visit() {
+  for e, bee: Bee {
+    for (e)-[Visits]->(flower) { Water(flower).level -= 0.05 }
+  }
+}
+// --- words
+system pick() {
+  for p: mut Plant {
+    if p.kind == Kind.Rose && p.height > tall {
+      p.height = 1.0
+      Harvest += 1
+    }
+  }
+}
+system note() {
+  for p: Plant by p.height {
+    Diary += { day: Weather.day, height: p.height }
+  }
+}
+system tell() {
+  let plants = for p: Plant { }   // how many there are
+  var highest = 0.0               // may change; `let` may not
+  for i in 0..len(Diary) {
+    let height = Diary[i].height
+    if height > highest { highest = height }
+  }
+  say("plants", plants)
+  say("picked", Harvest)
+  say("highest, cm", (highest * 100.0) as i32)
+}
+system none_too_tall() {
+  for p: Plant { assert p.height <= 5.0 }       // else: stop
+}
+// --- when
+schedule day() {
+  rain()  grow()  pick()
+  dry_out()  weed_out()
+  go_home()  visit()  note()
+  tell() run_if Weather.day % 2 == 0
+  none_too_tall()
+}

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The whole language on one page: a one-page design</title>
+<meta name="description" content="ent-lang at a glance: what there is, who is meant, how to change the world and when things happen, in one small program about a garden.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=1896bc">
+<style>th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+table { border-collapse: collapse; width: 100%; }
+pre { white-space: pre; overflow-x: auto; }
+#garden text { user-select: none; }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> 34</small><span style="font-size: 52px; color: inherit">The whole language on one page</span></h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>What you need in the first week, shown in a garden with plants, a bed and a bee. <b>Every example comes from one program that runs.</b> Pin it up next to your screen, or click a part for more.</p>
+</header>
+<div style="position: absolute; left: 44px; top: 134px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">1&ensp;What there is</div>
+<div style="position: absolute; left: 44px; top: 172px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">enum</b> Kind { Rose, Bean, Nettle }  <span style="color: #50595f">// one of several</span>
+<b style="color: #0a6b86">component</b> Plant { kind: Kind, height: f32 } <b style="color: #0a6b86">capacity</b> 64
+<b style="color: #0a6b86">component</b> Water { level: f32 } <b style="color: #0a6b86">capacity</b> 64
+<b style="color: #0a6b86">component</b> Bee { home: entity, high: f32 } <b style="color: #0a6b86">capacity</b> 8
+<b style="color: #0a6b86">component</b> Bed { sun: f32 } <b style="color: #0a6b86">capacity</b> 8
+<b style="color: #0a6b86">tag</b> Weed <b style="color: #0a6b86">capacity</b> 64              <span style="color: #50595f">// a component without fields</span>
+<b style="color: #0a6b86">tag</b> Dry <b style="color: #0a6b86">capacity</b> 64
+<b style="color: #0a6b86">unique</b> Weather { day: i32, rain: f32 = 0.5 }    <span style="color: #50595f">// exists once</span>
+<b style="color: #0a6b86">unique</b> Harvest: i32
+<b style="color: #0a6b86">buffer</b> Diary { day: i32, height: f32 } <b style="color: #0a6b86">capacity</b> 100  <span style="color: #50595f">// a list</span>
+<b style="color: #0a6b86">const</b> tall = 3.0                  <span style="color: #50595f">// never changes</span>
+<b style="color: #0a6b86">relation</b> (Plant)-[In]->(Bed) <b style="color: #0a6b86">tree</b> <b style="color: #0a6b86">capacity</b> 64   <span style="color: #50595f">// one bed each</span>
+<b style="color: #0a6b86">relation</b> (Bee)-[Visits]->(Plant) <b style="color: #0a6b86">capacity</b> 64    <span style="color: #50595f">// many</span>
+<b style="color: #0a6b86">prefab</b> plant(kind: Kind, height: f32) {         <span style="color: #50595f">// a bundle</span>
+  Plant { kind: kind, height: height }, Water { level: 1.0 }
+}</div>
+<div style="position: absolute; left: 44px; top: 480px; width: 487px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">An <b>entity</b> is nothing but a name. What it is, its components say.</div>
+<div style="position: absolute; left: 44px; top: 508px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">2&ensp;How it begins</div>
+<div style="position: absolute; left: 44px; top: 546px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">world</b> {
+  <b style="color: #0a6b86">let</b> bed = <b style="color: #0a6b86">spawn</b> { Bed { sun: 0.8 } }
+  <b style="color: #0a6b86">for</b> i <b style="color: #0a6b86">in</b> 0..3 {
+    <b style="color: #0a6b86">let</b> rose = <b style="color: #0a6b86">spawn</b> { plant(Kind.Rose, 1.0 + i as f32) }
+    <b style="color: #0a6b86">connect</b> (rose)-[In]->(bed)
+  }
+  <b style="color: #0a6b86">let</b> nettle = <b style="color: #0a6b86">spawn</b> { plant(Kind.Nettle, 0.5), Weed }
+  <b style="color: #0a6b86">let</b> bee = <b style="color: #0a6b86">spawn</b> { Bee { home: nettle, high: 0.0 } }
+  <b style="color: #0a6b86">connect</b> (bee)-[Visits]->(nettle)
+}</div>
+<div style="position: absolute; left: 44px; top: 750px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">3&ensp;To calculate, and to do</div>
+<div style="position: absolute; left: 44px; top: 788px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">fn</b> grown(height: f32, sun: f32) -> f32 {
+  <b style="color: #0a6b86">let</b> more = height * 0.5 * sun
+  min(height + more, 5.0)         <span style="color: #50595f">// the last line is the value</span>
+}
+<b style="color: #0a6b86">proc</b> say(what: text[14], count: i32) {
+  put("{what}: {count}")          <span style="color: #50595f">// values in a text</span>
+}</div>
+<div style="position: absolute; left: 44px; top: 934px; width: 487px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">fn</span> only calculates. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">proc</span> does something, such as writing. Neither sees the world; you give them values.</div>
+<div style="position: absolute; left: 550px; top: 134px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">4&ensp;Who is meant? The <span>for</span></div>
+<div style="position: absolute; left: 550px; top: 172px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">for</b> e, p: Plant, w: <b style="color: #0a6b86">mut</b> Water</div>
+<div style="position: absolute; left: 824px; top: 172px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">everybody who has both. e is the entity itself</div>
+<div style="position: absolute; left: 550px; top: 212px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">with</b> Weed</div>
+<div style="position: absolute; left: 824px; top: 212px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">.. and this too</div>
+<div style="position: absolute; left: 550px; top: 236px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">without</b> Dry</div>
+<div style="position: absolute; left: 824px; top: 236px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">.. and not this</div>
+<div style="position: absolute; left: 550px; top: 260px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">where</b> p.height > 2.0</div>
+<div style="position: absolute; left: 824px; top: 260px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">.. and only if this is true</div>
+<div style="position: absolute; left: 550px; top: 284px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">on</b> <b style="color: #0a6b86">changed</b> p.height</div>
+<div style="position: absolute; left: 824px; top: 284px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">.. and only if something happened to it</div>
+<div style="position: absolute; left: 550px; top: 324px; width: 262px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; white-space: pre; padding: 0 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">by</b> p.height</div>
+<div style="position: absolute; left: 824px; top: 324px; width: 214px; font: 400 15px/18px Barlow; padding-top: 2px">.. the smallest first</div>
+<div style="position: absolute; left: 550px; top: 350px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">system</b> rain() {
+  Weather.day += 1
+  <b style="color: #0a6b86">for</b> w: <b style="color: #0a6b86">mut</b> Water { w.level += Weather.rain }
+}
+<b style="color: #0a6b86">system</b> grow() {
+  <b style="color: #0a6b86">for</b> (p: <b style="color: #0a6b86">mut</b> Plant, w: <b style="color: #0a6b86">mut</b> Water)-[In]->(bed: Bed)
+      <b style="color: #0a6b86">where</b> w.level > 0.0 {
+    p.height = grown(p.height, bed.sun)
+    w.level -= 0.8
+  }
+}</div>
+<div style="position: absolute; left: 550px; top: 568px; width: 487px; font: 400 15px/20px Barlow; font-size: 15px; line-height: 20px">A <b>system</b> is what happens. <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: .9em">mut</span> says what it may change.</div>
+<div style="position: absolute; left: 550px; top: 596px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">5&ensp;Change the world</div>
+<div style="position: absolute; left: 550px; top: 634px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">system</b> dry_out() {
+  <b style="color: #0a6b86">for</b> e, w: Water <b style="color: #0a6b86">without</b> Dry <b style="color: #0a6b86">where</b> w.level &lt; 0.1 {
+    e.add(Dry)
+  }
+  <b style="color: #0a6b86">for</b> e, w: Water <b style="color: #0a6b86">with</b> Dry <b style="color: #0a6b86">where</b> w.level >= 0.1 {
+    e.remove(Dry)
+  }
+}
+<b style="color: #0a6b86">system</b> weed_out() {
+  <b style="color: #0a6b86">for</b> e <b style="color: #0a6b86">with</b> Weed <b style="color: #0a6b86">where</b> Weather.day == 3 { e.destroy() }
+}
+<b style="color: #0a6b86">system</b> go_home() {
+  <b style="color: #0a6b86">for</b> bee: <b style="color: #0a6b86">mut</b> Bee {
+    Water(bee.home).level += 0.1  <span style="color: #50595f">// send. Gone? No harm done</span>
+    <b style="color: #0a6b86">if</b> <b style="color: #0a6b86">let</b> h = Plant(bee.home).height { bee.high = h }
+    <b style="color: #0a6b86">else</b> { bee.high = 0.0 }     <span style="color: #50595f">// read. Ask if it is there</span>
+  }
+}
+<b style="color: #0a6b86">system</b> visit() {
+  <b style="color: #0a6b86">for</b> e, bee: Bee {
+    <b style="color: #0a6b86">for</b> (e)-[Visits]->(flower) { Water(flower).level -= 0.05 }
+  }
+}</div>
+<div style="position: absolute; left: 1056px; top: 134px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">6&ensp;Count, compare, decide</div>
+<div style="position: absolute; left: 1056px; top: 172px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">system</b> pick() {
+  <b style="color: #0a6b86">for</b> p: <b style="color: #0a6b86">mut</b> Plant {
+    <b style="color: #0a6b86">if</b> p.kind == Kind.Rose &amp;&amp; p.height > tall {
+      p.height = 1.0
+      Harvest += 1
+    }
+  }
+}
+<b style="color: #0a6b86">system</b> note() {
+  <b style="color: #0a6b86">for</b> p: Plant <b style="color: #0a6b86">by</b> p.height {
+    Diary += { day: Weather.day, height: p.height }
+  }
+}
+<b style="color: #0a6b86">system</b> tell() {
+  <b style="color: #0a6b86">let</b> plants = <b style="color: #0a6b86">for</b> p: Plant { }   <span style="color: #50595f">// how many there are</span>
+  <b style="color: #0a6b86">var</b> highest = 0.0               <span style="color: #50595f">// may change; `let` may not</span>
+  <b style="color: #0a6b86">for</b> i <b style="color: #0a6b86">in</b> 0..len(Diary) {
+    <b style="color: #0a6b86">let</b> height = Diary[i].height
+    <b style="color: #0a6b86">if</b> height > highest { highest = height }
+  }
+  say("plants", plants)
+  say("picked", Harvest)
+  say("highest, cm", (highest * 100.0) as i32)
+}
+<b style="color: #0a6b86">system</b> none_too_tall() {
+  <b style="color: #0a6b86">for</b> p: Plant { <b style="color: #0a6b86">assert</b> p.height &lt;= 5.0 }       <span style="color: #50595f">// else: stop</span>
+}</div>
+<div style="position: absolute; left: 1056px; top: 682px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">7&ensp;When?</div>
+<div style="position: absolute; left: 1056px; top: 720px; width: 487px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 18px; white-space: pre; padding: 7px 10px; background: #e3f0f3; box-sizing: border-box"><b style="color: #0a6b86">schedule</b> day() {
+  rain()  grow()  pick()
+  dry_out()  weed_out()
+  go_home()  visit()  note()
+  tell() <b style="color: #0a6b86">run_if</b> Weather.day % 2 == 0
+  none_too_tall()
+}
+
+<b style="color: #0a6b86">main</b> { <b style="color: #0a6b86">loop</b> { day() } <b style="color: #0a6b86">until</b> Weather.day == 4 }</div>
+<div style="position: absolute; left: 1056px; top: 906px; width: 487px; font: 600 28px/32px 'Barlow Condensed'; white-space: nowrap">8&ensp;Try it</div>
+<div style="position: absolute; left: 1056px; top: 944px; width: 230px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; padding: 0 10px; background: #e3f0f3; box-sizing: border-box">ent run days.ent</div>
+<div style="position: absolute; left: 1298px; top: 944px; width: 240px; font: 400 15px/22px Barlow">build and run</div>
+<div style="position: absolute; left: 1056px; top: 968px; width: 230px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; padding: 0 10px; background: #e3f0f3; box-sizing: border-box">ent test garden_test.ent</div>
+<div style="position: absolute; left: 1298px; top: 968px; width: 240px; font: 400 15px/22px Barlow">try the rules</div>
+<div style="position: absolute; left: 1056px; top: 992px; width: 230px; font-family: 'JetBrains Mono', monospace; font-weight: 500; font-variant-ligatures: none; font-size: 12.5px; line-height: 22px; padding: 0 10px; background: #e3f0f3; box-sizing: border-box">ent check garden.ent</div>
+<div style="position: absolute; left: 1298px; top: 992px; width: 240px; font: 400 15px/22px Barlow">only look for mistakes</div>
+<a class="hot" href="#things" aria-label="More on: What there is" style="left: 34px; top: 130px; width: 507px; height: 372px"></a>
+<a class="hot" href="#begin" aria-label="More on: How it begins" style="left: 34px; top: 504px; width: 507px; height: 240px"></a>
+<a class="hot" href="#fns" aria-label="More on: To calculate, and to do" style="left: 34px; top: 746px; width: 507px; height: 360px"></a>
+<a class="hot" href="#for" aria-label="More on: Who is meant? The for" style="left: 540px; top: 130px; width: 507px; height: 460px"></a>
+<a class="hot" href="#change" aria-label="More on: Change the world" style="left: 540px; top: 592px; width: 507px; height: 514px"></a>
+<a class="hot" href="#words" aria-label="More on: Count, compare, decide" style="left: 1046px; top: 130px; width: 507px; height: 546px"></a>
+<a class="hot" href="#when" aria-label="More on: When?" style="left: 1046px; top: 678px; width: 507px; height: 222px"></a>
+<a class="hot" href="#try" aria-label="More on: Try it" style="left: 1046px; top: 902px; width: 507px; height: 204px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<main class="topics">
+<section class="topic" id="topic-things" data-about="A few words for everything that a world can hold.">
+<h2>What there is</h2>
+<table><tr><td><code>component</code></td><td>Something that many can have, with fields</td><td><a href="../things/">A thing is what it has</a></td></tr><tr><td><code>tag</code></td><td>A component without fields: you have it, or you do not</td><td><a href="../things/">A thing is what it has</a></td></tr><tr><td><code>enum</code></td><td>One of several cases</td><td><a href="../things/">A thing is what it has</a></td></tr><tr><td><code>unique</code></td><td>What exists only once, like the weather</td><td><a href="../places/">Everything has its place</a></td></tr><tr><td><code>buffer</code></td><td>A list of rows, filled by the program</td><td><a href="../places/">Everything has its place</a></td></tr><tr><td><code>const</code></td><td>A number that never changes</td><td><a href="../places/">Everything has its place</a></td></tr><tr><td><code>relation</code></td><td>An arrow from one entity to another</td><td><a href="../arrows/">Everything is connected</a></td></tr><tr><td><code>prefab</code></td><td>A bundle of components for <code>spawn</code></td><td><a href="../places/">Everything has its place</a></td></tr></table>
+<h3>What a field can be</h3>
+<table><tr><td><code>i32</code> <code>i64</code></td><td>whole numbers; also 8 and 16 bits, and <code>u</code> without a sign</td></tr><tr><td><code>f32</code> <code>f64</code></td><td>fractions</td></tr><tr><td><code>bool</code></td><td><code>true</code> or <code>false</code></td></tr><tr><td><code>entity</code></td><td>another entity, or <code>none</code></td></tr><tr><td><code>text[14]</code></td><td>a text of at most 14 bytes; <code>text</code> alone is of any length and needs <code>import text</code></td></tr><tr><td>an enum</td><td>one of its cases</td></tr></table>
+<h3>What does capacity mean?</h3>
+<p>How many there may be at most. The memory for them is set aside once, at the start. In the program’s own file one line can say it for all: <code>default_capacity 1024</code>.</p>
+<p>What you use must stand further up: first <code>Kind</code>, then the plant that has one.</p>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md">docs/syntax.md, everything</a></p>
+</section>
+<section class="topic" id="topic-begin" data-about="Who is there on the first day.">
+<h2>How it begins</h2>
+<pre>world {
+  let bed = spawn { Bed { sun: 0.8 } }
+  for i in 0..3 {
+    let rose = spawn { plant(Kind.Rose, 1.0 + i as f32) }
+    connect (rose)-[In]->(bed)
+  }
+  let nettle = spawn { plant(Kind.Nettle, 0.5), Weed }
+  let bee = spawn { Bee { home: nettle, high: 0.0 } }
+  connect (bee)-[Visits]->(nettle)
+}</pre>
+<p><code>world</code> runs once, before everything else. <code>spawn</code> makes an entity out of a list of components and gives you its name. <code>connect</code> draws an arrow between two.</p>
+<p>In a loop you can decide which components one gets:</p>
+<pre>spawn { plant(Kind.Bean, 1.0), if i == 0 { Weed } }</pre>
+<p>A system can <code>spawn</code> and <code>connect</code> too, at any time.</p>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="../begin/">Who goes first?</a> · <a href="../arrows/">Everything is connected</a></p>
+</section>
+<section class="topic" id="topic-fns" data-about="Two kinds of helpers, and neither knows the world.">
+<h2>To calculate, and to do</h2>
+<pre>fn grown(height: f32, sun: f32) -> f32 {
+  let more = height * 0.5 * sun
+  min(height + more, 5.0)         // the last line is the value
+}
+proc say(what: text[14], count: i32) {
+  put("{what}: {count}")          // values in a text
+}</pre><table><tr><td><b>fn</b></td><td>calculates a value from values. The same input always gives the same</td></tr><tr><td><b>proc</b></td><td>does something, for example writes a line or draws. May give a value too</td></tr><tr><td><b>system</b></td><td>is the only one that asks for entities</td></tr></table>
+<p>The last line of a <code>fn</code> is its value. There is no <code>return</code>.</p>
+<h3>Written in C, or in Rust</h3>
+<pre>extern proc write_text(name: text, t: text) -&gt; bool</pre>
+<p>With <code>extern</code> in front, somebody else has written it. That is how files, windows and the network come in.</p>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="../kinds/">Who may do what?</a> · <a href="../devices/">The world stays inside</a></p>
+</section>
+<section class="topic" id="topic-for" data-about="Put one together and see who it finds.">
+<h2>Who is meant? The for</h2>
+<div class="try"><svg id="garden" viewBox="0 0 640 250" role="img" aria-label="Eight plants, some with the tag Weed or Dry; those the for runs for have an orange frame" style="display: block; width: 100%; touch-action: manipulation"></svg>
+<pre id="loop">for e, p: Plant { .. }</pre>
+<div class="row"><button type="button" id="part-with" aria-pressed="false">with Weed</button><button type="button" id="part-without" aria-pressed="false">without Dry</button><button type="button" id="part-where" aria-pressed="false">where p.height &gt; 2</button><button type="button" id="part-changed" aria-pressed="false">on changed p.height</button><button type="button" id="ask">Run it</button></div>
+<output id="tells" aria-live="polite">Choose a part, and see who has an orange frame.</output></div>
+<p>A real ent-lang program answers in your browser. Click a plant, and it gets another height. With <code>on changed</code>, the first run finds all, since everything is new to it. After that it finds only those that something happened to.</p>
+<h3>Behind the colon</h3>
+<table><tr><td><code>p: Plant</code></td><td>you may read its fields</td></tr><tr><td><code>p: mut Plant</code></td><td>you may change them too</td></tr><tr><td><code>optional n: Name</code></td><td>those without a name come along; you ask with <code>if let</code></td></tr><tr><td><code>e,</code></td><td>the entity itself, to destroy it or to give it something</td></tr></table>
+<h3>Along an arrow</h3>
+<pre>for (p: mut Plant, w: mut Water)-[In]-&gt;(bed: Bed) { .. }</pre>
+<p>Every plant, together with the bed it stands in.</p>
+<h3>Good to know</h3>
+<p>There is no order among the entities unless you ask for one with <code>by</code>. If there is nobody, the <code>for</code> runs for nobody, and that is no mistake.</p>
+<p class="on">Read on: <a href="fors.ent">fors.ent</a> · <a href="language.js">language.js</a> · <a href="../changed/">Only what changed</a> · <a href="../walks/">Up, down and sideways</a></p>
+</section>
+<section class="topic" id="topic-change" data-about="Give, take away, send, destroy.">
+<h2>Change the world</h2>
+<table><tr><td><code>p.height = 1.0</code></td><td>a field of the one the <code>for</code> is at</td><td>at once</td></tr><tr><td><code>e.add(Dry)</code> <code>e.remove(Dry)</code></td><td>give or take away a component</td><td>when the <code>for</code> ends</td></tr><tr><td><code>e.destroy()</code></td><td>the entity goes, with all its arrows</td><td>when the <code>for</code> ends</td></tr><tr><td><code>Water(other).level += 0.1</code></td><td>send another entity something</td><td>when the <code>for</code> ends</td></tr><tr><td><code>if let h = Plant(other).height { .. }</code></td><td>read from another entity, if it is there</td><td></td></tr><tr><td><code>Harvest += 1</code></td><td>add to a unique</td><td>when the <code>for</code> ends</td></tr></table>
+<p>“When the <code>for</code> ends” has a good side: nobody in a loop sees a half-changed world, so it does not matter who goes first.</p>
+<pre>system go_home() {
+  for bee: mut Bee {
+    Water(bee.home).level += 0.1  // send. Gone? No harm done
+    if let h = Plant(bee.home).height { bee.high = h }
+    else { bee.high = 0.0 }     // read. Ask if it is there
+  }
+}</pre>
+<p>You can send only with <code>+=</code>, <code>-=</code>, <code>min=</code> and <code>max=</code>. If two send at once, both count.</p>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="../step/">One step after another</a> · <a href="../wrong/">When things go wrong</a></p>
+</section>
+<section class="topic" id="topic-words" data-about="The small words inside a system.">
+<h2>Count, compare, decide</h2>
+<table><tr><td><code>let a = 1.5</code></td><td>a name for a value; it does not change</td></tr><tr><td><code>var b = 0</code></td><td>may be assigned again</td></tr><tr><td><code>for i in 0..10 { }</code></td><td>counts from 0 to 9</td></tr><tr><td><code>while a &lt; b { }</code></td><td>as long as it is true</td></tr><tr><td><code>loop { } until done</code></td><td>at least once</td></tr><tr><td><code>let x = if a { 1 } else { 2 }</code></td><td>an <code>if</code> can be a value</td></tr><tr><td><code>n as f32</code></td><td>turn a number into another kind; that never happens by itself</td></tr><tr><td><code>"{n} plants"</code></td><td>a value in a text</td></tr><tr><td><code>let n = for p: Plant { }</code></td><td>how many it ran for</td></tr><tr><td><code>min(a, b)</code> <code>max(a, b)</code></td><td>the smaller, the larger</td></tr><tr><td><code>sqrt(a)</code> <code>sin(a)</code></td><td>these and more after <code>import math</code></td></tr></table>
+<h3>Three things people trip over</h3>
+<ul><li>A <code>var</code> from outside cannot be assigned in a <code>for</code> over entities: all would write into it at once. Add to a unique instead.</li><li>A whole number divided by 0 is 0.</li><li>There are no semicolons. A line ends where the next thing begins.</li></ul>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="../words/">Words are data too</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md">docs/syntax.md, everything</a></p>
+</section>
+<section class="topic" id="topic-when" data-about="A schedule says what happens in a day, and in which order.">
+<h2>When?</h2>
+<pre>schedule day() {
+  rain()  grow()  pick()
+  dry_out()  weed_out()
+  go_home()  visit()  note()
+  tell() run_if Weather.day % 2 == 0
+  none_too_tall()
+}</pre>
+<p>A <code>schedule</code> is a list of systems. They run as if one came after the other. If two have nothing to do with each other, they may run at once; you do not notice it.</p>
+<p><code>run_if</code> lets a system out if a condition is false. It can only ask uniques.</p>
+<pre>import garden
+
+main { loop { day() } until Weather.day == 4 }</pre>
+<p><code>main</code> says how often. A program with a window runs until somebody closes it, a simulation until its last day.</p>
+<p>A system must stand above the schedule that runs it.</p>
+<p class="on">Read on: <a href="garden.ent">garden.ent</a> · <a href="days.ent">days.ent</a> · <a href="../begin/">Who goes first?</a> · <a href="../clock/">You hold the clock</a></p>
+</section>
+<section class="topic" id="topic-try" data-about="Save three files, and off you go.">
+<h2>Try it</h2>
+<p>Take <a href="garden.ent">garden.ent</a>, <a href="days.ent">days.ent</a> and <a href="garden_test.ent">garden_test.ent</a> into one folder.</p>
+<pre>$ ent run days.ent
+plants: 4
+picked: 2
+highest, cm: 280
+plants: 3
+picked: 3
+highest, cm: 280</pre>
+<p>And a test:</p>
+<pre>test "rain fills the plants" {
+  given {
+    let bean = spawn { plant(Kind.Bean, 1.0) }
+  }
+  when { run rain() }
+  then {
+    assert let level = Water(bean).level
+    assert near(level, 1.5, 0.001)
+  }
+}</pre><table><tr><td><code>ent run days.ent</code></td><td>build and run</td></tr><tr><td><code>ent run --parallel days.ent</code></td><td>on all cores</td></tr><tr><td><code>ent build days.ent</code></td><td>only build</td></tr><tr><td><code>ent test garden_test.ent</code></td><td>run the tests</td></tr><tr><td><code>ent check garden.ent</code></td><td>only look for mistakes</td></tr><tr><td><code>ent run --debug days.ent</code></td><td>stop and look around</td></tr></table>
+<h3>Not on this page</h3>
+<p>Indexes, windows, saving, the graphics card, many machines. The other <a href="../">designs</a> are about them.</p>
+<p>How to get ent-lang is on <a href="https://github.com/mzaks/ent-lang">GitHub</a>.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/blob/main/README.md">README.md</a> · <a href="../break/">Try to break it</a> · <a href="../inside/">Looking inside</a> · <a href="https://github.com/mzaks/ent-lang/blob/main/docs/syntax.md">docs/syntax.md, everything</a></p>
+</section>
+</main>
+<script src="../poster.js?v=1896bc"></script>
+<script src="language.js"></script>
+</body>
+</html>

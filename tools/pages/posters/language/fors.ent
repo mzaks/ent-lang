@@ -1,0 +1,95 @@
+// Eight plants, and one `for` in each of the sixteen forms that the poster
+// "The whole language on one page" can put together (made by fors.py).
+component Plant { nr: i32, height: i32 } capacity 8
+component Seen { at: i32 } capacity 8
+tag Weed capacity 8
+tag Dry capacity 8
+unique Ask { form: i32, grow: i32 = -1, turn: i32 }
+
+world {
+  for i in 0..8 {
+    spawn { Plant { nr: i, height: 1 + i * 5 % 4 }, Seen { at: 0 },
+            if i % 3 == 1 { Weed }, if i % 4 >= 2 { Dry } }
+  }
+}
+system grow() {
+  for p: mut Plant where p.nr == Ask.grow { p.height = p.height % 4 + 1 }
+  Ask.grow = -1
+}
+system turn() { Ask.turn += 1 }
+system form_0() {
+  for e, p: Plant, s: mut Seen { s.at = Ask.turn }
+}
+system form_1() {
+  for e, p: Plant, s: mut Seen with Weed { s.at = Ask.turn }
+}
+system form_2() {
+  for e, p: Plant, s: mut Seen without Dry { s.at = Ask.turn }
+}
+system form_3() {
+  for e, p: Plant, s: mut Seen with Weed without Dry { s.at = Ask.turn }
+}
+system form_4() {
+  for e, p: Plant, s: mut Seen where p.height > 2 { s.at = Ask.turn }
+}
+system form_5() {
+  for e, p: Plant, s: mut Seen with Weed where p.height > 2 { s.at = Ask.turn }
+}
+system form_6() {
+  for e, p: Plant, s: mut Seen without Dry where p.height > 2 { s.at = Ask.turn }
+}
+system form_7() {
+  for e, p: Plant, s: mut Seen with Weed without Dry where p.height > 2 { s.at = Ask.turn }
+}
+system form_8() {
+  for e, p: Plant, s: mut Seen on changed p.height { s.at = Ask.turn }
+}
+system form_9() {
+  for e, p: Plant, s: mut Seen with Weed on changed p.height { s.at = Ask.turn }
+}
+system form_10() {
+  for e, p: Plant, s: mut Seen without Dry on changed p.height { s.at = Ask.turn }
+}
+system form_11() {
+  for e, p: Plant, s: mut Seen with Weed without Dry on changed p.height { s.at = Ask.turn }
+}
+system form_12() {
+  for e, p: Plant, s: mut Seen where p.height > 2 on changed p.height { s.at = Ask.turn }
+}
+system form_13() {
+  for e, p: Plant, s: mut Seen with Weed where p.height > 2 on changed p.height { s.at = Ask.turn }
+}
+system form_14() {
+  for e, p: Plant, s: mut Seen without Dry where p.height > 2 on changed p.height { s.at = Ask.turn }
+}
+system form_15() {
+  for e, p: Plant, s: mut Seen with Weed without Dry where p.height > 2 on changed p.height { s.at = Ask.turn }
+}
+
+extern proc show_plant(nr: i32, height: i32, weed: bool, dry: bool, seen: bool)
+system show() {
+  for e, p: Plant, s: Seen {
+    show_plant(p.nr, p.height, e.has(Weed), e.has(Dry), s.at == Ask.turn && Ask.turn > 0)
+  }
+}
+schedule look() { grow()  show() }
+schedule ask() {
+  turn()
+  form_0() run_if Ask.form == 0
+  form_1() run_if Ask.form == 1
+  form_2() run_if Ask.form == 2
+  form_3() run_if Ask.form == 3
+  form_4() run_if Ask.form == 4
+  form_5() run_if Ask.form == 5
+  form_6() run_if Ask.form == 6
+  form_7() run_if Ask.form == 7
+  form_8() run_if Ask.form == 8
+  form_9() run_if Ask.form == 9
+  form_10() run_if Ask.form == 10
+  form_11() run_if Ask.form == 11
+  form_12() run_if Ask.form == 12
+  form_13() run_if Ask.form == 13
+  form_14() run_if Ask.form == 14
+  form_15() run_if Ask.form == 15
+  show()
+}
