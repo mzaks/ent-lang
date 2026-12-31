@@ -950,6 +950,8 @@ private:
   // Text: a value of !ent.text<N> is one integer (see TextType), which
   // these compute with.
   Type textTypeOf(const Expr &expr);
+  static Type widerText(Type a, Type b);
+  Type branchType(const Branch &branch, bool literals = false);
   bool isAnyText(const Expr &expr);
   bool mayBeAssigned(const Expr &expr);
   LogicalResult keepsNoText(llvm::SMLoc at, StringRef component);
@@ -12390,10 +12392,14 @@ LogicalResult Parser::parseVar() {
   return success();
 }
 
-/// A text written out: a literal, or one with values put in.
+/// A text written out: a literal, or one with values put in, or an `if`
+/// that gives one of such.
 bool Parser::isTextLiteral(const Expr &expr) {
   if (expr.kind == Expr::String)
     return true;
+  if (expr.kind == Expr::If)
+    return isTextLiteral(*expr.thenBranch->value) &&
+           isTextLiteral(*expr.elseBranch->value);
   return expr.kind == Expr::Binary && expr.op == Token::Plus &&
          llvm::all_of(expr.operands, [&](const ExprPtr &part) {
            return part->kind == Expr::Format || isTextLiteral(*part);
@@ -15364,7 +15370,8 @@ Type Parser::typeOf(const Expr &expr) {
         return li ? Type(li) : Type(ri);
       }
       auto text = [&](const Expr &side, Type its) {
-        return side.kind == Expr::String ? textTypeOf(side)
+        return side.kind == Expr::String || (side.kind == Expr::If && !its)
+                   ? textTypeOf(side)
                : its && isa<TextType>(its) ? its : Type();
       };
       auto any = [](const Expr &side, Type its) {
@@ -15440,10 +15447,25 @@ Type Parser::typeOf(const Expr &expr) {
     return {};
   case Expr::Cast:
     return expr.castType;
-  case Expr::If:
-    if (Type type = typeOf(*expr.thenBranch->value))
+  case Expr::If: {
+    const Branch &yes = *expr.thenBranch, &no = *expr.elseBranch;
+    Type type = branchType(yes);
+    if (type && !isa<TextType, StringType>(type))
       return type;
-    return typeOf(*expr.elseBranch->value);
+    Type other = branchType(no);
+    // Texts: of any length where one of them is, else what holds either
+    // (the first branch's capacity would cut the other's text). Two
+    // literals take the type that is expected.
+    if (!type && !other)
+      return {};
+    if (isa_and_nonnull<StringType>(type) || isa_and_nonnull<StringType>(other))
+      return StringType::get(context);
+    if (Type wider =
+            widerText(type ? type : branchType(yes, /*literals=*/true),
+                      other ? other : branchType(no, /*literals=*/true)))
+      return wider;
+    return type ? type : other;
+  }
   case Expr::Spawn:
     return EntityType::get(context);
   case Expr::Has:
@@ -17690,14 +17712,54 @@ bool Parser::mayBeAssigned(const Expr &expr) {
   }
 }
 
+/// Of two text types the one that holds more; none if one is no text type.
+Type Parser::widerText(Type a, Type b) {
+  auto x = dyn_cast_or_null<TextType>(a), y = dyn_cast_or_null<TextType>(b);
+  if (!x || !y)
+    return {};
+  return x.getCapacity() >= y.getCapacity() ? x : y;
+}
+
+/// The type of what a branch of an `if` gives (typeOf; with `literals`,
+/// of a text written out too, textTypeOf). Where that is a text, the
+/// names its own `let`s give count (`{ let m = l  m }`): it is asked for
+/// before the branch is emitted, so they stand for a value of their type.
+Type Parser::branchType(const Branch &branch, bool literals) {
+  auto asked = [&] {
+    return literals ? textTypeOf(*branch.value) : typeOf(*branch.value);
+  };
+  Type plain = asked();
+  if (branch.lets.empty())
+    return plain;
+  mlir::Block stand;
+  ScopeGuard scope(*this);
+  for (const Let &let : branch.lets) {
+    if (let.several || isWholeRow(*let.value))
+      continue;
+    Type type = typeOf(*let.value);
+    if (!type)
+      type = textTypeOf(*let.value);
+    if (!type)
+      type = defaultType(*let.value);
+    bind(let.names[0], Variable::ofValue(stand.addArgument(
+                           type, builder.getUnknownLoc())));
+  }
+  Type own = asked();
+  auto isText = [](Type t) { return isa_and_nonnull<TextType, StringType>(t); };
+  return isText(own) || isText(plain) ? own : plain;
+}
+
 /// The text type of `expr` if it is a text: for a literal the one that
-/// just holds it.
+/// just holds it, for an `if` with literals the one that holds either.
 Type Parser::textTypeOf(const Expr &expr) {
   if (expr.kind == Expr::String)
     return TextType::get(
         context, std::clamp<unsigned>(expr.name.size(), 1,
                                       TextType::kMaxCapacity));
   Type type = typeOf(expr);
+  if (!type && expr.kind == Expr::If)
+    return widerText(branchType(*expr.thenBranch, /*literals=*/true),
+                     branchType(*expr.elseBranch, /*literals=*/true));
   return type && isa<TextType>(type) ? type : Type();
 }
 
@@ -18200,34 +18262,25 @@ FailureOr<mlir::Value> Parser::emitIf(const Expr &expr, Type expected) {
   if (!condition->getType().isInteger(1))
     return error(expr.loc, "an 'if' condition must be a bool");
   Type type = typeOf(expr);
-  // (Texts written out in both, `if c { "ab" } else { "" }`, of other
-  // lengths: a text of any length where the module `text` keeps them.)
-  if (!type && !expected && importsText() &&
-      isTextLiteral(*expr.thenBranch->value) &&
-      isTextLiteral(*expr.elseBranch->value))
-    type = StringType::get(context);
+  // (Texts written out in both, `if c { "ab" } else { "" }`: a text of any
+  // length where the module `text` keeps them, else what holds either.)
+  if (!type && !expected)
+    if (Type text = textTypeOf(expr))
+      type = importsText() ? Type(StringType::get(context)) : text;
   // Texts: not the first branch's capacity for both (`if c { "{n} s" }
   // else { line }` would cut `line` to what "{n} s" holds), but the text
   // expected where one is; else, where the branches differ, a text of any
-  // length (where the module `text` keeps them) or the wider.
+  // length (where the module `text` keeps them) or the wider (typeOf).
   auto isText = [](Type t) {
     return t && (isa<TextType>(t) || isa<StringType>(t));
   };
   if (isText(type) && isText(expected)) {
     type = expected;
   } else if (isText(type) && !expected) {
-    Type thenType = typeOf(*expr.thenBranch->value);
-    Type elseType = typeOf(*expr.elseBranch->value);
-    if (thenType != elseType) {
-      auto thenText = dyn_cast_or_null<TextType>(thenType);
-      auto elseText = dyn_cast_or_null<TextType>(elseType);
-      if (isa_and_nonnull<StringType>(thenType) ||
-          isa_and_nonnull<StringType>(elseType) || importsText())
-        type = StringType::get(context);
-      else if (thenText && elseText)
-        type = thenText.getCapacity() >= elseText.getCapacity() ? thenType
-                                                                : elseType;
-    }
+    Type thenType = branchType(*expr.thenBranch);
+    Type elseType = branchType(*expr.elseBranch);
+    if (thenType != elseType && importsText())
+      type = StringType::get(context);
   }
   if (!type)
     type = expected ? expected : defaultType(*expr.thenBranch->value);

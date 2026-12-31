@@ -1,0 +1,33 @@
+// An `if` whose branches are texts written out, or texts of different
+// capacities, where nothing says which text is expected (if_literals.test).
+// Without `import text`, which has texts of any length (if_texts.ent).
+import console
+
+unique N: i32 = 3
+unique Short: text[4] = "abcd"
+unique Long: text[12] = "abcdefghijkl"
+
+system go() {
+  let n = N
+  let short = Short as text[4]
+  let long = Long as text[12]
+  let same = if n > 2 { "tall" } else { "tiny" }
+  put("{same} {len(same)}")
+  let wider = if n > 9 { "tall" } else { "very small" }
+  put("{wider} {len(wider)}")
+  let three = if n > 9 { "a" } else if n > 2 { "bcd" } else { "" }
+  put("{three} {len(three)}")
+  put("is " + if n > 9 { "tall" } else { "tiny!" })
+  if (if n > 9 { "tall" } else { "tiny!" }) == "tiny!" { put("equal") }
+  // The second branch's text is not cut to what the first one's holds.
+  put("x" + if n > 9 { short } else { long })
+  put("x" + if n > 9 { short } else if n > 5 { short } else { long })
+  put("x" + if n > 9 { short } else { "a long literal" })
+  if (if n > 9 { short } else { long }) == long { put("equal") }
+  // Nor where the branch names it itself, over a name from outside.
+  let m = "ab" as text[2]
+  put("x" + if n > 9 { short } else { let m = long  m })
+  put("{m}")
+}
+schedule s() { go() }
+main { s() }

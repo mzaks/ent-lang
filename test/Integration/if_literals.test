@@ -1,0 +1,17 @@
+// An `if` with two texts written out needs no `import text`, and an `if` with
+// texts of different capacities that is joined or compared does not cut the
+// longer one.
+// RUN: %ent run %S/Inputs/if_literals.ent > %t.out 2>&1
+// RUN: FileCheck %s --input-file=%t.out --match-full-lines
+
+//      CHECK:tall 4
+// CHECK-NEXT:very small 10
+// CHECK-NEXT:bcd 3
+// CHECK-NEXT:is tiny!
+// CHECK-NEXT:equal
+// CHECK-NEXT:xabcdefghijkl
+// CHECK-NEXT:xabcdefghijkl
+// CHECK-NEXT:xa long literal
+// CHECK-NEXT:equal
+// CHECK-NEXT:xabcdefghijkl
+// CHECK-NEXT:ab

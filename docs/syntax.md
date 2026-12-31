@@ -1303,6 +1303,9 @@ well as for text: any byte may be in it, nothing ends it.
 - A text goes into a field, unique or parameter of another capacity:
   widened, or cut to the bytes that fit. `t as text[N]` does the same in
   an expression.
+- An `if` that gives a text gives one that holds what either branch gives:
+  `let s = if h > 2.0 { "tall" } else { "very small" }` is a `text[10]`, or
+  a text of any length in a file that imports `text`.
 - `a == b`, `a != b` compare texts of any capacities, byte for byte.
 - `len(t)` is the number of bytes (an `i32`); `t[i]` is byte `i` (an `i8`;
   0 past the end). `'a'` is a byte literal, with the same escapes.
