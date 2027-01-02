@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>If not ent-lang, what then? A one-page design</title>
+<meta name="description" content="Flecs, EnTT, Bevy ECS, Unity Entities, Entitas-CSharp and Goose next to ent-lang: what each can do, what it cannot, and which one to take.">
+<link rel="icon" href="../ent-lang.svg">
+<link rel="stylesheet" href="../poster.css?v=e6ec0d">
+<style>
+.topic th, .topic td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.topic table { border-collapse: collapse; width: 100%; }
+.all7 { border-collapse: collapse; table-layout: fixed; width: 1499px; font: 400 14px/16px Barlow, sans-serif; }
+.all7 thead td { width: 190px; }
+.all7 thead th { font: 600 26px/36px "Barlow Condensed"; text-align: left; padding: 0 6px; color: var(--ram); }
+.all7 tbody th { font: 600 15px/17px Barlow, sans-serif; text-align: left; padding: 3px 10px 3px 0; }
+.all7 tbody td { padding: 3px 8px 3px 6px; }
+.all7 tbody tr { height: 39px; border-top: 1px solid var(--line); }
+.all7 tbody tr:nth-child(2), .all7 tbody tr:last-child { height: 24px; }
+.all7 .us { background: var(--pale); }
+.all7 [data-mark] { position: relative; padding-left: 26px; }
+.all7 [data-mark] .m { position: absolute; left: 6px; top: 50%; margin-top: -7px; }
+table.short th { font-weight: 600; width: 45%; }
+.m { display: inline-block; width: 13px; height: 13px; border: 2px solid var(--ram); vertical-align: -2px; }
+.m2 { background: var(--ram); }
+.m1 { background: linear-gradient(135deg, var(--ram) 50%, #fff 50%); }
+.m0 { border-color: var(--hot); background: #fff; }
+.mq { border: 2px dotted var(--mut); }
+#who { margin-top: 14px; }
+#who div { display: grid; grid-template-columns: 130px 1fr; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+@media print { .m { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<nav class="bar"><a href="../">All one-page designs</a><a href="../#start">Start here</a><span>Click any part of the poster for a closer look.</span></nav>
+<div class="stage" style="width: 1587px; height: 1123px; max-width: none">
+<div class="sheet" style="width: 1587px; height: 1123px; overflow: hidden; background: #fff; color: #15191c">
+<header class="masthead">
+  <h1><small>ent-lang <span>/</span> start here <span>/</span> beginner</small>If not ent-lang, what then?</h1>
+  <img src="plate.svg" width="220" height="124" alt="">
+  <p>Good libraries give you entities, components and systems in the language you know. <b>And Goose, a general-purpose language, keeps memory much as we do. Look at them too.</b></p>
+</header>
+<div style="position: absolute; left: 44px; top: 134px; width: 1499px; height: 594px">
+<table class="all7"><thead><tr><td></td><th scope="col" class=us>ent-lang</th><th scope="col">Flecs</th><th scope="col">EnTT</th><th scope="col">Bevy ECS</th><th scope="col">Unity Entities</th><th scope="col">Entitas-CSharp</th><th scope="col">Goose</th></tr></thead><tbody>
+<tr><th scope="row">What it is</th><td class=us>a language</td><td>a library for C and C++</td><td>a library for C++</td><td>a library for Rust, from the Bevy engine</td><td>a part of the Unity engine</td><td>a library for C#, made for Unity</td><td>a general-purpose language</td></tr>
+<tr><th scope="row">In the open since</th><td class=us>2026</td><td>2018</td><td>2017</td><td>2020</td><td>2018</td><td>2014</td><td>2026</td></tr>
+<tr data-row><th scope="row">Finished games by others</th><td data-mark="0" class=us><i class="m m0" role="img" aria-label="no"></i><span>none</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>Tempest Rising</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>Minecraft</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>Tiny Glade</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>V Rising</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>at Wooga, Gram Games and others</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>none that we know of</span></td></tr>
+<tr data-row><th scope="row">Ready-made libraries</th><td data-mark="0" class=us><i class="m m0" role="img" aria-label="no"></i><span>23 modules, the rest through C</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>all of C and C++</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>all of C++</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>all of Rust</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>all of Unity</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>all of C# and Unity</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>a standard library, the rest through C</span></td></tr>
+<tr data-row><th scope="row">Grows without a limit</th><td data-mark="0" class=us><i class="m m0" role="img" aria-label="no"></i><span>no, you say how many</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>2 GB for a stack, or what you say</span></td></tr>
+<tr data-row><th scope="row">New components while it runs</th><td data-mark="0" class=us><i class="m m0" role="img" aria-label="no"></i><span>no</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>yes, of types it was built with</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>yes, with unsafe code</span></td><td data-mark="q"><i class="m mq" role="img" aria-label="not known"></i><span>we do not know</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>no</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>no</span></td></tr>
+<tr data-row><th scope="row">Work on many cores</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>by itself</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, if you say so for a system</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>you bring the threads</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>systems by themselves, loops if you ask</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, as jobs that you start</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>with one kind of system</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>workers that share nothing</span></td></tr>
+<tr data-row><th scope="row">Same result on any number of cores</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>yes, without doing anything</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you; systems keep their order</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you; it can warn you</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you; there are sort keys</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>up to you</span></td></tr>
+<tr data-row><th scope="row">Links between things</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>yes, and they can hold data</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, and it goes the furthest</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>you build them</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>yes, each to one other</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>parent and child</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>you build them</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>references, checked</span></td></tr>
+<tr data-row><th scope="row">Only what has changed</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>for each thing</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>for each table, or as it is set</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>for each thing, if you tell it</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>for each thing</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>for blocks of 16 KB</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>for each thing</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>no</span></td></tr>
+<tr data-row><th scope="row">Find things by a value</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>seven kinds of index</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>it looks at all of them</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>no, but it can sort</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>you build it</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>groups with the same value</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>one kind of index</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>a dictionary</span></td></tr>
+<tr data-row><th scope="row">Save the world</th><td data-mark="1" class=us><i class="m m1" role="img" aria-label="partly"></i><span>yes, but a changed program cannot load it</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, as JSON</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>yes, you write the format</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, what you register</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes</span></td><td data-mark="0"><i class="m m0" role="img" aria-label="no"></i><span>you build it</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>yes, and checked when loaded</span></td></tr>
+<tr data-row><th scope="row">Look inside</th><td data-mark="2" class=us><i class="m m2" role="img" aria-label="yes"></i><span>debugger, traces, a map</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>the Explorer, in a browser</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>views for a C++ debugger</span></td><td data-mark="1"><i class="m m1" role="img" aria-label="partly"></i><span>a protocol for tools</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>windows in the editor</span></td><td data-mark="2"><i class="m m2" role="img" aria-label="yes"></i><span>windows in the Unity editor</span></td><td data-mark="q"><i class="m mq" role="img" aria-label="not known"></i><span>we do not know</span></td></tr>
+<tr><th scope="row">Licence</th><td class=us>MIT</td><td>MIT</td><td>MIT</td><td>MIT or Apache 2.0</td><td>Unity’s own</td><td>MIT</td><td>Apache 2.0</td></tr>
+</tbody></table>
+</div>
+<div style="position: absolute; left: 44px; top: 738px; width: 1499px; height: 3px; background: #15191c"></div>
+<div style="position: absolute; left: 44px; top: 748px; width: 480px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Which one, then?</div>
+<div style="position: absolute; left: 44px; top: 786px; width: 480px; font: 400 16px/22px Barlow"><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>You work in Unity</span><b>Unity Entities</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>You write Rust</span><b>Bevy ECS</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>C++, and it should stay small</span><b>EnTT</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>C or C++, and much is linked</span><b>Flecs</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>Your game is built on it already</span><b>Entitas-CSharp</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>No entities, but tight memory</span><b>Goose</b></div><div style="display: flex; justify-content: space-between; border-bottom: 1px solid #aab4b9; padding: 3px 0 4px"><span>Crowds, all cores, same result</span><b>ent-lang</b></div><div style="padding-top: 6px">Another language? Click for three more libraries.</div></div>
+<div style="position: absolute; left: 553px; top: 748px; width: 480px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">Goose: memory much like ours</div>
+<svg role="img" aria-label="Goose: three stacks. ent-lang: three columns. In both, room is reserved for more than is used, and the used part grows into it" width="480" height="124" viewBox="0 0 480 124" style="position: absolute; left: 553px; top: 812px; display: block; overflow: visible"><text x="0" y="14" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">Goose: stacks</text><rect x="0" y="22" width="222" height="20" fill="#e3f0f3"/><rect x="0" y="22" width="130" height="20" fill="#d1431c"/><rect x="0" y="22" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="0" y="48" width="222" height="20" fill="#e3f0f3"/><rect x="0" y="48" width="46" height="20" fill="#d1431c"/><rect x="0" y="48" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="0" y="74" width="222" height="20" fill="#e3f0f3"/><rect x="0" y="74" width="88" height="20" fill="#d1431c"/><rect x="0" y="74" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><text x="258" y="14" fill="#15191c" text-anchor="start" style="font: 600 15px Barlow">ent-lang: columns</text><rect x="258" y="22" width="222" height="20" fill="#e3f0f3"/><rect x="258" y="22" width="140" height="20" fill="#0a6b86"/><rect x="258" y="22" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="258" y="48" width="222" height="20" fill="#e3f0f3"/><rect x="258" y="48" width="140" height="20" fill="#0a6b86"/><rect x="258" y="48" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="258" y="74" width="222" height="20" fill="#e3f0f3"/><rect x="258" y="74" width="140" height="20" fill="#0a6b86"/><rect x="258" y="74" width="222" height="20" fill="none" stroke="#15191c" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="0" y="106" width="14" height="14" fill="#0a6b86"/><rect x="18" y="106" width="14" height="14" fill="#d1431c"/><text x="40" y="118" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">in use</text><rect x="110" y="106" width="14" height="14" fill="#e3f0f3" stroke="#15191c" stroke-dasharray="3 3"/><text x="132" y="118" fill="#15191c" text-anchor="start" style="font: 400 15px Barlow">addresses only, costs no memory yet</text></svg>
+<div style="position: absolute; left: 553px; top: 948px; width: 480px; font: 400 16px/21px Barlow">No garbage collector, and no heap (ours has one for long texts only). Both take a long row of addresses at the start, so nothing has to move when it grows. But in Goose memory is given back <b>when a block of code ends</b>, and in ent-lang a thing stays <b>until you destroy it</b>.</div>
+<div style="position: absolute; left: 1062px; top: 748px; width: 480px; font: 600 30px/34px 'Barlow Condensed'; white-space: nowrap">How fair is this?</div>
+<div style="position: absolute; left: 1062px; top: 790px; width: 481px; font: 400 16px/21px Barlow">We make one of the seven, and we chose the rows. So read it with care.<br><br><b>No times.</b> We know our own language best, and would write slow programs in the others. That race would only show who wrote it.<br><br><b>No winner.</b> A full square says that something is there, not that it is good, or that you need it.<br><br><b>Mistakes are ours.</b> We read what each project says about itself. If we got yours wrong, tell us.</div>
+<div style="position: absolute; left: 44px; top: 1092px; width: 1499px; font: 400 13px/17px Barlow; color: #50595f"><i class="m m2"></i> there &nbsp; <i class="m m1"></i> partly, or with work of your own &nbsp; <i class="m m0"></i> not there &nbsp; <i class="m mq"></i> we do not know &nbsp;·&nbsp; From the projects’ own pages on 2 January 2027: Flecs 4.2.0, EnTT 4.0.0, Bevy 0.20.1, Unity Entities 6.6, Entitas-CSharp 1.14.1, Goose 2026.8, ent-lang 2026.12.31.</div>
+<a class="hot" href="#ours" aria-label="More on: ent-lang" style="left: 232px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#flecs" aria-label="More on: Flecs" style="left: 419px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#entt" aria-label="More on: EnTT" style="left: 606px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#bevy" aria-label="More on: Bevy ECS" style="left: 793px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#unity" aria-label="More on: Unity Entities" style="left: 980px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#entitas" aria-label="More on: Entitas-CSharp" style="left: 1167px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#goose" aria-label="More on: Goose" style="left: 1354px; top: 132px; width: 183px; height: 598px"></a>
+<a class="hot" href="#choose" aria-label="More on: Which one, then?" style="left: 34px; top: 744px; width: 500px; height: 340px"></a>
+<a class="hot" href="#memory" aria-label="More on: Goose: memory much like ours" style="left: 543px; top: 744px; width: 500px; height: 340px"></a>
+<a class="hot" href="#fair" aria-label="More on: How fair is this?" style="left: 1052px; top: 744px; width: 501px; height: 340px"></a>
+</div>
+</div>
+<div class="places"><h2>A closer look</h2><ul></ul></div>
+<nav class="reading" aria-label="Other designs"><section><h2>Good to know before</h2><ul><li><a href="../notfor/"><img src="../notfor/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>When not to use ent-lang</b>What other languages do better, with numbers, and six questions about your program.</span></a></li></ul></section><section><h2>Where to go next</h2><ul><li><a href="../things/"><img src="../things/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>A thing is what it has</b>Entities, components and tags: what somebody is, their cards say.</span></a></li><li><a href="../memory/"><img src="../memory/plate.svg" width="220" height="124" alt="" loading="lazy"><span><b>Memory in ent-lang</b>One block, reserved at the start. Why there is no garbage collector.</span></a></li></ul></section></nav>
+<main class="topics">
+<section class="topic" id="topic-ours" data-about="What only it does, and where it is behind.">
+<h2>ent-lang, next to them</h2>
+
+<h3>What you get here and not there</h3>
+<ul><li><b>The compiler knows the whole program.</b> A library is called by a compiler that has never heard of entities. Ours lays out the world, and sees who reads and writes what.</li>
+<li><b>The same result on one core or on all</b>, without doing anything for it. With the others it can be reached, but it is your work.</li>
+<li><b>Seven kinds of index</b>, kept up to date for you.</li>
+<li><b>The same loop on the graphics card</b>, if it is one by NVIDIA.</li></ul>
+<h3>What you get there and not here</h3>
+<ul><li><b>A language you know</b>, with its editors, books and libraries.</li>
+<li><b>Proof.</b> People have made and sold games with the five libraries. With ent-lang only we have made anything.</li>
+<li><b>A world that grows.</b> Here you say how many there can be, and one more stops the program.</li>
+<li><b>New kinds of components while it runs</b>, for add-ons and editors.</li>
+<li><b>Saved games that outlive a new version.</b> Here a changed component makes old files unreadable.</li></ul>
+<h3>The same program</h3><p>A thousand things move for sixty steps. Each program on this page that we ran says 529500 at the end.</p><pre>// A thousand things move for sixty steps.
+import console
+
+component Position { x: f64 } capacity 1000
+component Speed { dx: f64 } capacity 1000
+unique Total { x: f64 }
+
+world {
+  for i in 0..1000 { spawn { Position { x: i as f64 }, Speed { dx: 0.5 } } }
+}
+
+system move() {
+  for p: mut Position, s: Speed { p.x += s.dx }
+}
+
+system add() { for p: Position { Total.x += p.x } }
+system tell() { put("{Total.x}") }
+
+unique Step { n: i32 }
+system count() { Step.n += 1 }
+schedule step() { move() count() }
+schedule last() { add() tell() }
+main {
+  loop { step() } until Step.n == 60
+  last()
+}</pre>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m0" role="img" aria-label="no"></i> none</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m0" role="img" aria-label="no"></i> 23 modules, the rest through C</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m0" role="img" aria-label="no"></i> no, you say how many</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m0" role="img" aria-label="no"></i> no</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m2" role="img" aria-label="yes"></i> by itself</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, without doing anything</td></tr><tr><th scope="row">Links between things</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, and they can hold data</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m2" role="img" aria-label="yes"></i> for each thing</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m2" role="img" aria-label="yes"></i> seven kinds of index</td></tr><tr><th scope="row">Save the world</th><td><i class="m m1" role="img" aria-label="partly"></i> yes, but a changed program cannot load it</td></tr><tr><th scope="row">Look inside</th><td><i class="m m2" role="img" aria-label="yes"></i> debugger, traces, a map</td></tr><tr><th scope="row">Licence</th><td>MIT</td></tr></table><p class="on">Read on: <a href="../notfor/">When not to use ent-lang</a> · <a href="../same/">Same input, same bytes</a> · <a href="../find/">Don’t ask everyone</a> · <a href="move.ent">move.ent</a></p>
+</section>
+<section class="topic" id="topic-flecs" data-about="For C and C++. Links between things are its strong side.">
+<h2>Flecs</h2>
+
+<p>By Sander Mertens. A library without dependencies, with an interface for C and one for C++. Others have made bindings for C#, Rust, Zig, Lua and more.</p>
+<h3>Take it if</h3>
+<ul><li>much in your world is linked: who owns what, who likes whom, what is part of what. It can ask questions across such links that ent-lang cannot put in one <code>for</code>.</li>
+<li>you want to look into the running game. Its Explorer shows the world in a browser.</li>
+<li>components must be made while the program runs.</li></ul>
+<h3>Know before</h3>
+<ul><li>A system runs on many threads only if you say so, and you set how many there are.</li>
+<li>Systems run in a fixed order. We found no promise that the result stays the same with another number of threads.</li>
+<li>To find things by a number in a component, it looks at each of them.</li></ul>
+<h3>The same program</h3><pre>#include "flecs.h"
+#include &lt;cstdio&gt;
+struct Position { double x; };
+struct Speed { double dx; };
+
+int main() {
+  flecs::world world;
+  for (int i = 0; i &lt; 1000; i++)
+    world.entity().set&lt;Position&gt;({double(i)}).set&lt;Speed&gt;({0.5});
+
+  world.system&lt;Position, const Speed&gt;()
+      .each([](Position &amp;p, const Speed &amp;s) { p.x += s.dx; });
+
+  for (int step = 0; step &lt; 60; step++) world.progress();
+
+  double total = 0;
+  world.each([&amp;](const Position &amp;p) { total += p.x; });
+  printf("%g\n", total);
+}</pre>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m2" role="img" aria-label="yes"></i> Tempest Rising</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m2" role="img" aria-label="yes"></i> all of C and C++</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, if you say so for a system</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you; systems keep their order</td></tr><tr><th scope="row">Links between things</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, and it goes the furthest</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m2" role="img" aria-label="yes"></i> for each table, or as it is set</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m0" role="img" aria-label="no"></i> it looks at all of them</td></tr><tr><th scope="row">Save the world</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, as JSON</td></tr><tr><th scope="row">Look inside</th><td><i class="m m2" role="img" aria-label="yes"></i> the Explorer, in a browser</td></tr><tr><th scope="row">Licence</th><td>MIT</td></tr></table><p class="on">Read on: <a href="https://github.com/SanderMertens/flecs">the repository</a> · <a href="https://www.flecs.dev/flecs/Relationships.html">its relationships</a> · <a href="https://github.com/SanderMertens/ecs-faq">questions about ECS, answered</a> · <a href="../arrows/">ours: Everything is connected</a> · <a href="move_flecs.cpp">move_flecs.cpp</a></p>
+</section>
+<section class="topic" id="topic-entt" data-about="For C++. A box of tools that leaves the program to you.">
+<h2>EnTT</h2>
+
+<p>By Michele Caini. You include it in a C++ program and call it from your own loop. It is in Minecraft.</p>
+<h3>Take it if</h3>
+<ul><li>you have a C++ program already and want to keep its shape.</li>
+<li>you want to pay only for what you use. Each component has a storage of its own, and you can change how it works.</li></ul>
+<h3>Know before</h3>
+<ul><li>It has no systems that run by themselves. You write the loop. The <code>organizer</code> can work out which functions may run side by side, but you bring the threads.</li>
+<li>It says plainly that it offers nothing built in for trees and links, and shows how to make them.</li>
+<li>It hears of a change only if you make it with <code>patch</code> or <code>replace</code>, not if you write through a reference.</li></ul>
+<h3>The same program</h3><pre>#include "entt.hpp"
+#include &lt;cstdio&gt;
+struct Position { double x; };
+struct Speed { double dx; };
+
+int main() {
+  entt::registry world;
+  for (int i = 0; i &lt; 1000; i++) {
+    const auto e = world.create();
+    world.emplace&lt;Position&gt;(e, double(i));
+    world.emplace&lt;Speed&gt;(e, 0.5);
+  }
+
+  for (int step = 0; step &lt; 60; step++)
+    world.view&lt;Position, const Speed&gt;().each(
+        [](Position &amp;p, const Speed &amp;s) { p.x += s.dx; });
+
+  double total = 0;
+  world.view&lt;const Position&gt;().each([&amp;](const Position &amp;p) { total += p.x; });
+  printf("%g\n", total);
+}</pre>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m2" role="img" aria-label="yes"></i> Minecraft</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m2" role="img" aria-label="yes"></i> all of C++</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m1" role="img" aria-label="partly"></i> yes, of types it was built with</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m1" role="img" aria-label="partly"></i> you bring the threads</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you</td></tr><tr><th scope="row">Links between things</th><td><i class="m m0" role="img" aria-label="no"></i> you build them</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m1" role="img" aria-label="partly"></i> for each thing, if you tell it</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m0" role="img" aria-label="no"></i> no, but it can sort</td></tr><tr><th scope="row">Save the world</th><td><i class="m m1" role="img" aria-label="partly"></i> yes, you write the format</td></tr><tr><th scope="row">Look inside</th><td><i class="m m1" role="img" aria-label="partly"></i> views for a C++ debugger</td></tr><tr><th scope="row">Licence</th><td>MIT</td></tr></table><p class="on">Read on: <a href="https://github.com/skypjack/entt">the repository</a> · <a href="https://github.com/skypjack/entt/wiki/EnTT-in-Action">who uses it</a> · <a href="move_entt.cpp">move_entt.cpp</a></p>
+</section>
+<section class="topic" id="topic-bevy" data-about="For Rust. The heart of an engine, and also on its own.">
+<h2>Bevy ECS</h2>
+
+<p>Bevy is a game engine in Rust, and all of it is built on this. You can also take <code>bevy_ecs</code> without the engine, as we do below. The makers of Tiny Glade used parts of Bevy, with their own drawing.</p>
+<h3>Take it if</h3>
+<ul><li>you write Rust. Systems are plain functions, and what they take says what they read and write.</li>
+<li>you want an engine with it, and many people to ask.</li>
+<li>you want systems side by side without doing much for it.</li></ul>
+<h3>Know before</h3>
+<ul><li>Two systems that touch the same data run in any order, unless you say which is first. Bevy can warn you of such pairs if you turn that on.</li>
+<li>A link goes from one thing to at most one other, as from child to parent.</li>
+<li>It calls itself early. About every three months a version comes that can ask you to change your program.</li></ul>
+<h3>The same program</h3><pre>use bevy_ecs::prelude::*;
+
+#[derive(Component)]
+struct Position { x: f64 }
+#[derive(Component)]
+struct Speed { dx: f64 }
+
+fn step(mut all: Query&lt;(&amp;mut Position, &amp;Speed)&gt;) {
+    for (mut p, s) in &amp;mut all { p.x += s.dx; }
+}
+
+fn main() {
+    let mut world = World::new();
+    for i in 0..1000 {
+        world.spawn((Position { x: i as f64 }, Speed { dx: 0.5 }));
+    }
+
+    let mut schedule = Schedule::default();
+    schedule.add_systems(step);
+    for _ in 0..60 { schedule.run(&amp;mut world); }
+
+    let total: f64 = world.query::&lt;&amp;Position&gt;().iter(&amp;world).map(|p| p.x).sum();
+    println!("{total}");
+}</pre>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m2" role="img" aria-label="yes"></i> Tiny Glade</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m2" role="img" aria-label="yes"></i> all of Rust</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m1" role="img" aria-label="partly"></i> yes, with unsafe code</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m2" role="img" aria-label="yes"></i> systems by themselves, loops if you ask</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you; it can warn you</td></tr><tr><th scope="row">Links between things</th><td><i class="m m1" role="img" aria-label="partly"></i> yes, each to one other</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m2" role="img" aria-label="yes"></i> for each thing</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m0" role="img" aria-label="no"></i> you build it</td></tr><tr><th scope="row">Save the world</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, what you register</td></tr><tr><th scope="row">Look inside</th><td><i class="m m1" role="img" aria-label="partly"></i> a protocol for tools</td></tr><tr><th scope="row">Licence</th><td>MIT or Apache 2.0</td></tr></table><p class="on">Read on: <a href="https://bevy.org">bevy.org</a> · <a href="https://docs.rs/bevy_ecs">bevy_ecs</a> · <a href="https://github.com/bevyengine/bevy/blob/v0.20.1/examples/ecs/nondeterministic_system_order.rs">its example on order</a> · <a href="move_bevy.rs">move_bevy.rs</a></p>
+</section>
+<section class="topic" id="topic-unity" data-about="For those who work in Unity.">
+<h2>Unity Entities</h2>
+
+<p>Unity’s own, and since Unity 6.4 a part of the editor. Things with the same components stand together in blocks of 16 KB, and a compiler called Burst makes fast code of your C#. V Rising is built on it, with 1,600 systems.</p>
+<h3>Take it if</h3>
+<ul><li>you make your game in Unity and some of it is a crowd. Nothing else fits in as well.</li>
+<li>you need what comes with it: physics, drawing, and play over a network, all for entities.</li></ul>
+<h3>Know before</h3>
+<ul><li>It lives in Unity only, and has Unity’s licence.</li>
+<li>There are two worlds then: Unity’s objects, and entities made from them by “baking”.</li>
+<li>The result of parallel jobs that add or remove depends on who comes first. The manual shows how to sort it out with keys, and says that it can cost time.</li>
+<li>A block counts as changed when a system could have written to it, even if nothing is different.</li></ul>
+<p>We have not run anything here: the other programs on this page are one file each, and this one would be a Unity project.</p>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m2" role="img" aria-label="yes"></i> V Rising</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m2" role="img" aria-label="yes"></i> all of Unity</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m mq" role="img" aria-label="not known"></i> we do not know</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, as jobs that you start</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you; there are sort keys</td></tr><tr><th scope="row">Links between things</th><td><i class="m m1" role="img" aria-label="partly"></i> parent and child</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m1" role="img" aria-label="partly"></i> for blocks of 16 KB</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m1" role="img" aria-label="partly"></i> groups with the same value</td></tr><tr><th scope="row">Save the world</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">Look inside</th><td><i class="m m2" role="img" aria-label="yes"></i> windows in the editor</td></tr><tr><th scope="row">Licence</th><td>Unity’s own</td></tr></table><p class="on">Read on: <a href="https://docs.unity3d.com/Packages/com.unity.entities@latest">the manual</a> · <a href="https://unity.com/case-study/v-rising">V Rising</a> · <a href="https://docs.unity3d.com/Packages/com.unity.entities@6.6/manual/systems-entity-command-buffer-playback.html">on order</a></p>
+</section>
+<section class="topic" id="topic-entitas" data-about="For C#. Where our reactive systems come from.">
+<h2>Entitas-CSharp</h2>
+
+<p>Built by Simon Schmid, and open since 2014: the oldest on this page. Our systems that run only for what has changed come from its reactive systems.</p>
+<h3>Take it if</h3>
+<ul><li>you have a game that uses it. It has carried many.</li>
+<li>you want to understand the idea. It has few parts, and they are easy to see.</li></ul>
+<h3>Know before</h3>
+<ul><li>The last release on GitHub is from 2022, and the last change there from the end of 2023. For something new in C# we would look at Unity’s, or at <a href="https://github.com/friflo/Friflo.Engine.ECS">friflo ECS</a>, which is not in our table.</li>
+<li>Components are objects on the heap of C#, not rows of numbers. That is easy to use, but it is not what makes the others fast.</li>
+<li>Much of the code you work with is written by its generator.</li></ul>
+<p>We have not run it for this page.</p>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m2" role="img" aria-label="yes"></i> at Wooga, Gram Games and others</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m2" role="img" aria-label="yes"></i> all of C# and Unity</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m2" role="img" aria-label="yes"></i> yes</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m0" role="img" aria-label="no"></i> no</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m1" role="img" aria-label="partly"></i> with one kind of system</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you</td></tr><tr><th scope="row">Links between things</th><td><i class="m m0" role="img" aria-label="no"></i> you build them</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m2" role="img" aria-label="yes"></i> for each thing</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m1" role="img" aria-label="partly"></i> one kind of index</td></tr><tr><th scope="row">Save the world</th><td><i class="m m0" role="img" aria-label="no"></i> you build it</td></tr><tr><th scope="row">Look inside</th><td><i class="m m2" role="img" aria-label="yes"></i> windows in the Unity editor</td></tr><tr><th scope="row">Licence</th><td>MIT</td></tr></table><p class="on">Read on: <a href="https://github.com/sschmid/Entitas">the repository</a> · <a href="https://github.com/sschmid/Entitas/wiki">its wiki</a> · <a href="../changed/">ours: Only what changed</a></p>
+</section>
+<section class="topic" id="topic-goose" data-about="No entities at all, but memory much as in ent-lang.">
+<h2>Goose</h2>
+
+<p>A general-purpose language by Wouter van Oortmerssen. It looks a little like Rust and C, and becomes a single file of C.</p>
+<h3>Take it if</h3>
+<ul><li>your program is not a crowd: a parser, a tool, a compiler, a file format.</li>
+<li>you want memory to be safe without a collector, and without writing down who may use what for how long.</li>
+<li>your data is nested. A list in a record in a list stands in one piece, without pointers.</li></ul>
+<h3>Know before</h3>
+<ul><li>It is as new as ent-lang, and says so.</li>
+<li>Entities, systems and questions about them you would build yourself.</li>
+<li>Threads share nothing. They send each other copies.</li>
+<li>A function that calls itself cannot keep a growing list across that call.</li></ul>
+<h3>It claims to be fast</h3>
+<p>Its own tests put it ahead of C++ and Rust on average, and also list where it is behind. We measured it once with a few small jobs: it was within a fifth of C and Rust, on one core.</p>
+<h3>The same program</h3><pre>// No entities and no systems: an array of structs, and a loop.
+struct Thing { x: f64, dx: f64 }
+
+fn main() {
+    var things: Thing[&gt;..] = [];
+    for i in 1000 { things.push(Thing { i, 0.5 }); }
+
+    for step in 60 {
+        for &amp;t in things { t.x += t.dx; }
+    }
+
+    var total = 0.0;
+    for &amp;t in things { total += t.x; }
+    print(total);
+}</pre>
+<h3>Or both</h3>
+<p>An ent-lang program can call functions written in Goose. We have an example.</p>
+<h3>In short</h3><table class="short"><tr><th scope="row">Finished games by others</th><td><i class="m m0" role="img" aria-label="no"></i> none that we know of</td></tr><tr><th scope="row">Ready-made libraries</th><td><i class="m m1" role="img" aria-label="partly"></i> a standard library, the rest through C</td></tr><tr><th scope="row">Grows without a limit</th><td><i class="m m1" role="img" aria-label="partly"></i> 2 GB for a stack, or what you say</td></tr><tr><th scope="row">New components while it runs</th><td><i class="m m0" role="img" aria-label="no"></i> no</td></tr><tr><th scope="row">Work on many cores</th><td><i class="m m1" role="img" aria-label="partly"></i> workers that share nothing</td></tr><tr><th scope="row">Same result on any number of cores</th><td><i class="m m1" role="img" aria-label="partly"></i> up to you</td></tr><tr><th scope="row">Links between things</th><td><i class="m m1" role="img" aria-label="partly"></i> references, checked</td></tr><tr><th scope="row">Only what has changed</th><td><i class="m m0" role="img" aria-label="no"></i> no</td></tr><tr><th scope="row">Find things by a value</th><td><i class="m m1" role="img" aria-label="partly"></i> a dictionary</td></tr><tr><th scope="row">Save the world</th><td><i class="m m2" role="img" aria-label="yes"></i> yes, and checked when loaded</td></tr><tr><th scope="row">Look inside</th><td><i class="m mq" role="img" aria-label="not known"></i> we do not know</td></tr><tr><th scope="row">Licence</th><td>Apache 2.0</td></tr></table><p class="on">Read on: <a href="https://github.com/aardappel/goose">the repository</a> · <a href="https://aardappel.github.io/goose/">its pages</a> · <a href="https://github.com/mzaks/ent-lang/tree/main/examples/goose">Goose in ent-lang</a> · <a href="move.goose">move.goose</a></p>
+</section>
+<section class="topic" id="topic-choose" data-about="Say what you need, and see who has it.">
+<h2>Which one, then?</h2>
+
+<div class="try" id="pick"><p><b>What can you not do without?</b></p><div class="row" id="needs"></div><div id="who" aria-live="polite"></div></div>
+<p>This only reads the table on the poster. What it cannot know counts more: which language your team writes, and what your engine is.</p>
+<h3>Not in the table: three more libraries</h3>
+<p>We have not compared these. They are for languages the others leave out, or for C# without Unity.</p>
+<ul><li><a href="https://github.com/friflo/Friflo.Engine.ECS"><b>friflo ECS</b></a>, for C#, with or without Unity. It has links between things and can find them by a value.</li>
+<li><a href="https://github.com/mlange-42/ark"><b>Ark</b></a>, for Go. Links, and no systems: you write the loop.</li>
+<li><a href="https://github.com/NateTheGreatt/bitECS"><b>bitECS</b></a>, for JavaScript and TypeScript, and very small.</li></ul>
+<p>There are many more.</p>
+<p class="on">Read on: <a href="../notfor/">When not to use ent-lang</a></p>
+</section>
+<section class="topic" id="topic-memory" data-about="What the two have in common, and where they part.">
+<h2>Goose: memory much like ours</h2>
+
+<h3>What is the same</h3>
+<ul><li><b>No heap</b>, with one exception in ent-lang, see below. Nobody asks for a little memory here and a little there.</li>
+<li><b>Addresses first.</b> Both reserve far more addresses than they use. The system gives real memory only for what is written.</li>
+<li><b>Growing moves nothing.</b> A list in C++ or Rust that gets too long is copied to a bigger place. Here the room behind it is already taken.</li>
+<li><b>No collector</b>, and nothing that counts who still uses what.</li></ul>
+<h3>What is not</h3>
+<table><tr><th></th><th>Goose</th><th>ent-lang</th></tr>
+<tr><td>What stands there</td><td>stacks, as many as the compiler finds it needs</td><td>a column for each field of a component</td></tr>
+<tr><td>How much</td><td>2 GB for each stack, or what you say</td><td>what you say for each component</td></tr>
+<tr><td>When it ends</td><td>with the block of code it belongs to</td><td>when you destroy the thing</td></tr>
+<tr><td>How you point to something</td><td>a reference; the compiler checks that it does not outlive its target</td><td>the id of an entity; if it is gone, you find nothing</td></tr>
+<tr><td>A hole in the middle</td><td>not for a plain list; there are pools for it</td><td>the last row moves into it</td></tr>
+<tr><td>Texts of any length</td><td>in the row, with the rest</td><td>in a room of their own, on a heap</td></tr>
+<tr><td>Threads</td><td>each has its own memory</td><td>all work on the same columns</td></tr></table>
+<p>The last but one is a point for Goose: our texts of any length are the exception to “no heap”.</p>
+<h3>Two answers to one question</h3>
+<p>Both ask how long something lives. Goose answers with the shape of the code: as long as the block runs. ent-lang answers with the world: until a rule says it is over. For a program that reads, works and ends, the first is simpler. For a monster that lives until somebody hits it, the second is.</p>
+<p class="on">Read on: <a href="../memory/">Memory in ent-lang</a> · <a href="https://github.com/aardappel/goose/blob/master/docs/tutorial.md">Goose’s tutorial</a></p>
+</section>
+<section class="topic" id="topic-fair" data-about="Who wrote it, what we read, what we ran.">
+<h2>How fair is this?</h2>
+
+<h3>Where it comes from</h3>
+<p>On 2 January 2027 we read the repositories and manuals of the projects. What a cell says stands there, or we say that we do not know. “Ready-made libraries” and the choice of rows are our own view.</p>
+<h3>What we ran</h3>
+<p>The small program for ent-lang, Flecs 4.2.0, EnTT 4.0.0, Bevy ECS 0.20.1, and Goose from November 2026. For Unity Entities and Entitas-CSharp we only read.</p>
+<h3>Why there are no times</h3>
+<p>Each library has its own way to be fast, and it takes months to learn. We would compare our best with our first try. If speed decides for you, write the one loop that matters in two of them, and measure it with your data.</p>
+<h3>What the squares hide</h3>
+<ul><li>“Save the world” is a JSON text for one and a block of bytes for another. Which is better depends on what you do with it.</li>
+<li>“By itself” is not always good. With EnTT nothing happens that you did not write, and some want just that.</li>
+<li>Our rows are things ent-lang cares about. Someone else would ask about phones, consoles or hiring.</li></ul>
+<p>Projects change, and this page does not change with them. What their own pages say counts.</p>
+<p class="on">Read on: <a href="https://github.com/mzaks/ent-lang/issues">tell us what is wrong</a></p>
+</section>
+</main>
+<script src="../poster.js?v=e6ec0d"></script>
+<script src="others.js"></script>
+</body>
+</html>

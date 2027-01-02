@@ -1,0 +1,26 @@
+// A thousand things move for sixty steps.
+import console
+
+component Position { x: f64 } capacity 1000
+component Speed { dx: f64 } capacity 1000
+unique Total { x: f64 }
+
+world {
+  for i in 0..1000 { spawn { Position { x: i as f64 }, Speed { dx: 0.5 } } }
+}
+
+system move() {
+  for p: mut Position, s: Speed { p.x += s.dx }
+}
+
+system add() { for p: Position { Total.x += p.x } }
+system tell() { put("{Total.x}") }
+
+unique Step { n: i32 }
+system count() { Step.n += 1 }
+schedule step() { move() count() }
+schedule last() { add() tell() }
+main {
+  loop { step() } until Step.n == 60
+  last()
+}
